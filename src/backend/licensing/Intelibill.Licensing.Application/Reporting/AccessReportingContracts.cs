@@ -64,15 +64,17 @@ public sealed record NextChangeV1(DateTimeOffset? At, string[] Causes, string? S
 
 /// <summary>
 /// The newest saved merchant target beside the last merchant-acknowledged heads. <c>SourceVerifiedAt</c> is licensing's
-/// own upstream time for the target; <c>MerchantAppliedAt</c> is the merchant's signed receipt time (null when unknown).
+/// own upstream time for the target; <c>MerchantAppliedAt</c> is the merchant's signed receipt time (null when unknown);
+/// <c>EnforcementActivatedAt</c> is the merchant's confirmed enforcement activation instant (null while observe-only).
 /// </summary>
 public sealed record PropagationV1(string State, string Delivery, long DesiredAccountRevision, long DesiredShopRevision,
     DateTimeOffset SourceVerifiedAt, long? AcknowledgedAccountRevision, long? AcknowledgedShopRevision,
-    DateTimeOffset? MerchantAppliedAt, string? Attention)
+    DateTimeOffset? MerchantAppliedAt, string? Attention, DateTimeOffset? EnforcementActivatedAt = null)
 {
     public static PropagationV1? From(EntitlementSynchronizationV1? sync) => sync is null ? null
         : new(sync.State, sync.Delivery, sync.SavedAccountRevision, sync.SavedShopRevision, sync.SavedVerifiedAt,
-            sync.AppliedAccountRevision, sync.AppliedShopRevision, sync.LastSynchronizedAt, sync.Attention);
+            sync.AppliedAccountRevision, sync.AppliedShopRevision, sync.LastSynchronizedAt, sync.Attention,
+            sync.EnforcementActivatedAt);
 }
 
 public sealed record RestrictionFactV1(Guid Id, string Scope, Guid? ShopId, string Mode, long Version,

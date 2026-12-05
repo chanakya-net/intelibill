@@ -137,7 +137,8 @@ public static class SubscriptionStatusProjection
     {
         var term = Choose(coverage, at, commercial);
         return new ShopSubscriptionStatusV1(SubscriptionStatusV1.SchemaVersion, shop, at,
-            term?.State ?? "PendingActivation", term, commercial ? coverage?.AccountId : null, ObserveOnly: true,
+            term?.State ?? "PendingActivation", term, commercial ? coverage?.AccountId : null,
+            ObserveOnly: sync?.EnforcementActivatedAt is null,
             sync?.State ?? SubscriptionStatusV1.NotAvailable, SubscriptionStatusV1.NotAvailable, sync);
     }
 
@@ -148,8 +149,10 @@ public static class SubscriptionStatusProjection
         var items = page.Select(row => new AccountTermStatusV1(Project(row.Term, at, commercial),
             [.. row.CoveredShops.Select(shop => shop with { Synchronization = sync.GetValueOrDefault(shop.ShopId) })],
             row.CoveredShopCount)).ToArray();
+        var enforced = items.SelectMany(item => item.CoveredShops)
+            .Any(shop => shop.Synchronization?.EnforcementActivatedAt is not null);
         return new AccountSubscriptionStatusV1(SubscriptionStatusV1.SchemaVersion, account, at, items,
-            rows.Count > page.Length ? page[^1].Term.TermId : null, ObserveOnly: true,
+            rows.Count > page.Length ? page[^1].Term.TermId : null, ObserveOnly: !enforced,
             SubscriptionStatusV1.Summarize(items.SelectMany(item => item.CoveredShops)), SubscriptionStatusV1.NotAvailable);
     }
 

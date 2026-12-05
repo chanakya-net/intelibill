@@ -266,12 +266,19 @@ public sealed class EntitlementMerchantEvents
             ON CONFLICT (event_id, kind) DO NOTHING
             """, ct) == 1;
 
-    private bool ValidAck(EntitlementAcknowledgementV1 ack) =>
+    public static bool IsValidAcknowledgement(EntitlementAcknowledgementV1 ack, DateTimeOffset now) =>
         ack.SchemaVersion == 1 && ack.EventId != Guid.Empty && ack.AccountId != Guid.Empty && ack.ShopId != Guid.Empty &&
         ack.AffiliationRequestId != Guid.Empty && EntitlementSnapshotsV1.IsDigest(ack.Digest) &&
         ack.AccountRevision > 0 && ack.ShopRevision > 0 && ack.AppliedAccountRevision is not <= 0 &&
-        ack.AppliedShopRevision is not <= 0 && EntitlementSnapshotsV1.IsInstant(ack.AppliedAt) && ack.AppliedAt <= clock.GetUtcNow() &&
-        ValidExceptionAck(ack) && IsValidDisposition(ack);
+        ack.AppliedShopRevision is not <= 0 && EntitlementSnapshotsV1.IsInstant(ack.AppliedAt) && ack.AppliedAt <= now &&
+        ValidEnforcementActivation(ack) && ValidExceptionAck(ack) && IsValidDisposition(ack);
+
+    private bool ValidAck(EntitlementAcknowledgementV1 ack) =>
+        IsValidAcknowledgement(ack, clock.GetUtcNow());
+
+    private static bool ValidEnforcementActivation(EntitlementAcknowledgementV1 ack) =>
+        ack.EnforcementActivatedAt is not { } activated ||
+        (EntitlementSnapshotsV1.IsInstant(activated) && activated <= ack.AppliedAt && ack.Outcome == "Applied");
 
     private static bool ValidExceptionAck(EntitlementAcknowledgementV1 ack) =>
         ack.ActivatedExceptionId is null

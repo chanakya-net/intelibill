@@ -3,7 +3,7 @@ using Intelibill.Licensing.Domain.Policies;
 namespace Intelibill.Licensing.Domain.ValueObjects;
 
 /// <summary>Where a term's access comes from. Only <see cref="Paid"/> can ever be eligible for grace.</summary>
-public enum SubscriptionBasis { Paid, Trial, Complimentary, Temporary, Transition }
+public enum SubscriptionBasis { Paid, Trial, Complimentary, Temporary }
 
 /// <summary>How complete the stored evidence for a term is. Missing evidence never becomes invented access.</summary>
 public enum TermEvidenceState { Complete, Incomplete, NeedsReview }

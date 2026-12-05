@@ -18,7 +18,8 @@ internal sealed class EntitlementSynchronizationReader(LicensingDbContext db, Li
 
         var rows = await db.Database.SqlQuery<DeliveryRow>($"""
             SELECT a.shop_id, saved.account_revision, saved.shop_revision, m.payload AS snapshot,
-                o.status, o.last_failure, ack.payload AS acknowledgement, confirmed.payload AS confirmation
+                o.status, o.last_failure, ack.payload AS acknowledgement, confirmed.payload AS confirmation,
+                enforced.payload AS enforcement
             FROM public.current_shop_affiliations a
             JOIN LATERAL (
                 SELECT s.event_id, s.account_revision, s.shop_revision
@@ -38,6 +39,20 @@ internal sealed class EntitlementSynchronizationReader(LicensingDbContext db, Li
                 WHERE s.account_id = a.account_id AND s.shop_id = a.shop_id AND s.affiliation_request_id = a.request_id
                 ORDER BY s.shop_revision DESC LIMIT 1
             ) confirmed ON true
+            LEFT JOIN LATERAL (
+                SELECT i.payload FROM public.entitlement_snapshots s
+                JOIN public.entitlement_outbox prior ON prior.event_id = s.event_id AND prior.status = 'Applied'
+                JOIN public.entitlement_merchant_inbox i
+                    ON i.event_id = s.event_id AND i.account_id = s.account_id AND i.kind = 'Acknowledgement'
+                WHERE s.account_id = a.account_id AND s.shop_id = a.shop_id AND s.affiliation_request_id = a.request_id
+                    AND CASE
+                        WHEN position('"enforcementActivatedAt"'::bytea in i.payload) > 0
+                            AND pg_input_is_valid(convert_from(i.payload, 'UTF8'), 'jsonb')
+                        THEN convert_from(i.payload, 'UTF8')::jsonb->>'enforcementActivatedAt' IS NOT NULL
+                        ELSE false
+                    END
+                ORDER BY s.shop_revision DESC LIMIT 1
+            ) enforced ON true
             WHERE a.account_id = {account} AND a.shop_id = ANY({shops})
             """).ToListAsync(ct);
         return rows.ToDictionary(row => row.ShopId, Project);
@@ -47,20 +62,21 @@ internal sealed class EntitlementSynchronizationReader(LicensingDbContext db, Li
     {
         var snapshot = JsonSerializer.Deserialize<EntitlementSnapshotV1>(row.Snapshot, EntitlementSnapshotsV1.Json)!;
         var current = ReadReceipt(row.Acknowledgement);
-        var confirmed = row.Status == "Applied"
-            ? current : ReadReceipt(row.Confirmation);
-        if (confirmed is not { Outcome: "Applied", Disposition: "Applied" or "Superseded",
-                AccountRevision: > 0, ShopRevision: > 0, AppliedAccountRevision: > 0, AppliedShopRevision: > 0 } ||
-            !EntitlementSnapshotsV1.IsInstant(confirmed.AppliedAt) ||
-            confirmed.AppliedAccountRevision < confirmed.AccountRevision || confirmed.AppliedShopRevision < confirmed.ShopRevision)
-            confirmed = null;
+        var confirmed = ValidConfirmed(row.Status == "Applied" ? current : ReadReceipt(row.Confirmation));
+        var enforced = ValidConfirmed(ReadReceipt(row.Enforcement));
+        // Never regress enforcement activation from non-null to null across confirmed acknowledgements.
+        DateTimeOffset? enforcementActivatedAt = confirmed is null
+            ? null
+            : confirmed.EnforcementActivatedAt
+                ?? (enforced?.EnforcementActivatedAt is { } prior && prior <= confirmed.AppliedAt ? prior : null);
 
         var (state, delivery, attention) = row.Status switch
         {
             "Applied" when confirmed?.AppliedAccountRevision >= row.AccountRevision &&
                 confirmed.AppliedShopRevision >= row.ShopRevision => ("Applied", "Acknowledged", null),
             "NeedsReview" when current is { Outcome: "NeedsReview" } &&
-                SubscriptionStatusV1.ReviewDispositions.Contains(current.Disposition) => ("NeedsReview", "Acknowledged", current.Disposition),
+                SubscriptionStatusV1.ReviewDispositions.Contains(current.Disposition) =>
+                ("NeedsReview", "Acknowledged", current.Disposition),
             "Applied" or "NeedsReview" => ("NeedsReview", "Acknowledged", "InvalidAcknowledgement"),
             "DeadLetter" => ("NeedsReview", "DeadLetter", row.LastFailure ?? "DeliveryUnconfirmed"),
             "AwaitingAcknowledgement" => ("Pending", "AwaitingAcknowledgement", null),
@@ -69,8 +85,20 @@ internal sealed class EntitlementSynchronizationReader(LicensingDbContext db, Li
             _ => ("Pending", "Retrying", (string?)null),
         };
         return new(state, delivery, row.AccountRevision, row.ShopRevision, snapshot.Shop!.UpstreamVerifiedAt,
-            confirmed?.AppliedAccountRevision, confirmed?.AppliedShopRevision, confirmed?.AppliedAt, attention);
+            confirmed?.AppliedAccountRevision, confirmed?.AppliedShopRevision, confirmed?.AppliedAt, attention,
+            enforcementActivatedAt);
     }
+
+    private static EntitlementAcknowledgementV1? ValidConfirmed(EntitlementAcknowledgementV1? ack) =>
+        ack is { Outcome: "Applied", Disposition: "Applied" or "Superseded",
+            AccountRevision: > 0, ShopRevision: > 0, AppliedAccountRevision: > 0, AppliedShopRevision: > 0 } &&
+        EntitlementSnapshotsV1.IsInstant(ack.AppliedAt) &&
+        ack.AppliedAccountRevision >= ack.AccountRevision &&
+        ack.AppliedShopRevision >= ack.ShopRevision &&
+        (ack.EnforcementActivatedAt is not { } activated ||
+            (EntitlementSnapshotsV1.IsInstant(activated) && activated <= ack.AppliedAt))
+            ? ack
+            : null;
 
     private static EntitlementAcknowledgementV1? ReadReceipt(byte[]? payload)
     {
@@ -80,5 +108,5 @@ internal sealed class EntitlementSynchronizationReader(LicensingDbContext db, Li
     }
 
     private sealed record DeliveryRow(Guid ShopId, long AccountRevision, long ShopRevision, byte[] Snapshot,
-        string Status, string? LastFailure, byte[]? Acknowledgement, byte[]? Confirmation);
+        string Status, string? LastFailure, byte[]? Acknowledgement, byte[]? Confirmation, byte[]? Enforcement);
 }
