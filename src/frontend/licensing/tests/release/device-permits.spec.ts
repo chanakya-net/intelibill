@@ -95,6 +95,7 @@ for (const width of [1440, 390]) {
       const read = page.getByRole('button', { name: 'Read access status' });
       await selectFixture(entry, account);
       await read.click();
+      await page.getByRole('tab', { name: 'Devices & Notices' }).click();
       const panel = page.getByTestId('device-permit-panel');
       await expect(panel.getByTestId('device-permit-device')).toHaveCount(2);
       await expectContrastAtLeast(panel.locator('.device-facts dt').first(), 4.5, 'device permission label');
@@ -144,6 +145,9 @@ for (const width of [1440, 390]) {
       await page.reload();
       await selectFixture(page.locator('#status-account'), account);
       await page.getByRole('button', { name: 'Read access status' }).click();
+      await expect(page.getByTestId('device-permit-panel')).toHaveCount(0);
+      expect(reads.length).toBe(before);
+      await page.getByRole('tab', { name: 'Status & Shops' }).click();
       await expect(page.getByText('Counter Shop').first()).toBeVisible();
       await expect(page.getByTestId('device-permit-panel')).toHaveCount(0);
       expect(reads.length).toBe(before);
@@ -155,7 +159,7 @@ for (const width of [1440, 390]) {
       await serveChoices(page, [account, other], [], true);
       await page.goto(server.origin + '/');
       await expect(page.getByRole('link', { name: 'Account access status' })).toHaveCount(0);
-      await page.getByRole('main').getByRole('link', { name: 'Device permissions' }).click();
+      await page.getByRole('region', { name: 'Start here' }).getByRole('link', { name: 'Device permissions' }).click();
       await expect(page).toHaveURL(server.origin + '/accounts');
       await expect(page.getByTestId('device-permits-only-notice')).toBeVisible();
       await selectFixture(page.locator('#status-account'), account);

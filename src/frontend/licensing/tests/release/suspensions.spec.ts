@@ -60,7 +60,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       await serveChoices(page, [accountId], [shopId, otherShopId], false);
 
       await page.goto(server.origin + '/');
-      await page.getByRole('link', { name: 'Operational restrictions' }).click();
+      await page.getByRole('region', { name: 'Start here' }).getByRole('link', { name: 'Operational restrictions' }).click();
       await selectFixture(page.locator('#restriction-account'), accountId);
       await page.getByRole('button', { name: 'Preview impact' }).click();
       await expect(page.getByRole('alert')).toContainText('Choose a shop');

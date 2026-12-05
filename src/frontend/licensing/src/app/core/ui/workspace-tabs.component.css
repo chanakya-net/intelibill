@@ -1,0 +1,21 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.adm-workspace-tabs {
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
+  overflow: hidden;
+}
+
+.adm-workspace-tabs.is-flush {
+  border: 0;
+  border-bottom: 1px solid var(--ib-border);
+  border-radius: 0;
+}
+
+.adm-workspace-tabs .adm-tab-purpose {
+  border-bottom: 0;
+}

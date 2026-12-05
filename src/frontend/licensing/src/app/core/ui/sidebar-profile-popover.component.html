@@ -1,0 +1,96 @@
+<div class="adm-sidebar__footer adm-profile" [class.is-collapsed]="collapsed()">
+  <brn-popover
+    align="start"
+    [sideOffset]="8"
+    [role]="null"
+    [attachTo]="profileTrigger"
+    [state]="isOpen() ? 'open' : 'closed'"
+    (stateChanged)="onStateChanged($event)"
+    (closed)="isOpen.set(false)"
+  >
+    <button
+      #profileTrigger
+      brnPopoverTrigger
+      type="button"
+      class="adm-profile__trigger"
+      data-testid="sidebar-profile-trigger"
+      aria-haspopup="menu"
+      [attr.aria-label]="'console.shell.openProfileMenu' | transloco"
+      [attr.title]="collapsed() ? ('console.shell.profileMenu' | transloco) : null"
+    >
+      <span class="adm-profile__avatar" aria-hidden="true">
+        <svg lucideShield [size]="15" />
+        <span class="adm-session-dot adm-profile__dot"></span>
+      </span>
+      @if (!collapsed()) {
+        <span class="adm-profile__copy">
+          <strong class="adm-profile__name">{{ 'console.shell.sessionActive' | transloco }}</strong>
+          <span class="adm-profile__caption">
+            {{ grantSummaryKey() | transloco: { count: grantCount() } }}
+          </span>
+        </span>
+        <svg lucideChevronsUpDown [size]="15" class="adm-profile__chevron" aria-hidden="true" />
+      }
+    </button>
+
+    <ng-template brnPopoverContent class="ib-popover-pane">
+      <div
+        class="adm-profile-popover"
+        role="menu"
+        data-testid="sidebar-profile-popover"
+        [attr.aria-label]="'console.shell.profileMenu' | transloco"
+      >
+        <div class="adm-profile-popover__section">
+          <ib-theme-toggle
+            mode="segmented"
+            [ariaLabel]="'console.shell.themeCycle' | transloco"
+            [appearanceLabel]="'console.shell.themeAppearance' | transloco"
+            [modeLabel]="'console.shell.themeLabel' | transloco"
+            [paletteLabel]="'console.shell.themePalette' | transloco"
+            [lightLabel]="'console.shell.themeLight' | transloco"
+            [darkLabel]="'console.shell.themeDark' | transloco"
+            [systemLabel]="'console.shell.themeSystem' | transloco"
+          />
+        </div>
+
+        <div class="adm-profile-popover__section">
+          <label class="adm-profile-popover__label" for="adm-profile-lang-select">
+            {{ 'console.language' | transloco }}
+          </label>
+          <select
+            id="adm-profile-lang-select"
+            class="adm-profile-popover__select"
+            [value]="currentLanguage()"
+            (change)="onLanguageChange($event)"
+          >
+            @for (option of languages; track option.code) {
+              <option [value]="option.code">{{ option.label }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="adm-profile-popover__divider"></div>
+
+        <button
+          type="button"
+          role="menuitem"
+          class="adm-profile-popover__item"
+          (click)="onOpenSessions()"
+        >
+          <svg lucideMonitor [size]="16" aria-hidden="true" />
+          <span>{{ 'console.shell.mySessions' | transloco }}</span>
+        </button>
+
+        <button
+          type="button"
+          role="menuitem"
+          class="adm-profile-popover__item is-danger"
+          (click)="onSignOut()"
+        >
+          <svg lucideLogOut [size]="16" aria-hidden="true" />
+          <span>{{ 'console.shell.signOut' | transloco }}</span>
+        </button>
+      </div>
+    </ng-template>
+  </brn-popover>
+</div>

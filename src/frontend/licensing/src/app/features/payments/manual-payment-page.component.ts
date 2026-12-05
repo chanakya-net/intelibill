@@ -1,27 +1,35 @@
-import { manualPreviewChanged, paymentRecordId, watchManualPaymentView, type Invocation } from './manual-payment-live';
-import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
-import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
-import { PaymentConfirmationsComponent } from './payment-confirmations.component';
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { problemCode } from '@intelibill/api';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { LucideArrowLeft, LucideRefreshCw } from '@lucide/angular';
+import { LucideRefreshCw } from '@lucide/angular';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
-import { AdminSessionService } from '../auth/admin-session.service';
+import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
+import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
+import { WorkspaceTabsComponent } from '../../core/ui/workspace-tabs.component';
 import { formatIstExact } from '../accounts/account-status-api.service';
+import { AdminSessionService } from '../auth/admin-session.service';
+import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
+import { billingHubQueryParams, billingHubRoute, buildBillingHubTabs } from './billing-tabs';
 import {
   ManualPaymentApi, type ManualPaymentCommand, type ManualPaymentEvidence, type ManualPaymentPreview,
   type ManualPaymentReceipt, type ManualPaymentView, type PaymentRoutingDetail, type PaymentScope,
 } from './manual-payment-api.service';
 import { ManualPaymentDrafts } from './manual-payment-drafts';
+import {
+  buildManualPaymentCommand, classifyManualPaymentError, fetchVerifiedPaymentRouting,
+  manualPaymentErrorKey, manualPreviewChanged, paymentRecordId, submitManualPayment,
+  watchManualPaymentView, type Invocation,
+} from './manual-payment-live';
+import { PaymentConfirmationsComponent } from './payment-confirmations.component';
 
 @Component({
   selector: 'adm-manual-payment-page',
-  imports: [AdminRecordPickerComponent, IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink, TranslocoPipe, PaymentConfirmationsComponent],
+  imports: [
+    AdminRecordPickerComponent, IbButtonDirective, LucideRefreshCw, PaymentConfirmationsComponent,
+    RouterLink, TranslocoPipe, WorkspaceHeaderComponent, WorkspaceTabsComponent,
+  ],
   templateUrl: './manual-payment-page.component.html',
   styleUrls: ['../form-page.css', './manual-payment-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,12 +47,22 @@ export class ManualPaymentPageComponent {
   protected readonly account = computed(() => this.params()?.get('account') ?? '');
   protected readonly order = computed(() => this.params()?.get('order') ?? '');
   protected readonly allowed = computed(() => this.session.capabilities().includes('billing') && !this.live().denied);
+  protected readonly billingTabs = computed(() => {
+    this.language();
+    return buildBillingHubTabs((key) => this.transloco.translate(key));
+  });
   protected readonly view = signal<ManualPaymentView | null>(null);
   protected readonly routing = signal<PaymentRoutingDetail | null>(null);
   protected readonly preview = signal<ManualPaymentPreview | null>(null);
   protected readonly pending = signal<ManualPaymentCommand | null>(null);
   protected readonly receipt = signal<ManualPaymentReceipt | null>(null);
   protected readonly evidence = signal<{ receipt: string; details: ManualPaymentEvidence } | null>(null);
+  protected readonly amountPaiseInput = signal('');
+  protected readonly amountPreview = computed(() => {
+    const raw = this.amountPaiseInput().trim();
+    const parsed = /^\d+$/.test(raw) ? Number(raw) : 0;
+    return Number.isSafeInteger(parsed) && parsed > 0 ? this.money(parsed) : '';
+  });
   protected readonly busy = signal(false);
   protected readonly confirmed = signal(false);
   protected readonly error = signal('');
@@ -85,14 +103,22 @@ export class ManualPaymentPageComponent {
         }
       },
       forget: () => {
-        this.view.set(null);
-        this.routing.set(null);
-        this.evidence.set(null);
-        this.receipt.set(null);
+        for (const sig of [this.view, this.routing, this.evidence, this.receipt]) sig.set(null);
         this.invalidatePreview();
       },
     });
     inject(DestroyRef).onDestroy(() => this.generation++);
+  }
+
+  protected openBillingTab(tabId: string): void {
+    if (tabId === 'payments') return;
+    void this.router.navigate([billingHubRoute(tabId)], {
+      queryParams: billingHubQueryParams(tabId, this.account(), this.order()),
+    });
+  }
+
+  protected updateAmountInput(event: Event): void {
+    this.amountPaiseInput.set((event.target as HTMLInputElement).value);
   }
 
   protected selectAccount(account: string): void {
@@ -119,20 +145,11 @@ export class ManualPaymentPageComponent {
     event.preventDefault();
     const view = this.view();
     if (!view?.receivingAccount || this.pending()) return;
-    const fields = new FormData(form);
-    const local = String(fields.get('receivedAt'));
-    const received = Date.parse(local + (local.length === 16 ? ':00' : '') + '+05:30');
-    if (!Number.isFinite(received)) {
+    const command = buildManualPaymentCommand(view, new FormData(form));
+    if (!command) {
       this.error.set('resolution.payments.errors.invalidReceivedAt');
       return;
     }
-    const command: ManualPaymentCommand = {
-      operationKey: crypto.randomUUID(), expectedRevision: view.order.revision, snapshotHash: view.order.snapshotHash,
-      receivingAccountId: view.receivingAccount.id, configurationVersion: view.receivingAccount.configurationVersion,
-      reference: String(fields.get('reference')).trim(), evidence: String(fields.get('evidence')).trim(),
-      receivedAt: new Date(received).toISOString(), amountPaise: Number(fields.get('amountPaise')),
-      currency: view.order.currency, reason: String(fields.get('reason')).trim(), verified: false,
-    };
     this.invalidatePreview();
     void this.run(async ({ scope, session, current }) => {
       const draft = await this.drafts.read(scope);
@@ -155,15 +172,16 @@ export class ManualPaymentPageComponent {
     if (!preview || !after) return;
     void this.run(async ({ scope, session, current }) => {
       const { order } = await this.api.read(scope, session, after);
-      if (current() && this.preview() === preview && order.snapshotHash === preview.order.snapshotHash)
+      if (current() && this.preview() === preview && order.snapshotHash === preview.order.snapshotHash) {
         this.preview.set({ ...preview, order });
+      }
     });
   }
 
   protected confirm() {
     const command = this.command;
     if (!command || !this.confirmed() || this.preview()?.order.nextShop || this.pending()) return;
-    void this.run(async invocation => {
+    void this.run(async (invocation) => {
       const claimed = await this.drafts.claim(invocation.scope, this.draftRevision, { ...command, verified: true });
       if (!invocation.current()) return;
       this.invalidatePreview();
@@ -178,8 +196,7 @@ export class ManualPaymentPageComponent {
 
   protected recover(retry: boolean) {
     const saved = this.pending();
-    if (!saved) return;
-    void this.run(invocation => this.send(invocation, saved, !retry));
+    if (saved) void this.run((invocation) => this.send(invocation, saved, !retry));
   }
 
   protected inspect(receipt: string) {
@@ -197,20 +214,11 @@ export class ManualPaymentPageComponent {
   }
 
   private async send(invocation: Invocation, command: ManualPaymentCommand, lookup: boolean) {
-    const { scope, session, current } = invocation;
-    const receipt = lookup ? await this.api.recover(scope, session, command.operationKey)
-      : await this.api.confirm(scope, session, command);
-    if (receipt.operationKey !== command.operationKey || receipt.adminId !== scope.admin)
-      throw new Error('Unexpected receipt identity');
-    // A released hold leaves the historical receipt unchanged. Read the current order before clearing its draft.
-    const held = receipt.reviewReason === 'RestorationPending' ? await this.api.read(scope, session) : null;
-    if (!held?.status.restorationHeld)
-      await this.drafts.settle(scope, command.operationKey);
-    if (!current()) return;
-    this.receipt.set(receipt);
-    if (!held?.status.restorationHeld) this.pending.set(null);
-    const view = held ?? await this.api.read(scope, session);
-    if (current()) this.view.set(view);
+    const result = await submitManualPayment(this.api, this.drafts, invocation, command, lookup);
+    if (!result) return;
+    this.receipt.set(result.receipt);
+    if (result.clearedPending) this.pending.set(null);
+    this.view.set(result.view);
   }
 
   private restore() {
@@ -218,14 +226,11 @@ export class ManualPaymentPageComponent {
     this.busy.set(false);
     this.error.set('');
     this.reauthenticate.set(false);
+    this.amountPaiseInput.set('');
     this.invalidatePreview();
-    this.pending.set(null);
-    this.receipt.set(null);
-    this.evidence.set(null);
-    this.view.set(null);
-    this.routing.set(null);
+    for (const sig of [this.pending, this.receipt, this.evidence, this.view, this.routing]) sig.set(null);
     if (!this.allowed() || !paymentRecordId.test(this.account()) || !paymentRecordId.test(this.order())) return;
-    void this.run(async invocation => {
+    void this.run(async (invocation) => {
       const { scope, session, current } = invocation;
       const saved = await this.drafts.read(scope);
       if (!current()) return;
@@ -237,12 +242,9 @@ export class ManualPaymentPageComponent {
     });
   }
 
-  private async loadRouting({ scope, session, current }: Invocation, attempt: string) {
-    const detail = await this.api.routing(scope, session);
-    if (!current()) return;
-    if (detail.schemaVersion !== 1 || detail.accountId !== scope.account || detail.orderId !== scope.order || detail.attemptId !== attempt)
-      throw new Error('Unexpected payment routing identity');
-    this.routing.set(detail);
+  private async loadRouting(invocation: Invocation, attempt: string) {
+    const detail = await fetchVerifiedPaymentRouting(this.api, invocation, attempt);
+    if (detail) this.routing.set(detail);
   }
 
   private async run(work: (invocation: Invocation) => Promise<void>) {
@@ -251,8 +253,9 @@ export class ManualPaymentPageComponent {
     if (!admin || !session || !this.allowed() || this.busy()) return;
     const generation = this.generation;
     const scope = { admin, account: this.account(), order: this.order() };
-    const current = () => generation === this.generation && this.allowed() && this.account() === scope.account &&
-      this.order() === scope.order && this.session.adminId() === admin && this.session.sessionId() === session;
+    const current = () =>
+      generation === this.generation && this.allowed() && this.account() === scope.account
+      && this.order() === scope.order && this.session.adminId() === admin && this.session.sessionId() === session;
     this.busy.set(true);
     this.error.set('');
     this.reauthenticate.set(false);
@@ -266,12 +269,10 @@ export class ManualPaymentPageComponent {
   }
 
   private async refuse(error: unknown, scope: PaymentScope, current: () => boolean) {
-    const code = error instanceof HttpErrorResponse ? problemCode(error.error) : null;
-    if (code === 'ManualPayment.RecentMfaRequired') this.reauthenticate.set(true);
-    const rejected = code === 'ManualPayment.Invalid' || code === 'ManualPayment.ReferenceConflict' ||
-      code === 'Billing.CheckoutSourceChanged';
+    const classification = classifyManualPaymentError(error);
+    if (classification.recentMfa) this.reauthenticate.set(true);
     const saved = this.pending();
-    if (rejected && saved) {
+    if (classification.rejected && saved) {
       try {
         await this.drafts.settle(scope, saved.operationKey);
         if (current()) this.pending.set(null);
@@ -280,12 +281,7 @@ export class ManualPaymentPageComponent {
         return;
       }
     }
-    if (!current()) return;
-    this.error.set(this.reauthenticate() ? 'resolution.payments.errors.recentMfa' :
-      this.pending() ? 'resolution.payments.errors.unresolved' :
-      code === 'ManualPayment.ReferenceConflict' ? 'resolution.payments.errors.referenceConflict' :
-      rejected ? 'resolution.payments.errors.rejected' :
-      'resolution.payments.errors.unavailable');
+    if (current()) this.error.set(manualPaymentErrorKey(classification, Boolean(this.pending())));
   }
 
   private translateKnown(prefix: string, code: string): string {

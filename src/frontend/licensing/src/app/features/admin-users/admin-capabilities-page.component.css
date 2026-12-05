@@ -1,12 +1,57 @@
+.cap-feedback {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.cap-split {
+  min-height: 26rem;
+}
+
+.cap-search-icon {
+  position: absolute;
+  left: 0.65rem;
+  color: var(--ib-muted);
+  pointer-events: none;
+}
+
+.cap-search-input {
+  padding-inline-start: 2rem;
+}
+
+.cap-inspector-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.cap-inspector-title h2 {
+  overflow-wrap: anywhere;
+}
+
 .cap-form {
   display: grid;
-  gap: 1.05rem;
+  gap: 1rem;
 }
 
 .cap-grant-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr));
-  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));
+  gap: 0.55rem;
+}
+
+.cap-paging {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.cap-empty {
+  margin: 0;
+  padding: 1.25rem 0.95rem;
+  color: var(--ib-muted);
+  font-size: 0.875rem;
 }
 
 .choice--danger:has(input:checked) {

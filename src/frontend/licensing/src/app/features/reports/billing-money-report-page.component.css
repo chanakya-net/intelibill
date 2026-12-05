@@ -75,6 +75,14 @@
 .money-row__ids {
   font-size: 0.82rem;
   color: var(--ib-ink-2);
+  display: grid;
+  gap: 0.3rem;
+}
+
+.money-row__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.65rem;
 }
 
 .money-row__ids code {

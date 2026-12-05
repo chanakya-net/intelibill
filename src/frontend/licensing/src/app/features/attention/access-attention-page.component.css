@@ -1,7 +1,26 @@
+.access-filter-bar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+}
+
 .access-window-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.7rem;
+  width: 100%;
+}
+
+.access-window-note {
+  color: var(--ib-muted-on-surface-2);
+}
+
+.access-filter-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
 .access-detail-block {
@@ -12,7 +31,7 @@
   border-radius: var(--ib-radius-sm);
   background: var(--ib-surface-2);
   color: var(--ib-ink-2);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
 }
 
 .access-detail-block .adm-field__hint {

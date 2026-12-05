@@ -26,7 +26,9 @@ src/
     │   │   ├── admin-refresh-coordinator.ts          # cross-tab session coordination
     │   │   ├── admin-session.interceptor.ts          # the only HTTP interceptor
     │   │   └── admin-browser-coordination.testing.ts # test stubs for localStorage / Web Locks
-    │   └── i18n/              # Transloco loader and active language signal (9 locales)
+    │   ├── i18n/              # Transloco loader and active language signal (9 locales)
+    │   ├── live/              # SignalR live-update clients
+    │   └── ui/                # Option 2 shared primitives (header, tabs, profile popover, shortcuts, CSS)
     └── features/
         ├── form-page.css      # shared stylesheet for the auth form pages
         ├── auth/              # session service, guard, sign-in, bootstrap, mfa-enrollment/, recovery/
@@ -95,7 +97,7 @@ All routes are lazy `loadComponent` entries. `**` redirects to `''`.
 | `payments/documents` | `BillingDocumentPageComponent` | yes |
 | `catalogue` | `CataloguePageComponent` | yes |
 | `admin-users` | `AdminCapabilitiesPageComponent` | yes |
-| `admin-users/invite` | `InviteAdminPageComponent` | no |
+| `admin-users/invite` | `InviteAdminPageComponent` | yes |
 | `auth/sign-in` | `SignInPageComponent` | no |
 | `auth/recovery` | `RecoverAccessPageComponent` | no |
 | `auth/bootstrap`, `auth/bootstrap/enrollment` (`data.enrollment`) | `BootstrapPageComponent` | no |
@@ -104,12 +106,12 @@ All routes are lazy `loadComponent` entries. `**` redirects to `''`.
 
 The root component (`app.ts`) renders one of two shells and mounts the shared hosts (`<ib-form-section-styles />`, `<ib-command-palette>`, `<ib-shortcuts-dialog>`, `<ib-confirm-host>`, `<ib-toast-host>`):
 
-- **Console shell** (Bazaar Ledger sidebar with the Provider Console receipt-and-gear icon from `public/favicon.svg`, capability-filtered groups, `<ib-kbd>` hints, an inline segmented `<ib-theme-toggle>` appearance section shared with the mobile drawer, and session/grant footer; topbar with `⌘K` command-palette trigger, Spartan `BrnPopover` language switcher, compact `<ib-theme-toggle>` appearance popover, shortcuts `?` button, and sign-out) when the session state is `authenticated` and the URL does not start with `/auth/`.
+- **Console shell** (collapsible Bazaar Ledger desktop sidebar `var(--ib-sidebar-w)` → `var(--ib-sidebar-collapsed-w)` persisted under `intelibill.licensing.sidebar-collapsed.v1` with the Provider Console receipt-and-gear icon from `public/favicon.svg`, capability-filtered groups, terracotta active stripe `var(--ib-nav-active-indicator)`, `<ib-kbd>` hints, and a bottom Spartan `BrnPopover` Profile Popover holding appearance/5-palette toggle, language selector, My Sessions link, and sign-out; topbar with `⌘K` command-palette trigger, inline Attention queue link pill, Spartan `BrnPopover` language switcher, compact `<ib-theme-toggle>` appearance popover, shortcuts `?` button, and sign-out) when the session state is `authenticated` and the URL does not start with `/auth/`.
 - **Auth shell** (brand bar with the Provider Console icon, compact `<ib-theme-toggle>` appearance popover, and a centred stage) otherwise.
 
-Sidebar groups (`Workspace`, `Operations`, `Billing & Plans`, `Governance`) and the landing page cards are computed by `console-navigation.ts` from the session's capability list (for example `support`, `billing`, `licensing-manager`, `security-administrator`, `admin.access.manage`, `admin.invitations.manage`, `admin.recovery.review`, `admin.audit.identity.read`). This only hides navigation; the route guard checks for a live session, and each page enforces its own capability. Below 960 px the desktop sidebar is unmounted and navigation opens in a portaled left-side Spartan `BrnSheet` (`BrnSheetOverlay`, `BrnSheetContent`, `BrnSheetTitle`, `BrnSheetClose`, `side="left"`) with CDK focus trapping, Escape/backdrop dismissal, and focus restoration to the toggle button; selecting a route closes the sheet and moves focus to the destination heading. Shared hosts and controls (`IbButtonDirective`, `IbDialogComponent`, `IbShortcutsDialogComponent`, `IbConfirmHostComponent`, `IbCommandPaletteComponent`, `IbSegmentedControlComponent`) are Bazaar Ledger Helm components over Spartan `BrnButton`, `BrnDialog`, `BrnAlertDialog`, `BrnCommand`, and `BrnToggleGroup`.
+Sidebar groups (`Workspace`, `Operations`, `Billing & Plans`, `Governance`) and the Overview workspace cards are computed by `console-navigation.ts` from the session's capability list (for example `support`, `billing`, `licensing-manager`, `security-administrator`, `shop-registrations.read`, `admin.access.manage`, `admin.invitations.manage`, `admin.recovery.review`, `admin.audit.identity.read`), making every operational route — including `/coverage-exceptions`, `/payments/documents`, `/payments/refunds`, `/registered-shops`, `/reports/money`, `/restrictions/reopening`, and `/admin-users/invite` — directly reachable. This only hides navigation; the route guard checks for a live session, and each page enforces its own capability (for example, `/security/recovery` gates both its review form and CSRF context read behind `admin.recovery.review`, and `/admin-users` presents a Split Master-Detail administrator workbench with capability-filtered Governance tabs shared across `/admin-users`, `/admin-users/invite`, `/security/recovery`, `/audit`, and `/security/sessions`). Below 960 px the desktop sidebar is unmounted and navigation opens in a portaled left-side Spartan `BrnSheet` (`BrnSheetOverlay`, `BrnSheetContent`, `BrnSheetTitle`, `BrnSheetClose`, `side="left"`) with CDK focus trapping, Escape/backdrop dismissal, inline appearance controls, and focus restoration to the toggle button; selecting a route closes the sheet and moves focus to the destination heading. Shared hosts and controls (`IbButtonDirective`, `IbDialogComponent`, `IbShortcutsDialogComponent`, `IbConfirmHostComponent`, `IbCommandPaletteComponent`, `IbSegmentedControlComponent`) are Bazaar Ledger Helm components over Spartan `BrnButton`, `BrnDialog`, `BrnAlertDialog`, `BrnCommand`, and `BrnToggleGroup`.
 
-When authenticated inside the console shell, `App` registers global shortcuts and command-palette entries with `IbShortcutRegistryService`: `⌘K`/`Ctrl+K` (command palette), `?` (shortcuts dialog), `Alt+Shift+M` (cycle theme mode while preserving the active palette), plus capability-filtered navigation shortcuts — `Alt+H` (Overview), `Alt+A` (Accounts / Device Permits), `Alt+F` (Finance Attention), `Alt+X` (Access Attention), `Alt+P` (Payments), `Alt+R` (Money Report), `Alt+C` (Catalogue), and `Alt+L` (Audit Log) — alongside per-screen shortcuts (`/`, `R`, etc.).
+When authenticated inside the console shell, `App` registers global shortcuts and command-palette entries with `IbShortcutRegistryService`: `⌘K`/`Ctrl+K` (command palette), `?` (shortcuts dialog), `Alt+Shift+M` (cycle theme mode while preserving the active palette), plus capability-filtered navigation shortcuts — `Alt+Shift+H` (Overview), `Alt+Shift+A` (Accounts / Device Permits), `Alt+Shift+F` (Finance Attention), `Alt+Shift+X` (Access Attention), `Alt+Shift+P` (Payments), `Alt+Shift+R` (Money Report), `Alt+Shift+C` (Catalogue), and `Alt+Shift+L` (Audit Log) — alongside per-screen shortcuts (`/`, `R`, etc.).
 
 ## Authentication and session flow
 
@@ -140,8 +142,10 @@ cookies; the browser only reads `GET /api/admin/auth/session`, which returns
 `SignInPageComponent` fetches a request token from `GET /api/admin/auth/sign-in/context`, then
 submits email, password and the authenticator code in one `POST /api/admin/auth/sign-in` with the
 token in `X-Admin-CSRF` (through `AdminRefreshCoordinator.signIn`). Password and code inputs are
-cleared before the request is sent. After sign-in the page navigates to `/`, or to a payment,
-review, refund or invoice page when the matching query parameters are present (`paymentAccount` +
+cleared before the request is sent. After sign-in the page navigates to `/`, to a safe relative
+`returnTo` target (starting with `/`, excluding `//`, `/\`, protocols, and `/auth/*`, preserving an
+optional `exception` query parameter for MFA re-authentication flows), or to a payment, review,
+refund or invoice page when the matching query parameters are present (`paymentAccount` +
 `paymentOrder`, `reviewAccount`, `refundAccount` + `refundRequest`, `invoiceAccount` +
 `invoiceOrder`).
 
@@ -264,8 +268,8 @@ Resolved by `tsconfig.json` path aliases to source under `src/frontend/shared` (
 
 ## Styling, theme and i18n
 
-- `src/styles.css` imports the shared `fonts.css`, `@angular/cdk/overlay-prebuilt.css`, `tailwindcss`, `tokens.css` (Direction A — Bazaar Ledger Helm · Palette A5, Light + Dark `[data-theme="dark"]` + light `@media print`), and `base.css`, then aliases `--adm-*` directly to `--ib-*` and defines admin utility classes (`.adm-page`, `.adm-pill`, `.adm-callout`, plus portaled overlay styles for `.adm-sheet-pane` / `.adm-mobile-sheet` and `.adm-lang-popover` / `.adm-lang-option`) in the `ib-base` and `ib-kit` cascade layers, including element-level form styling under `main`.
-- **Theme & palette persistence.** `app.config.ts` registers `{ provide: IB_THEME_APP_ID, useValue: 'licensing' }` from `@intelibill/ui/theme`. `IbThemeService` defaults brightness to `'system'` (`prefers-color-scheme`) under `intelibill.theme.v1` and persists the selected palette (`ib-default | indigo-ink | cobalt | graphite | lagoon`) under the app-scoped key `intelibill.licensing.palette.v1`, separate from Merchant's `intelibill.merchant.palette.v1`. Missing, cleared, unknown, or legacy mode-only profiles resolve to `ib-default` while preserving the stored brightness mode; storage write failures keep an in-memory selection and same-origin `storage` events sync sibling Provider Console tabs. `App` binds translated labels (`console.shell.themeAppearance`, `console.shell.themeLabel`, `console.shell.themePalette`, `themeLight`, `themeDark`, `themeSystem`, `themeCycle`) across all nine locales onto a shared `<ib-theme-toggle>` template used as a compact popover in both topbars and inline (`mode="segmented"`) in `#sidebarNavContent` (desktop rail and mobile sheet); the five canonical palette display names come from `@intelibill/ui`.
+- `src/styles.css` imports the shared `fonts.css`, `@angular/cdk/overlay-prebuilt.css`, `tailwindcss`, `tokens.css` (Direction A — Bazaar Ledger Helm · Palette A5, Light + Dark `[data-theme="dark"]` + light `@media print`), `base.css`, and the Option 2 workspace stylesheets under `src/app/core/ui/workspace-{primitives,layout,tables}.css` (defining `.adm-cmd-strip`, `.adm-page-desc`, `.adm-tabs`/`.adm-tab`/`.adm-tab-purpose`, `.adm-split`/`.adm-split-pane`/`.adm-master-row`, `.adm-kpi-ticker`, and `.adm-table-page`/`.adm-table-card`/`.adm-filter-bar`/`.adm-table`), then aliases `--adm-*` directly to `--ib-*` and defines admin utility classes (`.adm-page`, `.adm-pill`, `.adm-callout`, plus portaled overlay styles for `.adm-sheet-pane` / `.adm-mobile-sheet`, `.adm-profile-popover`, and `.adm-lang-popover` / `.adm-lang-option`) in the `ib-base` and `ib-kit` cascade layers, including element-level form styling under `main`.
+- **Theme & palette persistence.** `app.config.ts` registers `{ provide: IB_THEME_APP_ID, useValue: 'licensing' }` from `@intelibill/ui/theme`. `IbThemeService` defaults brightness to `'system'` (`prefers-color-scheme`) under `intelibill.theme.v1` and persists the selected palette (`ib-default | indigo-ink | cobalt | graphite | lagoon`) under the app-scoped key `intelibill.licensing.palette.v1`, separate from Merchant's `intelibill.merchant.palette.v1`. Missing, cleared, unknown, or legacy mode-only profiles resolve to `ib-default` while preserving the stored brightness mode; storage write failures keep an in-memory selection and same-origin `storage` events sync sibling Provider Console tabs. `App` binds translated labels (`console.shell.themeAppearance`, `console.shell.themeLabel`, `console.shell.themePalette`, `themeLight`, `themeDark`, `themeSystem`, `themeCycle`) across all nine locales onto a shared `<ib-theme-toggle>` template used as a compact popover in both topbars, inside the desktop sidebar Profile Popover (`adm-sidebar-profile-popover`), and inline (`mode="segmented"`) in the mobile navigation sheet; the five canonical palette display names come from `@intelibill/ui`.
 - **First paint.** `src/index.html` uses the shared `ib-theme-startup.v1.js` asset with the licensing
   identity. It resolves palette and mode before Angular starts and applies the same screen canvas,
   native colour scheme and browser theme colour as `IbThemeService`. When a preference cannot be
@@ -273,8 +277,9 @@ Resolved by `tsconfig.json` path aliases to source under `src/frontend/shared` (
 - Component styles are plain CSS files; the auth form pages share `features/form-page.css`.
 - Copy is localized with Transloco (`core/i18n/admin-transloco.loader.ts`, nine dictionaries in
   `src/assets/i18n/`). `injectAdminLanguage()` (`core/i18n/admin-languages.ts`) drives `<html lang>`,
-  the topbar language popover and exact UTC/IST instant formatting via
-  `formatZonedInstant` without reissuing API reads. Some older workflow pages still hold English template copy.
+  the topbar and profile-popover language switchers, and exact UTC/IST instant formatting via
+  `formatZonedInstant` without reissuing API reads. `admin-i18n.spec.ts` verifies key and placeholder
+  parity across all nine shipped locales.
 
 ## Runtime server and security-relevant behaviour
 

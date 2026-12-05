@@ -1,0 +1,386 @@
+@layer ib-kit {
+  /* ==========================================================================
+   * Bazaar Ledger Option 2 — Command Strip, Tabs, KPI Ticker & Split Master-Detail
+   * All surfaces, borders, inks, and indicators bind exclusively to --ib-* tokens.
+   * ========================================================================== */
+
+  .adm-mono {
+    font-family: var(--ib-font-mono);
+    font-size: 0.78rem;
+  }
+
+  .adm-tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Command Strip Page Header */
+  .adm-cmd-strip {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem 1.25rem;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+
+  .adm-cmd-strip__copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.22rem;
+    min-width: 0;
+    flex: 1 1 20rem;
+  }
+
+  .adm-cmd-strip__title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .adm-cmd-strip h1 {
+    margin: 0;
+    font-family: var(--ib-font-display);
+    font-size: clamp(1.2rem, 1.65vw, 1.45rem);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    color: var(--ib-ink);
+  }
+
+  .adm-page-desc {
+    margin: 0;
+    font-size: 0.84rem;
+    color: var(--ib-muted);
+    line-height: 1.45;
+    max-width: 74ch;
+  }
+
+  .adm-cmd-strip__meta {
+    font-size: 0.8125rem;
+    color: var(--ib-muted);
+    line-height: 1.35;
+  }
+
+  .adm-cmd-strip__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+
+  /* Underline Tabs + 1-line Explanatory Tab Purpose Bar */
+  .adm-tabs {
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+    border-bottom: 1px solid var(--ib-border);
+    background: var(--ib-surface-2);
+    padding-inline: 0.65rem;
+    overflow-x: auto;
+    flex-shrink: 0;
+  }
+
+  .adm-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.35rem;
+    padding: 0.48rem 0.8rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    background: transparent;
+    color: var(--ib-muted-on-surface-2);
+    font-family: var(--ib-font-display);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: color 140ms ease, border-color 140ms ease;
+  }
+
+  .adm-tab:hover {
+    color: var(--ib-ink);
+    text-decoration: none;
+  }
+
+  .adm-tab.is-active {
+    color: var(--ib-primary-ink);
+    border-bottom-color: var(--ib-nav-active-indicator);
+  }
+
+  .adm-tab__count {
+    padding: 0.05rem 0.42rem;
+    border-radius: var(--ib-radius-pill);
+    background: var(--ib-surface);
+    border: 1px solid var(--ib-border);
+    color: var(--ib-ink-2);
+    font-size: 0.7rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .adm-tab.is-active .adm-tab__count {
+    background: var(--ib-primary-soft);
+    border-color: var(--ib-primary-border);
+    color: var(--ib-primary-ink);
+  }
+
+  .adm-tab-purpose {
+    margin: 0;
+    padding: 0.45rem 0.9rem;
+    border-bottom: 1px solid var(--ib-border);
+    background: var(--ib-surface);
+    color: var(--ib-muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    flex-shrink: 0;
+  }
+
+  /* Segmented Hairline KPI Ticker */
+  .adm-kpi-ticker {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    border: 1px solid var(--ib-border);
+    border-radius: var(--ib-radius-md);
+    background: var(--ib-surface);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .adm-kpi-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.14rem;
+    padding: 0.55rem 0.85rem;
+    border-left: 1px solid var(--ib-border);
+    min-width: 0;
+  }
+
+  .adm-kpi-cell:first-child {
+    border-left: 0;
+  }
+
+  .adm-kpi-cell--primary {
+    background: var(--ib-primary-soft);
+  }
+
+  .adm-kpi-cell__label {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--ib-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .adm-kpi-cell--primary .adm-kpi-cell__label {
+    color: var(--ib-primary-ink);
+  }
+
+  .adm-kpi-cell__value {
+    font-family: var(--ib-font-display);
+    font-size: clamp(1rem, 1.3vw, 1.2rem);
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    color: var(--ib-ink);
+  }
+
+  .adm-kpi-cell--success .adm-kpi-cell__value {
+    color: var(--ib-success-fg);
+  }
+
+  .adm-kpi-cell--warn .adm-kpi-cell__value {
+    color: var(--ib-warn-fg);
+  }
+
+  .adm-kpi-cell--danger .adm-kpi-cell__value {
+    color: var(--ib-danger-fg);
+  }
+
+  /* Option 2 — Split Master-Detail Workbench */
+  .adm-split {
+    display: grid;
+    grid-template-columns: minmax(19.5rem, 0.82fr) minmax(0, 1.38fr);
+    gap: 0.85rem;
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  .adm-split--locked {
+    height: calc(100dvh - 11.5rem);
+    min-height: 30rem;
+    overflow: hidden;
+  }
+
+  .adm-split-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border: 1px solid var(--ib-border);
+    border-radius: var(--ib-radius-md);
+    background: var(--ib-surface);
+    overflow: hidden;
+  }
+
+  .adm-split-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .adm-master-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    width: 100%;
+    padding: 0.68rem 0.85rem;
+    border: 0;
+    border-bottom: 1px solid var(--ib-border);
+    background: var(--ib-surface);
+    color: var(--ib-ink);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+  }
+
+  .adm-master-row:hover {
+    background: var(--ib-surface-2);
+  }
+
+  .adm-master-row.is-selected {
+    background: var(--ib-primary-soft);
+    box-shadow: inset 3px 0 0 var(--ib-nav-active-indicator);
+  }
+
+  .adm-master-row__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .adm-master-row__title {
+    font-family: var(--ib-font-display);
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--ib-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .adm-master-row__sub {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.76rem;
+    color: var(--ib-muted);
+    min-width: 0;
+  }
+
+  .adm-master-row:hover .adm-master-row__sub {
+    color: var(--ib-muted-on-surface-2);
+  }
+
+  .adm-inspector-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.75rem 0.95rem;
+    background: var(--ib-surface-2);
+    border-bottom: 1px solid var(--ib-border);
+    flex-shrink: 0;
+  }
+
+  .adm-inspector-head h2 {
+    margin: 0;
+    font-family: var(--ib-font-display);
+    font-size: 1.02rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ib-ink);
+  }
+
+  .adm-inspector-head .adm-cmd-strip__meta {
+    color: var(--ib-muted-on-surface-2);
+  }
+
+  .adm-detail-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.85rem 0.95rem 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  /* Auth shell framing */
+  .adm-auth-shell {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--ib-bg);
+  }
+
+  .adm-auth-topbar,
+  .adm-auth-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+  }
+
+  .adm-auth-topbar {
+    justify-content: space-between;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--ib-border);
+    background: var(--ib-rail);
+  }
+
+  .adm-auth-stage {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem 1rem;
+  }
+
+  @media (max-width: 1080px) {
+    .adm-split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .adm-split--locked {
+      height: auto;
+      min-height: 0;
+      overflow: visible;
+    }
+
+    .adm-split-list {
+      max-height: 22rem;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .adm-kpi-cell {
+      border-left: 0;
+      border-top: 1px solid var(--ib-border);
+    }
+
+    .adm-kpi-cell:first-child {
+      border-top: 0;
+    }
+  }
+}

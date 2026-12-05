@@ -1,5 +1,3 @@
-import { injectRowDescriptors } from '../../lookups/row-descriptors';
-import { AdminRecordPickerComponent } from '../../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -9,33 +7,22 @@ import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideRefreshCw } from '@lucide/angular';
 import { injectAdminLanguage } from '../../../core/i18n/admin-languages';
+import { injectFinanceUpdates } from '../../../core/live/admin-finance-live';
+import { WorkspaceHeaderComponent } from '../../../core/ui/workspace-header.component';
+import { WorkspaceTabsComponent } from '../../../core/ui/workspace-tabs.component';
 import { formatIstExact } from '../../accounts/account-status-api.service';
 import { AdminSessionService } from '../../auth/admin-session.service';
+import { AdminRecordPickerComponent } from '../../lookups/admin-record-picker.component';
+import { injectRowDescriptors } from '../../lookups/row-descriptors';
+import { billingHubQueryParams, billingHubRoute, buildBillingHubTabs } from '../billing-tabs';
 import { PaymentReviewApi, type ReviewAction, type ReviewCase, type ReviewCommand, type ReviewDetail } from './payment-review-api.service';
 import { PaymentReviewDrafts } from './payment-review-drafts';
-
-const identifier = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-const rejected = new Set(['PaymentReview.InvalidDecision', 'PaymentReview.CaseVersionConflict', 'PaymentReview.RecoveryUnavailable']);
-
-const caseLabels: Readonly<Record<string, string>> = {
-  ReceivingPinMismatch: 'Receiving account, environment or order mismatch',
-  CurrencyMismatch: 'Currency mismatch',
-  Underpayment: 'Underpayment',
-  Overpayment: 'Overpayment',
-  DuplicateFunds: 'Duplicate funds',
-  ReservationExpired: 'Capacity reservation expired',
-  ReservationChanged: 'Reserved capacity changed before application',
-  SourceChanged: 'Subscription capacity changed',
-  ReservationBusy: 'Another capacity reservation was active',
-  CoverageChanged: 'Coverage revision changed',
-  TermUnavailable: 'Accepted period unavailable',
-  CaptureTimeUnproven: 'Capture timing unavailable',
-  RestorationPending: 'Access restoration pending',
-  AcceptedTermsUnavailable: 'Accepted terms unavailable',
-  RefundReviewPending: 'Referred for refund review',
-  NoAccessDecisionRecorded: 'No-access decision recorded',
-  AcceptedTermsRecovered: 'Original accepted terms recovered',
-};
+import {
+  paymentReviewErrorKey,
+  paymentReviewFallbackLabels,
+  paymentReviewId,
+  rejectedReviewCodes,
+} from './payment-review-labels';
 
 interface Invocation {
   readonly admin: string;
@@ -47,12 +34,16 @@ interface Invocation {
 
 @Component({
   selector: 'adm-payment-review-page',
-  imports: [AdminRecordPickerComponent, IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink, TranslocoPipe],
+  imports: [
+    AdminRecordPickerComponent, IbButtonDirective, LucideArrowLeft, LucideRefreshCw,
+    RouterLink, TranslocoPipe, WorkspaceHeaderComponent, WorkspaceTabsComponent,
+  ],
   templateUrl: './payment-review-page.component.html',
   styleUrls: ['../../form-page.css', './payment-review-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PaymentReviewPageComponent {
+  private readonly live = injectFinanceUpdates();
   private readonly api = inject(PaymentReviewApi);
   private readonly drafts = inject(PaymentReviewDrafts);
   private readonly session = inject(AdminSessionService);
@@ -63,15 +54,20 @@ export class PaymentReviewPageComponent {
   private readonly params = toSignal(this.route.queryParamMap);
   protected readonly account = computed(() => this.params()?.get('account')?.toLowerCase() ?? '');
   protected readonly order = computed(() => this.params()?.get('order')?.toLowerCase() ?? '');
-  private readonly orderTarget = computed(() => this.allowed() && this.account() && this.order()
-    ? [{ accountId: this.account(), orderId: this.order() }] : []);
+  private readonly orderTarget = computed(() =>
+    this.allowed() && this.account() && this.order() ? [{ accountId: this.account(), orderId: this.order() }] : [],
+  );
   private readonly descriptors = injectRowDescriptors('manual-payment', this.orderTarget);
   protected readonly selectedOrder = computed(() => {
     const [target] = this.orderTarget();
     return target ? this.descriptors(target) : undefined;
   });
   protected readonly id = computed(() => this.params()?.get('case')?.toLowerCase() ?? '');
-  protected readonly allowed = computed(() => this.session.capabilities().includes('billing'));
+  protected readonly allowed = computed(() => this.session.capabilities().includes('billing') && !this.live().denied);
+  protected readonly billingTabs = computed(() => {
+    this.language();
+    return buildBillingHubTabs((key) => this.transloco.translate(key));
+  });
   protected readonly cases = signal<ReviewCase[]>([]);
   protected readonly nextCase = signal<string | null>(null);
   protected readonly detail = signal<ReviewDetail | null>(null);
@@ -89,11 +85,12 @@ export class PaymentReviewPageComponent {
     this.language();
     const key = `resolution.paymentReview.labels.${code}`;
     const value = this.transloco.translate(key);
-    return value === key ? (caseLabels[code] ?? code) : value;
+    return value === key ? (paymentReviewFallbackLabels[code] ?? code) : value;
   };
-  protected readonly money = (amount: number, currency: string) => currency === 'INR'
-    ? new Intl.NumberFormat(this.language(), { style: 'currency', currency }).format(amount / 100)
-    : new Intl.NumberFormat(this.language()).format(amount) + ' minor units (' + currency + ')';
+  protected readonly money = (amount: number, currency: string) =>
+    currency === 'INR'
+      ? new Intl.NumberFormat(this.language(), { style: 'currency', currency }).format(amount / 100)
+      : new Intl.NumberFormat(this.language()).format(amount) + ' minor units (' + currency + ')';
   private generation = 0;
   private revision = 0;
 
@@ -107,11 +104,23 @@ export class PaymentReviewPageComponent {
       this.allowed();
       untracked(() => this.restore());
     });
+    effect(() => {
+      const event = this.live();
+      if (event.version && !event.denied) untracked(() => this.refreshFromLive());
+    });
     inject(DestroyRef).onDestroy(() => this.generation++);
   }
 
+  protected openBillingTab(tabId: string): void {
+    if (tabId === 'review') return;
+    const activeOrder = this.detail()?.case.orderId || this.order();
+    void this.router.navigate([billingHubRoute(tabId)], {
+      queryParams: billingHubQueryParams(tabId, this.account(), activeOrder),
+    });
+  }
+
   protected search(account: string) {
-    if (!identifier.test(account.trim())) {
+    if (!paymentReviewId.test(account.trim())) {
       this.error.set('resolution.paymentReview.errors.accountInvalid');
       return;
     }
@@ -127,8 +136,8 @@ export class PaymentReviewPageComponent {
     this.ready.set(false);
     this.cases.set([]);
     this.nextCase.set(null);
-    if (!identifier.test(this.account()) || this.id() && !identifier.test(this.id())) return;
-    void this.run(async invocation => {
+    if (!paymentReviewId.test(this.account()) || (this.id() && !paymentReviewId.test(this.id()))) return;
+    void this.run(async (invocation) => {
       if (invocation.id) await this.loadDetail(invocation);
       else await this.loadCases(invocation);
     });
@@ -136,7 +145,7 @@ export class PaymentReviewPageComponent {
 
   protected nextCases() {
     const cursor = this.nextCase();
-    if (cursor) void this.run(invocation => this.loadCases(invocation, cursor));
+    if (cursor) void this.run((invocation) => this.loadCases(invocation, cursor));
   }
 
   protected nextShops() {
@@ -145,8 +154,9 @@ export class PaymentReviewPageComponent {
     if (!cursor) return;
     void this.run(async ({ account, id, session, current }) => {
       const page = await this.api.read(account, id, session, cursor);
-      if (current() && this.detail() === shown)
+      if (current() && this.detail() === shown) {
         this.detail.set({ ...page, shops: { items: [...shown.shops.items, ...page.shops.items], nextCursor: page.shops.nextCursor } });
+      }
     });
   }
 
@@ -157,11 +167,14 @@ export class PaymentReviewPageComponent {
     const fields = new FormData(form);
     const action = fields.get('action') as ReviewAction;
     const command: ReviewCommand = {
-      operationKey: crypto.randomUUID(), expectedVersion: detail.version, action,
-      reason: String(fields.get('reason')).trim(), evidence: String(fields.get('evidence')).trim(),
+      operationKey: crypto.randomUUID(),
+      expectedVersion: detail.version,
+      action,
+      reason: String(fields.get('reason')).trim(),
+      evidence: String(fields.get('evidence')).trim(),
       sourceHash: action === 'RecoverAcceptedTerms' ? detail.recoverySourceHash : null,
     };
-    void this.run(async invocation => {
+    void this.run(async (invocation) => {
       const draft = await this.drafts.claim(this.scope(invocation), this.revision, command);
       if (!invocation.current()) return;
       this.revision = draft.revision;
@@ -173,14 +186,22 @@ export class PaymentReviewPageComponent {
 
   protected retry(lookup: boolean) {
     const command = this.pending();
-    if (command) void this.run(invocation => this.send(invocation, command, lookup));
+    if (command) void this.run((invocation) => this.send(invocation, command, lookup));
+  }
+
+  private refreshFromLive(): void {
+    if (this.busy() || !this.allowed() || !paymentReviewId.test(this.account()) || (this.id() && !paymentReviewId.test(this.id()))) return;
+    void this.run(async (invocation) => {
+      if (invocation.id) await this.loadDetail(invocation);
+      else await this.loadCases(invocation);
+    });
   }
 
   private async loadCases(invocation: Invocation, after?: string) {
     const order = this.order();
-    const cases = await this.api.list(invocation.account, invocation.session, identifier.test(order) ? order : '', after);
+    const cases = await this.api.list(invocation.account, invocation.session, paymentReviewId.test(order) ? order : '', after);
     if (!invocation.current()) return;
-    this.cases.update(prior => after ? [...prior, ...cases] : cases);
+    this.cases.update((prior) => (after ? [...prior, ...cases] : cases));
     this.nextCase.set(cases.length === 40 ? cases[39].caseId : null);
   }
 
@@ -200,8 +221,9 @@ export class PaymentReviewPageComponent {
     const { account, id, session, current } = invocation;
     const result = lookup ? await this.api.recover(account, id, session, command.operationKey)
       : await this.api.decide(account, id, session, command);
-    if (result.operationKey !== command.operationKey || result.caseId !== id || result.adminId !== invocation.admin)
+    if (result.operationKey !== command.operationKey || result.caseId !== id || result.adminId !== invocation.admin) {
       throw new Error('Unexpected payment review decision identity');
+    }
     await this.drafts.settle(this.scope(invocation), command.operationKey);
     if (current()) await this.loadDetail(invocation);
   }
@@ -218,8 +240,9 @@ export class PaymentReviewPageComponent {
     const order = this.order();
     if (!admin || !session || !this.allowed() || this.busy()) return;
     const generation = this.generation;
-    const current = () => generation === this.generation && this.allowed() && this.account() === account &&
-      this.id() === id && this.order() === order && this.session.adminId() === admin && this.session.sessionId() === session;
+    const current = () =>
+      generation === this.generation && this.allowed() && this.account() === account
+      && this.id() === id && this.order() === order && this.session.adminId() === admin && this.session.sessionId() === session;
     const invocation = { admin, session, account, id, current };
     this.busy.set(true);
     this.error.set('');
@@ -236,7 +259,7 @@ export class PaymentReviewPageComponent {
   private async refuse(invocation: Invocation, error: unknown) {
     const code = error instanceof HttpErrorResponse ? problemCode(error.error) : null;
     const pending = this.pending();
-    if (pending && code && rejected.has(code)) {
+    if (pending && code && rejectedReviewCodes.has(code)) {
       try {
         await this.drafts.settle(this.scope(invocation), pending.operationKey);
         if (invocation.current()) await this.loadDetail(invocation);
@@ -247,9 +270,6 @@ export class PaymentReviewPageComponent {
     }
     if (!invocation.current()) return;
     this.reauthenticate.set(code === 'ManualPayment.RecentMfaRequired');
-    this.error.set(this.reauthenticate() ? 'resolution.paymentReview.errors.recentMfa' :
-      this.pending() ? 'resolution.paymentReview.errors.unresolved' :
-      code && rejected.has(code) ? 'resolution.paymentReview.errors.declined' :
-      'resolution.paymentReview.errors.unavailable');
+    this.error.set(paymentReviewErrorKey(this.reauthenticate(), Boolean(this.pending()), code));
   }
 }

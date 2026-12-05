@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, type ValueProvider, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { Router, ROUTES, provideRouter } from '@angular/router';
 import { IB_THEME_APP_ID, IB_THEME_STORAGE_KEY, ibPaletteStorageKey } from '@intelibill/ui/theme';
 import { IbShortcutRegistryService } from '@intelibill/ui';
 import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
@@ -16,8 +16,10 @@ import ta from '../assets/i18n/ta-IN.json';
 import te from '../assets/i18n/te-IN.json';
 import { App } from './app';
 import { appConfig } from './app.config';
+import { consoleNavGroups } from './console-navigation';
 import { ADMIN_SUPPORTED_LANGUAGE_CODES } from './core/i18n/admin-languages';
 import { AdminSessionService } from './features/auth/admin-session.service';
+import { requireAdminSession } from './features/auth/require-admin-session';
 
 @Component({
   selector: 'adm-overview-stub',
@@ -32,6 +34,13 @@ class OverviewStub {}
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class FinanceStub {}
+
+@Component({
+  selector: 'adm-sessions-stub',
+  template: '<h1 class="ib-page-title">Sessions page</h1>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class SessionsStub {}
 
 @Component({
   selector: 'adm-sign-in-stub',
@@ -137,6 +146,7 @@ async function render(grantsOrOptions: string[] | RenderOptions = ['billing']) {
   const capabilities = signal(options.grants ?? ['billing']);
   const state = signal<'authenticated' | 'unauthenticated'>(options.state ?? 'authenticated');
   const url = options.url ?? (state() === 'authenticated' ? '/' : '/auth/sign-in');
+  const signOut = vi.fn();
   const themeAppProvider = findThemeAppProvider();
   TestBed.configureTestingModule({
     imports: [TranslocoTestingModule.forRoot({
@@ -153,13 +163,14 @@ async function render(grantsOrOptions: string[] | RenderOptions = ['billing']) {
       provideRouter([
         { path: '', component: OverviewStub },
         { path: 'attention/finance', component: FinanceStub },
+        { path: 'security/sessions', component: SessionsStub },
         { path: 'auth/sign-in', component: SignInStub },
       ]),
       {
         provide: AdminSessionService,
         useValue: {
           state, capabilities, notice: signal('none'), signOutNotice: signal(null),
-          adminId: signal('a1'), sessionId: signal('s1'), signOut: vi.fn(),
+          adminId: signal('a1'), sessionId: signal('s1'), signOut,
         },
       },
     ],
@@ -168,7 +179,7 @@ async function render(grantsOrOptions: string[] | RenderOptions = ['billing']) {
   document.body.appendChild(fixture.nativeElement);
   await TestBed.inject(Router).navigateByUrl(url);
   await settle(fixture);
-  return { fixture, el: fixture.nativeElement as HTMLElement, capabilities, state };
+  return { fixture, el: fixture.nativeElement as HTMLElement, capabilities, state, signOut };
 }
 
 async function settle(fixture: { detectChanges(): void; whenStable(): Promise<unknown> }) {
@@ -197,19 +208,24 @@ async function assertLocalizedAppearanceLabels(
   expectedPaletteName: string,
 ) {
   const transloco = TestBed.inject(TranslocoService);
+  const profileBtn = el.querySelector<HTMLButtonElement>('[data-testid="sidebar-profile-trigger"]')!;
+  profileBtn.click();
+  await settle(fixture);
   for (const code of ADMIN_SUPPORTED_LANGUAGE_CODES) {
     transloco.setActiveLang(code);
     await settle(fixture);
     const shell = LOCALE_DICTS[code].console.shell;
     expect(el.querySelector('.adm-topbar button.ib-theme-trigger')?.getAttribute('aria-label')).toBe(shell.themeAppearance);
-    const sidebarToggle = el.querySelector('aside.adm-sidebar--desktop ib-theme-toggle.is-inline')!;
-    expect(sidebarToggle.querySelector('.ib-segmented')?.getAttribute('aria-label')).toBe(shell.themeLabel);
-    expect(sidebarToggle.querySelector('.ib-palette-bar')?.getAttribute('aria-label')).toBe(shell.themePalette);
-    expect(sidebarToggle.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe(expectedPaletteName);
-    const modeButtons = Array.from(sidebarToggle.querySelectorAll('.ib-segmented__item'))
+    const profileToggle = document.querySelector<HTMLElement>('[data-testid="sidebar-profile-popover"] ib-theme-toggle.is-inline')!;
+    expect(profileToggle.querySelector('.ib-segmented')?.getAttribute('aria-label')).toBe(shell.themeLabel);
+    expect(profileToggle.querySelector('.ib-palette-bar')?.getAttribute('aria-label')).toBe(shell.themePalette);
+    expect(profileToggle.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe(expectedPaletteName);
+    const modeButtons = Array.from(profileToggle.querySelectorAll('.ib-segmented__item'))
       .map((button) => button.textContent?.trim());
     expect(modeButtons).toEqual([shell.themeLight, shell.themeDark, shell.themeSystem]);
   }
+  key(document.body, 'Escape');
+  await settle(fixture);
 }
 
 const sidebar = () => document.querySelector('aside.adm-sidebar') as HTMLElement | null;
@@ -217,6 +233,8 @@ const sheetDialog = () => document.querySelector('cdk-dialog-container[role="dia
 const toggle = (el: HTMLElement) => el.querySelector('button.adm-menu-toggle') as HTMLButtonElement;
 const langTrigger = (el: HTMLElement) => el.querySelector('button.adm-lang-trigger') as HTMLButtonElement;
 const langPopover = () => document.querySelector('.adm-lang-popover') as HTMLElement | null;
+const profileTrigger = (el: HTMLElement) => el.querySelector('[data-testid="sidebar-profile-trigger"]') as HTMLButtonElement;
+const profilePopover = () => document.querySelector('[data-testid="sidebar-profile-popover"]') as HTMLElement | null;
 
 beforeEach(() => {
   stubStorage();
@@ -308,6 +326,75 @@ describe('provider console navigation', () => {
     expect(sidebar()).toBeNull();
   });
 
+  it('collapses the desktop sidebar cleanly and persists collapse preference', async () => {
+    stubViewport(false);
+    const { fixture, el } = await render(['billing', 'support']);
+    const desktopSidebar = el.querySelector<HTMLElement>('aside.adm-sidebar--desktop')!;
+    const collapseBtn = el.querySelector<HTMLButtonElement>('[data-testid="sidebar-collapse-toggle"]')!;
+
+    expect(desktopSidebar.classList.contains('is-collapsed')).toBe(false);
+    expect(collapseBtn.getAttribute('aria-expanded')).toBe('true');
+
+    collapseBtn.click();
+    await settle(fixture);
+    expect(desktopSidebar.classList.contains('is-collapsed')).toBe(true);
+    expect(collapseBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(localStorage.getItem('intelibill.licensing.sidebar-collapsed.v1')).toBe('true');
+    expect(desktopSidebar.querySelector('a[href="/attention/finance"]')?.getAttribute('aria-label')).toBe('Finance Attention');
+  });
+
+  it('exposes every operational route in sidebar navigation and command palette for authorized grants', () => {
+    const fullGrants = [
+      'billing',
+      'support',
+      'licensing-manager',
+      'security-administrator',
+      'shop-registrations.read',
+      'admin.access.manage',
+      'admin.invitations.manage',
+      'admin.recovery.review',
+      'admin.audit.identity.read',
+    ];
+    const routes = consoleNavGroups(fullGrants).flatMap((group) => group.items.map((item) => item.route));
+    for (const expected of [
+      '/',
+      '/security/sessions',
+      '/registered-shops',
+      '/attention/access',
+      '/accounts',
+      '/coverage-exceptions',
+      '/restrictions',
+      '/restrictions/reopening',
+      '/attention/finance',
+      '/payments',
+      '/payments/review',
+      '/payments/documents',
+      '/payments/refunds',
+      '/reports/money',
+      '/catalogue',
+      '/admin-users',
+      '/admin-users/invite',
+      '/security/recovery',
+      '/audit',
+    ]) {
+      expect(routes, expected).toContain(expected);
+    }
+
+    const supportRoutes = consoleNavGroups(['support']).flatMap((group) => group.items.map((item) => item.route));
+    expect(supportRoutes).toContain('/restrictions/reopening');
+    const billingRoutes = consoleNavGroups(['billing']).flatMap((group) => group.items.map((item) => item.route));
+    expect(billingRoutes).toContain('/restrictions/reopening');
+    expect(billingRoutes).toContain('/payments/documents');
+    expect(billingRoutes).toContain('/payments/refunds');
+  });
+
+  it('guards /admin-users/invite with requireAdminSession in appConfig', () => {
+    TestBed.configureTestingModule({ providers: [...appConfig.providers] });
+    const configured = TestBed.inject(ROUTES).flat();
+    const inviteRoute = configured.find((route) => route.path === 'admin-users/invite');
+    expect(inviteRoute?.canActivate).toContain(requireAdminSession);
+  });
+
   it('switches language via Spartan BrnPopover with Escape and outside-click dismissal', async () => {
     const { fixture, el } = await render(['billing', 'support']);
     const trigger = langTrigger(el);
@@ -364,15 +451,17 @@ describe('provider console navigation', () => {
     expect(el.querySelector('.adm-sidebar__footer')?.textContent).toContain(hi.console.shell.sessionActive);
   });
 
-  it('removes queue links when the grant is withdrawn', async () => {
+  it('removes queue links and topbar attention pill when the grant is withdrawn', async () => {
     stubViewport(false);
     const { fixture, el, capabilities } = await render(['billing']);
     expect(el.querySelector('a[href="/attention/finance"]')).toBeTruthy();
+    expect(el.querySelector('[data-testid="topbar-attention-pill"]')).toBeTruthy();
 
     capabilities.set([]);
     await settle(fixture);
     expect(el.querySelector('a[href="/attention/finance"]')).toBeNull();
     expect(el.querySelector('a[href="/reports/money"]')).toBeNull();
+    expect(el.querySelector('[data-testid="topbar-attention-pill"]')).toBeNull();
   });
 
   it('opens sign-in in the saved mode and changes only the licensing palette', async () => {
@@ -420,15 +509,21 @@ describe('provider console navigation', () => {
     expect(localStorage.getItem(ibPaletteStorageKey('merchant'))).toBe('cobalt');
   });
 
-  it('keeps console appearance controls and mode shortcuts in sync', async () => {
+  it('keeps profile popover appearance, topbar appearance, mobile drawer appearance, and shortcuts in sync', async () => {
     stubViewport(false);
-    const { fixture, el } = await render(['billing']);
+    const { fixture, el, signOut } = await render(['billing']);
 
-    const desktopInline = el.querySelector<HTMLElement>('aside.adm-sidebar--desktop ib-theme-toggle.is-inline');
-    expect(desktopInline).toBeTruthy();
-    expect(desktopInline!.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe('IB-Default');
-    await pickPalette(fixture, desktopInline!, 'Cobalt');
+    expect(el.querySelector('aside.adm-sidebar--desktop ib-theme-toggle.is-inline')).toBeNull();
+    profileTrigger(el).click();
+    await settle(fixture);
+    const popover = profilePopover()!;
+    expect(popover).toBeTruthy();
+    const profileInline = popover.querySelector<HTMLElement>('ib-theme-toggle.is-inline')!;
+    expect(profileInline.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe('IB-Default');
+    await pickPalette(fixture, profileInline, 'Cobalt');
     expect(document.documentElement.dataset['palette']).toBe('cobalt');
+    key(document.body, 'Escape');
+    await settle(fixture);
 
     const compactTrigger = el.querySelector<HTMLButtonElement>('.adm-topbar button[aria-label="Appearance"]')!;
     compactTrigger.click();
@@ -436,7 +531,6 @@ describe('provider console navigation', () => {
     const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Appearance"]')!;
     expect(dialog.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe('Cobalt');
     await pickPalette(fixture, dialog, 'Lagoon');
-    expect(desktopInline!.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe('Lagoon');
     key(document.body, 'Escape');
     await settle(fixture);
 
@@ -473,5 +567,12 @@ describe('provider console navigation', () => {
     await settle(fixture);
 
     await assertLocalizedAppearanceLabels(fixture, el, 'Lagoon');
+
+    profileTrigger(el).click();
+    await settle(fixture);
+    const signOutBtn = profilePopover()!.querySelector<HTMLButtonElement>('.adm-profile-popover__item.is-danger')!;
+    signOutBtn.click();
+    await settle(fixture);
+    expect(signOut).toHaveBeenCalledOnce();
   });
 });

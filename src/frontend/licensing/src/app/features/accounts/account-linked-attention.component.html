@@ -1,0 +1,81 @@
+@switch (state()) {
+  @case ('invalid') {
+    <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="linked-attention-invalid">
+      {{ 'resolution.account.linkedInvalid' | transloco }}
+    </p>
+  }
+  @case ('resolved') {
+    <p class="adm-callout adm-callout--info" role="status" tabindex="-1" data-testid="linked-attention-resolved">
+      {{ 'resolution.account.linkedResolved' | transloco }}
+    </p>
+  }
+  @case ('open') {
+    @if (item(); as focused) {
+      <section
+        class="ib-panel"
+        aria-labelledby="linked-attention-heading"
+        aria-live="polite"
+        data-testid="linked-attention-banner"
+        [attr.data-focus]="focusedSection()"
+      >
+        <h2 id="linked-attention-heading" tabindex="-1" class="ib-panel__title">
+          {{ 'resolution.account.linkedHeading' | transloco }}
+        </h2>
+        <p class="adm-panel-sub">
+          {{ 'accessAttention.subKind.' + focused.subKind | transloco }} (<code>{{ focused.subKind }}</code>) ·
+          {{ 'accessAttention.status.' + focused.status | transloco }}
+          @if (focused.expiresAt) {
+            · {{ 'resolution.account.linkedEnds' | transloco }}
+            <ib-zoned-instant
+              [value]="focused.expiresAt"
+              [locale]="language()"
+              timeZone="Asia/Kolkata"
+              zoneLabel="IST"
+              precision="exact"
+              [trimFraction]="true"
+            />
+            (<ib-zoned-instant
+              [value]="focused.expiresAt"
+              [locale]="language()"
+              timeZone="UTC"
+              zoneLabel="UTC"
+              precision="exact"
+              [trimFraction]="true"
+            />)
+          }
+        </p>
+        @if (focused.actorGuidance === 'MerchantBillingOwner') {
+          <p class="adm-callout adm-callout--warn" data-testid="linked-attention-guidance">
+            {{ 'resolution.account.linkedOwnerGuidance' | transloco }}
+          </p>
+        }
+      </section>
+    }
+  }
+  @case ('denied') {
+    <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="linked-attention-denied">
+      {{ 'resolution.account.linkedDenied' | transloco }}
+    </p>
+  }
+  @case ('session') {
+    <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="linked-attention-session">
+      {{ 'resolution.account.linkedSession' | transloco }}
+    </p>
+  }
+  @case ('unavailable') {
+    <div class="adm-callout adm-callout--warn status-inline-alert" role="alert" data-testid="linked-attention-unavailable">
+      <span>{{ 'resolution.account.linkedUnavailable' | transloco }}</span>
+      <button
+        #linkedRetry
+        ibButton
+        variant="secondary"
+        size="sm"
+        type="button"
+        data-testid="linked-attention-retry"
+        (click)="retry(linkedRetry)"
+      >
+        {{ 'resolution.common.retry' | transloco }}
+      </button>
+    </div>
+  }
+}

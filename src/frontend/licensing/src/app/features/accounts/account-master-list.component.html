@@ -1,0 +1,87 @@
+<section class="adm-split-pane master-pane" [attr.aria-label]="'resolution.account.master.filterLabel' | transloco">
+  <form class="master-lookup" (submit)="lookupSubmitted.emit($event)">
+    <div class="adm-field">
+      <label class="status-label-row" for="status-account">
+        <span>{{ 'recordPicker.billing-accounts' | transloco }}</span>
+        <ib-kbd [keys]="['/']" />
+      </label>
+      <div class="master-lookup__row">
+        <adm-record-picker
+          #accountInputEl
+          controlId="status-account"
+          [purpose]="purpose()"
+          [value]="accountId()"
+          (picked)="accountChanged.emit($event?.id ?? '')"
+        />
+        <button ibButton variant="primary" size="sm" type="submit" [disabled]="loading()">
+          {{ readLabel() }}
+        </button>
+      </div>
+    </div>
+  </form>
+
+  @if (hasBackend()) {
+    <div class="adm-filter-bar master-filter">
+      <div class="adm-search-wrap master-search">
+        <svg lucideSearch [size]="14" class="master-search__icon" aria-hidden="true" />
+        <input
+          type="search"
+          class="master-search__input"
+          [attr.aria-label]="'resolution.account.master.filterLabel' | transloco"
+          [placeholder]="'resolution.account.master.filterPlaceholder' | transloco"
+          [value]="searchQuery()"
+          (input)="onFilterInput($event)"
+        />
+      </div>
+    </div>
+
+    <div class="adm-split-list" data-testid="account-master-list">
+      @if (listUnavailable()) {
+        <div class="master-state">
+          <p class="adm-callout adm-callout--warn">{{ 'resolution.account.master.unavailable' | transloco }}</p>
+          <button ibButton variant="secondary" size="sm" type="button" (click)="retryList()">
+            {{ 'resolution.common.retry' | transloco }}
+          </button>
+        </div>
+      } @else if (listLoading() && rows().length === 0) {
+        <p class="master-state__hint" role="status">{{ 'resolution.account.master.loading' | transloco }}</p>
+      } @else {
+        @for (row of rows(); track row.id) {
+          <button
+            type="button"
+            class="adm-master-row"
+            [class.is-selected]="selectedAccountId() === row.id.toLowerCase()"
+            [attr.data-account-id]="row.id"
+            data-testid="account-master-row"
+            (click)="selectRow(row)"
+          >
+            <div class="adm-master-row__top">
+              <span class="adm-master-row__title">{{ row.name }}</span>
+              @if (selectedAccountId() === row.id.toLowerCase()) {
+                <span class="adm-pill adm-pill--accent">{{ 'registeredShops.selectedBadge' | transloco }}</span>
+              }
+            </div>
+            <div class="adm-master-row__sub">
+              <span class="adm-mono">{{ row.reference || row.id.slice(0, 8) }}</span>
+            </div>
+          </button>
+        } @empty {
+          <p class="master-state__hint">{{ 'resolution.account.master.empty' | transloco }}</p>
+        }
+
+        @if (nextCursor()) {
+          <div class="master-more">
+            <button ibButton variant="secondary" size="sm" type="button" [disabled]="listLoading()" (click)="loadMore()">
+              {{ 'resolution.account.master.loadMore' | transloco }}
+            </button>
+          </div>
+        }
+      }
+    </div>
+
+    <div class="adm-table-footer">
+      <span class="adm-tabular">{{ 'resolution.account.master.count' | transloco: { count: rows().length } }}</span>
+      <span>{{ 'resolution.account.master.selectHint' | transloco }}</span>
+    </div>
+  }
+</section>

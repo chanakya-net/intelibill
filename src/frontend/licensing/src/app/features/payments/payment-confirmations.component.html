@@ -1,10 +1,8 @@
-<section class="ib-panel" aria-label="Payment confirmations">
+<section class="ib-panel" [attr.aria-label]="'resolution.payments.confirmationsHeading' | transloco">
   <div class="adm-panel-head">
     <div class="adm-panel-head__copy">
-      <h2 class="ib-panel__title">Payment confirmations</h2>
-      <p class="adm-panel-sub">
-        Verified receipt facts only; not a tax invoice or merchant sale receipt. Applied access is shown separately.
-      </p>
+      <h2 class="ib-panel__title">{{ 'resolution.payments.confirmationsHeading' | transloco }}</h2>
+      <p class="adm-panel-sub">{{ 'resolution.payments.confirmationsNote' | transloco }}</p>
     </div>
     <button
       ibButton
@@ -15,7 +13,7 @@
       [disabled]="busy()"
       (click)="load()"
     >
-      View payment confirmations
+      {{ 'resolution.payments.viewConfirmations' | transloco }}
     </button>
   </div>
   @if (rows().length) {
@@ -36,7 +34,7 @@
             (click)="download(row)"
           >
             <svg lucideDownload [size]="14" aria-hidden="true" />
-            <span>Download payment confirmation</span>
+            <span>{{ 'resolution.payments.downloadConfirmation' | transloco }}</span>
           </button>
         </div>
       }
@@ -52,11 +50,11 @@
         [disabled]="busy()"
         (click)="load(true)"
       >
-        Load more confirmations
+        {{ 'resolution.payments.loadMoreConfirmations' | transloco }}
       </button>
     </div>
   }
   @if (error()) {
-    <p class="ib-error-banner" role="alert">Could not load the confirmation. Try again.</p>
+    <p class="ib-error-banner" role="alert">{{ 'resolution.payments.confirmationLoadError' | transloco }}</p>
   }
 </section>

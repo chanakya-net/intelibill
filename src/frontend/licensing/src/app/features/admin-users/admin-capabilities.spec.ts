@@ -1,27 +1,47 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { importProvidersFrom, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { AdminSessionService, type SessionNotice } from '../auth/admin-session.service';
-import { AdminCapabilitiesApi, manageAdminAccess } from './admin-capabilities-api.service';
+import { AdminCapabilitiesApi, type AdministratorAccess, manageAdminAccess } from './admin-capabilities-api.service';
 import { AdminCapabilitiesPageComponent } from './admin-capabilities-page.component';
 
-const operator = {
-  id: 'operator', email: 'operator@example.test', version: 51,
-  capabilities: ['support'], mfaEnrolled: true, disabled: false, isCurrent: false,
+const operator: AdministratorAccess = {
+  id: 'operator',
+  email: 'operator@example.test',
+  version: 51,
+  capabilities: ['support'],
+  mfaEnrolled: true,
+  disabled: false,
+  isCurrent: false,
 };
 
-function render(capabilities: string[] = [manageAdminAccess]) {
+const secondAdmin: AdministratorAccess = {
+  id: 'auditor',
+  email: 'auditor@example.test',
+  version: 12,
+  capabilities: ['billing', 'support'],
+  mfaEnrolled: false,
+  disabled: false,
+  isCurrent: false,
+};
+
+function render(
+  capabilities: string[] = [manageAdminAccess],
+  initialRows: readonly AdministratorAccess[] = [operator],
+) {
   const grants = signal(capabilities);
   const notice = signal<SessionNotice>('none');
   const check = vi.fn(() => of('active'));
-  const list = vi.fn(() => of({ items: [operator], nextCursor: null }));
+  const list = vi.fn(() => of({ items: initialRows, nextCursor: null }));
   const update = vi.fn(() => of(operator));
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
+      importProvidersFrom(adminTestI18n()),
       { provide: AdminSessionService, useValue: { capabilities: grants, notice, check } },
       { provide: AdminCapabilitiesApi, useValue: { list, update } },
     ],
@@ -29,10 +49,9 @@ function render(capabilities: string[] = [manageAdminAccess]) {
   const view = TestBed.createComponent(AdminCapabilitiesPageComponent);
   view.detectChanges();
   const page = view.nativeElement as HTMLElement;
-  const select = () => {
-    const picker = page.querySelector<HTMLSelectElement>('#administrator')!;
-    picker.value = operator.id;
-    picker.dispatchEvent(new Event('change'));
+  const select = (id = operator.id) => {
+    const rowButton = page.querySelector<HTMLButtonElement>(`[data-testid="admin-row-${id}"]`)!;
+    rowButton.click();
     view.detectChanges();
   };
   const submit = (confirmed: boolean) => {
@@ -58,21 +77,44 @@ describe('administrator access editor', () => {
     expect(update).not.toHaveBeenCalled();
     submit(true);
     expect(update).toHaveBeenCalledWith('operator', {
-      capabilities: ['shop-registrations.read', 'support', 'security-administrator'], expectedVersion: 51,
-      reason: 'access-review', confirmed: true, disable: false,
+      capabilities: ['shop-registrations.read', 'support', 'security-administrator'],
+      expectedVersion: 51,
+      reason: 'access-review',
+      confirmed: true,
+      disable: false,
     });
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Administrator access saved.');
   });
 
+  it('filters administrators in the split master pane and shows invite link when permitted', () => {
+    const { page, view } = render([manageAdminAccess, 'admin.invitations.manage'], [operator, secondAdmin]);
+    expect(page.querySelector('[data-testid="invite-admin-link"]')?.getAttribute('href')).toBe('/admin-users/invite');
+    expect(page.querySelectorAll('.adm-master-row')).toHaveLength(2);
+
+    const search = page.querySelector<HTMLInputElement>('#admin-filter')!;
+    search.value = 'auditor';
+    search.dispatchEvent(new Event('input'));
+    view.detectChanges();
+    expect(page.querySelectorAll('.adm-master-row')).toHaveLength(1);
+    expect(page.querySelector('[data-testid="admin-row-auditor"]')?.textContent).toContain('auditor@example.test');
+    expect(page.querySelector('[data-testid="admin-row-auditor"]')?.textContent).toContain('MFA pending');
+  });
+
   it('requires a new sign-in after stale MFA and clears the form when the session ends', () => {
     const { page, select, submit, update, grants, notice, view } = render();
-    update.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
-      status: 403, error: { code: 'Admin.RecentMfaRequired' },
-    })));
+    update.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: { code: 'Admin.RecentMfaRequired' },
+          }),
+      ),
+    );
     select();
     submit(true);
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('within five minutes');
-    expect(page.querySelector('a[href="/auth/sign-in"]')).toBeTruthy();
+    expect(page.querySelector('a[href^="/auth/sign-in"]')).toBeTruthy();
     submit(true);
     expect(update).toHaveBeenCalledOnce();
 
@@ -85,16 +127,22 @@ describe('administrator access editor', () => {
 
   it('discards conflicting choices and waits for an explicit reload', () => {
     const { page, select, submit, list, update, view } = render();
-    update.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
-      status: 409, error: { code: 'Admin.CapabilityVersionConflict' },
-    })));
+    update.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { code: 'Admin.CapabilityVersionConflict' },
+          }),
+      ),
+    );
     select();
     submit(true);
     expect(page.querySelector('form')).toBeNull();
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('Reload before editing');
     expect(list).toHaveBeenCalledOnce();
 
-    page.querySelector<HTMLButtonElement>('button')!.click();
+    page.querySelector<HTMLButtonElement>('[data-testid="reload-administrators"]')!.click();
     view.detectChanges();
     expect(list).toHaveBeenCalledTimes(2);
     expect(update).toHaveBeenCalledOnce();

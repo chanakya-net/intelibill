@@ -14,9 +14,10 @@ export function workflowLinks(overview: AccessOverview | null, grants: readonly 
   const links: WorkflowLink[] = [];
   if (has('Restrictions') && grants.some(grant => grant === 'support' || grant === 'security-administrator'))
     links.push({ key: 'restrictions', path: '/restrictions', query: { account, ...(shop ? { shop } : {}) } });
-  if (has('CoverageReview') && grants.includes('licensing-manager'))
+  if (has('CoverageReview') && grants.includes('licensing-manager')) {
     links.push({ key: 'reopening', path: '/restrictions/reopening', query: { account } });
-  links.push({ key: 'status', path: '/accounts', query: {} });
+  }
+  links.push({ key: 'status', path: '/accounts', query: { account } });
   return links;
 }
 

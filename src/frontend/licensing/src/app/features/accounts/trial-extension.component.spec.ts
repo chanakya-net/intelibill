@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { TrialExtensionApi, exactIstInstant, type TrialExtensionPreview } from './trial-extension-api.service';
 import { TrialExtensionDrafts, type PendingTrialExtension } from './trial-extension-drafts';
@@ -21,6 +22,7 @@ const preview: TrialExtensionPreview = {
 
 function render(api: Partial<TrialExtensionApi>, drafts: Partial<TrialExtensionDrafts> = {}) {
   TestBed.configureTestingModule({
+    imports: [adminTestI18n()],
     providers: [
       { provide: TrialExtensionApi, useValue: api },
       { provide: TrialExtensionDrafts, useValue: { read: async () => null, clear: async () => {}, ...drafts } },
@@ -49,7 +51,7 @@ function render(api: Partial<TrialExtensionApi>, drafts: Partial<TrialExtensionD
   const prepare = async () => {
     await renderChanges();
     type('#extension-shop', shop, 'change');
-    type('#extension-end', '2027-03-10 18:45:30.123456');
+    type('#extension-end', '2027-03-10T18:45:30');
     type('#extension-reason', preview.reason);
     type('#extension-reference', preview.reviewReference);
     page.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
@@ -66,7 +68,9 @@ describe('trial extension', () => {
     const view = render({ preview: request });
     await view.prepare();
     expect(request).toHaveBeenCalledWith(account, shop, {
-      endsAt: '2027-03-10T18:45:30.123456+05:30', reason: preview.reason, reviewReference: preview.reviewReference,
+      endsAt: expect.stringMatching(/^2027-03-10T18:45:30(?:\.000)?\+05:30$/),
+      reason: preview.reason,
+      reviewReference: preview.reviewReference,
     }, sessionId);
     const panel = view.page.querySelector('[data-testid="trial-extension-preview"]')!;
     expect(panel.textContent).toContain('10 Mar 2027, 18:45:30.123456 IST');
@@ -74,6 +78,7 @@ describe('trial extension', () => {
     expect(panel.textContent).toContain('exceeds the account’s cap of 1');
     view.type('#extension-reference', 'EVAL-858');
     expect(view.page.querySelector('[data-testid="trial-extension-preview"]')).toBeNull();
+    expect(exactIstInstant('2027-03-10 18:45:30.123456')).toBe('2027-03-10T18:45:30.123456+05:30');
     expect(exactIstInstant('2027-03-10T18:45:30.1234567')).toBeNull();
   });
 

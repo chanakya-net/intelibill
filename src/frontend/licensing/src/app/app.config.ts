@@ -180,6 +180,7 @@ export const appConfig: ApplicationConfig = {
       },
       {
         path: 'admin-users/invite',
+        canActivate: [requireAdminSession],
         loadComponent: () =>
           import('./features/admin-users/invite-admin-page.component').then((m) => m.InviteAdminPageComponent),
       },

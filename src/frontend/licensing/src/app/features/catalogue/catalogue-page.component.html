@@ -1,129 +1,289 @@
-<main class="adm-wide-main">
-  <header class="adm-page-head">
-    <a class="adm-back-link" routerLink="/">
-      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
-      <span>Provider Console</span>
-    </a>
-    <p class="ib-eyebrow">Commercial Catalogue</p>
-    <h1 class="ib-page-title">Plan catalogue drafts</h1>
-    <p class="ib-subtitle">Author private pricing drafts, configure trial policies, publish verified versions, and retire plans.</p>
-  </header>
+<main class="adm-wide-main adm-table-page">
+  <adm-workspace-header
+    [title]="'catalogue.title' | transloco"
+    [description]="'catalogue.subtitle' | transloco"
+    backLink="/"
+    [backLabel]="'resolution.common.backToConsole' | transloco"
+  >
+    @if (access() && loaded()) {
+      <ng-container ngProjectAs="[admHeaderActions]">
+        <button
+          ibButton
+          variant="secondary"
+          size="sm"
+          type="button"
+          (click)="selectTab('publication')"
+        >
+          {{ 'catalogue.preparePublication' | transloco }}
+        </button>
+        <button
+          ibButton
+          variant="primary"
+          size="sm"
+          type="button"
+          [disabled]="reloadRequired()"
+          (click)="edit(null)"
+        >
+          {{ 'catalogue.newPlanDraft' | transloco }}
+        </button>
+      </ng-container>
+    }
+  </adm-workspace-header>
 
   @if (access()) {
-    <section class="ib-panel" aria-labelledby="plans-heading">
-      <div class="adm-panel-head">
-        <div class="adm-panel-head__copy">
-          <h2 class="ib-panel__title" id="plans-heading">Plans</h2>
-          <p class="adm-panel-sub">Drafts are private until a Licensing Manager confirms publication. Amounts are in INR.</p>
-        </div>
-        @if (loaded()) {
-          <div class="actions adm-actions">
-            <button ibButton variant="primary" type="button" (click)="edit(null)" [disabled]="reloadRequired()">New plan draft</button>
-            @if (nextCursor()) {
-              <button ibButton variant="secondary" type="button" (click)="more()" [disabled]="busy()">More plans</button>
-            }
-          </div>
-        }
+    <adm-workspace-tabs
+      [tabs]="catalogueTabs()"
+      [activeId]="activeTab()"
+      [ariaLabel]="'catalogue.tabsLabel' | transloco"
+      (tabSelected)="selectTab($event)"
+    />
+
+    @if (error()) {
+      <p class="ib-error-banner" role="alert">{{ error() }}</p>
+    }
+    @if (busy()) {
+      <p class="adm-callout adm-callout--info" role="status">{{ 'catalogue.working' | transloco }}</p>
+    }
+    @if (reloadRequired()) {
+      <p class="ib-error-banner" role="alert">{{ 'catalogue.conflictBanner' | transloco }}</p>
+      <div class="adm-actions">
+        <button ibButton variant="primary" type="button" (click)="load()">{{ 'catalogue.reloadCatalogue' | transloco }}</button>
       </div>
+    }
 
-      @if (error()) { <p class="ib-error-banner" role="alert">{{ error() }}</p> }
-      @if (busy()) { <p class="adm-callout adm-callout--info" role="status">Working…</p> }
-      @if (reloadRequired()) {
-        <p class="ib-error-banner" role="alert">A draft changed elsewhere. Reload before editing.</p>
-        <div class="adm-actions"><button ibButton variant="primary" type="button" (click)="load()">Reload catalogue</button></div>
-      }
-      @if (loaded()) {
-        @if (plans().length) {
-          <ul class="plans" aria-label="Plan drafts">
-            @for (item of plans(); track item.planId) {
-              <li>
-                <button type="button" class="plan" (click)="edit(item)" [disabled]="reloadRequired()"
-                  [attr.aria-current]="selected()?.planId === item.planId">
-                  <div class="plan__top">
-                    <strong>{{ item.draft.name }}</strong>
-                    <span class="adm-pill" [class.adm-pill--success]="item.draft.complete" [class.adm-pill--warn]="!item.draft.complete">
-                      Draft · not published · {{ item.draft.complete ? 'complete' : 'incomplete' }}
-                    </span>
+    @if (loaded()) {
+      @switch (activeTab()) {
+        @case ('drafts') {
+          <div class="adm-split catalogue-split">
+            <section class="adm-split-pane" aria-labelledby="plans-heading">
+              <div class="adm-inspector-head">
+                <div>
+                  <h2 id="plans-heading">{{ 'catalogue.plansHeading' | transloco }}</h2>
+                  <p class="adm-cmd-strip__meta">{{ 'catalogue.plansNote' | transloco }}</p>
+                </div>
+                @if (nextCursor()) {
+                  <button ibButton variant="secondary" size="sm" type="button" (click)="more()" [disabled]="busy()">
+                    {{ 'catalogue.morePlans' | transloco }}
+                  </button>
+                }
+              </div>
+
+              <div class="adm-split-list">
+                @if (plans().length) {
+                  <ul class="plans-master-list" [attr.aria-label]="'catalogue.draftsAria' | transloco">
+                    @for (item of plans(); track item.planId) {
+                      <li>
+                        <button
+                          type="button"
+                          class="adm-master-row plan"
+                          [class.is-selected]="selected()?.planId === item.planId"
+                          (click)="edit(item)"
+                          [disabled]="reloadRequired()"
+                          [attr.aria-current]="selected()?.planId === item.planId"
+                        >
+                          <div class="adm-master-row__top plan__top">
+                            <strong class="adm-master-row__title">{{ item.draft.name }}</strong>
+                            <span
+                              class="adm-pill"
+                              [class.adm-pill--success]="item.draft.complete"
+                              [class.adm-pill--warn]="!item.draft.complete"
+                            >
+                              {{ (item.draft.complete ? 'catalogue.draftBadgeComplete' : 'catalogue.draftBadgeIncomplete') | transloco }}
+                            </span>
+                          </div>
+                          <span class="adm-master-row__sub plan__meta">
+                            {{ 'catalogue.monthlyPriceMeta' | transloco: {
+                              kind: kinds[item.kind],
+                              price: inr(item.draft.monthlyPricePaise)
+                            } }}
+                          </span>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <div class="adm-detail-scroll">
+                    <p class="adm-callout">{{ 'catalogue.noPlanDrafts' | transloco }}</p>
                   </div>
-                  <span class="plan__meta">{{ kinds[item.kind] }} · {{ inr(item.draft.monthlyPricePaise) }} monthly</span>
-                </button>
-              </li>
-            }
-          </ul>
-        } @else {
-          <p class="adm-callout">No plan drafts yet.</p>
-        }
-      }
-    </section>
+                }
+              </div>
+            </section>
 
-    @if (loaded() && !reloadRequired()) {
-      @for (key of editorKey() ? [editorKey()!] : []; track key) {
-        <adm-plan-draft-editor [plan]="selected()" (saved)="planSaved($event)" (conflict)="conflicted()" />
-      }
-      @if (trial() || !currentTrial()) {
-        <adm-trial-policy-editor [draft]="trial()" (saved)="trial.set($event)" (conflict)="conflicted()" />
-      }
-      <adm-catalogue-publication [plan]="selected()" [trial]="trial()" [currentTrialVersionId]="currentTrial()"
-        (published)="publicationSaved($event)" (denied)="publicationDenied()" />
-      <adm-catalogue-retirement #retirement [target]="retirementTarget()"
-        (saved)="loadHistory()" (dismissed)="retirementTarget.set(null)" (denied)="publicationDenied()" />
-
-      <section class="ib-panel" aria-labelledby="published-heading">
-        <div class="adm-panel-head">
-          <div class="adm-panel-head__copy">
-            <h2 class="ib-panel__title" id="published-heading">Published versions</h2>
-            <p class="adm-panel-sub">Immutable published catalogue snapshots and retirement records.</p>
-          </div>
-        </div>
-        @if (historyError()) {
-          <p class="ib-error-banner" role="alert">{{ historyError() }}</p>
-          <div class="adm-actions">
-            <button ibButton variant="primary" type="button" (click)="loadHistory()" [disabled]="historyBusy()">Reload history</button>
+            <section class="adm-split-pane catalogue-detail-pane">
+              <div class="adm-detail-scroll">
+                @if (!reloadRequired() && editorKey()) {
+                  @for (key of [editorKey()!]; track key) {
+                    <adm-plan-draft-editor [plan]="selected()" (saved)="planSaved($event)" (conflict)="conflicted()" />
+                  }
+                  @if (selected()?.draft?.complete && currentTrial()) {
+                    <div class="adm-actions">
+                      <button ibButton variant="secondary" size="sm" type="button" (click)="selectTab('publication')">
+                        {{ 'catalogue.preparePublication' | transloco }}
+                      </button>
+                    </div>
+                  }
+                } @else if (!reloadRequired()) {
+                  <div class="catalogue-empty-detail">
+                    <p class="adm-callout">{{ 'catalogue.selectDraftPrompt' | transloco }}</p>
+                    <div class="adm-actions">
+                      <button ibButton variant="primary" size="sm" type="button" (click)="edit(null)">
+                        {{ 'catalogue.newPlanDraft' | transloco }}
+                      </button>
+                    </div>
+                  </div>
+                }
+              </div>
+            </section>
           </div>
         }
-        @for (row of history(); track row.versionId) {
-          <details>
-            <summary>{{ publishedName(row) }} · version {{ publishedNumber(row) }} · {{ row.status }}</summary>
-            <adm-catalogue-snapshot [snapshot]="row.snapshot" />
-            @if (row.retirement; as evidence) {
-              <p class="adm-callout adm-callout--warn">
-                Retired from new purchase on <time [attr.datetime]="evidence.retiredAt">{{ evidence.retiredAt }}</time><br />
-                Retirement reason · {{ evidence.reason }}
-              </p>
-            }
-            <div class="adm-actions">
-              @if (row.planId && row.status === 'published') {
-                <button ibButton variant="danger-soft" size="sm" type="button" (click)="retirementTarget.set(row)"
-                  [disabled]="historyBusy() || !!retirement.key()">Retire from new purchase</button>
+
+        @case ('trial') {
+          @if (!reloadRequired()) {
+            @if (trial() || !currentTrial()) {
+              <adm-trial-policy-editor [draft]="trial()" (saved)="trial.set($event)" (conflict)="conflicted()" />
+              @if (trial()?.complete) {
+                <div class="adm-actions">
+                  <button ibButton variant="secondary" size="sm" type="button" (click)="selectTab('publication')">
+                    {{ 'catalogue.preparePublication' | transloco }}
+                  </button>
+                </div>
               }
-              <button ibButton variant="secondary" size="sm" type="button" (click)="createSuccessor(row)" [disabled]="historyBusy()">
-                Create successor draft
-              </button>
+            } @else {
+              <section class="ib-panel">
+                <p class="adm-callout adm-callout--info">{{ 'catalogue.trialPublishedNoDraft' | transloco }}</p>
+                <div class="adm-actions">
+                  <button ibButton variant="secondary" size="sm" type="button" (click)="selectTab('history')">
+                    {{ 'catalogue.retirement.goToHistory' | transloco }}
+                  </button>
+                </div>
+              </section>
+            }
+          }
+        }
+
+        @case ('publication') {
+          @if (!reloadRequired()) {
+            <div class="catalogue-pub-stack">
+              <adm-catalogue-publication
+                [plan]="selected()"
+                [trial]="trial()"
+                [currentTrialVersionId]="currentTrial()"
+                (published)="publicationSaved($event)"
+                (denied)="publicationDenied()"
+              />
+              <adm-catalogue-retirement
+                #retirement
+                [target]="retirementTarget()"
+                (saved)="loadHistory()"
+                (dismissed)="retirementTarget.set(null)"
+                (denied)="publicationDenied()"
+              />
+              @if (!retirementTarget() && !retirement.key()) {
+                <section class="ib-panel">
+                  <p class="adm-callout">{{ 'catalogue.retirement.emptyNote' | transloco }}</p>
+                  <div class="adm-actions">
+                    <button ibButton variant="secondary" size="sm" type="button" (click)="selectTab('history')">
+                      {{ 'catalogue.retirement.goToHistory' | transloco }}
+                    </button>
+                  </div>
+                </section>
+              }
             </div>
-          </details>
-        } @empty {
-          @if (!historyBusy() && !historyError()) { <p class="adm-callout">No versions published yet.</p> }
+          }
         }
-        @if (historyCursor(); as after) {
-          <div class="adm-actions">
-            <button ibButton variant="secondary" type="button" (click)="loadHistory(after)" [disabled]="historyBusy()">More published versions</button>
-          </div>
+
+        @case ('history') {
+          <section class="ib-panel" aria-labelledby="published-heading">
+            <div class="adm-panel-head">
+              <div class="adm-panel-head__copy">
+                <h2 class="ib-panel__title" id="published-heading">{{ 'catalogue.publishedHeading' | transloco }}</h2>
+                <p class="adm-panel-sub">{{ 'catalogue.publishedNote' | transloco }}</p>
+              </div>
+            </div>
+            @if (historyError()) {
+              <p class="ib-error-banner" role="alert">{{ historyError() }}</p>
+              <div class="adm-actions">
+                <button ibButton variant="primary" type="button" (click)="loadHistory()" [disabled]="historyBusy()">
+                  {{ 'catalogue.reloadHistory' | transloco }}
+                </button>
+              </div>
+            }
+            @for (row of history(); track row.versionId) {
+              <details>
+                <summary>
+                  {{ 'catalogue.publishedSummary' | transloco: {
+                    name: publishedName(row),
+                    version: publishedNumber(row),
+                    status: row.status
+                  } }}
+                </summary>
+                <adm-catalogue-snapshot [snapshot]="row.snapshot" />
+                @if (row.retirement; as evidence) {
+                  <p class="adm-callout adm-callout--warn">
+                    {{ 'catalogue.retiredOn' | transloco }} <time [attr.datetime]="evidence.retiredAt">{{ evidence.retiredAt }}</time><br />
+                    {{ 'catalogue.retirementReason' | transloco: { reason: evidence.reason } }}
+                  </p>
+                }
+                <div class="adm-actions">
+                  @if (row.planId && row.status === 'published') {
+                    <button
+                      ibButton
+                      variant="danger-soft"
+                      size="sm"
+                      type="button"
+                      (click)="startRetirement(row)"
+                      [disabled]="historyBusy()"
+                    >
+                      {{ 'catalogue.retireAction' | transloco }}
+                    </button>
+                  }
+                  <button
+                    ibButton
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    (click)="createSuccessor(row)"
+                    [disabled]="historyBusy()"
+                  >
+                    {{ 'catalogue.createSuccessor' | transloco }}
+                  </button>
+                </div>
+              </details>
+            } @empty {
+              @if (!historyBusy() && !historyError()) {
+                <p class="adm-callout">{{ 'catalogue.noPublishedYet' | transloco }}</p>
+              }
+            }
+            @if (historyCursor(); as after) {
+              <div class="adm-actions">
+                <button ibButton variant="secondary" type="button" (click)="loadHistory(after)" [disabled]="historyBusy()">
+                  {{ 'catalogue.morePublished' | transloco }}
+                </button>
+              </div>
+            }
+          </section>
         }
-      </section>
+      }
     }
   } @else {
-    <section class="ib-panel" aria-label="Catalogue access status">
+    <section class="ib-panel" [attr.aria-label]="'catalogue.accessStatusAria' | transloco">
       @switch (notice()) {
         @case ('expired') {
-          <p class="adm-callout adm-callout--warn" role="alert">Your provider access paused.</p>
-          <div class="adm-actions"><button ibButton variant="primary" type="button" (click)="reconfirm()">Continue session</button></div>
+          <p class="adm-callout adm-callout--warn" role="alert">{{ 'catalogue.accessPaused' | transloco }}</p>
+          <div class="adm-actions">
+            <button ibButton variant="primary" type="button" (click)="reconfirm()">
+              {{ 'catalogue.continueSession' | transloco }}
+            </button>
+          </div>
         }
         @case ('ended') {
-          <p class="ib-error-banner" role="alert">Your provider session ended.</p>
-          <div class="adm-actions"><a routerLink="/auth/sign-in">Sign in again</a></div>
+          <p class="ib-error-banner" role="alert">{{ 'catalogue.sessionEnded' | transloco }}</p>
+          <div class="adm-actions">
+            <a routerLink="/auth/sign-in">{{ 'catalogue.signInAgain' | transloco }}</a>
+          </div>
         }
         @default {
-          <p class="ib-error-banner" role="alert">Only a Licensing Manager can draft plans and the trial policy.</p>
+          <p class="ib-error-banner" role="alert">{{ 'catalogue.licensingManagerOnly' | transloco }}</p>
         }
       }
     </section>

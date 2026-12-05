@@ -115,13 +115,21 @@ async function exerciseDesktopConsoleAndSignOut(
   await expect(page.locator('.adm-shell')).toHaveCSS('background-color', 'rgb(12, 32, 36)');
 
   const sidebar = page.locator('aside.adm-sidebar--desktop');
-  await expect(sidebar.locator('.ib-theme-field__value')).toHaveText('Lagoon');
-  await selectPaletteByKeyboard(page, sidebar, 'Lagoon', 'Indigo Ink', 'ArrowLeft', 3);
+  const profileTrigger = sidebar.getByTestId('sidebar-profile-trigger');
+  const profilePopover = page.getByTestId('sidebar-profile-popover');
+  await profileTrigger.click();
+  await expect(profilePopover).toBeVisible();
+  await expect(profilePopover.locator('.ib-theme-field__value')).toHaveText('Lagoon');
+  await selectPaletteByKeyboard(page, profilePopover, 'Lagoon', 'Indigo Ink', 'ArrowLeft', 3);
+  await page.keyboard.press('Escape');
+  await expect(profilePopover).toHaveCount(0);
   await checkDesktopCompactAppearance(page, 'Indigo Ink');
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'indigo-ink');
   await expect(page.locator('.adm-shell')).toHaveCSS('background-color', 'rgb(26, 27, 41)');
 
-  await sidebar.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Light' }).click();
+  await profileTrigger.click();
+  await expect(profilePopover).toBeVisible();
+  await profilePopover.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Light' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('.adm-shell')).toHaveCSS('background-color', 'rgb(241, 242, 247)');
 
@@ -129,8 +137,10 @@ async function exerciseDesktopConsoleAndSignOut(
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'indigo-ink');
 
-  await sidebar.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'System' }).click();
+  await profilePopover.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'System' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.keyboard.press('Escape');
+  await expect(profilePopover).toHaveCount(0);
   await expect(sidebar.getByRole('link', { name: 'Finance Attention' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
 
@@ -365,9 +375,10 @@ for (const width of [1440, 390]) {
         await installAdminAuthRoutes(page, true);
         await page.goto(server.origin + '/');
         await expect(page.getByRole('heading', { name: 'Provider Console' })).toBeVisible();
-        await expect(page.getByRole('heading', { name: 'Granted capabilities' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible();
+        await expect(page.getByRole('tab', { name: /My Access & Grants/ })).toBeVisible();
         await assertConsolePalette(page, spec, mode);
-        await expect(page.locator('.landing-hero')).toHaveCSS('background-color',
+        await expect(page.locator('.adm-split-pane').first()).toHaveCSS('background-color',
           hexToCssRgb(spec[mode].surface));
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       } finally {

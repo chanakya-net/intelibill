@@ -1,138 +1,302 @@
-<main class="adm-wide-main">
-  <header class="adm-page-head">
-    <a class="adm-back-link" routerLink="/">
-      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
-      <span>Provider Console</span>
-    </a>
-    <p class="ib-eyebrow">Access Control</p>
-    <h1 class="ib-page-title">Administrator access</h1>
-    <p class="ib-subtitle">Assign least-privilege capability grants or disable provider administrator accounts.</p>
-  </header>
+<main class="adm-table-page">
+  <adm-workspace-header
+    [title]="'governance.adminAccess.title' | transloco"
+    [description]="'governance.adminAccess.subtitle' | transloco"
+  >
+    @if (canInvite()) {
+      <a
+        admHeaderActions
+        ibButton
+        variant="primary"
+        size="sm"
+        routerLink="/admin-users/invite"
+        data-testid="invite-admin-link"
+      >
+        <svg lucidePlus [size]="15" aria-hidden="true" />
+        <span>{{ 'governance.adminAccess.inviteAction' | transloco }}</span>
+      </a>
+    }
+    @if (access()) {
+      <button
+        admHeaderActions
+        ibButton
+        variant="secondary"
+        size="sm"
+        type="button"
+        (click)="reload()"
+        [disabled]="busy()"
+      >
+        <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+        <span>{{ 'governance.common.refresh' | transloco }}</span>
+      </button>
+    }
+  </adm-workspace-header>
+
+  <adm-workspace-tabs
+    [tabs]="governanceTabs()"
+    [ariaLabel]="'governance.navLabel' | transloco"
+    activeId="adminUsers"
+  />
 
   @if (access()) {
-    <section class="ib-panel">
-      @if (error()) {
-        <p class="ib-error-banner" role="alert">{{ error() }}</p>
-      }
-      @if (reauthenticate()) {
-        <div class="adm-actions">
-          <a routerLink="/auth/sign-in">Sign in again</a>
-        </div>
-      }
-      @if (saved()) {
-        <p class="adm-callout adm-callout--success" role="status">{{ saved() }}</p>
-      }
-      @if (busy()) {
-        <p class="adm-callout adm-callout--info" role="status">Working…</p>
-      }
-      <div class="adm-field">
-        <label for="administrator">Administrator</label>
-        <select id="administrator" #picker [value]="selected()?.id ?? ''" (change)="select(picker.value)"
-          [disabled]="busy() || reloadRequired() || reauthenticate()">
-          <option value="">Select an administrator</option>
-          @for (row of rows(); track row.id) {
-            <option [value]="row.id" [selected]="selected()?.id === row.id">{{ row.email }}</option>
-          }
-        </select>
-      </div>
-      @if (hasPrevious() || nextCursor()) {
-        <nav class="adm-actions" aria-label="Administrator pages">
-          <button ibButton variant="secondary" type="button" (click)="previous()" [disabled]="busy() || !hasPrevious()">Previous page</button>
-          <button ibButton variant="secondary" type="button" (click)="next()" [disabled]="busy() || !nextCursor()">Next page</button>
-        </nav>
-      }
-      @if (reloadRequired()) {
-        <div class="adm-actions">
-          <button ibButton variant="primary" type="button" (click)="reload()">Reload administrators</button>
-        </div>
-      }
-    </section>
-
-    @for (row of selected() ? [selected()!] : []; track row.id) {
-      <section class="ib-panel">
-        <div class="adm-panel-head">
-          <div class="adm-panel-head__copy">
-            <h2 class="ib-panel__title">{{ row.email }}</h2>
-          </div>
+    @if (errorKey()) {
+      <div class="cap-feedback">
+        <p class="ib-error-banner" role="alert">{{ errorKey() | transloco }}</p>
+        @if (reauthenticate()) {
           <div class="adm-actions">
-            @if (row.disabled) {
-              <span class="adm-pill adm-pill--danger">Disabled</span>
-            } @else if (!row.mfaEnrolled) {
-              <span class="adm-pill adm-pill--warn">MFA pending</span>
-            } @else {
-              <span class="adm-pill adm-pill--success">Active · MFA enrolled</span>
-            }
+            <a routerLink="/auth/sign-in" [queryParams]="{ returnTo: '/admin-users' }">
+              {{ 'governance.common.signInAgain' | transloco }}
+            </a>
+          </div>
+        }
+        @if (reloadRequired()) {
+          <div class="adm-actions">
+            <button
+              ibButton
+              variant="primary"
+              size="sm"
+              type="button"
+              data-testid="reload-administrators"
+              (click)="reload()"
+            >
+              {{ 'governance.adminAccess.reloadAction' | transloco }}
+            </button>
+          </div>
+        }
+      </div>
+    }
+    @if (savedKey()) {
+      <p class="adm-callout adm-callout--success" role="status">{{ savedKey() | transloco }}</p>
+    }
+    @if (busy()) {
+      <p class="adm-callout adm-callout--info" role="status">{{ 'governance.common.working' | transloco }}</p>
+    }
+
+    <div class="adm-split cap-split">
+      <section class="adm-split-pane" [attr.aria-label]="'governance.adminAccess.listAria' | transloco">
+        <div class="adm-filter-bar">
+          <div class="adm-search-wrap">
+            <svg class="cap-search-icon" lucideSearch [size]="15" aria-hidden="true" />
+            <input
+              id="admin-filter"
+              type="search"
+              class="cap-search-input"
+              [value]="searchQuery()"
+              [attr.aria-label]="'governance.adminAccess.searchLabel' | transloco"
+              [placeholder]="'governance.adminAccess.searchPlaceholder' | transloco"
+              [disabled]="busy() || reloadRequired() || reauthenticate()"
+              (input)="onSearch($event)"
+            />
           </div>
         </div>
 
-        @if (row.disabled) {
-          <p class="adm-callout adm-callout--warn">This administrator is disabled.</p>
-        } @else if (!row.mfaEnrolled) {
-          <p class="adm-callout adm-callout--info">Authenticator enrollment is pending.</p>
-        }
+        <div class="adm-split-list">
+          @for (row of filteredRows(); track row.id) {
+            <button
+              type="button"
+              class="adm-master-row"
+              [class.is-selected]="selected()?.id === row.id"
+              [attr.data-testid]="'admin-row-' + row.id"
+              [attr.aria-pressed]="selected()?.id === row.id"
+              [disabled]="busy() || reloadRequired() || reauthenticate()"
+              (click)="select(row.id)"
+            >
+              <div class="adm-master-row__top">
+                <span class="adm-master-row__title">{{ row.email }}</span>
+                @if (row.disabled) {
+                  <span class="adm-pill adm-pill--danger">{{ 'governance.adminAccess.statusDisabled' | transloco }}</span>
+                } @else if (!row.mfaEnrolled) {
+                  <span class="adm-pill adm-pill--warn">{{ 'governance.adminAccess.statusMfaPending' | transloco }}</span>
+                } @else {
+                  <span class="adm-pill adm-pill--success">{{ 'governance.adminAccess.statusActiveMfa' | transloco }}</span>
+                }
+              </div>
+              <div class="adm-master-row__sub">
+                <span>
+                  @if (row.capabilities.length === 0) {
+                    {{ 'governance.adminAccess.noGrants' | transloco }}
+                  } @else if (row.capabilities.length === 1) {
+                    {{ 'governance.adminAccess.oneGrant' | transloco }}
+                  } @else {
+                    {{ 'governance.adminAccess.grantCount' | transloco: { count: row.capabilities.length } }}
+                  }
+                </span>
+                @if (row.isCurrent) {
+                  <span class="adm-pill">{{ 'governance.adminAccess.youBadge' | transloco }}</span>
+                }
+              </div>
+            </button>
+          } @empty {
+            <p class="cap-empty">
+              @if (searchQuery().trim()) {
+                {{ 'governance.adminAccess.noMatches' | transloco }}
+              } @else {
+                {{ 'governance.adminAccess.noRows' | transloco }}
+              }
+            </p>
+          }
+        </div>
 
-        <form #editor class="cap-form" (submit)="submit($event, editor)">
-          <fieldset [disabled]="row.disabled || busy() || reauthenticate()">
-            <legend>Capability grants</legend>
-            <div class="cap-grant-grid">
-              @for (grant of grants; track grant[0]) {
-                <label class="adm-choice-card choice">
-                  <input type="checkbox" name="grant" [value]="grant[0]" [checked]="row.capabilities.includes(grant[0])"
-                    [disabled]="grant[0] === 'platform-owner' && !row.mfaEnrolled && !row.capabilities.includes(grant[0])" />
-                  <span>{{ grant[1] }}</span>
-                </label>
+        <div class="adm-table-footer">
+          <span class="adm-tabular">
+            @if (searchQuery().trim()) {
+              {{ 'governance.adminAccess.filteredSummary' | transloco: { shown: filteredRows().length, total: rows().length } }}
+            } @else {
+              {{ 'governance.adminAccess.countSummary' | transloco: { count: rows().length } }}
+            }
+          </span>
+          @if (hasPrevious() || nextCursor()) {
+            <nav class="cap-paging" [attr.aria-label]="'governance.adminAccess.paginationAria' | transloco">
+              <button
+                ibButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="previous()"
+                [disabled]="busy() || !hasPrevious()"
+              >
+                {{ 'governance.common.previousPage' | transloco }}
+              </button>
+              <button
+                ibButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="next()"
+                [disabled]="busy() || !nextCursor()"
+              >
+                {{ 'governance.common.nextPage' | transloco }}
+              </button>
+            </nav>
+          }
+        </div>
+      </section>
+
+      <section class="adm-split-pane" [attr.aria-label]="'governance.adminAccess.grantsLegend' | transloco">
+        @for (row of selectedList(); track row.id) {
+          <div class="adm-inspector-head">
+            <div class="cap-inspector-title">
+              <h2>{{ row.email }}</h2>
+              @if (row.isCurrent) {
+                <span class="adm-pill">{{ 'governance.adminAccess.youBadge' | transloco }}</span>
               }
             </div>
-          </fieldset>
-
-          @if (!row.disabled) {
-            <fieldset [disabled]="busy() || reauthenticate()">
-              <legend>Confirm access change</legend>
-              <label class="adm-choice-card choice choice--danger">
-                <input type="checkbox" name="disable" />
-                <span>Disable this administrator</span>
-              </label>
-              @if (row.isCurrent) {
-                <p class="adm-callout adm-callout--warn">Saving changes to your own account ends your session.</p>
+            <div class="adm-actions">
+              @if (row.disabled) {
+                <span class="adm-pill adm-pill--danger">{{ 'governance.adminAccess.statusDisabled' | transloco }}</span>
+              } @else if (!row.mfaEnrolled) {
+                <span class="adm-pill adm-pill--warn">{{ 'governance.adminAccess.statusMfaPending' | transloco }}</span>
+              } @else {
+                <span class="adm-pill adm-pill--success">{{ 'governance.adminAccess.statusActiveMfa' | transloco }}</span>
               }
-              <div class="adm-field">
-                <label for="reason">Reason</label>
-                <select id="reason" name="reason" required>
-                  <option value="">Select a reason</option>
-                  <option value="responsibilities-changed">Responsibilities changed</option>
-                  <option value="access-review">Access review</option>
-                  <option value="access-withdrawn">Access withdrawn</option>
-                </select>
-              </div>
-              <label class="adm-choice-card choice">
-                <input type="checkbox" name="confirmed" required />
-                <span>I confirm these access changes.</span>
-              </label>
-              <div class="adm-actions">
-                <button ibButton variant="primary" type="submit">Save administrator access</button>
-              </div>
-            </fieldset>
-          }
-        </form>
+            </div>
+          </div>
+
+          <div class="adm-detail-scroll">
+            @if (row.disabled) {
+              <p class="adm-callout adm-callout--warn">{{ 'governance.adminAccess.disabledNotice' | transloco }}</p>
+            } @else if (!row.mfaEnrolled) {
+              <p class="adm-callout adm-callout--info">{{ 'governance.adminAccess.mfaPendingNotice' | transloco }}</p>
+            }
+
+            <form #editor class="cap-form" (submit)="submit($event, editor)">
+              <fieldset [disabled]="row.disabled || busy() || reauthenticate()">
+                <legend>{{ 'governance.adminAccess.grantsLegend' | transloco }}</legend>
+                <div class="cap-grant-grid">
+                  @for (grant of grantKeys; track grant) {
+                    <label class="adm-choice-card choice">
+                      <input
+                        type="checkbox"
+                        name="grant"
+                        [value]="grant"
+                        [checked]="row.capabilities.includes(grant)"
+                        [disabled]="grant === 'platform-owner' && !row.mfaEnrolled && !row.capabilities.includes(grant)"
+                      />
+                      <span>{{ 'governance.grants.' + grant | transloco }}</span>
+                    </label>
+                  }
+                </div>
+              </fieldset>
+
+              @if (!row.disabled) {
+                <fieldset [disabled]="busy() || reauthenticate()">
+                  <legend>{{ 'governance.adminAccess.confirmLegend' | transloco }}</legend>
+                  <label class="adm-choice-card choice choice--danger">
+                    <input type="checkbox" name="disable" />
+                    <span>{{ 'governance.adminAccess.disableLabel' | transloco }}</span>
+                  </label>
+                  @if (row.isCurrent) {
+                    <p class="adm-callout adm-callout--warn">
+                      {{ 'governance.adminAccess.selfEditWarning' | transloco }}
+                    </p>
+                  }
+                  <div class="adm-field">
+                    <label for="reason">{{ 'governance.adminAccess.reasonLabel' | transloco }}</label>
+                    <select id="reason" name="reason" required>
+                      <option value="">{{ 'governance.adminAccess.reasonPlaceholder' | transloco }}</option>
+                      <option value="responsibilities-changed">
+                        {{ 'governance.adminAccess.reasons.responsibilities-changed' | transloco }}
+                      </option>
+                      <option value="access-review">
+                        {{ 'governance.adminAccess.reasons.access-review' | transloco }}
+                      </option>
+                      <option value="access-withdrawn">
+                        {{ 'governance.adminAccess.reasons.access-withdrawn' | transloco }}
+                      </option>
+                    </select>
+                  </div>
+                  <label class="adm-choice-card choice">
+                    <input type="checkbox" name="confirmed" required />
+                    <span>{{ 'governance.adminAccess.confirmCheck' | transloco }}</span>
+                  </label>
+                  <div class="adm-actions">
+                    <button ibButton variant="primary" type="submit">
+                      {{ 'governance.adminAccess.saveAction' | transloco }}
+                    </button>
+                  </div>
+                </fieldset>
+              }
+            </form>
+          </div>
+        } @empty {
+          <div class="adm-inspector-head">
+            <h2>{{ 'governance.adminAccess.selectHint' | transloco }}</h2>
+          </div>
+          <div class="adm-detail-scroll">
+            <p class="cap-empty">{{ 'governance.adminAccess.emptyPrompt' | transloco }}</p>
+          </div>
+        }
       </section>
-    }
+    </div>
   } @else {
-    <section class="ib-panel" aria-label="Administrator access status">
+    <section class="ib-panel" [attr.aria-label]="'governance.adminAccess.statusAria' | transloco">
       @switch (notice()) {
         @case ('expired') {
-          <p class="adm-callout adm-callout--warn" role="alert">Your provider access paused.</p>
-          <div class="adm-actions"><button ibButton variant="primary" type="button" (click)="reconfirm()">Continue session</button></div>
+          <p class="adm-callout adm-callout--warn" role="alert">
+            {{ 'governance.common.sessionPaused' | transloco }}
+          </p>
+          <div class="adm-actions">
+            <button ibButton variant="primary" type="button" (click)="reconfirm()">
+              {{ 'governance.common.continueSession' | transloco }}
+            </button>
+          </div>
         }
         @case ('uncertain') {
-          <p class="ib-error-banner" role="alert">We could not confirm your provider session.</p>
-          <div class="adm-actions"><button ibButton variant="primary" type="button" (click)="reconfirm()">Try again</button></div>
+          <p class="ib-error-banner" role="alert">{{ 'governance.common.sessionUncertain' | transloco }}</p>
+          <div class="adm-actions">
+            <button ibButton variant="primary" type="button" (click)="reconfirm()">
+              {{ 'governance.common.tryAgain' | transloco }}
+            </button>
+          </div>
         }
         @case ('ended') {
-          <p class="ib-error-banner" role="alert">Your provider session ended.</p>
-          <div class="adm-actions"><a routerLink="/auth/sign-in">Sign in again</a></div>
+          <p class="ib-error-banner" role="alert">{{ 'governance.common.sessionEnded' | transloco }}</p>
+          <div class="adm-actions">
+            <a routerLink="/auth/sign-in">{{ 'governance.common.signInAgain' | transloco }}</a>
+          </div>
         }
         @default {
-          <p class="ib-error-banner" role="alert">You cannot manage administrator access.</p>
+          <p class="ib-error-banner" role="alert">{{ 'governance.adminAccess.denied' | transloco }}</p>
         }
       }
     </section>

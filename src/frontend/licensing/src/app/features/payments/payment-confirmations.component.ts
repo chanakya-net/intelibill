@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { IbButtonDirective } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideDownload } from '@lucide/angular';
 import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
 import { readVisibleFinancePages } from '../../core/live/visible-finance-pages';
@@ -10,7 +11,7 @@ import { ManualPaymentApi, type ConfirmationReference } from './manual-payment-a
 
 @Component({
   selector: 'adm-payment-confirmations',
-  imports: [IbButtonDirective, LucideDownload],
+  imports: [IbButtonDirective, LucideDownload, TranslocoPipe],
   templateUrl: './payment-confirmations.component.html',
   styleUrl: './payment-confirmations.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

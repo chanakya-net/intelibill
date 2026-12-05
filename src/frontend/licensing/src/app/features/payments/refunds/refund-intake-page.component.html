@@ -1,28 +1,55 @@
-<main class="adm-wide-main">
-  <header class="adm-page-head">
-    <a class="adm-back-link" routerLink="/">
-      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
-      <span>Provider console</span>
-    </a>
-    <p class="ib-eyebrow">Finance Intake</p>
-    <h1 class="ib-page-title">Refund requests</h1>
-    <p class="ib-subtitle">
-      Per-account intake of customer refund requests. A request alone is not an approval, money movement, or access change;
-      a Billing operator reviews and approves each one separately.
-    </p>
-  </header>
+<main class="adm-wide-main adm-table-page">
+  <adm-workspace-header
+    [title]="'resolution.refunds.intakeTitle' | transloco"
+    [description]="'resolution.refunds.intakeSubtitle' | transloco"
+    backLink="/"
+    [backLabel]="'resolution.common.backToConsole' | transloco"
+  >
+    @if (allowed() && account()) {
+      <a admHeaderActions ibButton variant="secondary" size="sm" routerLink="/accounts" [queryParams]="{ account: account() }">
+        {{ 'billingHub.links.openAccount' | transloco }}
+      </a>
+    }
+    @if (allowed() && account() && order()) {
+      <a
+        admHeaderActions
+        ibButton
+        variant="secondary"
+        size="sm"
+        routerLink="/payments"
+        [queryParams]="{ account: account(), order: order() }"
+      >
+        {{ 'billingHub.links.openPayments' | transloco }}
+      </a>
+    }
+  </adm-workspace-header>
+
+  @if (allowed()) {
+    <adm-workspace-tabs
+      [tabs]="billingTabs()"
+      activeId="refunds"
+      [ariaLabel]="'billingHub.tabsLabel' | transloco"
+      (tabSelected)="openBillingTab($event)"
+    />
+  }
 
   @if (!allowed()) {
     <section class="ib-panel">
       <p class="ib-error-banner" data-testid="refund-intake-denied">
-        Billing access is required to view refund requests.
+        {{ 'resolution.refunds.intakeDenied' | transloco }}
       </p>
     </section>
   } @else {
     <section class="ib-panel">
       <div class="adm-field">
         <label for="refund-intake-account">{{ 'recordPicker.billing-accounts' | transloco }}</label>
-        <adm-record-picker controlId="refund-intake-account" purpose="refund" [value]="account()" [disabled]="busy()" (picked)="search($event?.id ?? '')" />
+        <adm-record-picker
+          controlId="refund-intake-account"
+          purpose="refund"
+          [value]="account()"
+          [disabled]="busy()"
+          (picked)="search($event?.id ?? '')"
+        />
       </div>
     </section>
 
@@ -34,26 +61,41 @@
       <section class="ib-panel" aria-labelledby="refund-intake-heading">
         <div class="adm-panel-head">
           <div class="adm-panel-head__copy">
-            <h2 class="ib-panel__title" id="refund-intake-heading">Recorded requests</h2>
+            <h2 class="ib-panel__title" id="refund-intake-heading">{{ 'resolution.refunds.recordedRequestsHeading' | transloco }}</h2>
           </div>
           <div class="adm-actions">
             @if (items().length) {
-              <span class="adm-pill">{{ items().length }} {{ items().length === 1 ? 'request' : 'requests' }}</span>
+              <span class="adm-pill">
+                {{
+                  (items().length === 1
+                    ? 'resolution.refunds.requestCount'
+                    : 'resolution.refunds.requestsCount') | transloco: { count: items().length }
+                }}
+              </span>
             }
             <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="refresh()">
               <svg lucideRefreshCw [size]="14" aria-hidden="true" />
-              <span>Refresh</span>
+              <span>{{ 'resolution.refunds.refresh' | transloco }}</span>
             </button>
           </div>
         </div>
 
         <div class="adm-list-stack" data-testid="refund-intake-list">
           @for (item of items(); track item.refundRequestId) {
-            <article class="adm-subcard" data-testid="refund-intake-row"
-              [attr.data-refund-id]="item.refundRequestId" [attr.data-status]="item.status">
+            <article
+              class="adm-subcard"
+              data-testid="refund-intake-row"
+              [attr.data-refund-id]="item.refundRequestId"
+              [attr.data-status]="item.status"
+            >
               <p class="adm-panel-sub">
                 <span class="adm-pill" data-testid="refund-intake-status">{{ outcomeLabel(item) }}</span>
-                · Requested {{ money(item.amountPaise) }} of {{ money(item.paymentAmountPaise) }}
+                · {{
+                  'resolution.refunds.requestedOf' | transloco: {
+                    amount: money(item.amountPaise),
+                    payment: money(item.paymentAmountPaise)
+                  }
+                }}
                 @if (item.approvedAmountPaise != null) {
                   · {{ approvedLabel(item) }} {{ money(item.approvedAmountPaise) }}
                 }
@@ -61,61 +103,119 @@
               </p>
               <p data-testid="refund-intake-status-detail">{{ outcomeDetail(item) }}</p>
               <dl>
-                <dt>Requested amount</dt>
-                <dd data-testid="refund-intake-requested-amount">{{ money(item.amountPaise) }} of {{ money(item.paymentAmountPaise) }} verified</dd>
+                <dt>{{ 'resolution.refunds.requestedAmount' | transloco }}</dt>
+                <dd data-testid="refund-intake-requested-amount">
+                  {{
+                    'resolution.refunds.requestedOfVerified' | transloco: {
+                      amount: money(item.amountPaise),
+                      payment: money(item.paymentAmountPaise)
+                    }
+                  }}
+                </dd>
                 @if (item.approvedAmountPaise != null) {
                   <dt>{{ approvedLabel(item) }}</dt>
                   <dd data-testid="refund-intake-approved-amount">{{ money(item.approvedAmountPaise) }}</dd>
-                  <dt>Access decision</dt>
+                  <dt>{{ 'resolution.refunds.accessDecision' | transloco }}</dt>
                   <dd data-testid="refund-intake-access">{{ accessLabel(item.accessDisposition) }}</dd>
                 }
-                @if (item.reference) { <dt>Refund reference</dt><dd>{{ item.reference }}</dd> }
-                @if (item.confirmationReference) { <dt>Payment confirmation</dt><dd>{{ item.confirmationReference }}</dd> }
-                @if (descriptor(item); as current) {
-                  <dt>Order</dt><dd>{{ current.orderName }} · {{ current.orderReference }}</dd>
-                  <dt>Billing account</dt><dd>{{ current.accountName }} · {{ current.accountReference }}</dd>
+                @if (item.reference) {
+                  <dt>{{ 'resolution.refunds.refundReference' | transloco }}</dt><dd>{{ item.reference }}</dd>
                 }
-                <dt>Payment source</dt><dd>{{ item.paymentSource }}</dd>
-                <dt>Reason</dt><dd data-testid="refund-intake-reason">{{ item.reason }}</dd>
-                <dt>Frozen provider pin</dt>
+                @if (item.confirmationReference) {
+                  <dt>{{ 'resolution.refunds.paymentConfirmation' | transloco }}</dt><dd>{{ item.confirmationReference }}</dd>
+                }
+                @if (descriptor(item); as current) {
+                  <dt>{{ 'resolution.refunds.order' | transloco }}</dt>
+                  <dd>
+                    <a routerLink="/payments" [queryParams]="{ account: item.accountId, order: item.orderId }">
+                      {{ current.orderName }} · {{ current.orderReference }}
+                    </a>
+                  </dd>
+                  <dt>{{ 'resolution.refunds.billingAccount' | transloco }}</dt>
+                  <dd>
+                    <a routerLink="/accounts" [queryParams]="{ account: item.accountId }">
+                      {{ current.accountName }} · {{ current.accountReference }}
+                    </a>
+                  </dd>
+                }
+                <dt>{{ 'resolution.refunds.paymentSource' | transloco }}</dt><dd>{{ item.paymentSource }}</dd>
+                <dt>{{ 'resolution.refunds.reason' | transloco }}</dt><dd data-testid="refund-intake-reason">{{ item.reason }}</dd>
+                <dt>{{ 'resolution.refunds.frozenProviderPin' | transloco }}</dt>
                 <dd data-testid="refund-intake-provider">
                   {{ item.providerId }} · {{ item.providerAccountId }} · {{ item.environment }} · {{ item.configurationVersion }}
                 </dd>
               </dl>
-              <details><summary>{{ 'recordPicker.details' | transloco }}</summary>
+              <details>
+                <summary>{{ 'recordPicker.details' | transloco }}</summary>
                 <dl>
-                <dt>Request ID</dt><dd>{{ item.refundRequestId }}</dd>
-                <dt>Order</dt><dd>{{ item.orderId }}</dd>
-                <dt>Payment confirmation</dt><dd>{{ item.confirmationId }}</dd>
-                  <dt>Requested by actor</dt><dd data-testid="refund-intake-actor">{{ item.actorId }}</dd>
+                  <dt>{{ 'resolution.refunds.requestId' | transloco }}</dt><dd>{{ item.refundRequestId }}</dd>
+                  <dt>{{ 'resolution.refunds.order' | transloco }}</dt><dd>{{ item.orderId }}</dd>
+                  <dt>{{ 'resolution.refunds.paymentConfirmation' | transloco }}</dt><dd>{{ item.confirmationId }}</dd>
+                  <dt>{{ 'resolution.refunds.requestedByActor' | transloco }}</dt>
+                  <dd data-testid="refund-intake-actor">{{ item.actorId }}</dd>
                 </dl>
               </details>
-              @if (item.status === 'Requested') {
-                <div class="adm-actions">
-                  <a ibButton variant="primary" size="sm" data-testid="refund-intake-approve"
-                    [routerLink]="['/payments/refunds', item.accountId, item.refundRequestId, 'approve']">
-                    Review and approve
+              <div class="adm-actions">
+                @if (item.status === 'Requested') {
+                  <a
+                    ibButton
+                    variant="primary"
+                    size="sm"
+                    data-testid="refund-intake-approve"
+                    [routerLink]="['/payments/refunds', item.accountId, item.refundRequestId, 'approve']"
+                  >
+                    {{ 'resolution.refunds.reviewAndApprove' | transloco }}
                   </a>
-                </div>
-              } @else {
-                <div class="adm-actions">
-                  <a ibButton variant="secondary" size="sm" data-testid="refund-intake-view"
-                    [routerLink]="['/payments/refunds', item.accountId, item.refundRequestId, 'approve']">View refund</a>
-                </div>
-              }
+                } @else {
+                  <a
+                    ibButton
+                    variant="secondary"
+                    size="sm"
+                    data-testid="refund-intake-view"
+                    [routerLink]="['/payments/refunds', item.accountId, item.refundRequestId, 'approve']"
+                  >
+                    {{ 'resolution.refunds.viewRefund' | transloco }}
+                  </a>
+                }
+                <a
+                  ibButton
+                  variant="secondary"
+                  size="sm"
+                  data-testid="refund-intake-payments-link"
+                  routerLink="/payments"
+                  [queryParams]="{ account: item.accountId, order: item.orderId }"
+                >
+                  {{ 'billingHub.links.openPayments' | transloco }}
+                </a>
+                <a
+                  ibButton
+                  variant="secondary"
+                  size="sm"
+                  routerLink="/payments/documents"
+                  [queryParams]="{ account: item.accountId, order: item.orderId }"
+                >
+                  {{ 'billingHub.links.openInvoices' | transloco }}
+                </a>
+              </div>
             </article>
           } @empty {
             @if (loaded() && !busy() && !error()) {
-              <p class="adm-callout" data-testid="refund-intake-empty">No refund requests recorded for this billing account.</p>
+              <p class="adm-callout" data-testid="refund-intake-empty">{{ 'resolution.refunds.intakeEmpty' | transloco }}</p>
             }
           }
         </div>
 
         @if (nextCursor()) {
           <div class="adm-actions">
-            <button ibButton variant="secondary" type="button" data-testid="refund-intake-more"
-              [disabled]="busy()" (click)="loadMore()">
-              Load more requests
+            <button
+              ibButton
+              variant="secondary"
+              type="button"
+              data-testid="refund-intake-more"
+              [disabled]="busy()"
+              (click)="loadMore()"
+            >
+              {{ 'resolution.refunds.loadMoreRequests' | transloco }}
             </button>
           </div>
         }

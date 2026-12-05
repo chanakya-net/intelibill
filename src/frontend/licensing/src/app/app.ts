@@ -26,8 +26,6 @@ import {
   IbThemeService,
   IbThemeToggleComponent,
   IbToastHostComponent,
-  type IbCommandItem,
-  type IbShortcutEntry,
 } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
@@ -36,7 +34,8 @@ import {
   LucideKeyboard,
   LucideLogOut,
   LucideMenu,
-  LucideMoon,
+  LucidePanelLeftClose,
+  LucidePanelLeftOpen,
   LucideSearch,
   LucideX,
 } from '@lucide/angular';
@@ -44,8 +43,15 @@ import { BrnPopover, BrnPopoverContent, BrnPopoverTrigger } from '@spartan-ng/br
 import { BrnSheet, BrnSheetClose, BrnSheetContent, BrnSheetOverlay, BrnSheetTitle } from '@spartan-ng/brain/sheet';
 import { filter, map, startWith } from 'rxjs';
 
-import { consoleNavGroups } from './console-navigation';
+import { consoleNavGroups, primaryAttentionRoute } from './console-navigation';
 import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from './core/i18n/admin-languages';
+import {
+  buildConsoleCommands,
+  buildConsoleShortcuts,
+  readSidebarCollapsed,
+  writeSidebarCollapsed,
+} from './core/ui/console-shortcuts';
+import { SidebarProfilePopoverComponent } from './core/ui/sidebar-profile-popover.component';
 import { AdminSessionService } from './features/auth/admin-session.service';
 
 const narrowQuery = '(max-width: 960px)';
@@ -75,12 +81,15 @@ const narrowQuery = '(max-width: 960px)';
     LucideKeyboard,
     LucideLogOut,
     LucideMenu,
+    LucidePanelLeftClose,
+    LucidePanelLeftOpen,
     LucideSearch,
     LucideX,
     NgTemplateOutlet,
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
+    SidebarProfilePopoverComponent,
     TranslocoPipe,
   ],
   styleUrl: './app.css',
@@ -104,6 +113,7 @@ export class App {
   protected readonly mobileNavOpen = signal(false);
   protected readonly langMenuOpen = signal(false);
   protected readonly narrow = signal(false);
+  protected readonly sidebarCollapsed = signal(readSidebarCollapsed());
   protected readonly activeLanguageLabel = computed(() => {
     const code = this.language();
     return this.languages.find((item) => item.code === code)?.label ?? code;
@@ -134,6 +144,7 @@ export class App {
   });
 
   protected readonly navGroups = computed(() => consoleNavGroups(this.session.capabilities()));
+  protected readonly attentionRoute = computed(() => primaryAttentionRoute(this.session.capabilities()));
 
   private cleanupShortcuts: (() => void) | null = null;
   private cleanupCommands: (() => void) | null = null;
@@ -157,6 +168,16 @@ export class App {
     this.syncShortcutsAndCommands();
     this.watchViewport();
     this.focusDestinationAfterNavigation();
+  }
+
+  protected toggleSidebarCollapsed(): void {
+    const next = !this.sidebarCollapsed();
+    this.sidebarCollapsed.set(next);
+    writeSidebarCollapsed(next);
+  }
+
+  protected openSessions(): void {
+    void this.router.navigateByUrl('/security/sessions');
   }
 
   protected onLangMenuStateChanged(state: 'open' | 'closed'): void {
@@ -203,88 +224,15 @@ export class App {
       if (!authenticated) {
         return;
       }
-
-      const globalGroup = this.transloco.translate('console.shell.shortcutGroupGlobal');
-      const navGroup = this.transloco.translate('console.shell.shortcutGroupNavigation');
-      const shortcuts: IbShortcutEntry[] = [
-        {
-          id: 'adm-palette',
-          keys: 'Mod+K',
-          label: this.transloco.translate('console.shell.commandPaletteTitle'),
-          group: globalGroup,
-          run: () => this.shortcutsRegistry.togglePalette(),
-        },
-        {
-          id: 'adm-shortcuts',
-          keys: '?',
-          displayKeys: ['?'],
-          label: this.transloco.translate('console.shell.shortcuts'),
-          group: globalGroup,
-          run: () => this.shortcutsRegistry.toggleCheatsheet(),
-        },
-        {
-          id: 'adm-theme',
-          keys: 'Alt+Shift+M',
-          label: this.transloco.translate('console.shell.themeCycle'),
-          group: globalGroup,
-          run: () => {
-            this.theme.cyclePreference();
-          },
-        },
-      ];
-
-      const commands: IbCommandItem[] = [];
-      for (const group of groups) {
-        const groupLabel = this.transloco.translate(group.headingKey);
-        for (const item of group.items) {
-          const itemLabel = this.transloco.translate(item.labelKey);
-          commands.push({
-            id: `adm-cmd-${item.route}`,
-            label: itemLabel,
-            group: groupLabel,
-            icon: item.icon,
-            shortcut: item.shortcut ? [...item.shortcut] : undefined,
-            keywords: [item.route],
-            run: () => void this.router.navigateByUrl(item.route),
-          });
-
-          if (item.shortcut?.length) {
-            shortcuts.push({
-              id: `adm-nav-${item.route}`,
-              keys: item.shortcut.join('+'),
-              label: itemLabel,
-              group: navGroup,
-              run: () => void this.router.navigateByUrl(item.route),
-            });
-          }
-        }
-      }
-
-      commands.push(
-        {
-          id: 'adm-cmd-theme',
-          label: this.transloco.translate('console.shell.themeCycle'),
-          group: globalGroup,
-          icon: LucideMoon.icon,
-          shortcut: this.shortcutsRegistry.formatCombo('Alt+Shift+M'),
-          keywords: ['theme', 'dark', 'light'],
-          run: () => {
-            this.theme.cyclePreference();
-          },
-        },
-        {
-          id: 'adm-cmd-shortcuts',
-          label: this.transloco.translate('console.shell.shortcuts'),
-          group: globalGroup,
-          icon: LucideKeyboard.icon,
-          shortcut: ['?'],
-          keywords: ['keyboard', 'help'],
-          run: () => this.shortcutsRegistry.openCheatsheet(),
-        },
-      );
-
-      this.cleanupShortcuts = this.shortcutsRegistry.registerMany(shortcuts);
-      this.cleanupCommands = this.shortcutsRegistry.registerCommands(commands);
+      const deps = {
+        groups,
+        router: this.router,
+        shortcuts: this.shortcutsRegistry,
+        theme: this.theme,
+        transloco: this.transloco,
+      };
+      this.cleanupShortcuts = this.shortcutsRegistry.registerMany(buildConsoleShortcuts(deps));
+      this.cleanupCommands = this.shortcutsRegistry.registerCommands(buildConsoleCommands(deps));
     });
 
     this.destroyRef.onDestroy(() => {

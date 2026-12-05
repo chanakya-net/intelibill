@@ -148,4 +148,42 @@ describe('original payment routing', () => {
       expect(fixture.nativeElement.querySelector('[data-testid="admin-confirmation-list"]')).not.toBeNull();
     });
   });
+
+  it('displays live INR preview for paise input and cross-links to documents, refunds and account', async () => {
+    TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
+      provideRouter([]),
+      { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({ account, order })) } },
+      { provide: AdminSessionService, useValue: {
+        adminId: signal(scope.admin), sessionId: signal('session'), capabilities: signal(['billing']),
+      } },
+      { provide: ManualPaymentApi, useValue: {
+        read: async () => ({
+          order: { revision: 1, snapshotHash: command.snapshotHash, planName: 'Starter', period: 'Month',
+            shopCount: 1, amountPaise: 149900, currency: 'INR', shops: [], nextShop: null },
+          receivingAccount: { id: 'recv-1', label: 'HDFC NEFT', environment: 'Development',
+            configurationVersion: 'cfg/1', evidencePolicyVersion: 'ev/1' },
+          status: { payment: 'AwaitingPayment', attemptId: null, fulfilment: 'NotFulfilled', access: 'NotApplicable' },
+          onlineFundsNeedReview: false, receipts: [],
+        }),
+      } },
+      { provide: ManualPaymentDrafts, useValue: { read: async () => ({ revision: 0 }) } },
+    ] });
+    const fixture = TestBed.createComponent(ManualPaymentPageComponent);
+    const page = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(page.querySelector('input[name="amountPaise"]')).not.toBeNull();
+    });
+    const input = page.querySelector<HTMLInputElement>('input[name="amountPaise"]')!;
+    input.value = '149900';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(page.querySelector('[data-testid="manual-amount-inr-preview"]')?.textContent).toContain('₹1,499.00');
+    expect(page.querySelector<HTMLAnchorElement>('[data-testid="payments-account-link"]')?.getAttribute('href'))
+      .toContain(`/accounts?account=${account}`);
+    expect(page.querySelector<HTMLAnchorElement>('[data-testid="payments-documents-link"]')?.getAttribute('href'))
+      .toContain(`/payments/documents?account=${account}&order=${order}`);
+    expect(page.querySelector<HTMLAnchorElement>('[data-testid="payments-refunds-link"]')?.getAttribute('href'))
+      .toContain(`/payments/refunds?account=${account}&order=${order}`);
+  });
 });

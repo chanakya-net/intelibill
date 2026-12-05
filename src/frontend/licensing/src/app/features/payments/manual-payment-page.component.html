@@ -1,20 +1,57 @@
-<main class="adm-wide-main">
-  <header class="adm-page-head">
-    <a class="adm-back-link" routerLink="/">
-      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
-      <span>{{ 'resolution.common.backToConsole' | transloco }}</span>
-    </a>
-    <div class="adm-page-head__row">
-      <div>
-        <p class="ib-eyebrow">Billing Operations</p>
-        <h1 class="ib-page-title">{{ 'resolution.payments.title' | transloco }}</h1>
-        <p class="ib-subtitle">{{ 'resolution.payments.subtitle' | transloco }}</p>
-      </div>
-      @if (allowed()) {
-        <a class="adm-pill adm-pill--accent" routerLink="/payments/review" [queryParams]="{ account: account() || null, order: order() || null }">{{ 'resolution.paymentReview.title' | transloco }}</a>
-      }
-    </div>
-  </header>
+<main class="adm-wide-main adm-table-page">
+  <adm-workspace-header
+    [title]="'resolution.payments.title' | transloco"
+    [description]="'resolution.payments.subtitle' | transloco"
+    backLink="/"
+    [backLabel]="'resolution.common.backToConsole' | transloco"
+  >
+    @if (allowed() && account()) {
+      <a
+        admHeaderActions
+        ibButton
+        variant="secondary"
+        size="sm"
+        routerLink="/accounts"
+        [queryParams]="{ account: account() }"
+        data-testid="payments-account-link"
+      >
+        {{ 'billingHub.links.openAccount' | transloco }}
+      </a>
+    }
+    @if (allowed() && account() && order()) {
+      <ng-container ngProjectAs="[admHeaderActions]">
+        <a
+          ibButton
+          variant="secondary"
+          size="sm"
+          routerLink="/payments/documents"
+          [queryParams]="{ account: account(), order: order() }"
+          data-testid="payments-documents-link"
+        >
+          {{ 'billingHub.links.openInvoices' | transloco }}
+        </a>
+        <a
+          ibButton
+          variant="secondary"
+          size="sm"
+          routerLink="/payments/refunds"
+          [queryParams]="{ account: account(), order: order() }"
+          data-testid="payments-refunds-link"
+        >
+          {{ 'billingHub.links.openRefunds' | transloco }}
+        </a>
+      </ng-container>
+    }
+  </adm-workspace-header>
+
+  @if (allowed()) {
+    <adm-workspace-tabs
+      [tabs]="billingTabs()"
+      activeId="payments"
+      [ariaLabel]="'billingHub.tabsLabel' | transloco"
+      (tabSelected)="openBillingTab($event)"
+    />
+  }
 
   @if (!allowed()) {
     <section class="ib-panel">
@@ -25,13 +62,25 @@
       <div class="adm-grid-2">
         <div class="adm-field">
           <label for="billing-account-choice">{{ 'recordPicker.billing-accounts' | transloco }}</label>
-          <adm-record-picker controlId="billing-account-choice" purpose="manual-payment" [value]="account()" [disabled]="busy()"
-            (picked)="selectAccount($event?.id ?? '')" />
+          <adm-record-picker
+            controlId="billing-account-choice"
+            purpose="manual-payment"
+            [value]="account()"
+            [disabled]="busy()"
+            (picked)="selectAccount($event?.id ?? '')"
+          />
         </div>
         <div class="adm-field">
           <label for="billing-order-choice">{{ 'recordPicker.orders' | transloco }}</label>
-          <adm-record-picker controlId="billing-order-choice" purpose="manual-payment" kind="orders" [parent]="account()" [value]="order()" [disabled]="busy()"
-            (picked)="search(account(), $event?.id ?? '')" />
+          <adm-record-picker
+            controlId="billing-order-choice"
+            purpose="manual-payment"
+            kind="orders"
+            [parent]="account()"
+            [value]="order()"
+            [disabled]="busy()"
+            (picked)="search(account(), $event?.id ?? '')"
+          />
         </div>
       </div>
       @if (account() && order() && errorText()) {
@@ -48,7 +97,9 @@
     }
     @if (reauthenticate()) {
       <div class="adm-subcard">
-        <a routerLink="/auth/sign-in" [queryParams]="{ paymentAccount: account(), paymentOrder: order() }">{{ 'resolution.common.signInMfa' | transloco }}</a>
+        <a routerLink="/auth/sign-in" [queryParams]="{ paymentAccount: account(), paymentOrder: order() }">
+          {{ 'resolution.common.signInMfa' | transloco }}
+        </a>
       </div>
     }
     @if (pending(); as saved) {
@@ -58,14 +109,22 @@
             <h2 class="ib-panel__title" id="pending-heading">{{ 'resolution.payments.pendingHeading' | transloco }}</h2>
             <details>
               <summary>{{ 'recordPicker.details' | transloco }}</summary>
-              <p class="adm-panel-sub">Operation <code>{{ saved.operationKey }}</code></p>
+              <p class="adm-panel-sub">{{ 'resolution.payments.operation' | transloco }} <code>{{ saved.operationKey }}</code></p>
             </details>
           </div>
-          <span class="adm-pill adm-pill--warn">Awaiting confirmation</span>
+          <span class="adm-pill adm-pill--warn">{{ 'resolution.payments.awaitingConfirmation' | transloco }}</span>
         </div>
         <div class="adm-actions">
-          <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="recover(false)">{{ 'resolution.payments.checkOriginal' | transloco }}</button>
-          <button ibButton variant="primary" type="button" [disabled]="busy()" (click)="recover(true)">{{ (view()?.status?.restorationHeld ? 'resolution.payments.checkRestoration' : 'resolution.payments.retryOriginal') | transloco }}</button>
+          <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="recover(false)">
+            {{ 'resolution.payments.checkOriginal' | transloco }}
+          </button>
+          <button ibButton variant="primary" type="button" [disabled]="busy()" (click)="recover(true)">
+            {{
+              (view()?.status?.restorationHeld
+                ? 'resolution.payments.checkRestoration'
+                : 'resolution.payments.retryOriginal') | transloco
+            }}
+          </button>
         </div>
       </section>
     }
@@ -73,36 +132,46 @@
       <section class="ib-panel" aria-labelledby="routing-heading" data-testid="payment-routing">
         <div class="adm-panel-head">
           <div class="adm-panel-head__copy">
-            <h2 class="ib-panel__title" id="routing-heading">Original payment routing</h2>
+            <h2 class="ib-panel__title" id="routing-heading">{{ 'resolution.payments.routingHeading' | transloco }}</h2>
             <details>
               <summary>{{ 'recordPicker.details' | transloco }}</summary>
-              <p class="adm-panel-sub">Attempt · <code>{{ route.attemptId }}</code></p>
+              <p class="adm-panel-sub">{{ 'resolution.payments.attempt' | transloco }} · <code>{{ route.attemptId }}</code></p>
             </details>
           </div>
           @if (route.recoveryAvailable) {
-            <span class="adm-pill adm-pill--success">Recovery available</span>
+            <span class="adm-pill adm-pill--success">{{ 'resolution.payments.recoveryAvailable' | transloco }}</span>
           } @else {
-            <span class="adm-pill adm-pill--warn">Needs review</span>
+            <span class="adm-pill adm-pill--warn">{{ 'resolution.payments.needsReview' | transloco }}</span>
           }
         </div>
         @if (route.original; as original) {
           <dl>
-            <dt>Original provider</dt><dd>{{ original.providerId }}</dd>
-            <dt>Original provider account</dt><dd>{{ original.providerAccountId }}</dd>
-            <dt>Original environment</dt><dd>{{ original.environment }}</dd>
-            <dt>Original configuration</dt><dd>{{ original.configurationVersion }}</dd>
+            <dt>{{ 'resolution.payments.originalProvider' | transloco }}</dt><dd>{{ original.providerId }}</dd>
+            <dt>{{ 'resolution.payments.originalProviderAccount' | transloco }}</dt><dd>{{ original.providerAccountId }}</dd>
+            <dt>{{ 'resolution.payments.originalEnvironment' | transloco }}</dt><dd>{{ original.environment }}</dd>
+            <dt>{{ 'resolution.payments.originalConfiguration' | transloco }}</dt><dd>{{ original.configurationVersion }}</dd>
           </dl>
         }
         @if (route.currentSelection.pin; as selected) {
           <div class="adm-subcard">
-            <p><strong>Current selection for new payments</strong> · {{ route.currentSelection.profileId }} · revision {{ route.currentSelection.revision }}</p>
-            <p>{{ selected.providerId }} · {{ selected.providerAccountId }} · {{ selected.environment }} · {{ selected.configurationVersion }}</p>
+            <p>
+              <strong>{{ 'resolution.payments.currentSelection' | transloco }}</strong> · {{ route.currentSelection.profileId }} ·
+              {{ 'resolution.payments.revision' | transloco: { revision: route.currentSelection.revision } }}
+            </p>
+            <p>
+              {{ selected.providerId }} · {{ selected.providerAccountId }} ·
+              {{ selected.environment }} · {{ selected.configurationVersion }}
+            </p>
           </div>
         }
         @if (route.recoveryAvailable) {
-          <p class="adm-callout adm-callout--success" data-testid="routing-available">{{ 'resolution.payments.routingAvailable' | transloco }}</p>
+          <p class="adm-callout adm-callout--success" data-testid="routing-available">
+            {{ 'resolution.payments.routingAvailable' | transloco }}
+          </p>
         } @else {
-          <p class="adm-callout adm-callout--warn" role="status" data-testid="routing-blocker">{{ 'resolution.payments.routingBlocker' | transloco: { blocker: route.blocker } }}</p>
+          <p class="adm-callout adm-callout--warn" role="status" data-testid="routing-blocker">
+            {{ 'resolution.payments.routingBlocker' | transloco: { blocker: route.blocker } }}
+          </p>
         }
       </section>
     }
@@ -111,20 +180,36 @@
         <div class="adm-panel-head">
           <div class="adm-panel-head__copy">
             <h2 class="ib-panel__title" id="order-heading">{{ 'resolution.documents.orderHeading' | transloco }}</h2>
-            <p class="adm-panel-sub">{{ item.order.planName }} · {{ item.order.period }} · {{ item.order.shopCount }} shops · <strong>{{ money(item.order.amountPaise) }}</strong></p>
+            <p class="adm-panel-sub">
+              {{ item.order.planName }} · {{ item.order.period }} ·
+              {{ 'resolution.payments.shopsCount' | transloco: { count: item.order.shopCount } }} ·
+              <strong>{{ money(item.order.amountPaise) }}</strong>
+            </p>
           </div>
-          <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="reload()">
-            <svg lucideRefreshCw [size]="14" aria-hidden="true" />
-            <span>{{ 'resolution.payments.refreshOrder' | transloco }}</span>
-          </button>
+          <div class="adm-actions">
+            <a ibButton variant="secondary" size="sm" routerLink="/payments/review" [queryParams]="{ account: account(), order: order() }">
+              {{ 'billingHub.links.openReview' | transloco }}
+            </a>
+            <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="reload()">
+              <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+              <span>{{ 'resolution.payments.refreshOrder' | transloco }}</span>
+            </button>
+          </div>
         </div>
         @if (item.status.attemptId) {
-          <p class="adm-callout adm-callout--info">Online payment · {{ paymentStateLabel(item.status.payment) }} @if (item.onlineFundsNeedReview) { · Funds need review }</p>
+          <p class="adm-callout adm-callout--info">
+            {{ 'resolution.payments.onlinePayment' | transloco }} · {{ paymentStateLabel(item.status.payment) }}
+            @if (item.onlineFundsNeedReview) { · {{ 'resolution.payments.fundsNeedReview' | transloco }} }
+          </p>
         }
         @if (item.status.restorationHeld) {
-          <p class="adm-callout adm-callout--warn" role="status" data-testid="manual-restoration-hold">{{ 'resolution.payments.restorationHeld' | transloco }}</p>
+          <p class="adm-callout adm-callout--warn" role="status" data-testid="manual-restoration-hold">
+            {{ 'resolution.payments.restorationHeld' | transloco }}
+          </p>
         }
-        <p class="adm-pill adm-pill--accent" data-testid="order-access">{{ 'resolution.payments.orderAccess' | transloco: { access: accessStateLabel(item.status.access) } }}</p>
+        <p class="adm-pill adm-pill--accent" data-testid="order-access">
+          {{ 'resolution.payments.orderAccess' | transloco: { access: accessStateLabel(item.status.access) } }}
+        </p>
       </section>
       @if (receipt(); as completed) {
         <p class="adm-callout adm-callout--success" role="status" data-testid="receipt-result">
@@ -139,32 +224,53 @@
         <section class="ib-panel" aria-labelledby="receipt-heading">
           <div class="adm-panel-head">
             <div class="adm-panel-head__copy">
-              <h2 class="ib-panel__title" id="receipt-heading">Recorded manual receipts</h2>
+              <h2 class="ib-panel__title" id="receipt-heading">{{ 'resolution.payments.recordedReceiptsHeading' | transloco }}</h2>
             </div>
-            <span class="adm-pill">{{ item.receipts.length }} recorded</span>
+            <span class="adm-pill">{{ 'resolution.payments.recordedCount' | transloco: { count: item.receipts.length } }}</span>
           </div>
           <ul class="adm-list-stack">
             @for (record of item.receipts; track record.receiptId) {
               <li class="adm-subcard" data-testid="receipt-audit">
-                <p><strong>{{ record.source }} · {{ record.payment }} · {{ money(record.amountPaise) }} · {{ record.fulfilment }}</strong>
-                  @if (record.reviewReason) { · {{ record.reviewReason }} }</p>
-                <div class="adm-panel-sub">Received {{ instant(record.receivedAt) }} · Verified {{ instant(record.verifiedAt) }}</div>
+                <p>
+                  <strong>{{ record.source }} · {{ record.payment }} · {{ money(record.amountPaise) }} · {{ record.fulfilment }}</strong>
+                  @if (record.reviewReason) { · {{ record.reviewReason }} }
+                </p>
+                <div class="adm-panel-sub">
+                  {{
+                    'resolution.payments.receivedVerified' | transloco: {
+                      received: instant(record.receivedAt),
+                      verified: instant(record.verifiedAt)
+                    }
+                  }}
+                </div>
                 <details>
                   <summary>{{ 'recordPicker.details' | transloco }}</summary>
-                  <div class="adm-panel-sub">Receipt <code>{{ record.receiptId }}</code> · Administrator {{ record.adminId }}</div>
+                  <div class="adm-panel-sub">
+                    {{ 'resolution.payments.receiptAdmin' | transloco: { receipt: record.receiptId, admin: record.adminId } }}
+                  </div>
                 </details>
-                <div class="adm-panel-sub">MFA {{ instant(record.mfaVerifiedAt) }} · Policy {{ record.evidencePolicyVersion }} · Configuration {{ record.configurationVersion }}</div>
+                <div class="adm-panel-sub">
+                  {{ 'resolution.payments.mfaPolicyConfig' | transloco: {
+                    mfa: instant(record.mfaVerifiedAt),
+                    policy: record.evidencePolicyVersion,
+                    config: record.configurationVersion
+                  } }}
+                </div>
                 <div class="adm-actions">
                   <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="inspect(record.receiptId)">
-                    {{ evidence()?.receipt === record.receiptId ? 'Hide receipt evidence' : 'View verified evidence' }}
+                    {{
+                      (evidence()?.receipt === record.receiptId
+                        ? 'resolution.payments.hideEvidence'
+                        : 'resolution.payments.viewEvidence') | transloco
+                    }}
                   </button>
                 </div>
                 @if (evidence(); as audit) {
                   @if (audit.receipt === record.receiptId) {
                     <dl>
-                      <dt>Bank payment reference</dt><dd>{{ audit.details.reference }}</dd>
-                      <dt>Evidence reference</dt><dd>{{ audit.details.evidence }}</dd>
-                      <dt>Reason</dt><dd>{{ audit.details.reason }}</dd>
+                      <dt>{{ 'resolution.payments.bankReference' | transloco }}</dt><dd>{{ audit.details.reference }}</dd>
+                      <dt>{{ 'resolution.payments.evidenceReference' | transloco }}</dt><dd>{{ audit.details.evidence }}</dd>
+                      <dt>{{ 'resolution.payments.reasonLabel' | transloco }}</dt><dd>{{ audit.details.reason }}</dd>
                     </dl>
                   }
                 }
@@ -175,25 +281,54 @@
       }
       @if (item.receivingAccount; as receiving) {
         @if (!pending()) {
-          <form #draft class="ib-panel" aria-labelledby="evidence-heading"
-            (submit)="requestPreview($event, draft)" (input)="invalidatePreview()">
+          <form
+            #draft
+            class="ib-panel"
+            aria-labelledby="evidence-heading"
+            (submit)="requestPreview($event, draft)"
+            (input)="invalidatePreview()"
+          >
             <div class="adm-panel-head">
               <div class="adm-panel-head__copy">
-                <h2 class="ib-panel__title" id="evidence-heading">Receipt evidence</h2>
+                <h2 class="ib-panel__title" id="evidence-heading">{{ 'resolution.payments.evidenceHeading' | transloco }}</h2>
                 <p class="adm-panel-sub">{{ receiving.label }} · {{ receiving.environment }}</p>
               </div>
             </div>
             <fieldset [disabled]="busy()">
               <div class="adm-grid-2">
-                <label>Received amount in paise <input type="number" name="amountPaise" min="1" step="1" required></label>
-                <label>Received at (IST) <input type="datetime-local" name="receivedAt" step="1" required></label>
-                <label>Bank payment reference <input name="reference" maxlength="120" required autocomplete="off"></label>
-                <label>Evidence reference <input name="evidence" maxlength="200" required autocomplete="off"></label>
-                <label class="adm-span-2">Reason <textarea name="reason" maxlength="400" required autocomplete="off"></textarea></label>
+                <div class="adm-field">
+                  <label>
+                    {{ 'resolution.payments.amountPaiseLabel' | transloco }}
+                    <input type="number" name="amountPaise" min="1" step="1" required (input)="updateAmountInput($event)">
+                  </label>
+                  @if (amountPreview(); as formatted) {
+                    <p class="adm-field__hint adm-tabular" data-testid="manual-amount-inr-preview">
+                      {{ 'resolution.payments.amountPreview' | transloco: { amount: formatted } }}
+                    </p>
+                  }
+                </div>
+                <label>
+                  {{ 'resolution.payments.receivedAtLabel' | transloco }}
+                  <input type="datetime-local" name="receivedAt" step="1" required>
+                </label>
+                <label>
+                  {{ 'resolution.payments.bankReference' | transloco }}
+                  <input name="reference" maxlength="120" required autocomplete="off">
+                </label>
+                <label>
+                  {{ 'resolution.payments.evidenceReference' | transloco }}
+                  <input name="evidence" maxlength="200" required autocomplete="off">
+                </label>
+                <label class="adm-span-2">
+                  {{ 'resolution.payments.reasonLabel' | transloco }}
+                  <textarea name="reason" maxlength="400" required autocomplete="off"></textarea>
+                </label>
               </div>
             </fieldset>
             <div class="adm-actions">
-              <button ibButton variant="primary" type="submit" [disabled]="busy()">{{ 'resolution.payments.previewAction' | transloco }}</button>
+              <button ibButton variant="primary" type="submit" [disabled]="busy()">
+                {{ 'resolution.payments.previewAction' | transloco }}
+              </button>
             </div>
           </form>
         }
@@ -208,37 +343,69 @@
         <div class="adm-panel-head">
           <div class="adm-panel-head__copy">
             <h2 class="ib-panel__title" id="preview-heading">{{ 'resolution.payments.confirmHeading' | transloco }}</h2>
-            <p class="adm-panel-sub">{{ money(review.order.amountPaise) }} for {{ review.order.shopCount }} shops · {{ review.order.planName }} · {{ review.order.period }}</p>
+            <p class="adm-panel-sub">
+              {{ 'resolution.payments.previewSummary' | transloco: {
+                amount: money(review.order.amountPaise),
+                count: review.order.shopCount,
+                plan: review.order.planName,
+                period: review.order.period
+              } }}
+            </p>
           </div>
-          <span class="adm-pill adm-pill--accent">Preview ready</span>
+          <span class="adm-pill adm-pill--accent">{{ 'resolution.payments.previewReady' | transloco }}</span>
         </div>
         <div class="adm-subcard">
           @if (review.estimatedStart && review.estimatedEnd) {
-            <p>Estimated term · <strong>{{ instant(review.estimatedStart) }} to {{ instant(review.estimatedEnd) }}</strong></p>
+            <p>
+              {{ 'resolution.payments.estimatedTerm' | transloco }} ·
+              <strong>
+                {{ 'resolution.payments.dateRange' | transloco: {
+                  start: instant(review.estimatedStart),
+                  end: instant(review.estimatedEnd)
+                } }}
+              </strong>
+            </p>
           }
-          <p>Received {{ instant(review.receivedAt) }} · {{ review.receivingAccount.label }}</p>
+          <p>
+            {{
+              'resolution.payments.receivedVia' | transloco: {
+                at: instant(review.receivedAt),
+                label: review.receivingAccount.label
+              }
+            }}
+          </p>
           <ul>
             @for (shop of review.order.shops; track shop.shopId) { <li data-testid="preview-shop">{{ shop.name }}</li> }
           </ul>
           @if (review.order.nextShop) {
             <div class="adm-actions">
-              <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="nextShops()">Review next shops</button>
+              <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="nextShops()">
+                {{ 'resolution.payments.reviewNextShops' | transloco }}
+              </button>
             </div>
           }
         </div>
         @if (review.reviewReason === 'CapacityPending') {
-          <p class="adm-callout">After full receipt verification, the shops must confirm the increase. The original paid-through date stays in effect.</p>
+          <p class="adm-callout">{{ 'resolution.payments.capacityPendingNote' | transloco }}</p>
         } @else if (review.reviewReason === 'ReductionPending') {
-          <p class="adm-callout">After full receipt verification, this payment funds the scheduled reduction for renewal. Current paid access stays unchanged until the existing paid-through date.</p>
+          <p class="adm-callout">{{ 'resolution.payments.reductionPendingNote' | transloco }}</p>
         } @else if (review.reviewReason) {
-          <p class="adm-callout adm-callout--warn">This receipt will be recorded for review · {{ review.reviewReason }}.</p>
+          <p class="adm-callout adm-callout--warn">
+            {{ 'resolution.payments.reviewReasonNote' | transloco: { reason: review.reviewReason } }}
+          </p>
         }
         <label class="adm-choice-card">
           <input type="checkbox" #ack [checked]="confirmed()" (change)="confirmed.set(ack.checked)">
           <span>{{ 'resolution.payments.confirmAttestation' | transloco }}</span>
         </label>
         <div class="adm-actions">
-          <button ibButton variant="primary" type="button" [disabled]="busy() || !confirmed() || !!review.order.nextShop" (click)="confirm()">
+          <button
+            ibButton
+            variant="primary"
+            type="button"
+            [disabled]="busy() || !confirmed() || !!review.order.nextShop"
+            (click)="confirm()"
+          >
             {{ 'resolution.payments.confirmAction' | transloco }}
           </button>
         </div>

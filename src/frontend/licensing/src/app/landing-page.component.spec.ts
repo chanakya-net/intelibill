@@ -94,14 +94,56 @@ describe('provider console landing', () => {
     expect(support.page.querySelector('a[href="/accounts"]')?.textContent).toContain('Account access status');
   });
 
+  it('renders a calm 2-pane split home with capped start-here rows, tabbed area exploration, and Alt+Shift shortcuts', () => {
+    const { view, page } = render('none', [
+      'billing',
+      'support',
+      'licensing-manager',
+      'shop-registrations.read',
+      'admin.access.manage',
+      'admin.audit.identity.read',
+    ]);
+    const startHereRows = page.querySelectorAll('section[aria-labelledby="start-here-heading"] .landing-row');
+    expect(startHereRows.length).toBe(6);
+
+    const tabs = Array.from(page.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    expect(tabs.length).toBe(4);
+    expect(page.querySelector('.landing-right-pane a[href="/accounts"]')).toBeTruthy();
+
+    tabs[1]!.click();
+    view.detectChanges();
+    expect(page.querySelector('.landing-right-pane a[href="/payments/documents"]')).toBeTruthy();
+    expect(page.querySelector('.landing-right-pane a[href="/payments/refunds"]')).toBeTruthy();
+    expect(page.querySelector('.landing-right-pane a[href="/catalogue"]')).toBeTruthy();
+
+    tabs[2]!.click();
+    view.detectChanges();
+    expect(page.querySelector('.landing-right-pane a[href="/audit"]')).toBeTruthy();
+    expect(page.querySelector('.landing-right-pane a[href="/admin-users"]')).toBeTruthy();
+
+    tabs[3]!.click();
+    view.detectChanges();
+    expect(page.querySelectorAll('.landing-grant-chip').length).toBe(6);
+    expect(page.querySelector('.landing-right-pane a[href="/security/sessions"]')).toBeTruthy();
+
+    const kbds = Array.from(page.querySelectorAll('ib-kbd')).map((el) =>
+      Array.from(el.querySelectorAll('kbd'))
+        .map((part) => part.textContent?.trim())
+        .join('+'),
+    );
+    expect(kbds).toContain('Alt+Shift+A');
+    expect(kbds).toContain('Alt+Shift+P');
+    expect(kbds).not.toContain('Alt+A');
+    expect(kbds).not.toContain('Alt+P');
+  });
+
   it('translates the overview when the console language changes', () => {
     const { view, page } = render('none', ['billing', 'support']);
 
     TestBed.inject(TranslocoService).setActiveLang('ta-IN');
     view.detectChanges();
     expect(TestBed.inject(TranslocoService).getActiveLang()).toBe('ta-IN');
-    expect(page.querySelector('h1')?.textContent).toBe(ta.console.shell.eyebrow);
-    expect(page.textContent).toContain(ta.console.landing.workspacesTitle);
+    expect(page.querySelector('h1')?.textContent?.trim()).toBe(ta.console.shell.eyebrow);
     expect(page.textContent).toContain(ta.console.shell.grantCount.replace('{{count}}', '2'));
   });
 });

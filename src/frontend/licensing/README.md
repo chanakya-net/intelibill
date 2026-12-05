@@ -43,7 +43,8 @@ src/frontend/licensing/
 │       ├── app.ts, app.html, app.config.ts, app.css   # shell, providers, routes
 │       ├── console-navigation.ts            # grant-filtered sidebar groups
 │       ├── landing-page.component.*         # capability-driven overview
-│       ├── core/                            # auth/ (session, refresh), i18n/ (Transloco loader)
+│       ├── core/                            # auth/ (session, refresh), i18n/ (Transloco loader),
+│       │                                    # live/ (SignalR feeds), ui/ (Option 2 primitives & shell widgets)
 │       └── features/                        # accounts, admin-users, attention, audit, auth,
 │                                            # catalogue, coverage-exceptions, documents,
 │                                            # notifications, overview, payments, refunds,
@@ -115,8 +116,11 @@ Provider Console exposes the shared `@intelibill/ui` appearance picker in both s
 
 - **Compact popover**: available in the topbar on public authentication screens (`/auth/sign-in`,
   enrollment, recovery) and inside the authenticated console topbar.
-- **Expanded inline control**: rendered inside the desktop sidebar rail and the mobile navigation
-  drawer (`< 960 px`), staying synchronized with the compact topbar trigger.
+- **Sidebar profile popover & mobile drawer**: on desktop, appearance mode, 5-palette selection,
+  language switching, **My sessions**, and **Sign out** live in the bottom sidebar Profile Popover
+  (`BrnPopover`), keeping the collapsible sidebar rail focused on navigation. Inside the mobile
+  navigation drawer (`< 960 px`), an expanded inline control stays synchronized with the compact
+  topbar trigger.
 - **Palettes & modes**: choose **IB-Default**, **Indigo Ink**, **Cobalt**, **Graphite**, or
   **Lagoon** independently of **System**, **Light**, and **Dark**. Pressing `Alt+Shift+M` (or using
   the command-palette theme action) cycles brightness mode while keeping the active palette.
@@ -128,6 +132,23 @@ Provider Console exposes the shared `@intelibill/ui` appearance picker in both s
 - **Sign-in**: the saved palette and brightness appear from the first frame. Unreadable storage
   uses **IB-Default** and the operating system appearance. A choice still applies on the current
   page if storage rejects the write.
+
+## Option 2 Split Master-Detail workspaces
+
+Provider Console uses a shared Bazaar Ledger Option 2 layout across every operational domain:
+
+- **Command strip & tab purpose**: every page opens with a compact command strip (`adm-workspace-header`)
+  and an explanatory page subheading, paired with underline sub-tabs (`adm-workspace-tabs`) whose
+  active tab renders a one-line explanatory purpose bar.
+- **Split Master-Detail workbenches**: **Accounts & Access Status** (`/accounts`), **Plan Catalogue**
+  (`/catalogue`), and **Administrator Access** (`/admin-users`) place a searchable master list on the
+  left and a live inspector pane on the right, collapsing cleanly on narrow viewports.
+- **Unified navigation & reachability**: every operational route (including Account Timeline,
+  Coverage Exceptions & Transfers, Registered Shops, Accounting Invoices, Refunds, Money Report,
+  and Administrator Invitations) is reachable from the capability-filtered sidebar, workspace tabs,
+  Overview cards, and the `⌘K` command palette. `/admin-users/invite` requires an authenticated
+  provider session (`requireAdminSession`), and `/security/recovery` gates its review form behind
+  `admin.recovery.review`.
 
 ## Documentation
 

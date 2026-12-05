@@ -1,0 +1,61 @@
+.shops-page {
+  max-width: 78rem;
+}
+
+.shops-toolbar {
+  align-items: center;
+}
+
+.shops-search {
+  max-width: 24rem;
+}
+
+.shops-search__icon {
+  position: absolute;
+  left: 0.6rem;
+  color: var(--ib-muted);
+  pointer-events: none;
+}
+
+.shops-search__input {
+  padding-inline-start: 2rem;
+}
+
+.shops-picker-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 0 1 19rem;
+  min-width: 12rem;
+}
+
+.shops-picker-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ib-muted-on-surface-2);
+  white-space: nowrap;
+}
+
+.shops-live-status {
+  margin-inline-start: auto;
+  color: var(--ib-muted-on-surface-2);
+}
+
+.shops-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem;
+}
+
+.shops-empty {
+  color: var(--ib-muted);
+  padding: 1.25rem 0.75rem;
+}
+
+.shops-summary-body {
+  display: grid;
+  gap: 0.75rem;
+}

@@ -1,0 +1,372 @@
+<div class="terms-panel-stack">
+  @if (status(); as current) {
+    <div class="adm-kpi-ticker">
+      <div class="adm-kpi-cell adm-kpi-cell--primary">
+        <span class="adm-kpi-cell__label">{{ 'resolution.account.inspector.termsCount' | transloco }}</span>
+        <span class="adm-kpi-cell__value">{{ current.items.length }}</span>
+      </div>
+      <div class="adm-kpi-cell">
+        <span class="adm-kpi-cell__label">{{ 'resolution.account.inspector.shopsCount' | transloco }}</span>
+        <span class="adm-kpi-cell__value">{{ uniqueShopCount() }}</span>
+      </div>
+      <div class="adm-kpi-cell">
+        <span class="adm-kpi-cell__label">{{ 'resolution.account.enforcement' | transloco }}</span>
+        <span class="adm-kpi-cell__value">{{ enforcedSummaryKey() | transloco }}</span>
+      </div>
+      <div class="adm-kpi-cell">
+        <span class="adm-kpi-cell__label">{{ 'resolution.account.inspector.syncHealth' | transloco }}</span>
+        <span class="adm-kpi-cell__value">{{ syncSummaryKey() | transloco }}</span>
+      </div>
+    </div>
+  }
+
+  @if (closureUnavailable()) {
+    <p class="adm-callout adm-callout--warn" role="status">{{ 'resolution.account.closureUnavailable' | transloco }}</p>
+  }
+
+  @if (closures(); as saved) {
+    <section class="ib-panel" aria-labelledby="closure-heading" data-testid="provider-closure-detail">
+      <div class="adm-panel-head">
+        <div class="adm-panel-head__copy">
+          <h2 id="closure-heading" class="ib-panel__title">
+            {{ 'resolution.account.inspector.closuresHeading' | transloco }}
+          </h2>
+          <p class="adm-panel-sub">{{ 'resolution.account.inspector.closuresSubtitle' | transloco }}</p>
+        </div>
+        @if (saved.length) {
+          <span class="adm-pill adm-pill--warn ib-num">
+            @if (saved.length === 1) {
+              {{ 'resolution.account.inspector.closureRecordOne' | transloco }}
+            } @else {
+              {{ 'resolution.account.inspector.closureRecordMany' | transloco: { count: saved.length } }}
+            }
+          </span>
+        }
+      </div>
+      @for (closure of saved; track closure.id) {
+        <article class="adm-subcard closure-record">
+          <div class="closure-record__head">
+            <h3>
+              {{
+                (closure.scope === 'Account'
+                  ? 'resolution.account.inspector.closureScopeAccount'
+                  : 'resolution.account.inspector.closureScopeShop') | transloco
+              }}
+            </h3>
+            <span class="adm-pill ib-num">
+              {{ 'resolution.account.inspector.closureSaved' | transloco: { at: exact(closure.savedAt) ?? '' } }}
+            </span>
+          </div>
+          <p class="adm-panel-sub">{{ 'resolution.account.inspector.closureFinancialNote' | transloco }}</p>
+          <ul class="closure-shops">
+            @for (shop of closure.shops; track shop.shopId) {
+              <li class="closure-shop-item" data-testid="provider-closure-shop">
+                <div class="closure-shop-item__top">
+                  <strong>{{ shop.shopName }}</strong>
+                  <p
+                    class="adm-pill"
+                    [class.adm-pill--success]="shop.propagation === 'Applied'"
+                    [class.adm-pill--warn]="shop.propagation === 'Pending'"
+                    [class.adm-pill--danger]="shop.propagation === 'NeedsReview'"
+                    data-testid="provider-closure-propagation"
+                  >
+                    {{ closureStateLabel(shop.propagation) }}
+                  </p>
+                </div>
+                @if (shop.savedShopRevision) {
+                  <p class="closure-meta ib-num">
+                    {{ 'resolution.account.inspector.closureSavedRev' | transloco: { rev: shop.savedShopRevision } }}
+                  </p>
+                }
+                @if (shop.appliedShopRevision && shop.acknowledgedAt) {
+                  <p class="closure-meta ib-num">
+                    {{
+                      'resolution.account.inspector.closureAppliedRev'
+                        | transloco: { rev: shop.appliedShopRevision, at: exact(shop.acknowledgedAt) ?? '' }
+                    }}
+                  </p>
+                }
+                @if (shop.reopening; as reopening) {
+                  <p class="closure-meta ib-num" data-testid="provider-reopening-propagation">
+                    {{
+                      'resolution.account.inspector.closureReopeningReviewed'
+                        | transloco: { at: exact(reopening.reopenedAt) ?? '' }
+                    }}
+                    · {{ closureStateLabel(reopening.propagation) }}
+                  </p>
+                } @else if (mayGrant()) {
+                  <a
+                    class="closure-reopen-link"
+                    routerLink="/restrictions/reopening"
+                    [queryParams]="{ account: account() }"
+                  >
+                    {{ 'resolution.account.inspector.closureReviewReopening' | transloco }}
+                  </a>
+                }
+              </li>
+            }
+          </ul>
+        </article>
+      } @empty {
+        <p class="adm-callout">{{ 'resolution.account.inspector.closureEmpty' | transloco }}</p>
+      }
+      @if (saved.length) {
+        <p class="adm-field__hint">{{ 'resolution.account.inspector.closureAckHint' | transloco }}</p>
+      }
+    </section>
+  }
+
+  @if (status(); as current) {
+    @if (!hasSynchronization()) {
+      <p class="adm-callout adm-callout--warn">{{ 'resolution.account.syncUnavailable' | transloco }}</p>
+    }
+    <p class="adm-field__hint ib-num" data-testid="provider-zone-note">
+      {{ 'resolution.account.evaluatedAt' | transloco }}
+      <ib-zoned-instant
+        [value]="current.evaluatedAt"
+        [locale]="language()"
+        timeZone="Asia/Kolkata"
+        zoneLabel="IST"
+        precision="exact"
+        [trimFraction]="true"
+      />.
+      {{ 'resolution.account.zoneNote' | transloco }}
+    </p>
+
+    @for (item of current.items; track item.status.termId) {
+      <section
+        class="ib-panel"
+        data-testid="provider-term"
+        [attr.data-focused]="focusedTerm() === item.status.termId ? 'true' : null"
+        [attr.aria-label]="'Term ' + item.status.termId"
+      >
+        <div class="adm-panel-head">
+          <div class="adm-panel-head__copy">
+            <h2 class="ib-panel__title" tabindex="-1">{{ stateLabel(item.status.state) }}</h2>
+            <p class="adm-panel-sub">
+              {{ item.status.basis ? basisLabel(item.status.basis) : ('resolution.account.basisNotRecorded' | transloco) }}
+            </p>
+          </div>
+          <div class="adm-actions">
+            <span
+              class="adm-pill"
+              [class.adm-pill--success]="item.status.state === 'Active'"
+              [class.adm-pill--warn]="item.status.state === 'Grace'"
+              [class.adm-pill--danger]="item.status.state === 'Expired' || item.status.state === 'Suspended'"
+            >
+              {{ stateLabel(item.status.state) }}
+            </span>
+            @if (item.status.developmentFixture) {
+              <span class="adm-pill adm-pill--info">
+                <strong>{{ 'resolution.account.inspector.developmentFixture' | transloco }}</strong>
+              </span>
+            }
+          </div>
+        </div>
+
+        @if (item.status.evidenceState === 'Incomplete') {
+          <p class="adm-callout adm-callout--warn">{{ 'resolution.account.evidenceIncomplete' | transloco }}</p>
+        }
+        @if (item.status.evidenceState === 'NeedsReview') {
+          <p class="ib-error-banner">{{ 'resolution.account.evidenceNeedsReview' | transloco }}</p>
+        }
+
+        <dl class="status-facts">
+          <dt>{{ 'resolution.account.accessBasis' | transloco }}</dt>
+          <dd>{{ item.status.basis ? basisLabel(item.status.basis) : ('resolution.account.notRecorded' | transloco) }}</dd>
+          @if (item.status.basis === 'Complimentary') {
+            <dt>{{ 'resolution.account.courtesyStarts' | transloco }}</dt>
+            <dd>
+              <ib-zoned-instant
+                [value]="item.status.startsAt"
+                [locale]="language()"
+                timeZone="Asia/Kolkata"
+                zoneLabel="IST"
+                precision="exact"
+                [trimFraction]="true"
+              />
+            </dd>
+            <dt>{{ 'resolution.account.courtesyEnds' | transloco }}</dt>
+            <dd data-testid="provider-courtesy-ends">
+              <ib-zoned-instant
+                [value]="item.status.accessEndsAt"
+                [locale]="language()"
+                timeZone="Asia/Kolkata"
+                zoneLabel="IST"
+                precision="exact"
+                [trimFraction]="true"
+              />
+            </dd>
+            <dt>{{ 'resolution.account.payment' | transloco }}</dt>
+            <dd>{{ 'resolution.account.paymentComplimentary' | transloco }}</dd>
+          } @else if (item.status.basis === 'Trial') {
+            <dt>{{ 'resolution.account.trialStarts' | transloco }}</dt>
+            <dd>
+              <ib-zoned-instant
+                [value]="item.status.startsAt"
+                [locale]="language()"
+                timeZone="Asia/Kolkata"
+                zoneLabel="IST"
+                precision="exact"
+                [trimFraction]="true"
+              />
+            </dd>
+            <dt>{{ 'resolution.account.trialEnds' | transloco }}</dt>
+            <dd data-testid="provider-trial-ends">
+              <ib-zoned-instant
+                [value]="item.status.accessEndsAt"
+                [locale]="language()"
+                timeZone="Asia/Kolkata"
+                zoneLabel="IST"
+                precision="exact"
+                [trimFraction]="true"
+              />
+            </dd>
+            <dt>{{ 'resolution.account.payment' | transloco }}</dt>
+            <dd>{{ 'resolution.account.paymentTrial' | transloco }}</dd>
+          } @else {
+            <dt>{{ 'resolution.account.starts' | transloco }}</dt>
+            <dd>
+              <ib-zoned-instant
+                [value]="item.status.startsAt"
+                [locale]="language()"
+                timeZone="Asia/Kolkata"
+                zoneLabel="IST"
+                precision="exact"
+                [trimFraction]="true"
+              />
+            </dd>
+            <dt>{{ 'resolution.account.paidThrough' | transloco }}</dt>
+            <dd data-testid="provider-paid-through">
+              <ib-zoned-instant
+                [value]="item.status.paidThrough"
+                [locale]="language()"
+                timeZone="Asia/Kolkata"
+                zoneLabel="IST"
+                precision="exact"
+                [trimFraction]="true"
+                [fallback]="'resolution.account.notRecorded' | transloco"
+              />
+            </dd>
+          }
+          <dt>{{ 'resolution.account.graceEnds' | transloco }}</dt>
+          <dd data-testid="provider-grace-ends">
+            <ib-zoned-instant
+              [value]="item.status.graceEndsAt"
+              [locale]="language()"
+              timeZone="Asia/Kolkata"
+              zoneLabel="IST"
+              precision="exact"
+              [trimFraction]="true"
+              [fallback]="
+                (item.status.evidenceState === 'Complete'
+                  ? 'resolution.account.noGrace'
+                  : 'resolution.account.notRecorded') | transloco
+              "
+            />
+          </dd>
+          <dt>{{ 'resolution.account.nextDeadline' | transloco }}</dt>
+          <dd data-testid="provider-next-deadline">
+            <ib-zoned-instant
+              [value]="item.status.nextDeadline"
+              [locale]="language()"
+              timeZone="Asia/Kolkata"
+              zoneLabel="IST"
+              precision="exact"
+              [trimFraction]="true"
+              [fallback]="'resolution.account.none' | transloco"
+            />
+          </dd>
+          <dt>
+            {{
+              (item.status.basis === 'Complimentary' || item.status.basis === 'Trial'
+                ? 'resolution.account.includedCapacity'
+                : 'resolution.account.purchasedCapacity') | transloco
+            }}
+          </dt>
+          <dd>{{ item.status.coverageMode }}, {{ item.status.purchasedCapacity }}</dd>
+          <dt>{{ 'resolution.account.membersPerShop' | transloco }}</dt>
+          <dd>{{ item.status.memberAllowance ?? ('resolution.account.notRecorded' | transloco) }}</dd>
+          @if (item.status.commercial; as commercial) {
+            <dt>{{ 'resolution.account.subscriptionPrice' | transloco }}</dt>
+            <dd class="ib-num" data-testid="provider-price">{{ rupees(commercial.pricePaise) }}</dd>
+          }
+          <dt class="covered-shops-label">
+            {{ 'resolution.account.inspector.coveredShopsHeading' | transloco: { count: item.coveredShopCount } }}
+          </dt>
+          <dd class="covered-shops">
+            @for (shop of item.coveredShops; track shop.shopId) {
+              <div class="shop">
+                <div class="shop__head">
+                  <strong>{{ shop.shopName }}</strong>
+                  <div class="adm-actions">
+                    @if (shop.synchronization; as sync) {
+                      <p class="adm-pill adm-pill--info">
+                        <strong data-testid="provider-sync-state">{{ syncStateLabel(sync.state) }}</strong>
+                      </p>
+                      <p
+                        class="adm-pill"
+                        [class.adm-pill--success]="!!sync.enforcementActivatedAt"
+                        data-testid="provider-shop-enforcement"
+                      >
+                        {{ (sync.enforcementActivatedAt ? 'resolution.account.enforced' : 'resolution.account.observeOnly') | transloco }}
+                      </p>
+                    }
+                    <button
+                      ibButton
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      (click)="openShopTimeline.emit(shop.shopId)"
+                    >
+                      {{ 'resolution.account.inspector.viewShopTimeline' | transloco }}
+                    </button>
+                  </div>
+                </div>
+                @if (shop.synchronization; as sync) {
+                  <dl class="status-facts shop-sync-dl">
+                    <dt>{{ 'resolution.account.inspector.syncSaved' | transloco }}</dt>
+                    <dd data-testid="provider-sync-saved">{{ syncRevisions(sync.savedAccountRevision, sync.savedShopRevision) }}</dd>
+                    <dt>{{ 'resolution.account.inspector.syncVerified' | transloco }}</dt>
+                    <dd>{{ exact(sync.savedVerifiedAt) }}</dd>
+                    <dt>{{ 'resolution.account.inspector.syncConfirmedLabel' | transloco }}</dt>
+                    <dd data-testid="provider-sync-applied">{{ syncRevisions(sync.appliedAccountRevision, sync.appliedShopRevision) }}</dd>
+                    <dt>{{ 'resolution.account.inspector.syncLastTime' | transloco }}</dt>
+                    <dd data-testid="provider-sync-time">{{
+                      exact(sync.lastSynchronizedAt) ?? ('resolution.account.inspector.syncNotConfirmed' | transloco)
+                    }}</dd>
+                    <dt>{{ 'resolution.account.inspector.syncDelivery' | transloco }}</dt>
+                    <dd data-testid="provider-sync-delivery">{{ deliveryLabel(sync.delivery) }}</dd>
+                    <dt>{{ 'resolution.account.enforcement' | transloco }}</dt>
+                    <dd data-testid="provider-sync-enforcement">
+                      {{ (sync.enforcementActivatedAt ? 'resolution.account.enforced' : 'resolution.account.observeOnly') | transloco }}
+                    </dd>
+                    @if (sync.enforcementActivatedAt; as activatedAt) {
+                      <dt>{{ 'resolution.account.enforcementActivatedAt' | transloco }}</dt>
+                      <dd class="ib-num" data-testid="provider-sync-enforcement-activated-at">{{ exact(activatedAt) }}</dd>
+                    }
+                    @if (sync.attention; as attention) {
+                      <dt>{{ 'resolution.account.inspector.syncReviewRef' | transloco }}</dt>
+                      <dd data-testid="provider-sync-attention">{{ attention }}</dd>
+                    }
+                  </dl>
+                } @else if (hasSynchronization()) {
+                  <p class="adm-field__hint">{{ 'resolution.account.shopSyncUnavailable' | transloco }}</p>
+                }
+              </div>
+            }
+          </dd>
+        </dl>
+        @if (item.status.cancellation; as change) {
+          <adm-account-cancellation-detail [account]="account()" [term]="item.status.termId" [change]="change" />
+        }
+      </section>
+    } @empty {
+      <section class="ib-panel">
+        <p class="adm-callout" role="status" tabindex="-1" data-testid="account-status-empty">
+          {{ 'resolution.account.noTerms' | transloco }}
+        </p>
+      </section>
+    }
+  }
+</div>

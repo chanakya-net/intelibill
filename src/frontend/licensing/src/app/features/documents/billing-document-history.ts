@@ -1,8 +1,34 @@
 import { computed, effect, inject, type Signal, untracked, type WritableSignal } from '@angular/core';
 import { assertOrderSnapshotUnchanged, isReloadRefusal } from './billing-document-errors';
 import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
+import type { WorkspaceTabItem } from '../../core/ui/workspace-tabs.component';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { BillingDocumentApi, type InvoiceList } from './billing-document-api.service';
+
+const BILLING_ROUTES: Readonly<Record<string, string>> = {
+  payments: '/payments',
+  review: '/payments/review',
+  documents: '/payments/documents',
+  refunds: '/payments/refunds',
+  report: '/reports/money',
+};
+
+export function buildDocumentBillingTabs(translate: (key: string) => string): readonly WorkspaceTabItem[] {
+  return [
+    { id: 'payments', label: translate('billingHub.tabs.payments'), purpose: translate('billingHub.purpose.payments') },
+    { id: 'review', label: translate('billingHub.tabs.review'), purpose: translate('billingHub.purpose.review') },
+    { id: 'documents', label: translate('billingHub.tabs.documents'), purpose: translate('billingHub.purpose.documents') },
+    { id: 'refunds', label: translate('billingHub.tabs.refunds'), purpose: translate('billingHub.purpose.refunds') },
+    { id: 'report', label: translate('billingHub.tabs.report'), purpose: translate('billingHub.purpose.report') },
+  ];
+}
+
+export function documentBillingTarget(tabId: string, account: string, order: string) {
+  const queryParams: Record<string, string> = {};
+  if (account) queryParams['account'] = account;
+  if (order && tabId !== 'report') queryParams['order'] = order;
+  return { route: BILLING_ROUTES[tabId] ?? '/payments/documents', queryParams };
+}
 
 export function watchInvoiceHistory(
   account: Signal<string>,

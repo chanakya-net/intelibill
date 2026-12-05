@@ -102,12 +102,13 @@ for (const width of [1440, 390]) {
       await page.getByTestId('console-language').click();
       await page.locator('.adm-lang-option[data-lang="hi-IN"]').click();
       await expect(page.getByRole('heading', { level: 1, name: 'वित्त ध्यान सूची' })).toBeVisible();
+      const sidebarFinanceLink = page.locator('aside.adm-sidebar a[href="/attention/finance"]');
       if (width < 960) {
         await page.locator('.adm-menu-toggle').click();
-        await expect(page.locator('a[href="/attention/finance"]')).toContainText('वित्त ध्यान सूची');
+        await expect(sidebarFinanceLink).toContainText('वित्त ध्यान सूची');
         await page.keyboard.press('Escape');
       } else {
-        await expect(page.locator('a[href="/attention/finance"]')).toContainText('वित्त ध्यान सूची');
+        await expect(sidebarFinanceLink).toContainText('वित्त ध्यान सूची');
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await page.screenshot({ path: info.outputPath(`finance-attention-hindi-${width}.png`), fullPage: true });

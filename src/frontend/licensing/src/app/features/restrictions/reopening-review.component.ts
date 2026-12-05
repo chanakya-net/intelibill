@@ -1,17 +1,24 @@
-import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators, type AbstractControl, type ValidationErrors } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { IbButtonDirective } from '@intelibill/ui';
-import { LucideArrowLeft, LucideRefreshCw } from '@lucide/angular';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideRefreshCw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
+import { WorkspaceTabsComponent } from '../../core/ui/workspace-tabs.component';
 import { basisLabels, formatIstExact, stateLabels, statusReaders, type ProviderClosure } from '../accounts/account-status-api.service';
-import { TranslocoPipe } from '@jsverse/transloco';
 import { AdminSessionService } from '../auth/admin-session.service';
-import { ReopeningApi, reopeningRefusal, type ReopeningImpact, type ReopeningTarget } from './reopening-api.service';
-import { InvalidReopeningDraft, InvalidReopeningInput, ReopeningDrafts, supportedReopeningText,
-  validateReopeningDraft, type PendingReopening } from './reopening-drafts';
+import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
+import { ReopeningApi, reopeningRefusal, type ReopeningImpact } from './reopening-api.service';
+import { buildRestrictionsTabs } from './restrictions-tabs';
+import {
+  InvalidReopeningDraft, InvalidReopeningInput, ReopeningDrafts, supportedReopeningText,
+  validateReopeningDraft, type PendingReopening,
+} from './reopening-drafts';
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -28,7 +35,10 @@ interface ReviewScope {
 
 @Component({
   selector: 'adm-reopening-review',
-  imports: [TranslocoPipe, AdminRecordPickerComponent, ReactiveFormsModule, RouterLink, IbButtonDirective, LucideArrowLeft, LucideRefreshCw],
+  imports: [
+    WorkspaceHeaderComponent, WorkspaceTabsComponent, TranslocoPipe,
+    AdminRecordPickerComponent, ReactiveFormsModule, IbButtonDirective, LucideRefreshCw,
+  ],
   templateUrl: './reopening-review.component.html',
   styleUrls: ['../form-page.css', './reopening-review.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,11 +50,24 @@ export class ReopeningReviewComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  private readonly transloco = inject(TranslocoService);
   private readonly scope = signal<ReviewScope | null>(null);
-  protected readonly canReview = computed(() => this.admin.state() === 'authenticated' &&
-    this.admin.capabilities().includes('licensing-manager'));
-  protected readonly canRead = computed(() => this.admin.state() === 'authenticated' &&
-    statusReaders.some(capability => this.admin.capabilities().includes(capability)));
+  private readonly queryParams = this.route.queryParamMap
+    ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap })
+    : signal(this.route.snapshot.queryParamMap);
+
+  protected readonly language = injectAdminLanguage();
+  protected readonly canReview = computed(() =>
+    this.admin.state() === 'authenticated' && this.admin.capabilities().includes('licensing-manager'),
+  );
+  protected readonly canRead = computed(() =>
+    this.admin.state() === 'authenticated'
+    && statusReaders.some((capability) => this.admin.capabilities().includes(capability)),
+  );
+  protected readonly canReadSuspensions = computed(() =>
+    this.admin.state() === 'authenticated'
+    && this.admin.capabilities().some((cap) => cap === 'security-administrator' || cap === 'support'),
+  );
   protected readonly account = signal(this.route.snapshot.queryParamMap.get('account') ?? '');
   protected readonly rows = signal<readonly ProviderClosure[] | null>(null);
   protected readonly impact = signal<ReopeningImpact | null>(null);
@@ -57,10 +80,8 @@ export class ReopeningReviewComponent {
   protected readonly states = stateLabels;
   protected readonly bases: Readonly<Partial<Record<string, string>>> = basisLabels;
   protected readonly statusLabels = {
-    Pending: 'Pending merchant acknowledgement',
-    Acknowledged: 'Acknowledged by merchant service',
-    NeedsReview: 'Delivery needs review',
-    Superseded: 'Superseded without merchant acknowledgement',
+    Pending: 'Pending merchant acknowledgement', Acknowledged: 'Acknowledged by merchant service',
+    NeedsReview: 'Delivery needs review', Superseded: 'Superseded without merchant acknowledgement',
   };
   protected readonly form = inject(FormBuilder).nonNullable.group({
     reason: ['', text(1000)],
@@ -69,15 +90,32 @@ export class ReopeningReviewComponent {
     ownerConsentConfirmed: [false, Validators.requiredTrue],
   });
 
+  protected readonly validAccount = computed(() => {
+    const id = this.account().trim().toLowerCase();
+    return uuid.test(id) ? id : null;
+  });
+  protected readonly backQueryParams = computed(() => (this.validAccount() ? { account: this.validAccount() } : null));
+  protected readonly subTabs = computed(() => {
+    this.language();
+    return buildRestrictionsTabs(this.transloco, this.validAccount(), {
+      includeSuspensions: this.canReadSuspensions(),
+      includeReopening: true,
+    });
+  });
+
   constructor() {
     effect(() => {
       const adminId = this.admin.adminId();
       const sessionId = this.admin.sessionId();
       const canRead = this.canRead();
+      const linkedAccount = this.queryParams().get('account') ?? '';
       this.canReview();
       untracked(() => {
         this.reset();
-        if (canRead && adminId && sessionId && uuid.test(this.account())) this.lookup();
+        this.account.set(linkedAccount);
+        if (canRead && adminId && sessionId && uuid.test(linkedAccount)) {
+          this.lookup();
+        }
       });
     });
   }
@@ -108,7 +146,9 @@ export class ReopeningReviewComponent {
     this.saved.set(false);
     void this.run(scope, async () => {
       const impact = await firstValueFrom(this.api.preview({ accountId: scope.accountId, closureId, shopId }, scope.sessionId));
-      if (this.current(scope) && impact.closureId === closureId && impact.shopId === shopId) this.impact.set(impact);
+      if (this.current(scope) && impact.closureId === closureId && impact.shopId === shopId) {
+        this.impact.set(impact);
+      }
     });
   }
 
@@ -116,8 +156,8 @@ export class ReopeningReviewComponent {
     const impact = this.impact();
     const scope = this.scope();
     const values = this.form.getRawValue();
-    if (this.busy() || !scope || !impact?.coverageAdequate || !this.canReview() || this.pending() || this.invalidDraft() ||
-      this.form.invalid || !impact.ownerConsents.some(consent => consent.reference === values.ownerConsentReference)) return;
+    if (this.busy() || !scope || !impact?.coverageAdequate || !this.canReview() || this.pending() || this.invalidDraft()
+      || this.form.invalid || !impact.ownerConsents.some((consent) => consent.reference === values.ownerConsentReference)) return;
     const reason = values.reason.trim();
     const ownerConsentReference = values.ownerConsentReference.trim();
     const ownerConsentEvidence = values.ownerConsentEvidence.trim();
@@ -164,8 +204,9 @@ export class ReopeningReviewComponent {
 
   private requireDraftTarget(scope: ReviewScope, draft: PendingReopening): PendingReopening {
     const validated = validateReopeningDraft(draft, scope.adminId, scope.accountId);
-    const listed = this.rows()?.some(closure => closure.id === validated.closureId &&
-      closure.shops.some(shop => shop.shopId === validated.shopId));
+    const listed = this.rows()?.some((closure) =>
+      closure.id === validated.closureId && closure.shops.some((shop) => shop.shopId === validated.shopId),
+    );
     if (!listed) throw new InvalidReopeningDraft();
     return validated;
   }
@@ -199,8 +240,8 @@ export class ReopeningReviewComponent {
   }
 
   private current(scope: ReviewScope): boolean {
-    return !this.destroy.destroyed && this.scope() === scope && this.admin.adminId() === scope.adminId &&
-      this.admin.sessionId() === scope.sessionId && this.canRead();
+    return !this.destroy.destroyed && this.scope() === scope && this.admin.adminId() === scope.adminId
+      && this.admin.sessionId() === scope.sessionId && this.canRead();
   }
 
   private async run(scope: ReviewScope, work: () => Promise<void>): Promise<void> {
@@ -234,13 +275,16 @@ export class ReopeningReviewComponent {
   }
 
   private errorText(error: unknown): string {
-    if (error instanceof InvalidReopeningDraft)
+    if (error instanceof InvalidReopeningDraft) {
       return 'The saved draft could not be verified. Check the account history and contact support to recover the draft.';
+    }
     if (error instanceof InvalidReopeningInput) return 'Check the review fields, correct them and confirm again.';
     const code = error instanceof HttpErrorResponse ? error.error?.code : null;
     if (code === 'Reopening.RecentMfaRequired') return 'Sign in again with MFA to save the review.';
     if (this.pending()) return 'The save outcome is unconfirmed. Retry the same request.';
-    if (reopeningRefusal(error)) return 'The review was refused. Check the current coverage and new owner consent before reviewing again.';
+    if (reopeningRefusal(error)) {
+      return 'The review was refused. Check the current coverage and new owner consent before reviewing again.';
+    }
     return 'Reopening information is temporarily unavailable. Try again.';
   }
 }

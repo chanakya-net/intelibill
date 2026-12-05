@@ -269,7 +269,7 @@ async function checkAccessAndDestinations(page: Page, dict: Dictionary, locale: 
   await tabTo(page, grantAction);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/accounts\?account=.+&focus=grant/);
-  await expect(page.getByRole('heading', { level: 1, name: text(dict, 'resolution.account.title') })).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name: text(dict, 'resolution.account.workbenchTitle') })).toBeFocused();
   const linkedRetry = page.getByTestId('linked-attention-retry');
   await expect(linkedRetry).toBeVisible();
   await tabTo(page, linkedRetry);
@@ -282,7 +282,9 @@ async function checkAccessAndDestinations(page: Page, dict: Dictionary, locale: 
   await expect(statusRetry).toBeVisible();
   await tabTo(page, statusRetry);
   await page.keyboard.press('Enter');
-  await expect(page.locator('[data-testid="provider-term"] h2').first()).toBeFocused();
+  await expect(page.locator('[data-testid="focused-grant-panel"] h2').first()).toBeFocused();
+  await page.getByRole('tab', { name: text(dict, 'resolution.account.tabs.overview') }).click();
+  await expect(page.locator('[data-testid="provider-term"] h2').first()).toBeVisible();
 
   const paidExpected = await exactClock(page, locale, paidDeadline, 'Asia/Kolkata', 'IST', '123456');
   const graceExpected = await exactClock(page, locale, graceDeadline, 'Asia/Kolkata', 'IST', '654321');

@@ -1,10 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { importProvidersFrom } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { restoreAdminBrowserCoordination, stubAdminBrowserCoordination } from '../../../core/auth/admin-browser-coordination.testing';
+import { adminTestI18n } from '../../../core/i18n/admin-i18n.testing';
 import { AdminSessionService } from '../../auth/admin-session.service';
 import { SessionsPageComponent } from './sessions-page.component';
 
@@ -12,18 +14,31 @@ const base = '/api/admin/sessions';
 const own = '1a8afa0a-7143-4b6e-8098-2c972bda0841';
 const other = '2a8afa0a-7143-4b6e-8098-2c972bda0841';
 const times = {
-  createdAt: '2026-11-14T09:00:00Z', lastSeenAt: '2026-11-14T09:01:00Z',
+  createdAt: '2026-11-14T09:00:00Z',
+  lastSeenAt: '2026-11-14T09:01:00Z',
   absoluteExpiresAt: '2026-11-14T21:00:00Z',
 };
-const items = [{ ...times, id: own, isCurrent: true }, { ...times, id: other, isCurrent: false }];
+const items = [
+  { ...times, id: own, isCurrent: true },
+  { ...times, id: other, isCurrent: false },
+];
 
 async function setup() {
-  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([]),
+      importProvidersFrom(adminTestI18n()),
+    ],
+  });
   const http = TestBed.inject(HttpTestingController);
   const session = TestBed.inject(AdminSessionService);
   const checked = firstValueFrom(session.check());
   http.expectOne('/api/admin/auth/session').flush({
-    accessExpiresAt: new Date(Date.now() + 60_000).toISOString(), sessionId: own, capabilities: [],
+    accessExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+    sessionId: own,
+    capabilities: [],
   });
   expect(await checked).toBe('active');
   const fixture = TestBed.createComponent(SessionsPageComponent);
@@ -65,6 +80,29 @@ describe('provider device sessions', () => {
     fixture.detectChanges();
     expect(element.textContent).toContain('Device session revoked.');
     expect(element.textContent).not.toContain('Other device');
+  });
+
+  it('offers a recent-MFA sign-in link when device revocation requires recent authentication', async () => {
+    const { http, fixture, element } = await setup();
+    http.expectOne(base).flush({ items, nextCursor: null });
+    fixture.detectChanges();
+    const button = [...element.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Revoke device');
+    button?.click();
+    fixture.detectChanges();
+
+    const form = element.querySelector('form')!;
+    form.querySelector('select')!.value = 'device-unrecognized';
+    form.dispatchEvent(new SubmitEvent('submit', { cancelable: true }));
+    http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'fixture-csrf' });
+    http.expectOne(base + '/' + other + '/revoke').flush(
+      { code: 'Admin.RecentMfaRequired' },
+      { status: 403, statusText: 'Forbidden' },
+    );
+    fixture.detectChanges();
+
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('Sign in again with your authenticator');
+    const link = element.querySelector<HTMLAnchorElement>('[data-testid="sessions-recent-mfa-link"]');
+    expect(link?.getAttribute('href')).toBe('/auth/sign-in?returnTo=%2Fsecurity%2Fsessions');
   });
 
   it('drops a revoke intent if the browser signs in again while obtaining CSRF', async () => {

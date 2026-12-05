@@ -44,7 +44,7 @@ for (const width of [1440, 390]) {
         await expect(page).toHaveURL(server.origin + path);
         const heading = page.locator('main h1');
         await expect(heading, path).toBeVisible();
-        const shell = path === '/admin-users/invite' ? '.adm-auth-shell' : '.adm-shell';
+        const shell = '.adm-shell';
         await expect(page.locator(shell), path).toHaveCSS('background-color', hexToCssRgb('#0c2024'));
         await expectContrastAtLeast(heading, 4.5, `${path} heading`);
         expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width);

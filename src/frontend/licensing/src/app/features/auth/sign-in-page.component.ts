@@ -10,6 +10,25 @@ import { AdminSessionService } from './admin-session.service';
 
 const path = '/api/admin/auth/sign-in';
 
+export function safeSignInReturnTarget(raw: string | null): string | null {
+  if (!raw) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (
+    !trimmed.startsWith('/') ||
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('/\\') ||
+    /[\r\n\0\\]/.test(trimmed) ||
+    trimmed === '/auth' ||
+    trimmed.startsWith('/auth/') ||
+    trimmed.startsWith('/auth?')
+  ) {
+    return null;
+  }
+  return trimmed;
+}
+
 @Component({
   selector: 'adm-sign-in-page',
   imports: [IbButtonDirective, RouterLink],
@@ -38,38 +57,56 @@ export class SignInPageComponent {
   protected prepare() {
     this.error.set('');
     this.loading.set(true);
-    this.http.get<{ requestToken: string }>(path + '/context').pipe(
-      takeUntilDestroyed(this.destroy),
-      finalize(() => this.loading.set(false)),
-    ).subscribe({
-      next: ({ requestToken }) => {
-        this.requestToken = requestToken;
-        this.ready.set(true);
-      },
-      error: () => this.error.set('Provider sign-in is unavailable. Try again.'),
-    });
+    this.http
+      .get<{ requestToken: string }>(path + '/context')
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.loading.set(false)),
+      )
+      .subscribe({
+        next: ({ requestToken }) => {
+          this.requestToken = requestToken;
+          this.ready.set(true);
+        },
+        error: () => this.error.set('Provider sign-in is unavailable. Try again.'),
+      });
   }
 
   protected submit(event: SubmitEvent, email: HTMLInputElement, password: HTMLInputElement, otp: HTMLInputElement) {
     event.preventDefault();
-    if (this.busy() || !this.ready()) return;
+    if (this.busy() || !this.ready()) {
+      return;
+    }
     const request = { email: email.value.trim(), password: password.value, otp: otp.value };
     password.value = '';
     otp.value = '';
     this.busy.set(true);
     this.error.set('');
 
-    from(this.coordinator.signIn(request, this.requestToken)).pipe(
-      takeUntilDestroyed(this.destroy),
-      finalize(() => this.busy.set(false)),
-    ).subscribe({
-      next: () => this.finishSignIn(),
-      error: (error: HttpErrorResponse) => this.signInFailed(error),
-    });
+    from(this.coordinator.signIn(request, this.requestToken))
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.busy.set(false)),
+      )
+      .subscribe({
+        next: () => this.finishSignIn(),
+        error: (error: HttpErrorResponse) => this.signInFailed(error),
+      });
   }
 
   private finishSignIn() {
     const params = this.route.snapshot.queryParamMap;
+    const returnTarget = safeSignInReturnTarget(params.get('returnTo'));
+    if (returnTarget) {
+      const tree = this.router.parseUrl(returnTarget);
+      const exceptionId = params.get('exception')?.trim();
+      if (exceptionId && !tree.queryParams['exception']) {
+        tree.queryParams['exception'] = exceptionId;
+      }
+      void this.router.navigateByUrl(tree);
+      return;
+    }
+
     const account = params.get('paymentAccount');
     const order = params.get('paymentOrder');
     const reviewAccount = params.get('reviewAccount');
@@ -101,8 +138,10 @@ export class SignInPageComponent {
       this.error.set('Too many attempts. Try again later.');
       return;
     }
-    this.error.set(error.status === 401
-      ? 'Check your email, password and current authenticator code.'
-      : 'Provider sign-in is unavailable. Try again.');
+    this.error.set(
+      error.status === 401
+        ? 'Check your email, password and current authenticator code.'
+        : 'Provider sign-in is unavailable. Try again.',
+    );
   }
 }

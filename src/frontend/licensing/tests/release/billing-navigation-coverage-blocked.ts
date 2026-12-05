@@ -215,8 +215,10 @@ export async function verifyBlockedCoveragePagesAt320px(
   await selectFixture(page.locator('#status-account'), fx.accountId);
   await page.getByRole('button', { name: dictText(dict, 'resolution.account.readStatus') }).click();
 
+  await page.getByRole('tab', { name: dictText(dict, 'resolution.account.tabs.coverage') }).click();
+  await expect(page.getByRole('heading', { level: 3, name: dictText(dict, 'resolution.coverageExceptions.title') })).toBeVisible();
   const excLink = page.getByTestId('provider-coverage-exceptions-link');
-  await expect(excLink).toHaveText(dictText(dict, 'resolution.coverageExceptions.title'));
+  await expect(excLink).toHaveText(dictText(dict, 'resolution.account.inspector.openCoverageExceptions'));
   await excLink.click();
   await expect(page).toHaveURL(new RegExp(`/accounts/${fx.accountId}/coverage-exceptions$`));
 
@@ -247,13 +249,12 @@ export async function verifyBlockedCoveragePagesAt320px(
     await page.screenshot({ path: screenshotDir(`billing-navigation-blocked-exception-${locale}-320.png`), fullPage: true });
   }
 
-  // Navigate back to /accounts and open the sibling coverage-transfers destination with OutstandingPermit.
+  // Navigate back to /accounts (account & coverage tab preserved) and open the sibling coverage-transfers destination.
   await page.goBack();
-  await expect(page).toHaveURL(/\/accounts$/);
-  await selectFixture(page.locator('#status-account'), fx.accountId);
-  await page.getByRole('button', { name: dictText(dict, 'resolution.account.readStatus') }).click();
+  await expect(page).toHaveURL(new RegExp(`/accounts\\?account=${fx.accountId}&tab=coverage$`));
+  await expect(page.getByRole('heading', { level: 3, name: dictText(dict, 'resolution.coverageTransfers.title') })).toBeVisible();
   const transferLink = page.getByTestId('provider-coverage-transfers-link');
-  await expect(transferLink).toHaveText(dictText(dict, 'resolution.coverageTransfers.title'));
+  await expect(transferLink).toHaveText(dictText(dict, 'resolution.account.inspector.openCoverageTransfers'));
   await transferLink.click();
   await expect(page).toHaveURL(new RegExp(`/accounts/${fx.accountId}/coverage-transfers$`));
 

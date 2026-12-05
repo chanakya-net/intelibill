@@ -41,6 +41,8 @@ export const linkedAttentionFocusSelectors = [
 export const statusRetryFocusSelectors = [
   '[data-testid="provider-term"] h2', '[data-testid="account-status-empty"]',
   '[data-testid="account-status-retry"]', '[data-testid="account-status-alert"]',
+  '[data-testid="focused-grant-panel"] h2', '[data-testid="focused-trial-panel"] h2',
+  '[data-testid="account-inspector-heading"]',
 ] as const;
 
 export type ParsedAccountLink =

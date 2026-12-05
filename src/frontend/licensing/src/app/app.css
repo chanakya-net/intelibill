@@ -23,70 +23,119 @@
   position: sticky;
   top: 0;
   z-index: 40;
-  width: 15.5rem;
-  flex: 0 0 15.5rem;
+  width: var(--ib-sidebar-w);
+  flex: 0 0 var(--ib-sidebar-w);
   height: 100dvh;
+  transition: width 180ms ease, flex-basis 180ms ease;
+}
+
+.adm-sidebar--desktop.is-collapsed {
+  width: var(--ib-sidebar-collapsed-w);
+  flex-basis: var(--ib-sidebar-collapsed-w);
 }
 
 .adm-brand {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
+  justify-content: space-between;
+  gap: 0.45rem;
   min-height: var(--ib-topbar-h);
-  padding: 0.6rem 0.9rem;
+  padding: 0.5rem 0.6rem 0.5rem 0.85rem;
   border-bottom: 1px solid var(--ib-border);
+}
+
+.adm-sidebar--desktop.is-collapsed .adm-brand {
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.5rem 0.4rem;
+}
+
+.adm-brand__home {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  flex: 1 1 auto;
+  color: inherit;
+  text-decoration: none;
+}
+
+.adm-brand__home:hover {
+  color: inherit;
+  text-decoration: none;
 }
 
 .adm-brand__mark {
   display: block;
-  width: 2.15rem;
-  height: 2.15rem;
+  width: 2rem;
+  height: 2rem;
   flex: 0 0 auto;
   border-radius: var(--ib-radius-md);
 }
 
 .adm-brand__text {
   display: grid;
-  gap: 0.05rem;
+  gap: 0.04rem;
   min-width: 0;
   flex: 1 1 auto;
 }
 
-.adm-brand__eyebrow {
-  font-family: var(--ib-font-display);
-  font-size: 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ib-primary-ink);
-}
-
 .adm-brand__name {
   font-family: var(--ib-font-display);
-  font-size: 1rem;
+  font-size: 0.98rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--ib-ink);
   line-height: 1.15;
 }
 
+.adm-brand__eyebrow {
+  font-family: var(--ib-font-display);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--ib-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.adm-collapse-btn {
+  flex: 0 0 auto;
+}
+
 .adm-sidebar__nav {
   flex: 1 1 auto;
   overflow-y: auto;
-  padding: 0.75rem 0.65rem 1.25rem;
+  padding: 0.65rem 0.6rem 1rem;
   display: flex;
   flex-direction: column;
-  gap: 1.05rem;
+  gap: 0.85rem;
+}
+
+.adm-sidebar__nav.is-collapsed {
+  align-items: center;
+  gap: 0.65rem;
+  padding-inline: 0.4rem;
 }
 
 .adm-nav-group {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.12rem;
+}
+
+.adm-sidebar__nav.is-collapsed .adm-nav-group {
+  width: 100%;
+  align-items: center;
+}
+
+.adm-sidebar__nav.is-collapsed .adm-nav-group + .adm-nav-group {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--ib-border);
 }
 
 .adm-nav-group__label {
-  padding: 0 0.6rem 0.25rem;
+  padding: 0.1rem 0.6rem 0.22rem;
   font-family: var(--ib-font-display);
   font-size: 0.6875rem;
   font-weight: 700;
@@ -100,14 +149,21 @@
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  min-height: 2.5rem;
-  padding: 0.45rem 0.65rem;
+  min-height: 2.35rem;
+  padding: 0.38rem 0.6rem;
   border-radius: var(--ib-radius-md);
   color: var(--ib-ink-2);
-  font-size: 0.875rem;
+  font-size: 0.86rem;
   font-weight: 500;
   text-decoration: none;
   transition: background-color 140ms ease, color 140ms ease;
+}
+
+.adm-sidebar__nav.is-collapsed .adm-nav-link {
+  justify-content: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
 }
 
 .adm-nav-link:hover {
@@ -126,11 +182,11 @@
   content: '';
   position: absolute;
   left: 0;
-  top: 0.45rem;
-  bottom: 0.45rem;
+  top: 0.42rem;
+  bottom: 0.42rem;
   width: 3px;
   border-radius: 0 3px 3px 0;
-  background: var(--ib-primary);
+  background: var(--ib-nav-active-indicator);
 }
 
 .adm-nav-link__icon {
@@ -151,21 +207,20 @@
 }
 
 .adm-nav-link__kbd {
-  opacity: 0.72;
+  opacity: 0.8;
 }
 
 .adm-sidebar__appearance {
   flex: 0 0 auto;
   width: 100%;
   min-width: 0;
-  max-width: 100%;
   padding: 0.65rem 0.65rem 0.7rem;
   border-top: 1px solid var(--ib-border);
   background: var(--ib-rail);
 }
 
 .adm-sidebar__footer {
-  padding: 0.75rem 0.9rem;
+  padding: 0.7rem 0.85rem;
   border-top: 1px solid var(--ib-border);
   background: var(--ib-surface-2);
   display: flex;
@@ -217,7 +272,7 @@
   align-items: center;
   gap: 0.55rem;
   min-height: var(--ib-touch-min);
-  width: min(21rem, 100%);
+  width: min(19.5rem, 100%);
   padding: 0 0.75rem;
   border: 1px solid var(--ib-border);
   border-radius: var(--ib-radius-md);
@@ -240,6 +295,45 @@
   text-overflow: ellipsis;
 }
 
+.adm-topbar-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.28rem 0.2rem 0.65rem;
+  border-radius: var(--ib-radius-pill);
+  border: 1px solid var(--ib-primary-border);
+  background: var(--ib-primary-soft);
+  color: var(--ib-primary-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.adm-topbar-pill:hover {
+  text-decoration: none;
+  border-color: var(--ib-primary);
+}
+
+.adm-topbar-pill__dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--ib-nav-active-indicator);
+}
+
+.adm-topbar-pill__cta {
+  padding: 0.18rem 0.58rem;
+  border-radius: var(--ib-radius-pill);
+  background: var(--ib-primary);
+  color: var(--ib-primary-fg);
+  font-family: var(--ib-font-display);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
 .adm-lang-menu {
   position: relative;
 }
@@ -247,42 +341,17 @@
 .adm-shell__content {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 1.25rem 1.5rem 2.25rem;
+  padding: 1rem 1.35rem 2rem;
 }
 
 .adm-menu-toggle {
   display: none;
 }
 
-.adm-auth-shell {
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  background: var(--ib-bg);
-}
-
-.adm-auth-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.75rem 1.25rem;
-  border-bottom: 1px solid var(--ib-border);
-  background: var(--ib-rail);
-}
-
-.adm-auth-brand {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-}
-
-.adm-auth-stage {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem 1rem;
+@media (max-width: 1120px) {
+  .adm-topbar-pill {
+    display: none;
+  }
 }
 
 @media (max-width: 960px) {
@@ -312,6 +381,6 @@
   }
 
   .adm-shell__content {
-    padding: 1rem 0.9rem 2rem;
+    padding: 0.85rem 0.85rem 1.75rem;
   }
 }

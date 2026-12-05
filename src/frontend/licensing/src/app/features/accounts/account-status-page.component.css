@@ -1,11 +1,71 @@
-main {
-  max-width: 72rem;
+.accounts-workbench {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  max-width: 96rem;
 }
 
-.status-label-row {
-  display: inline-flex;
-  align-items: center;
+.accounts-split {
+  min-height: 32rem;
+}
+
+.inspector-pane {
+  min-height: 24rem;
+}
+
+.inspector-head__copy {
+  display: grid;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.inspector-head__title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.inspector-head__ref {
+  color: var(--ib-muted-on-surface-2);
+}
+
+.inspector-tabs {
+  padding: 0.5rem 0.75rem 0;
+}
+
+.inspector-empty {
+  display: grid;
+  place-content: center;
   gap: 0.45rem;
+  padding: 3rem 1.5rem;
+  text-align: center;
+  min-height: 18rem;
+}
+
+.inspector-empty h2 {
+  margin: 0;
+  font-family: var(--ib-font-display);
+  font-size: 1.05rem;
+}
+
+.terms-panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.workflow-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0.85rem;
+}
+
+.workflow-card__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
 }
 
 .status-inline-alert {
@@ -106,34 +166,6 @@ main {
 .closure-reopen-link {
   width: fit-content;
   font-size: 0.84rem;
-}
-
-.status-nav-panel {
-  gap: 0.5rem;
-}
-
-.status-nav-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.65rem;
-  padding: 0.55rem 0.75rem;
-  border: 1px solid var(--ib-border);
-  border-radius: var(--ib-radius-md);
-  background: var(--ib-surface-2);
-  color: var(--ib-ink);
-  font-family: var(--ib-font-display);
-  font-size: 0.92rem;
-  font-weight: 700;
-  text-decoration: none;
-  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
-}
-
-.status-nav-link:hover {
-  border-color: var(--ib-primary-border);
-  background: var(--ib-primary-soft);
-  color: var(--ib-primary-ink);
-  text-decoration: none;
 }
 
 .grant-shops {
