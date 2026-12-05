@@ -65,6 +65,10 @@ The script creates `.env.registration/` (git-ignored) on first use: a local CA, 
   `.env.registration/mfa-key.fingerprint`. Later startups (excluding teardown and inspection commands such as
   `down`) refuse to start if the effective key's fingerprint no longer matches, preventing `503 Mfa.KeyUnavailable`
   from breaking existing administrator TOTP secrets and recovery codes.
+- The fingerprint sits beside the key, so it cannot notice both being deleted together. For that case the script
+  refuses to generate a new `mfa-key` while the stack's `postgres_data` volume exists. If no administrator has
+  enrolled MFA in that database yet, rerun with `INTELIBILL_ACCEPT_NEW_MFA_KEY=1`; otherwise restore the key or
+  reset the volume with `down -v`.
 - Keep `.env.registration/` as long as you keep the databases. The certificate lasts 365 days; deleting
   `server.pfx` makes the next run regenerate the CA and server certificate, and deleting a channel's `.pem`/`.pub`
   regenerates that channel's keypair.

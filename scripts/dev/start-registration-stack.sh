@@ -89,7 +89,77 @@ read_local_key() {
   cat "$key_path"
 }
 
-REGISTRATION_MFA_KEY="${INTELIBILL_ADMIN_MFA_LOCAL_KEY:-$(read_local_key mfa-key)}"
+# Commands that start nothing (down, logs, ...) must leave the MFA key alone: a key created by one of them
+# would let the next start skip the refusal below.
+starts_services=1
+case "${1:-up}" in
+  down|--down|stop|rm|ps|logs)
+    starts_services=0
+    ;;
+esac
+
+# Compose derives the project name from the directory the same way: lower case, [a-z0-9_-] only, and no
+# leading separator.
+compose_project_name() {
+  if [[ -n "${COMPOSE_PROJECT_NAME:-}" ]]; then
+    printf '%s' "$COMPOSE_PROJECT_NAME"
+    return 0
+  fi
+  basename "$PWD" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-' | sed 's/^[_-]*//'
+}
+
+# A key generated now cannot read what an earlier key encrypted. The fingerprint below lives beside the key, so
+# it cannot notice both being deleted together; the database volume outliving them is the sign of that.
+refuse_new_mfa_key_over_existing_database() {
+  if [[ -n "${INTELIBILL_ADMIN_MFA_LOCAL_KEY:-}" || -f "$REGISTRATION_LOCAL_DIR/mfa-key" ]]; then
+    return 0
+  fi
+  if [[ "${INTELIBILL_ACCEPT_NEW_MFA_KEY:-}" == 1 ]]; then
+    return 0
+  fi
+  local volume
+  volume="$(compose_project_name)_postgres_data"
+  if ! docker volume inspect "$volume" >/dev/null 2>&1; then
+    return 0
+  fi
+  cat >&2 <<EOF
+Error: $REGISTRATION_LOCAL_DIR/mfa-key is missing, but the database volume $volume already exists.
+Generating a new admin MFA key would leave the administrator TOTP secrets and recovery codes in that database
+unreadable (503 Mfa.KeyUnavailable).
+
+To continue:
+  - Restore the earlier key to $REGISTRATION_LOCAL_DIR/mfa-key, or export it as INTELIBILL_ADMIN_MFA_LOCAL_KEY.
+  - Or, if no administrator has enrolled MFA in that database yet, accept a new key:
+      INTELIBILL_ACCEPT_NEW_MFA_KEY=1 scripts/dev/start-registration-stack.sh
+  - Or reset the local database volume for a clean start:
+      scripts/dev/start-registration-stack.sh down -v
+EOF
+  exit 1
+}
+
+# A fingerprint whose key file is gone describes nothing, and would refuse the key generated next.
+discard_fingerprint_of_missing_mfa_key() {
+  if [[ -z "${INTELIBILL_ADMIN_MFA_LOCAL_KEY:-}" && ! -f "$REGISTRATION_LOCAL_DIR/mfa-key" ]]; then
+    rm -f "$REGISTRATION_LOCAL_DIR/mfa-key.fingerprint"
+  fi
+}
+
+# Compose needs a value to read its files, but a command that starts nothing never uses it.
+existing_mfa_key_or_placeholder() {
+  if [[ -f "$REGISTRATION_LOCAL_DIR/mfa-key" ]]; then
+    cat "$REGISTRATION_LOCAL_DIR/mfa-key"
+    return 0
+  fi
+  printf '%s' 'unused-by-commands-that-start-nothing'
+}
+
+if [[ "$starts_services" == 1 ]]; then
+  refuse_new_mfa_key_over_existing_database
+  discard_fingerprint_of_missing_mfa_key
+  REGISTRATION_MFA_KEY="${INTELIBILL_ADMIN_MFA_LOCAL_KEY:-$(read_local_key mfa-key)}"
+else
+  REGISTRATION_MFA_KEY="${INTELIBILL_ADMIN_MFA_LOCAL_KEY:-$(existing_mfa_key_or_placeholder)}"
+fi
 REGISTRATION_SESSION_KEY="${INTELIBILL_ADMIN_SESSION_SIGNING_KEY:-$(read_local_key session-key)}"
 export REGISTRATION_MFA_KEY REGISTRATION_SESSION_KEY
 
@@ -107,9 +177,9 @@ Starting licensing-api with a different MFA root key breaks existing administrat
 (503 Mfa.KeyUnavailable).
 
 Common causes:
-  1. The $REGISTRATION_LOCAL_DIR directory or $REGISTRATION_LOCAL_DIR/mfa-key was regenerated or edited.
-  2. You are running against an existing database volume from another checkout.
-  3. An exported INTELIBILL_ADMIN_MFA_LOCAL_KEY environment variable is overriding $REGISTRATION_LOCAL_DIR/mfa-key.
+  1. $REGISTRATION_LOCAL_DIR/mfa-key was edited or replaced on its own.
+  2. An exported INTELIBILL_ADMIN_MFA_LOCAL_KEY environment variable is overriding $REGISTRATION_LOCAL_DIR/mfa-key,
+     or was set on earlier runs and is not set now.
 
 To recover:
   - Unset INTELIBILL_ADMIN_MFA_LOCAL_KEY if it is overriding $REGISTRATION_LOCAL_DIR/mfa-key unexpectedly.
@@ -129,13 +199,9 @@ EOF
   rm -f "$temporary"
 }
 
-case "${1:-up}" in
-  down|--down|stop|rm|ps|logs)
-    ;;
-  *)
-    check_mfa_key_fingerprint
-    ;;
-esac
+if [[ "$starts_services" == 1 ]]; then
+  check_mfa_key_fingerprint
+fi
 
 compose=(docker compose -f docker-compose.yml -f scripts/dev/registration-compose.yml --profile full)
 if [[ "${1:-}" == prepare-owner ]]; then
