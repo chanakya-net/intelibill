@@ -25,13 +25,7 @@ delegation code must pass the whole suite.
 
 ## Runtime configuration
 
-`scripts/dev/start-registration-stack.sh` wires the local stack's merchant-to-licensing signed channels
-(`EntitlementDelivery`, `MerchantBillingDelegation`/`MerchantBillingVerification`, `ShopAffiliationDelivery`, and
-`ShopTrialDelivery`; licensing-to-merchant snapshots still require HTTPS on the merchant backend) and generates
-`.env.registration/mfa-key` and `.env.registration/session-key`. Exported `INTELIBILL_ADMIN_MFA_LOCAL_KEY` and
-`INTELIBILL_ADMIN_SESSION_SIGNING_KEY` override those files; the script records the effective MFA key's fingerprint
-in `.env.registration/mfa-key.fingerprint` and refuses to start on a mismatch to prevent `503 Mfa.KeyUnavailable`.
-Outside it, configure:
+`scripts/dev/start-registration-stack.sh` wires all signed channels bidirectionally (`EntitlementDelivery` both ways over internal HTTPS via `server.pfx` and `backend.pfx`, `MerchantBillingDelegation`/`MerchantBillingVerification`, `ShopAffiliationDelivery`, and `ShopTrialDelivery`), enables local catalogue publication (`CataloguePublication__Mode=LocalFixture`, confirmed via live 6-digit login TOTP), passes `Licensing__EnforcementEnabled` (`INTELIBILL_LICENSING_ENFORCEMENT_ENABLED`, default `false`) to the merchant API, and generates `.env.registration/mfa-key` and `.env.registration/session-key`. Exported `INTELIBILL_ADMIN_MFA_LOCAL_KEY` and `INTELIBILL_ADMIN_SESSION_SIGNING_KEY` override those files; the script records the effective MFA key's fingerprint in `.env.registration/mfa-key.fingerprint` and refuses to start on a mismatch to prevent `503 Mfa.KeyUnavailable`. Outside it, configure:
 
 | Section | Purpose |
 |---|---|
@@ -41,6 +35,7 @@ Outside it, configure:
 | `AdminMfa` | `ActiveKeyId` and `Keys:<id>`: base64 32-byte roots. Keep every referenced key ID across rotation. Without it, enrollment and sign-in fail closed. |
 | `AdminMail` | SMTP for administrator invitations. `LocalCapture=true` (Mailpit) only in Development/Testing. |
 | `AdminBootstrap:DataProtectionKeyDirectory` | Shared Data Protection key ring for multiple replicas. |
+| `CataloguePublication` | `Mode` (`LocalFixture` in Development/Testing, `Live` elsewhere), `Revision`, `PriceBasis` (`TaxInclusiveFinal`), and `AccountingTreatmentReference`. Publication confirmation requires a live 6-digit TOTP code from the operator's enrolled authenticator. |
 | `EntitlementDelivery`, `MerchantBillingVerification`, `ShopAffiliationDelivery`, `ShopTrialDelivery` | Merchant peer origin and signing and verification keys for each signed channel. |
 | `Payments` | `Mode` (`Razorpay`, or `LocalSimulator` in Development/Testing), `Profiles`, `ReconcileInBackground`. |
 | `Notifications`, `BillingEmail` | Licence notice planning and email delivery. |

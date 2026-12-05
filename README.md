@@ -48,12 +48,14 @@ Then follow the app's README: the [merchant API](src/backend/intelibill/README.m
 ### Full stack in Docker
 
 ```bash
-scripts/dev/start-registration-stack.sh        # build and start both apps; rerun after code changes
-scripts/dev/start-registration-stack.sh down   # stop and keep the data (add -v to wipe both databases)
-docker compose --profile full up -d --build frontend   # merchant API and web only
+scripts/dev/start-registration-stack.sh                                          # build and start both apps (observe-only default)
+INTELIBILL_LICENSING_ENFORCEMENT_ENABLED=true scripts/dev/start-registration-stack.sh up -d   # enable licence enforcement locally
+scripts/dev/start-registration-stack.sh prepare-owner owner@example.local ref-1  # bootstrap first Provider Console owner on a fresh DB
+scripts/dev/start-registration-stack.sh down                                     # stop and keep the data (add -v to wipe both databases)
+docker compose --profile full up -d --build frontend                             # merchant API and web only
 ```
 
-The script wires all four merchant-to-licensing signed channels (`EntitlementDelivery`, `MerchantBillingDelegation`/`MerchantBillingVerification`, `ShopAffiliationDelivery`, `ShopTrialDelivery`; licensing-to-merchant snapshots still require HTTPS on the merchant backend) and keeps the generated TLS certificate, distinct channel RSA keypairs, and admin MFA/session keys in the git-ignored `.env.registration/`. Exported `INTELIBILL_ADMIN_MFA_LOCAL_KEY` and `INTELIBILL_ADMIN_SESSION_SIGNING_KEY` override `.env.registration/mfa-key` and `session-key`; the script guards against `503 Mfa.KeyUnavailable` by matching the effective MFA key's SHA-256 fingerprint against `.env.registration/mfa-key.fingerprint`. Keep `.env.registration/` as long as you keep the databases (details in [docs/licensing-rollout.md](docs/licensing-rollout.md)).
+The script wires all signed channels bidirectionally — including licensing-to-merchant entitlement snapshots over internal HTTPS (`backend.pfx`, `server.pfx`, and five distinct channel RSA keypairs), local catalogue publication (`CataloguePublication__Mode=LocalFixture`, confirmed via your live 6-digit login authenticator TOTP code), and `Licensing__EnforcementEnabled` (defaults to `false`; set `INTELIBILL_LICENSING_ENFORCEMENT_ENABLED=true` to enforce locally or `false` to rehearse safe pause). Generated TLS certificates, channel RSA keypairs, and admin MFA/session keys live in the git-ignored `.env.registration/`. Exported `INTELIBILL_ADMIN_MFA_LOCAL_KEY` and `INTELIBILL_ADMIN_SESSION_SIGNING_KEY` override `.env.registration/mfa-key` and `session-key`; the script guards against `503 Mfa.KeyUnavailable` by matching the effective MFA key's SHA-256 fingerprint against `.env.registration/mfa-key.fingerprint`. Keep `.env.registration/` as long as you keep the databases (for a completely fresh reset, run `down -v` and delete `.env.registration/`; full details in [docs/licensing-rollout.md](docs/licensing-rollout.md)).
 
 | Service | URL |
 |---|---|
