@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 function required(name: string): string {
-  const value = process.env['FreshPaidStart_' + name];
+  const value = process.env['FRESH_PAID_START_' + name];
   if (!value) throw new Error('Missing fresh-start fixture variable ' + name);
   return value;
 }

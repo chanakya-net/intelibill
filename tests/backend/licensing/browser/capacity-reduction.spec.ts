@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 function required(name: string): string {
-  const value = process.env['CapacityReduction_' + name];
+  const value = process.env['CAPACITY_REDUCTION_' + name];
   if (!value) throw new Error('Missing reduction fixture variable ' + name);
   return value;
 }

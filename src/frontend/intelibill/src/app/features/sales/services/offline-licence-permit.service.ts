@@ -13,7 +13,13 @@ import {
   type OfflineLicencePermitBinding,
   type StoredOfflineLicencePermit,
 } from '../utils/offline-licence-permit';
-import { OFFLINE_PERMIT_PUBLIC_KEYS, verifyOfflinePermitSignature } from '../utils/offline-permit-signature';
+import {
+  OFFLINE_PERMIT_PUBLIC_KEYS,
+  storedMatchesSigned,
+  verifyOfflinePermitSignature,
+} from '../utils/offline-permit-signature';
+
+export type OfflineIssuanceReadiness = 'ready' | 'noTrustedKey' | 'permitMissing' | 'permitUnverified';
 
 @Injectable({ providedIn: 'root' })
 export class OfflineLicencePermitService {
@@ -26,6 +32,40 @@ export class OfflineLicencePermitService {
 
   activeLeaseId(shopId: string): string | null {
     return this.settingsStorage.loadSettings(shopId)?.lastReservedLease?.leaseId ?? null;
+  }
+
+  async issuanceReadiness(shopId: string): Promise<OfflineIssuanceReadiness> {
+    if (Object.keys(this.publicKeys).length === 0) {
+      return 'noTrustedKey';
+    }
+
+    const settings = this.settingsStorage.loadSettings(shopId);
+    if (!settings?.deviceId || !settings.lastReservedLease?.fiscalYear) {
+      return 'permitMissing';
+    }
+
+    let lease: InvoiceLeaseSnapshot | null;
+    try {
+      lease = await this.leaseDb.loadLease(
+        shopId,
+        settings.deviceId,
+        settings.lastReservedLease.fiscalYear,
+      );
+    } catch {
+      return 'permitMissing';
+    }
+
+    const stored = lease?.offlinePermit;
+    if (!stored) {
+      return 'permitMissing';
+    }
+
+    const verified = await verifyOfflinePermitSignature(stored.signedPermit, this.publicKeys);
+    if (!verified || !storedMatchesSigned(stored, verified.keyId, verified.payload)) {
+      return 'permitUnverified';
+    }
+
+    return 'ready';
   }
 
   async resolveBinding(shopId: string): Promise<OfflineLicencePermitBinding | null> {

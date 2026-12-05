@@ -222,7 +222,11 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         await work.BeginTransactionAsync(Ct);
         var existing = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().InvoiceLeases.SingleAsync(x => x.Id == lease, Ct);
         var result = await scope.ServiceProvider.GetRequiredService<IOfflineLicencePermitIssuer>()
-            .CaptureGrantAsync(actor.Claims with { SessionId = existing.ReservedBySessionId ?? actor.Session }, existing, Ct);
+            .CaptureGrantAsync(
+                actor.Claims with { SessionId = existing.ReservedBySessionId ?? actor.Session },
+                existing,
+                existing.ReservedAt,
+                Ct);
         await work.RollbackTransactionAsync(Ct);
         return result;
     }

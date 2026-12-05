@@ -23,16 +23,15 @@ import {
 
 const API_BASE = 'http://localhost:5277/api';
 const ROLE_PROFILES = [
-  { role: 'Owner', offlineEnabled: true, profileLabels: ['Add Shop', 'Manage Shop', 'Discounts', 'Bank Accounts'], absentLabels: [] },
-  { role: 'Manager', offlineEnabled: false, profileLabels: ['Manage Shop', 'Discounts'], absentLabels: ['Add Shop', 'Bank Accounts'] },
-  { role: 'Staff', offlineEnabled: false, profileLabels: [], absentLabels: ['Add Shop', 'Manage Shop', 'Discounts', 'Bank Accounts'] },
+  { role: 'Owner', offlineEnabled: true, profileLabels: ['Add Shop', 'Manage Shop'], absentLabels: [] },
+  { role: 'Manager', offlineEnabled: false, profileLabels: ['Manage Shop'], absentLabels: ['Add Shop'] },
+  { role: 'Staff', offlineEnabled: false, profileLabels: [], absentLabels: ['Add Shop', 'Manage Shop'] },
 ] as const;
 const OVERLAYS = [
   { actionIndex: 3, root: '.cdk-overlay-pane.create-shop-dialog .ib-modal' },
-  { actionIndex: 4, root: '.cdk-overlay-pane.manage-shop-dialog .ib-modal' },
   { actionIndex: 2, root: '.cdk-overlay-pane.change-password-dialog .ib-modal' },
 ] as const;
-type OverlayForm = 'none' | 'create' | 'password';
+type OverlayForm = 'create' | 'password';
 
 test.describe('shell', () => {
   test('loads deterministic shell fixtures and rejects undeclared failures', async ({ page }) => {
@@ -122,7 +121,36 @@ test.describe('shell', () => {
     );
   });
 
-  test('fits and stacks every shell overlay in open, loading, and error states', async ({}, testInfo) => {
+  test('keeps header menu and shortcuts triggers within tablet and desktop viewports', async ({
+    page,
+  }) => {
+    for (const longLabels of [false, true]) {
+      const scenario = createShellScenario({ role: 'Owner', longLabels });
+      const collector = collectBrowserFailures(page);
+      try {
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
+        await installShellFixture(page, scenario);
+        await page.goto('/sales');
+        await waitForStablePage(page);
+
+        for (const width of [768, 820, 900, 1024]) {
+          await page.setViewportSize({ width, height: 900 });
+          const target =
+            width <= 960
+              ? page.locator('.mobile-menu-trigger')
+              : page.locator('.shell-shortcuts-btn');
+          await expect(target).toBeVisible();
+          const right = await target.evaluate((el) => el.getBoundingClientRect().right);
+          expect(right, `width=${width} longLabels=${longLabels}`).toBeLessThanOrEqual(width);
+        }
+        assertNoUnexpectedBrowserFailures(filterDeclaredShellFailures(collector.failures, scenario));
+      } finally {
+        collector.dispose();
+      }
+    }
+  });
+
+  test('fits and stacks every shell overlay in open and error states', async ({}, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium-mobile', 'representative overlay profiles');
     test.setTimeout(90_000);
 
@@ -138,19 +166,7 @@ test.describe('shell', () => {
       );
     }
 
-    await withShellPage(
-      chromium,
-      { width: 360, height: 640 },
-      createShellScenario({ role: 'Owner', apiStates: { shopDetails: 'loading' } }),
-      async (page) => {
-        const drawerZIndex = await openMobileOverlay(page, 4);
-        await assertOverlayFit(page, '.cdk-overlay-pane.manage-shop-dialog .ib-modal', drawerZIndex);
-        await expect(page.locator('.cdk-overlay-pane.manage-shop-dialog .ib-modal__busy')).toBeVisible();
-      },
-    );
-
     for (const errorCase of [
-      overlayError(4, '.cdk-overlay-pane.manage-shop-dialog .ib-modal', 'GET', 'shops/shop-primary', 503, 'Shop.ShopNotFound', 'none'),
       overlayError(3, '.cdk-overlay-pane.create-shop-dialog .ib-modal', 'POST', 'shops', 422, 'Shop.NameRequired', 'create'),
       overlayError(2, '.cdk-overlay-pane.change-password-dialog .ib-modal', 'POST', 'users/me/change-password', 422, 'User.CurrentPasswordInvalid', 'password'),
     ]) {
@@ -793,8 +809,8 @@ async function assertResponsiveShell(page: Page, viewportWidth: number): Promise
   const mobileTriggerVisible = await mobileTrigger.isVisible();
 
   expect(Number(sidebarVisible) + Number(mobileTriggerVisible)).toBe(1);
-  expect(sidebarVisible).toBe(viewportWidth > 768);
-  expect(mobileTriggerVisible).toBe(viewportWidth <= 768);
+  expect(sidebarVisible).toBe(viewportWidth > 960);
+  expect(mobileTriggerVisible).toBe(viewportWidth <= 960);
 
   const bounds = await page.evaluate(() => {
     const insideViewport = (element: Element | null) => {
@@ -834,7 +850,7 @@ async function assertResponsiveShell(page: Page, viewportWidth: number): Promise
   await expect(drawer).toBeVisible();
   const drawerMetrics = await drawer.evaluate((element) => {
     const box = element.getBoundingClientRect();
-    const mask = element.closest<HTMLElement>('.ib-mobile-backdrop');
+    const mask = element.closest<HTMLElement>('.ib-modal-backdrop');
     return {
       left: box.left,
       right: box.right,
@@ -855,7 +871,7 @@ async function assertResponsiveShell(page: Page, viewportWidth: number): Promise
 async function assertRoleControls(page: Page, profile: (typeof ROLE_PROFILES)[number]): Promise<void> {
   const profileHeader = page.locator('.shell-sidebar .ib-profile__trigger');
   await profileHeader.click();
-  const profileMenu = page.locator('.shell-sidebar .ib-profile__popover');
+  const profileMenu = page.locator('.ib-profile__popover');
   for (const label of ['Profile & security', 'Manage Users', 'Change Password', 'Language', 'Logout']) {
     await expect(profileMenu.getByText(label, { exact: true })).toBeVisible();
   }
@@ -902,7 +918,7 @@ async function assertRoleControls(page: Page, profile: (typeof ROLE_PROFILES)[nu
   const switchRequest = page.waitForRequest(
     (request) =>
       request.method() === 'POST' &&
-      request.url() === `${API_BASE}/shops/default`,
+      request.url() === `${API_BASE}/shops/switch`,
   );
   await shopMenu.getByRole('menuitem').filter({ hasText: 'Secondary' }).click();
   await switchRequest;
@@ -947,7 +963,7 @@ async function openMobileOverlay(page: Page, actionIndex: number): Promise<numbe
   await expect(drawer).toBeVisible();
   const zIndex = await drawer.evaluate((element) =>
     Number.parseInt(
-      getComputedStyle(element.closest<HTMLElement>('.ib-mobile-backdrop') ?? element).zIndex,
+      getComputedStyle(element.closest<HTMLElement>('.ib-modal-backdrop') ?? element).zIndex,
       10,
     ),
   );
@@ -961,7 +977,6 @@ async function openMobileOverlay(page: Page, actionIndex: number): Promise<numbe
 }
 
 async function submitOverlayForm(page: Page, form: OverlayForm): Promise<void> {
-  if (form === 'none') return;
   if (form === 'create') {
     await page.locator('#shop-name').fill('Audit Error Shop');
     await page.locator('#shop-address').fill('123 Audit Avenue');

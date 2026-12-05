@@ -2,12 +2,27 @@
   display: block;
 }
 
-.discounts-header-actions,
-.discounts-metrics {
+.discounts-header-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+.discounts-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+
+  ib-tag {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .discounts-skeletons {
@@ -146,7 +161,12 @@
 
 @media (max-width: 1100px) {
   .discounts-workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(min(14rem, 45dvh), 1fr) auto;
+  }
+
+  .detail-panel {
+    border-left: 0;
+    border-top: 1px solid var(--ib-border);
   }
 }

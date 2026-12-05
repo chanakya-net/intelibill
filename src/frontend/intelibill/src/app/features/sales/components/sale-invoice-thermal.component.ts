@@ -82,6 +82,13 @@ export class SaleInvoiceThermalComponent implements AfterViewInit, OnDestroy {
     return this.sampleDocument ?? this.sale?.document ?? null;
   }
 
+  get legacyDiscountIncludingTax(): number {
+    return Math.max(
+      0,
+      Math.round((this.sale.totalBeforeDiscount - this.sale.totalAmount) * 100) / 100,
+    );
+  }
+
   ngAfterViewInit(): void {
     this.applyContentFittedPageSize();
     window.addEventListener('beforeprint', this.onBeforePrint);

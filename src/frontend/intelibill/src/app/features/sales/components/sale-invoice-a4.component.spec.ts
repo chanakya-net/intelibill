@@ -604,7 +604,11 @@ describe('SaleInvoiceA4Component', () => {
     });
 
     it('renders discount amount', () => {
-      const sale = makeSale({ totalDiscountAmount: 50 });
+      const sale = makeSale({
+        totalBeforeDiscount: 150,
+        totalDiscountAmount: 50,
+        totalAmount: 100,
+      });
       const shop = makeShop();
 
       component.sale = sale;
@@ -613,6 +617,29 @@ describe('SaleInvoiceA4Component', () => {
 
       const totalsElement = fixture.nativeElement.querySelector('.invoice__totals');
       expect(totalsElement?.textContent).toMatch(/50/);
+    });
+
+    it('reconciles legacy totals with tax-inclusive discount for discounted taxed lines', () => {
+      const sale = makeSale({
+        subtotalBeforeDiscount: 860,
+        totalBeforeDiscount: 968,
+        totalDiscountAmount: 50,
+        totalTaxAmount: 99,
+        totalAmount: 909,
+        paidAmount: 909,
+        dueAmount: 0,
+      });
+      component.sale = sale;
+      component.shop = makeShop();
+      fixture.detectChanges();
+
+      expect(component.legacyDiscountIncludingTax).toBe(59);
+      expect(sale.totalBeforeDiscount - component.legacyDiscountIncludingTax).toBe(sale.totalAmount);
+      const totalsElement = fixture.nativeElement.querySelector('.invoice__totals');
+      expect(totalsElement?.textContent).toContain('Discount (incl. tax)');
+      expect(totalsElement?.textContent).toContain('968.00');
+      expect(totalsElement?.textContent).toContain('59.00');
+      expect(totalsElement?.textContent).toContain('909.00');
     });
 
     it('renders tax amount', () => {

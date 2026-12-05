@@ -50,6 +50,11 @@ The built server reads:
 The proxy keeps the API on the page's origin, so there is no CORS configuration. In the Docker stack the app runs
 as `frontend` on `http://127.0.0.1:4000` (`INTELIBILL_WEB_PORT`); see the [root README](../../../README.md).
 
+A local build cannot issue offline sales unless built with `--define IB_OFFLINE_PERMIT_PUBLIC_KEYS=...` pinning the
+permit signing key's public half (base64 DER SPKI). See
+[offline-permit-finalization-fixture.ts](tests/ui-audit/release/offline-permit-finalization-fixture.ts) for the exact
+`--define` format.
+
 ## Checks required when you change this app
 
 ```bash

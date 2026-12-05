@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, type Browser, type Page } from '@playwright/test';
 
 export function required(name: string): string {
-  const value = process.env['RazorpayCheckout_' + name];
+  const value = process.env['RAZORPAY_CHECKOUT_' + name];
   if (!value) throw new Error('Missing Razorpay fixture variable ' + name);
   return value;
 }

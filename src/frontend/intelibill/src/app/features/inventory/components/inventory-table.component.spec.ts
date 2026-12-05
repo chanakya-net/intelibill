@@ -18,7 +18,7 @@ describe('InventoryTableComponent', () => {
       isActive: true,
       currentStock: 20,
       unitPrice: 15,
-      currentStockValue: 300,
+      stockValueAtSalesPrice: 300,
       reorderLevel: 5,
       stockStatus: 'inStock',
       description: null,

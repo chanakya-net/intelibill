@@ -58,9 +58,11 @@ public sealed class SalesTallyXmlExportRendererTests
 
         Assert.All(usedLedgers, ledger => Assert.True(groups.ContainsKey(ledger), $"No master for {ledger}"));
         Assert.Equal("Sales Accounts", groups["Sales"]);
-        Assert.Equal("Bank Accounts", groups["Cash"]);
+        Assert.Equal("Cash-in-Hand", groups["Cash"]);
+        Assert.Equal("Bank Accounts", groups["UPI"]);
+        Assert.Equal("Bank Accounts", groups["Card"]);
         Assert.Equal("Sundry Debtors", groups["Customer A"]);
-        Assert.Equal("Tax Payable", groups["Output GST 18%"]);
+        Assert.Equal("Duties & Taxes", groups["Output GST 18%"]);
         Assert.Equal("Current Liabilities", groups["Credit Note Liability"]);
         Assert.Equal("Current Liabilities", groups["Customer Refunds Clearing"]);
         Assert.Equal("Indirect Expenses", groups["Sales Return Adjustments"]);
@@ -119,8 +121,8 @@ public sealed class SalesTallyXmlExportRendererTests
             Lines(vouchers["A/2627/000002"]));
         var groups = root.Descendants("MASTER")
             .ToDictionary(m => m.Element("NAME")!.Value, m => m.Element("GROUP")!.Value);
-        Assert.Equal("Tax Payable", groups["Output CGST 9%"]);
-        Assert.Equal("Tax Payable", groups["Output IGST 18%"]);
+        Assert.Equal("Duties & Taxes", groups["Output CGST 9%"]);
+        Assert.Equal("Duties & Taxes", groups["Output IGST 18%"]);
         AssertEveryVoucherBalances(root);
     }
 

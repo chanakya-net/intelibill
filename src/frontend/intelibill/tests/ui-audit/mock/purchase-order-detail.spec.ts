@@ -98,7 +98,8 @@ test.describe('purchase-order-detail', () => {
   test('renders loading and accessible error states', async ({ page }) => {
     await installPurchaseOrdersFixture(page, createPurchaseOrdersScenario({ apiState: 'loading' }));
     await page.goto(`${ROUTE}/${PURCHASE_ORDER_STATUSES[0]!.purchaseOrderId}`);
-    await expect(page.locator('.directory-panel--loading[aria-busy="true"]')).toBeVisible();
+    await expect(page.locator('app-page-skeleton')).toBeVisible();
+    await expect(page.locator('app-page-skeleton [role="status"][aria-busy="true"]')).toBeVisible();
     await page.unrouteAll({ behavior: 'ignoreErrors' });
 
     await installPurchaseOrdersFixture(page, createPurchaseOrdersScenario({ apiState: 'error' }));

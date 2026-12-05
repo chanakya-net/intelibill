@@ -10,6 +10,10 @@ import {
   OfflineSalesDeviceSettings,
   OfflineSalesDeviceSettingsStorage,
 } from '../../../../core/storage/offline-sales-device-settings.storage';
+import {
+  OfflineLicencePermitService,
+  type OfflineIssuanceReadiness,
+} from '../../../sales/services/offline-licence-permit.service';
 import { OfflineSalesDeviceEnablementService } from '../../../sales/services/offline-sales-device-enablement.service';
 import { ShopOfflineDeviceSettingsComponent } from './shop-offline-device-settings.component';
 
@@ -64,11 +68,36 @@ describe('ShopOfflineDeviceSettingsComponent', () => {
     })),
   };
 
-  function setup() {
+  const licencePermit = {
+    issuanceReadiness: vi.fn<OfflineLicencePermitService['issuanceReadiness']>(async () => 'ready'),
+  };
+
+  function setup(readiness: OfflineIssuanceReadiness = 'ready') {
+    licencePermit.issuanceReadiness.mockResolvedValue(readiness);
     TestBed.configureTestingModule({
       imports: [
         ShopOfflineDeviceSettingsComponent,
-        TranslocoTestingModule.forRoot({ langs: {}, preloadLangs: true }),
+        TranslocoTestingModule.forRoot({
+          langs: {
+            'en-IN': {
+              shops: {
+                offline: {
+                  statusCannotIssue: 'Cannot issue offline',
+                  cannotIssue: {
+                    noTrustedKey: 'This app build does not trust an offline signing key and cannot issue offline invoices.',
+                    permitMissing: 'No offline permission is stored for this device yet.',
+                    permitUnverified: 'The stored offline permission could not be verified on this device.',
+                  },
+                },
+              },
+            },
+          },
+          translocoConfig: {
+            availableLangs: ['en-IN'],
+            defaultLang: 'en-IN',
+          },
+          preloadLangs: true,
+        }),
       ],
       providers: [
         { provide: ShopContextService, useValue: { scope: signal({ shopId: 'shop-1' }), dataRestricted: signal(false) } },
@@ -76,6 +105,7 @@ describe('ShopOfflineDeviceSettingsComponent', () => {
         { provide: NetworkStatusService, useValue: { canReachApi, checkConnectivity: vi.fn(async () => {}) } },
         { provide: OfflineSalesDeviceSettingsStorage, useValue: storage },
         { provide: OfflineSalesDeviceEnablementService, useValue: enablement },
+        { provide: OfflineLicencePermitService, useValue: licencePermit },
       ],
     });
     const fixture = TestBed.createComponent(ShopOfflineDeviceSettingsComponent);
@@ -92,6 +122,7 @@ describe('ShopOfflineDeviceSettingsComponent', () => {
     storage.loadSettings.mockClear();
     storage.updateSettings.mockClear();
     enablement.enableForShop.mockClear();
+    licencePermit.issuanceReadiness.mockClear();
   });
 
   afterEach(() => TestBed.resetTestingModule());
@@ -116,5 +147,23 @@ describe('ShopOfflineDeviceSettingsComponent', () => {
     expect(enablement.enableForShop).toHaveBeenCalledWith('shop-1', 'Counter 1');
     expect(component.readinessState()).toBe('enabled');
     expect(component.invoiceRemainingCount()).toBe(50);
+  });
+
+  it('shows cannotIssue warning tag and reason while keeping remaining invoice count visible', async () => {
+    const { fixture, component } = setup('noTrustedKey');
+
+    await component.onEnableOfflineBilling();
+    fixture.detectChanges();
+
+    expect(component.readinessState()).toBe('cannotIssue');
+    expect(component.statusTone()).toBe('warn');
+    expect(component.invoiceRemainingCount()).toBe(50);
+
+    const host: HTMLElement = fixture.nativeElement;
+    expect(host.querySelector('ib-tag')?.textContent?.trim()).toContain('Cannot issue offline');
+    expect(host.querySelector('.offline-cannot-issue-notice')?.textContent?.trim()).toContain(
+      'This app build does not trust an offline signing key and cannot issue offline invoices.',
+    );
+    expect(host.textContent).toContain('50');
   });
 });

@@ -84,7 +84,7 @@ describe('InventoryService', () => {
       isActive: true,
       currentStock: 0,
       unitPrice: 0,
-      currentStockValue: 0,
+      stockValueAtSalesPrice: 0,
       reorderLevel: 0,
       stockStatus: 'critical',
       hsnCode: '0902',
@@ -125,7 +125,7 @@ describe('InventoryService', () => {
           isActive: true,
           currentStock: 10,
           unitPrice: 95,
-          currentStockValue: 950,
+          stockValueAtSalesPrice: 950,
           reorderLevel: 5,
           stockStatus: 'inStock',
           hsnCode: '0902',
@@ -142,7 +142,7 @@ describe('InventoryService', () => {
         inactiveItems: 0,
         runningLowStockCount: 0,
         criticalStockCount: 0,
-        totalStockValue: 950,
+        totalStockValueAtSalesPrice: 950,
       },
     });
 

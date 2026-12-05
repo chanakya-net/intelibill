@@ -19,6 +19,7 @@ import {
   mockExternalRequests,
   type BrowserFailure,
 } from '../support/audit-page';
+import { chooseStatusFilter } from './filter.helpers';
 
 const BATCHES_URL = 'http://localhost:5277/api/inventory/batches';
 
@@ -83,12 +84,38 @@ test.describe('inventory-batches-list', () => {
     await expect(dialog).toBeHidden();
   });
 
+  test('keeps blocked receipt cost correction dialog body within width for long batches', async ({
+    page,
+  }) => {
+    const collector = collectBrowserFailures(page);
+    try {
+      await openBatches(page, 'ready', [LONG_BATCH]);
+      const row = page.locator('.desktop-table tbody tr:visible, .batch-card-item:visible').first();
+      await row.getByRole('button', { name: 'Actions' }).click();
+      await page.getByRole('menuitem', { name: 'Correct receipt cost', exact: true }).click();
+
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByTestId('receipt-cost-unresolved')).toBeVisible();
+      const bodyFits = await dialog
+        .locator('.ib-modal__body')
+        .evaluate((element) => element.scrollWidth <= element.clientWidth);
+      expect(bodyFits).toBe(true);
+
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog).toBeHidden();
+      assertNoUnexpectedBrowserFailures(collector.failures);
+    } finally {
+      collector.dispose();
+    }
+  });
+
   test('keeps loading separate from an API error state', async ({ page }) => {
     const loadingCollector = collectBrowserFailures(page);
     try {
       await openBatches(page, 'loading');
-      await expect(page.locator('.batches-table-loading')).toBeVisible();
-      await expect(page.locator('.mobile-empty-state')).toBeHidden();
+      await expect(page.locator('app-page-skeleton')).toBeVisible();
+      await expect(page.locator('.ib-empty')).toBeHidden();
       await expect(page.locator('.desktop-table')).toBeHidden();
       assertNoUnexpectedBrowserFailures(loadingCollector.failures);
     } finally {
@@ -101,11 +128,11 @@ test.describe('inventory-batches-list', () => {
     });
     try {
       await openBatches(page, 'error');
-      await expect(page.locator('.batches-error')).toBeVisible();
-      await expect(page.locator('.batches-error')).toContainText(
+      await expect(page.locator('ib-error-banner')).toBeVisible();
+      await expect(page.locator('ib-error-banner')).toContainText(
         'Failed to load inventory batches',
       );
-      await expect(page.locator('.mobile-empty-state')).toBeHidden();
+      await expect(page.locator('.ib-empty')).toBeHidden();
       await expect(page.locator('.desktop-table')).toBeHidden();
       assertNoUnexpectedBrowserFailures(filterBatchRequestFailures(errorCollector.failures));
     } finally {
@@ -120,7 +147,7 @@ test.describe('inventory-batches-list', () => {
     try {
       await openBatches(page, 'ready', []);
       const isMobile = testInfo.project.name === 'chromium-mobile';
-      const emptyState = page.locator(isMobile ? '.mobile-empty-state' : '.empty-state');
+      const emptyState = page.locator('.ib-empty:visible');
 
       await expect(emptyState).toBeVisible();
       await expect(emptyState).toContainText('No products added yet');
@@ -129,7 +156,7 @@ test.describe('inventory-batches-list', () => {
           isMobile ? '.batch-card-item' : '.desktop-table tbody tr:has(td:not([colspan]))',
         ),
       ).toHaveCount(0);
-      await expect(page.locator('.batches-table-loading, .batches-error')).toBeHidden();
+      await expect(page.locator('app-page-skeleton, ib-error-banner')).toBeHidden();
       assertNoUnexpectedBrowserFailures(collector.failures);
     } finally {
       collector.dispose();
@@ -152,7 +179,7 @@ test.describe('inventory-batches-list', () => {
       await expect(rows).toContainText('Voided inventory batch');
 
       await search.fill('does-not-exist');
-      await expect(page.locator(isMobile ? '.mobile-empty-state' : '.empty-state')).toBeVisible();
+      await expect(page.locator('.ib-empty:visible')).toBeVisible();
       await search.fill('');
 
       await selectBatchStatus(page, 'Voided');
@@ -207,7 +234,7 @@ test.describe('inventory-batches-list', () => {
       await expect(page.locator('.batch-card-item')).toHaveCount(DENSE_BATCHES.length);
       const longCard = page.locator('.batch-card-item').filter({ hasText: LONG_BATCH.itemName });
       await expect(longCard).toHaveCount(1);
-      await assertBounds(page, '.batches-filter-bar, .batches-header');
+      await assertBounds(page, '.batches-filter-bar, ib-page-header');
       await assertCardContentsBounded(longCard);
 
       const actions = longCard.getByRole('button', {
@@ -226,7 +253,10 @@ test.describe('inventory-batches-list', () => {
     try {
       await openBatches(page, 'ready', BATCHES, 'hi-IN');
       await expect(page.locator('.batches-page h1')).toHaveText('इन्वेंटरी बैचेस');
-      await expect(page.locator('.batches-filter-bar')).toContainText('स्थिति');
+      await expect(page.locator('#batch-status.ib-seg-filter')).toHaveAttribute(
+        'aria-label',
+        'स्थिति',
+      );
       assertNoUnexpectedBrowserFailures(collector.failures);
     } finally {
       collector.dispose();
@@ -542,7 +572,7 @@ async function assertCardContentsBounded(card: ReturnType<Page['locator']>): Pro
 }
 
 async function selectBatchStatus(page: Page, label: string): Promise<void> {
-  await page.locator('select[name="batchFilterStatus"]').selectOption({ label });
+  await chooseStatusFilter(page, 'batch-status', label);
 }
 
 async function selectBatchDate(page: Page, inputId: string, isoDate: string): Promise<void> {

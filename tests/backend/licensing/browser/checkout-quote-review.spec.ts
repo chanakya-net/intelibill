@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 function required(name: string): string {
-  const value = process.env['CheckoutQuote_' + name];
+  const value = process.env['CHECKOUT_QUOTE_' + name];
   if (!value) throw new Error('Missing checkout browser fixture variable ' + name);
   return value;
 }

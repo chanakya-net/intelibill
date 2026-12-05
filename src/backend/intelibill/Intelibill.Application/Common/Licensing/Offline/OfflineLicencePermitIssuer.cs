@@ -32,7 +32,10 @@ public sealed partial class OfflineLicencePermitIssuer(
     public OfflineSnapshotCapture StartSnapshotCapture(SessionClaims? session, Guid grantId, Guid leaseId, string deviceId) =>
         new(session, grantId, leaseId, deviceId, streaming, captures, clock);
 
-    public async Task<ErrorOr<OfflineGrantEvidence>> CaptureGrantAsync(SessionClaims? session, InvoiceLease lease,
+    public async Task<ErrorOr<OfflineGrantEvidence>> CaptureGrantAsync(
+        SessionClaims? session,
+        InvoiceLease lease,
+        DateTimeOffset reservedAt,
         CancellationToken ct)
     {
         if (session is null || session.ActiveShopId != lease.ShopId || session.UserId != lease.ReservedByUserId ||
@@ -41,12 +44,15 @@ public sealed partial class OfflineLicencePermitIssuer(
         if (!store.IsBeingReserved(lease))
             return PermitErrors.LeaseNotNew;
 
-        var admitted = await AdmitAsync(session, lease.ShopId, ct);
+        // Anchor capture to the caller's reservation instant and measure only elapsed clock movement
+        // across signing and key retention so a second clock read cannot trigger ScopeMismatch.
+        var now = OfflinePermitContractV1.Instant(reservedAt);
+        var clockAtStart = Now();
+        var admitted = await AdmitAsync(session, lease.ShopId, now, ct);
         if (admitted.IsError)
             return admitted.Errors;
 
         var (licence, head, auth) = admitted.Value;
-        var now = Now();
         if (lease.ReservedAt > now)
             return PermitErrors.ScopeMismatch;
         if (lease.ExpiresAt <= now)
@@ -61,7 +67,8 @@ public sealed partial class OfflineLicencePermitIssuer(
         // Signing can wait on a remote key, whether or not a signature comes back. Verify auth, licence,
         // lease and clock before writing any key row, and before SigningUnavailable: a reservation may
         // answer that one with a legacy lease, never a bound that passed during the wait.
-        if (ValidateCaptureStillValid(licence, grant, auth, lease, Now()) is { } postSignFailure)
+        var postSignNow = now + (Now() - clockAtStart);
+        if (ValidateCaptureStillValid(licence, grant, auth, lease, postSignNow) is { } postSignFailure)
             return postSignFailure;
         if (signature is null)
             return PermitErrors.SigningUnavailable;
@@ -70,10 +77,12 @@ public sealed partial class OfflineLicencePermitIssuer(
         // the caller's reservation transaction without preventing a permitted legacy lease commit.
         var retained = await store.ExecuteInSavepointAsync<Success>(CaptureSavepoint, async () =>
         {
-            var saved = await store.RetainKeyAsync(lease.ShopId, signature.KeyId, signature.PublicKey, Now(), ct);
+            var retainNow = now + (Now() - clockAtStart);
+            var saved = await store.RetainKeyAsync(lease.ShopId, signature.KeyId, signature.PublicKey, retainNow, ct);
             if (saved.IsError)
                 return saved.Errors;
-            return ValidateCaptureStillValid(licence, grant, auth, lease, Now()) is { } late
+            var postRetainNow = now + (Now() - clockAtStart);
+            return ValidateCaptureStillValid(licence, grant, auth, lease, postRetainNow) is { } late
                 ? late
                 : Result.Success;
         }, ct);
@@ -126,7 +135,10 @@ public sealed partial class OfflineLicencePermitIssuer(
     /// to actor lock order while ensuring revoked or unauthorized actors never see commercial licence state.
     /// </summary>
     private async Task<ErrorOr<(ShopLicenceLease Licence, VerifiedHead Head, OfflineAuthFacts Auth)>> AdmitAsync(
-        SessionClaims session, Guid shopId, CancellationToken ct)
+        SessionClaims session,
+        Guid shopId,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var entered = await fence.EnterAsync(shopId, LicenceAction.NewTrading, ct);
         if (entered.IsError)
@@ -137,7 +149,7 @@ public sealed partial class OfflineLicencePermitIssuer(
         if (locked != RowLockOutcome.Acquired)
             return locked == RowLockOutcome.TimedOut ? PermitErrors.Busy : AuthErrors.SessionInvalidated;
         if (!await authority.IsValidAsync(session, ct) ||
-            await store.ReadAuthAsync(shopId, session.UserId, session.SessionId, Now(), ct) is not { } auth)
+            await store.ReadAuthAsync(shopId, session.UserId, session.SessionId, now, ct) is not { } auth)
             return AuthErrors.SessionInvalidated;
 
         var licence = entered.Value;

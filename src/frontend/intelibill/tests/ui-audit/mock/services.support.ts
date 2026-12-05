@@ -228,10 +228,10 @@ export const HINDI_SERVICE_LABELS = {
 
 export async function assertLocalizedStatusFilterOptions(page: Page): Promise<void> {
   const { all, active, inactive, status } = HINDI_SERVICE_LABELS;
-  const select = page.locator('select#services-status-filter');
-  await expect(select).toBeVisible();
-  await expect(select).toHaveAttribute('aria-label', status);
-  await expect(select.locator('option')).toHaveText([all, active, inactive]);
+  const filter = page.locator('#services-status-filter.ib-seg-filter');
+  await expect(filter).toBeVisible();
+  await expect(filter).toHaveAttribute('aria-label', status);
+  await expect(filter.getByRole('button')).toHaveText([all, active, inactive]);
 }
 
 export async function assertLocalizedServiceList(page: Page, projectName: string): Promise<void> {

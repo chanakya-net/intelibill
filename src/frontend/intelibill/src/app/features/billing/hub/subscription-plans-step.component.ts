@@ -93,6 +93,23 @@ export class SubscriptionPlansStepComponent {
     this.selectedAccount() ? 'permission' : 'account',
   );
 
+  protected readonly trialStaffKey = computed(() =>
+    this.trialPreview()?.policy?.memberCap === 1
+      ? 'billing.hub.plans.oneStaff'
+      : 'billing.hub.plans.upToStaff',
+  );
+
+  protected readonly planStaffKeyById = computed<Readonly<Record<string, string>>>(() => {
+    const keys: Record<string, string> = {};
+    for (const plan of this.plans()) {
+      keys[plan.planId] =
+        plan.membersPerShop === 1
+          ? 'billing.hub.plans.oneStaffPerShop'
+          : 'billing.hub.plans.staffPerShop';
+    }
+    return keys;
+  });
+
   private readonly trialLoadKey = computed<string | null>(() => {
     const scope = this.context.scope();
     if (!this.showTrialSection() || !scope?.shopId) {

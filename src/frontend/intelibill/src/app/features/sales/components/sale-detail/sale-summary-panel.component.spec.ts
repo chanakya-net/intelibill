@@ -133,6 +133,43 @@ describe('SaleSummaryPanelComponent', () => {
     expect(statusPill.textContent.trim()).toBe('Unpaid');
     expect(statusPill.textContent).not.toContain('Partially Paid');
   });
+
+  it('uses subtotalBeforeDiscount for discounted taxed sales instead of subtracting post-discount tax', async () => {
+    await setup();
+
+    const fixture = TestBed.createComponent(SaleSummaryPanelComponent);
+    fixture.componentInstance.sale = makeSale({
+      subtotalBeforeDiscount: 860,
+      totalBeforeDiscount: 968,
+      totalDiscountAmount: 50,
+      totalTaxAmount: 99,
+      totalAmount: 909,
+      paidAmount: 909,
+      dueAmount: 0,
+    });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.subtotalAmount()).toBe(860);
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('₹968.00');
+    expect(text).toContain('₹909.00');
+
+    fixture.componentRef.setInput(
+      'sale',
+      makeSale({
+        subtotalBeforeDiscount: 860,
+        totalBeforeDiscount: 968,
+        totalDiscountAmount: 0,
+        totalTaxAmount: 108,
+        totalAmount: 968,
+        paidAmount: 968,
+        dueAmount: 0,
+      }),
+    );
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('₹860.00');
+  });
 });
 
 async function setup(): Promise<void> {

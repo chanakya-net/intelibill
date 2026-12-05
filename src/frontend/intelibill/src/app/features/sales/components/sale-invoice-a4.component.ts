@@ -56,6 +56,13 @@ export class SaleInvoiceA4Component {
     return this.sampleDocument ?? this.sale?.document ?? null;
   }
 
+  get legacyDiscountIncludingTax(): number {
+    return Math.max(
+      0,
+      Math.round((this.sale.totalBeforeDiscount - this.sale.totalAmount) * 100) / 100,
+    );
+  }
+
   getCreditNoteSettlementCodes(): string[] {
     return redeemedCreditNoteCodes(this.sale);
   }

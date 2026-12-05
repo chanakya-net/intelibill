@@ -97,7 +97,7 @@ public sealed partial class Sale : BaseEntity
         var effectiveTotalBeforeDiscount =
             totalBeforeDiscount
                 ?? decimal.Round(
-                    items.Sum(i => i.TotalAmount + i.ItemDiscountAmount + i.SaleDiscountAmount),
+                    items.Sum(i => i.GrossAmountBeforeDiscount()),
                     2,
                     MidpointRounding.AwayFromZero);
 

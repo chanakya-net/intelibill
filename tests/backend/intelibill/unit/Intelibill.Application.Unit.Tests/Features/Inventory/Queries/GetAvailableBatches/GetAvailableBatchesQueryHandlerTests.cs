@@ -113,7 +113,7 @@ public class GetAvailableBatchesQueryHandlerTests
         _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
         _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(membership);
-        _batchRepository.SearchAvailableByProductNameOrBatchNumberAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>())
+        _batchRepository.SearchAvailableByNameBatchNumberOrBarcodeAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>())
             .Returns(new[] { batch });
 
         var handler = CreateHandler();
@@ -129,7 +129,7 @@ public class GetAvailableBatchesQueryHandlerTests
         Assert.Equal(batch.SalesPrice, result.Value[0].SalesPrice);
         Assert.Equal((item.Uom, 3), (result.Value[0].Uom, result.Value[0].QuantityScale));
 
-        await _batchRepository.Received(1).SearchAvailableByProductNameOrBatchNumberAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
+        await _batchRepository.Received(1).SearchAvailableByNameBatchNumberOrBarcodeAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
         await _batchRepository.DidNotReceive().GetAvailableByBarcodeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -163,7 +163,7 @@ public class GetAvailableBatchesQueryHandlerTests
         Assert.Equal(batch.SalesPrice, result.Value[0].SalesPrice);
 
         await _batchRepository.Received(1).GetAvailableByBarcodeAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
-        await _batchRepository.DidNotReceive().SearchAvailableByProductNameOrBatchNumberAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _batchRepository.DidNotReceive().SearchAvailableByNameBatchNumberOrBarcodeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
     [Fact]
     public async Task Handle_FefoTiesUseStableBatchId()

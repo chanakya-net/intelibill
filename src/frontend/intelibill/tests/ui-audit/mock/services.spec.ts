@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { assertNoUnexpectedBrowserFailures, collectBrowserFailures } from '../support/audit-page';
+import { chooseStatusFilter } from './filter.helpers';
 import {
   DENSE_SERVICES,
   FIRST_PAGE_LONG_MARKER,
@@ -173,7 +174,7 @@ test.describe('services', () => {
       await expect(visibleServices(page)).toHaveCount(1);
       await expect(visibleServices(page)).toContainText('Annual support');
       await search.fill('');
-      await page.locator('select#services-status-filter').selectOption({ label: 'Inactive' });
+      await chooseStatusFilter(page, 'services-status-filter', 'Inactive');
       await expect(visibleServices(page)).toHaveCount(1);
       await expect(visibleServices(page)).toContainText('Annual support');
 

@@ -53,7 +53,7 @@ scripts/dev/start-registration-stack.sh down   # stop and keep the data (add -v 
 docker compose --profile full up -d --build frontend   # merchant API and web only
 ```
 
-The script keeps generated signing keys and a TLS certificate in the git-ignored `.env.registration/`; keep that directory as long as you keep the databases.
+The script wires all four merchant-to-licensing signed channels (`EntitlementDelivery`, `MerchantBillingDelegation`/`MerchantBillingVerification`, `ShopAffiliationDelivery`, `ShopTrialDelivery`; licensing-to-merchant snapshots still require HTTPS on the merchant backend) and keeps the generated TLS certificate, distinct channel RSA keypairs, and admin MFA/session keys in the git-ignored `.env.registration/`. Exported `INTELIBILL_ADMIN_MFA_LOCAL_KEY` and `INTELIBILL_ADMIN_SESSION_SIGNING_KEY` override `.env.registration/mfa-key` and `session-key`; the script guards against `503 Mfa.KeyUnavailable` by matching the effective MFA key's SHA-256 fingerprint against `.env.registration/mfa-key.fingerprint`. Keep `.env.registration/` as long as you keep the databases (details in [docs/licensing-rollout.md](docs/licensing-rollout.md)).
 
 | Service | URL |
 |---|---|

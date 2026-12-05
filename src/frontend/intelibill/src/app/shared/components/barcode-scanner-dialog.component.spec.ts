@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -5,6 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BarcodeDetectorService } from '../../core/services/barcode-detector.service';
 import { CameraStreamService } from '../../core/services/camera-stream.service';
 import { BarcodeScannerDialogComponent } from './barcode-scanner-dialog.component';
+
+const enIN = JSON.parse(
+  readFileSync(join(process.cwd(), 'public/assets/i18n/en-IN.json'), 'utf-8'),
+) as Record<string, unknown>;
 
 describe('BarcodeScannerDialogComponent', () => {
   const stopHandler = vi.fn();
@@ -137,5 +143,48 @@ describe('scanner accessibility', () => {
     expect(statuses).toHaveLength(1);
     expect(statuses[0].textContent).toContain('inventory.scannerOpenError');
     expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain('private camera diagnostics');
+  });
+
+  it('renders translated eyebrow, title, and subtitle for custom copy keys', async () => {
+    const camera = {
+      startPreferredCamera: vi.fn(async () => ({ id: 'stream-1' }) as unknown as MediaStream),
+      attachToVideo: vi.fn(async () => undefined),
+      detachVideo: vi.fn(),
+      stopCurrentStream: vi.fn(),
+    };
+    const detector = {
+      start: vi.fn(async () => vi.fn()),
+    };
+
+    TestBed.configureTestingModule({
+      imports: [
+        BarcodeScannerDialogComponent,
+        TranslocoTestingModule.forRoot({
+          langs: { 'en-IN': enIN },
+          translocoConfig: { defaultLang: 'en-IN', availableLangs: ['en-IN'] },
+          preloadLangs: true,
+        }),
+      ],
+      providers: [
+        { provide: CameraStreamService, useValue: camera },
+        { provide: BarcodeDetectorService, useValue: detector },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(BarcodeScannerDialogComponent);
+    fixture.componentRef.setInput('eyebrowKey', 'sales.newSale.scanner.eyebrow');
+    fixture.componentRef.setInput('headerKey', 'sales.newSale.scanner.title');
+    fixture.componentRef.setInput('subtitleKey', 'sales.newSale.scanner.subtitle');
+    fixture.componentRef.setInput('visible', true);
+    fixture.detectChanges();
+
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog?.querySelector('.ib-modal__eyebrow-pill')?.textContent?.trim()).toBe('New sale');
+    expect(dialog?.querySelector('.ib-modal__title')?.textContent?.trim()).toBe('Scan items');
+    expect(dialog?.querySelector('.ib-modal__subtitle')?.textContent?.trim()).toBe(
+      'Point the camera at each barcode. A scanned item is added to the sale.',
+    );
+
+    TestBed.resetTestingModule();
   });
 });

@@ -76,16 +76,27 @@ test('unseen renewal extends nothing; a verified reconnect updates future issuan
   expect(requests.reservations).toBe(1);
   await page.locator('app-sidebar-profile-menu').getByRole('button').first().click();
   await page.getByText('Manage Shop', { exact: true }).filter({ visible: true }).click();
-  const overlay = page.locator('section.manage-shop-overlay');
-  await overlay.getByRole('button', { name: 'Offline billing for this device' }).click();
+  const settings = page.locator('section.shop-settings-page');
+  await expect(settings).toBeVisible();
+  await settings.getByTestId('shop-tab-offline-team').click();
+  const offlineSettings = settings.locator('app-shop-offline-device-settings');
+  await expect(offlineSettings).toBeVisible();
   const adopted = (await readLeaseRow(page))!.lease.offlinePermit!;
   const ist = (instant: unknown) => new Intl.DateTimeFormat('en-IN', {
     dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Kolkata',
   }).format(new Date(String(instant))) + ' IST';
-  await expect(overlay.locator('.offline-authority-row')).toContainText(ist(adopted['authorityVerifiedAt']), { ignoreCase: true });
-  await expect(overlay.locator('.offline-permit-row')).toContainText(ist(adopted['validUntil']), { ignoreCase: true });
-  await expect(overlay).toContainText('Offline permission renewed for future invoices.');
-  await overlay.locator('.overlay-close').click();
+  await expect(offlineSettings.locator('.offline-authority-row')).toContainText(
+    ist(adopted['authorityVerifiedAt']),
+    { ignoreCase: true },
+  );
+  await expect(offlineSettings.locator('.offline-permit-row')).toContainText(
+    ist(adopted['validUntil']),
+    { ignoreCase: true },
+  );
+  await expect(offlineSettings).toContainText('Offline permission renewed for future invoices.');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/sales\/new$/);
+  await expect(submit).toBeVisible();
   const [preserved] = await readQueueRows(page);
   expect(JSON.stringify(preserved.payload)).toBe(JSON.stringify(earlier.payload));
   await context.setOffline(true);

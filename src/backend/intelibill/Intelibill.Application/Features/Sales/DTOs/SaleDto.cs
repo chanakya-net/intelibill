@@ -21,6 +21,7 @@ public sealed record SaleDto(
     IReadOnlyList<SaleItemDto> Items,
     IReadOnlyList<string> Warnings)
 {
+    public decimal SubtotalBeforeDiscount { get; init; }
     public IReadOnlyList<SaleExpiryDecision>? ExpiryDecisions { get; init; }
     public Guid? TillSessionId { get; init; }
     public string? TillOverrideReason { get; init; }

@@ -277,4 +277,58 @@ describe('OfflineLicencePermitService', () => {
 
     expect(stored).not.toBeNull();
   });
+
+  it('reports noTrustedKey when no offline permit public keys are pinned', async () => {
+    const service = setup({});
+
+    expect(await service.issuanceReadiness(shopId)).toBe('noTrustedKey');
+  });
+
+  it('reports permitMissing when no stored permit is attached to the active lease', async () => {
+    const service = setup({ [permitFixture.key.keyId]: permitFixture.key.publicKeySpki });
+
+    expect(await service.issuanceReadiness(shopId)).toBe('permitMissing');
+
+    storedLease = null;
+    expect(await service.issuanceReadiness(shopId)).toBe('permitMissing');
+  });
+
+  it('reports permitUnverified when the stored permit was signed by an unpinned key or tampered with', async () => {
+    const deliverService = setup({ [permitFixture.key.keyId]: permitFixture.key.publicKeySpki });
+    const binding = (await deliverService.resolveBinding(shopId))!;
+    await deliverService.acceptDeliveredPermitUnderLock(
+      binding,
+      deliveryFixture.issuedRecord.licencePermit,
+      fields['snapshotId'],
+      fields['snapshotCompletedAt'],
+    );
+
+    TestBed.resetTestingModule();
+    const unpinnedService = setup({ 'other-key': permitFixture.key.publicKeySpki });
+    expect(await unpinnedService.issuanceReadiness(shopId)).toBe('permitUnverified');
+
+    TestBed.resetTestingModule();
+    const pinnedService = setup({ [permitFixture.key.keyId]: permitFixture.key.publicKeySpki });
+    storedLease = {
+      ...storedLease!,
+      offlinePermit: {
+        ...storedLease!.offlinePermit!,
+        validUntil: '2099-12-31T23:59:59.000000Z',
+      },
+    };
+    expect(await pinnedService.issuanceReadiness(shopId)).toBe('permitUnverified');
+  });
+
+  it('reports ready when the stored permit verifies against a pinned key and matches its signed fields', async () => {
+    const service = setup({ [permitFixture.key.keyId]: permitFixture.key.publicKeySpki });
+    const binding = (await service.resolveBinding(shopId))!;
+    await service.acceptDeliveredPermitUnderLock(
+      binding,
+      deliveryFixture.issuedRecord.licencePermit,
+      fields['snapshotId'],
+      fields['snapshotCompletedAt'],
+    );
+
+    expect(await service.issuanceReadiness(shopId)).toBe('ready');
+  });
 });

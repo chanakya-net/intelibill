@@ -33,12 +33,12 @@ public sealed class ItemsListingAndValuationTests(PostgreSqlTestFixture fixture)
         Assert.Equal(fixture.InStockName, firstPageItems[0].GetProperty("name").GetString());
         Assert.Equal("inStock", firstPageItems[0].GetProperty("stockStatus").GetString());
         Assert.Equal(13m, firstPageItems[0].GetProperty("unitPrice").GetDecimal());
-        Assert.Equal(122m, firstPageItems[0].GetProperty("currentStockValue").GetDecimal());
+        Assert.Equal(122m, firstPageItems[0].GetProperty("stockValueAtSalesPrice").GetDecimal());
 
         Assert.Equal(fixture.ReorderName, firstPageItems[1].GetProperty("name").GetString());
         Assert.Equal("runningLow", firstPageItems[1].GetProperty("stockStatus").GetString());
         Assert.Equal(20m, firstPageItems[1].GetProperty("unitPrice").GetDecimal());
-        Assert.Equal(40m, firstPageItems[1].GetProperty("currentStockValue").GetDecimal());
+        Assert.Equal(40m, firstPageItems[1].GetProperty("stockValueAtSalesPrice").GetDecimal());
 
         var summary = firstPage.GetProperty("summary");
         Assert.Equal(4, summary.GetProperty("totalItems").GetInt32());
@@ -46,7 +46,7 @@ public sealed class ItemsListingAndValuationTests(PostgreSqlTestFixture fixture)
         Assert.Equal(1, summary.GetProperty("inactiveItems").GetInt32());
         Assert.Equal(1, summary.GetProperty("runningLowStockCount").GetInt32());
         Assert.Equal(1, summary.GetProperty("criticalStockCount").GetInt32());
-        Assert.Equal(162m, summary.GetProperty("totalStockValue").GetDecimal());
+        Assert.Equal(162m, summary.GetProperty("totalStockValueAtSalesPrice").GetDecimal());
 
         using var secondPageRequest = new HttpRequestMessage(HttpMethod.Get, "/api/items?pageNumber=2&pageSize=2");
         secondPageRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.OwnerToken);
@@ -127,7 +127,7 @@ public sealed class ItemsListingAndValuationTests(PostgreSqlTestFixture fixture)
 	        Assert.Equal(expectedInactiveItems, nameSearchSummary.GetProperty("inactiveItems").GetInt32());
 	        Assert.Equal(expectedRunningLowStock, nameSearchSummary.GetProperty("runningLowStockCount").GetInt32());
 	        Assert.Equal(expectedCriticalStock, nameSearchSummary.GetProperty("criticalStockCount").GetInt32());
-	        Assert.Equal(expectedTotalStockValue, nameSearchSummary.GetProperty("totalStockValue").GetDecimal());
+	        Assert.Equal(expectedTotalStockValue, nameSearchSummary.GetProperty("totalStockValueAtSalesPrice").GetDecimal());
 
 	        using var barcodeSearchRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/items?search={Uri.EscapeDataString(fixture.OutOfStockBarcode)}");
 	        barcodeSearchRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.OwnerToken);
@@ -143,7 +143,7 @@ public sealed class ItemsListingAndValuationTests(PostgreSqlTestFixture fixture)
 	        Assert.Equal(expectedInactiveItems, barcodeSearchSummary.GetProperty("inactiveItems").GetInt32());
 	        Assert.Equal(expectedRunningLowStock, barcodeSearchSummary.GetProperty("runningLowStockCount").GetInt32());
 	        Assert.Equal(expectedCriticalStock, barcodeSearchSummary.GetProperty("criticalStockCount").GetInt32());
-	        Assert.Equal(expectedTotalStockValue, barcodeSearchSummary.GetProperty("totalStockValue").GetDecimal());
+	        Assert.Equal(expectedTotalStockValue, barcodeSearchSummary.GetProperty("totalStockValueAtSalesPrice").GetDecimal());
 
 	        using var descriptionSearchRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/items?search={Uri.EscapeDataString(fixture.InStockDescription)}");
 	        descriptionSearchRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.OwnerToken);
@@ -197,7 +197,7 @@ public sealed class ItemsListingAndValuationTests(PostgreSqlTestFixture fixture)
 	            Assert.Equal(expectedInactiveItems, summary.GetProperty("inactiveItems").GetInt32());
 	            Assert.Equal(expectedRunningLowStock, summary.GetProperty("runningLowStockCount").GetInt32());
 	            Assert.Equal(expectedCriticalStock, summary.GetProperty("criticalStockCount").GetInt32());
-	            Assert.Equal(expectedTotalStockValue, summary.GetProperty("totalStockValue").GetDecimal());
+	            Assert.Equal(expectedTotalStockValue, summary.GetProperty("totalStockValueAtSalesPrice").GetDecimal());
 	        }
 	    }
 
@@ -252,8 +252,8 @@ public sealed class ItemsListingAndValuationTests(PostgreSqlTestFixture fixture)
         var resultItem = body.GetProperty("items").EnumerateArray().Single();
 
         Assert.Equal(13m, resultItem.GetProperty("unitPrice").GetDecimal());
-        Assert.Equal(122m, resultItem.GetProperty("currentStockValue").GetDecimal());
+        Assert.Equal(122m, resultItem.GetProperty("stockValueAtSalesPrice").GetDecimal());
         Assert.Equal("inStock", resultItem.GetProperty("stockStatus").GetString());
-        Assert.Equal(122m, body.GetProperty("summary").GetProperty("totalStockValue").GetDecimal());
+        Assert.Equal(122m, body.GetProperty("summary").GetProperty("totalStockValueAtSalesPrice").GetDecimal());
     }
 }

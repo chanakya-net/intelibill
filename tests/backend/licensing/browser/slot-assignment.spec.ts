@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Browser } from '@playwright/test';
 
 function env(name: string) {
-  const value = process.env['SlotAssignment_' + name];
+  const value = process.env['SLOT_ASSIGNMENT_' + name];
   if (!value) throw new Error('Missing fixture ' + name);
   return value;
 }

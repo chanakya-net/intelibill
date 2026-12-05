@@ -11,7 +11,7 @@ public sealed partial class OfflineLicencePermitIssuer
     private async Task<ErrorOr<OfflinePermitEvidence>> IssueWithinAsync(SessionClaims session,
         OfflineSnapshotCompletion completion, Guid? tillSessionId, CancellationToken ct)
     {
-        var admitted = await AdmitAsync(session, completion.ShopId, ct);
+        var admitted = await AdmitAsync(session, completion.ShopId, Now(), ct);
         if (admitted.IsError)
             return admitted.Errors;
 

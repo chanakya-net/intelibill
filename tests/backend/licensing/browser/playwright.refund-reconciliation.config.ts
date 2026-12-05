@@ -1,8 +1,8 @@
 import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
-const scratch = process.env['REFUND_RECONCILIATION_TEMPORARY'];
-if (!scratch) throw new Error('Set REFUND_RECONCILIATION_TEMPORARY.');
+const scratch = process.env['RefundReconciliation_TEMPORARY'];
+if (!scratch) throw new Error('Set RefundReconciliation_TEMPORARY.');
 
 export default defineConfig({
   testMatch: 'refund-reconciliation.spec.ts',

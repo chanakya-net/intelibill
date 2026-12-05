@@ -274,6 +274,26 @@ test('manager sees pending-only controls at narrow width', async ({ page }) => {
     true,
   );
 });
+test('long unbroken return number wraps inside 360px viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await setup(page);
+  const longReturnNumber = 'SR-2026-00000000000000000000000000000001';
+  await page.route('**/api/supplier-returns/**', (r) =>
+    json(r, { ...returned(), returnNumber: longReturnNumber }),
+  );
+  await page.goto(`${server.origin}/supplier-returns/${RETURN}`);
+  const title = page.locator('.returns-command-bar__title');
+  await expect(title).toHaveText(longReturnNumber);
+  const fits = await page.evaluate(() => {
+    const heading = document.querySelector('.returns-command-bar__title');
+    return (
+      document.documentElement.scrollWidth <= window.innerWidth &&
+      !!heading &&
+      heading.getBoundingClientRect().right <= window.innerWidth
+    );
+  });
+  expect(fits).toBe(true);
+});
 test('owner grouped reversal sends every lot version', async ({ page }) => {
   await setup(page);
   let reversed = false;

@@ -25,8 +25,13 @@ delegation code must pass the whole suite.
 
 ## Runtime configuration
 
-`scripts/dev/start-registration-stack.sh` sets all of this for the local stack, including generated MFA and
-session-signing keys. Outside it, configure:
+`scripts/dev/start-registration-stack.sh` wires the local stack's merchant-to-licensing signed channels
+(`EntitlementDelivery`, `MerchantBillingDelegation`/`MerchantBillingVerification`, `ShopAffiliationDelivery`, and
+`ShopTrialDelivery`; licensing-to-merchant snapshots still require HTTPS on the merchant backend) and generates
+`.env.registration/mfa-key` and `.env.registration/session-key`. Exported `INTELIBILL_ADMIN_MFA_LOCAL_KEY` and
+`INTELIBILL_ADMIN_SESSION_SIGNING_KEY` override those files; the script records the effective MFA key's fingerprint
+in `.env.registration/mfa-key.fingerprint` and refuses to start on a mismatch to prevent `503 Mfa.KeyUnavailable`.
+Outside it, configure:
 
 | Section | Purpose |
 |---|---|

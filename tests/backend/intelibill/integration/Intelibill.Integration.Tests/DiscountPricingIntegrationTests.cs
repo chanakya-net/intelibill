@@ -772,6 +772,178 @@ public sealed class DiscountPricingIntegrationTests(PostgreSqlTestFixture fixtur
         Assert.Equal(100m, preview.GetProperty("totalAmount").GetDecimal());
     }
 
+    [Fact]
+    public async Task RecordSale_WithItemDiscount_TotalBeforeDiscountMatchesUndiscountedPreview()
+    {
+        using var client = CreateClient();
+        var token = await RegisterAsync(client);
+        var ownerToken = await CreateShopAsync(client, token);
+
+        var coffeeBarcode = UniqueBarcode();
+        var coffeeInbound = await AddInventoryAsync(
+            client,
+            ownerToken,
+            coffeeBarcode,
+            batchNumber: "B-COFFEE-001",
+            quantity: 10m,
+            costPrice: 150m,
+            salesPrice: 236m,
+            taxRatePercent: 18m,
+            taxIncluded: true,
+            uom: "kg",
+            mrp: 250m,
+            itemName: "Coffee");
+        var coffeeBatchId = coffeeInbound.GetProperty("inventoryBatchId").GetGuid();
+
+        var lentilsBarcode = UniqueBarcode();
+        var lentilsInbound = await AddInventoryAsync(
+            client,
+            ownerToken,
+            lentilsBarcode,
+            batchNumber: "B-LENTILS-001",
+            quantity: 10m,
+            costPrice: 80m,
+            salesPrice: 120m,
+            taxRatePercent: 5m,
+            taxIncluded: false,
+            uom: "kg",
+            mrp: 150m,
+            itemName: "Lentils");
+        var lentilsBatchId = lentilsInbound.GetProperty("inventoryBatchId").GetGuid();
+
+        var undiscountedPreview = await PreviewSaleAsync(client, ownerToken, new
+        {
+            saleDiscount = new { type = (int)InstantDiscountType.None, value = 0m },
+            items = new[]
+            {
+                new
+                {
+                    inventoryBatchId = coffeeBatchId,
+                    barcode = coffeeBarcode,
+                    batchNumber = "B-COFFEE-001",
+                    itemName = "Coffee",
+                    quantity = 2.5m,
+                    costPrice = 150m,
+                    salesPrice = 236m,
+                    mrp = 250m,
+                    taxRatePercent = 18m,
+                    isPriceIncludingTax = true,
+                    itemDiscount = new { type = (int)InstantDiscountType.None, value = 0m },
+                    clientLineKey = (string?)null,
+                },
+                new
+                {
+                    inventoryBatchId = lentilsBatchId,
+                    barcode = lentilsBarcode,
+                    batchNumber = "B-LENTILS-001",
+                    itemName = "Lentils",
+                    quantity = 3m,
+                    costPrice = 80m,
+                    salesPrice = 120m,
+                    mrp = 150m,
+                    taxRatePercent = 5m,
+                    isPriceIncludingTax = false,
+                    itemDiscount = new { type = (int)InstantDiscountType.None, value = 0m },
+                    clientLineKey = (string?)null,
+                },
+            },
+        });
+        var undiscountedTotal = undiscountedPreview.GetProperty("totalAmount").GetDecimal();
+        Assert.Equal(968m, undiscountedTotal);
+
+        var discountedPreview = await PreviewSaleAsync(client, ownerToken, new
+        {
+            saleDiscount = new { type = (int)InstantDiscountType.None, value = 0m },
+            items = new[]
+            {
+                new
+                {
+                    inventoryBatchId = coffeeBatchId,
+                    barcode = coffeeBarcode,
+                    batchNumber = "B-COFFEE-001",
+                    itemName = "Coffee",
+                    quantity = 2.5m,
+                    costPrice = 150m,
+                    salesPrice = 236m,
+                    mrp = 250m,
+                    taxRatePercent = 18m,
+                    isPriceIncludingTax = true,
+                    itemDiscount = new { type = (int)InstantDiscountType.Percentage, value = 10m },
+                    clientLineKey = (string?)null,
+                },
+                new
+                {
+                    inventoryBatchId = lentilsBatchId,
+                    barcode = lentilsBarcode,
+                    batchNumber = "B-LENTILS-001",
+                    itemName = "Lentils",
+                    quantity = 3m,
+                    costPrice = 80m,
+                    salesPrice = 120m,
+                    mrp = 150m,
+                    taxRatePercent = 5m,
+                    isPriceIncludingTax = false,
+                    itemDiscount = new { type = (int)InstantDiscountType.None, value = 0m },
+                    clientLineKey = (string?)null,
+                },
+            },
+        });
+        var discountedTotal = discountedPreview.GetProperty("totalAmount").GetDecimal();
+        Assert.Equal(909m, discountedTotal);
+
+        var saleId = await RecordSaleAsync(client, ownerToken, new
+        {
+            idempotencyKey = $"sale-{Guid.NewGuid():N}",
+            customerId = (Guid?)null,
+            customerName = "Audit Basket",
+            customerPhone = "+919876543210",
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = discountedTotal,
+            dueAmount = 0m,
+            items = new[]
+            {
+                new
+                {
+                    barcode = coffeeBarcode,
+                    batchNumber = "B-COFFEE-001",
+                    itemName = "Coffee",
+                    quantity = 2.5m,
+                    costPrice = 150m,
+                    salesPrice = 236m,
+                    mrp = 250m,
+                    taxRatePercent = 18m,
+                    isPriceIncludingTax = true,
+                    inventoryBatchId = coffeeBatchId,
+                    itemDiscount = new { type = (int)InstantDiscountType.Percentage, value = 10m },
+                },
+                new
+                {
+                    barcode = lentilsBarcode,
+                    batchNumber = "B-LENTILS-001",
+                    itemName = "Lentils",
+                    quantity = 3m,
+                    costPrice = 80m,
+                    salesPrice = 120m,
+                    mrp = 150m,
+                    taxRatePercent = 5m,
+                    isPriceIncludingTax = false,
+                    inventoryBatchId = lentilsBatchId,
+                    itemDiscount = new { type = (int)InstantDiscountType.None, value = 0m },
+                },
+            },
+        });
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var sale = await db.Sales.Include(s => s.Items).SingleAsync(s => s.Id == saleId);
+
+        Assert.Equal(860m, sale.SubtotalBeforeDiscount);
+        Assert.Equal(undiscountedTotal, sale.TotalBeforeDiscount);
+        Assert.Equal(50m, sale.TotalDiscountAmount);
+        Assert.Equal(99m, sale.TotalTaxAmount);
+        Assert.Equal(discountedTotal, sale.TotalAmount);
+    }
+
     private HttpClient CreateClient() => _factory.CreateClient(new WebApplicationFactoryClientOptions
     {
         BaseAddress = new Uri("https://localhost"),
@@ -853,20 +1025,23 @@ public sealed class DiscountPricingIntegrationTests(PostgreSqlTestFixture fixtur
         decimal costPrice,
         decimal salesPrice,
         decimal taxRatePercent,
-        bool taxIncluded)
+        bool taxIncluded,
+        string uom = "pcs",
+        decimal? mrp = null,
+        string itemName = "Test Item")
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/inventory/inbound");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Content = JsonContent.Create(new
         {
-            itemName = "Test Item",
+            itemName,
             barcode,
             itemDescription = (string?)null,
-            uom = "pcs",
+            uom,
             batchNumber,
             quantity,
             totalPurchaseCost = costPrice * quantity,
-            mrp = 120m,
+            mrp = mrp ?? 120m,
             salesPrice,
             taxRatePercent,
             taxIncluded,

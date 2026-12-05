@@ -255,8 +255,8 @@
         <span>{{ sale.totalBeforeDiscount | localeMoney }}</span>
       </div>
       <div class="thermal-invoice__summary-row">
-        <span>{{ 'sales.invoice.discount' | transloco }}</span>
-        <span>-{{ sale.totalDiscountAmount | localeMoney }}</span>
+        <span>{{ 'sales.invoice.discountIncludingTax' | transloco }}</span>
+        <span>-{{ legacyDiscountIncludingTax | localeMoney }}</span>
       </div>
       <div *ngIf="!sampleDocument && sale.creditNoteAppliedAmount > 0" class="thermal-invoice__summary-row">
         <span>{{

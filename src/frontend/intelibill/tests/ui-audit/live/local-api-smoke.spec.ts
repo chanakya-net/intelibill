@@ -106,7 +106,7 @@ test.describe('live local API smoke', () => {
         response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/items',
     );
     await addDialog
-      .locator('.dialog-actions button')
+      .locator('.ib-modal__footer-end button')
       .filter({ hasText: /Add New Product/i })
       .click();
     const createdResponse = await createResponse;
@@ -115,15 +115,15 @@ test.describe('live local API smoke', () => {
     tracker.track({ type: 'item', id: created.id, name: itemName });
 
     await expect(addDialog).toBeHidden();
-    const printPrompt = page.locator('.p-confirmdialog:visible');
+    const printPrompt = page.locator('.ib-modal.ib-modal--sm:visible');
     await expect(printPrompt).toBeVisible();
-    await printPrompt.locator('.p-confirmdialog-reject-button').click();
+    await printPrompt.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(printPrompt).toBeHidden();
     const search = page.getByPlaceholder(/Search by product name or barcode/i);
     await search.fill(itemName);
     const row = page.locator('.desktop-table tbody tr').filter({ hasText: itemName });
     await expect(row).toBeVisible();
-    await row.locator('.p-button:has(.pi-pencil)').click();
+    await row.getByRole('button', { name: 'Edit' }).click();
 
     const editDialog = page.locator('.cdk-overlay-pane.edit-item-dialog .ib-modal:visible');
     await expect(editDialog).toBeVisible();
@@ -133,7 +133,7 @@ test.describe('live local API smoke', () => {
         response.request().method() === 'PATCH' &&
         new URL(response.url()).pathname === `/api/items/${created.id}`,
     );
-    await editDialog.locator('.dialog-actions button').filter({ hasText: /Save/i }).click();
+    await editDialog.locator('.ib-modal__footer-end button').filter({ hasText: /Save/i }).click();
     expect((await updateResponse).ok()).toBe(true);
     tracker.track({ type: 'item', id: created.id, name: editedName });
 
@@ -189,7 +189,7 @@ async function hasInputValue(locator: import('@playwright/test').Locator): Promi
 async function openAddDialog(
   page: import('@playwright/test').Page,
 ): Promise<import('@playwright/test').Locator> {
-  await page.locator('.inventory-header .p-button').first().click();
+  await page.getByRole('button', { name: /Add New Product/i }).click();
   const dialog = page.locator('.cdk-overlay-pane.add-product-dialog .ib-modal:visible');
   await expect(dialog).toBeVisible();
   return dialog;

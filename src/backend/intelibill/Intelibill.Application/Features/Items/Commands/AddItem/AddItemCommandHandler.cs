@@ -69,7 +69,7 @@ public sealed class AddItemCommandHandler(
             item.IsActive,
             CurrentStock: 0m,
             UnitPrice: null,
-            CurrentStockValue: 0m,
+            StockValueAtSalesPrice: 0m,
             ReorderLevel: 0m,
             StockStatus: item.IsActive ? "critical" : "inactive",
             item.HsnCode,

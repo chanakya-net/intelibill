@@ -127,8 +127,8 @@ test.describe('dashboard', () => {
       await expect(page.locator('.kpi-cards article')).toHaveCount(8);
       await expect(page.getByTestId('sales-revenue-card')).toBeVisible();
       await expect(page.getByTestId('expenses-kpi-value')).toBeVisible();
-      await expect(page.locator('.dashboard-charts ib-card')).toHaveCount(2);
-      await expect(page.locator('.dashboard-charts ib-card h2')).toHaveCount(2);
+      await expect(page.locator('.dashboard-charts ib-card')).toHaveCount(1);
+      await expect(page.locator('.dashboard-charts ib-card h2')).toHaveCount(1);
       await expect(page.locator('.dashboard-charts ib-card canvas')).toHaveCount(2);
       await expect(page.locator('.latest-sales-list__item')).toHaveCount(3);
       await expect(page.locator('.alerts-list__item')).toHaveCount(3);
@@ -152,8 +152,8 @@ test.describe('dashboard', () => {
       createDashboardScenario({ state: 'loading' }),
       async (page) => {
         await expect(page.locator('.dashboard-page__loading[aria-busy="true"]')).toBeVisible();
-        await expect(page.locator('.dashboard-page__loading p-progressspinner')).toBeVisible();
-        await expect(page.locator('.dashboard-quick-actions')).toHaveCount(0);
+        await expect(page.locator('.dashboard-page__loading app-page-skeleton')).toBeVisible();
+        await expect(page.locator('app-dashboard-kpi-cards')).toHaveCount(0);
       },
     );
 
@@ -162,10 +162,10 @@ test.describe('dashboard', () => {
       { width: 360, height: 800 },
       createDashboardScenario({ state: 'error' }),
       async (page) => {
-        await expect(page.locator('.dashboard-page__error')).toHaveText(
+        await expect(page.locator('ib-error-banner')).toContainText(
           'Unable to load dashboard.',
         );
-        await expect(page.locator('.dashboard-quick-actions__button')).toHaveCount(5);
+        await expect(page.locator('.dashboard-quick-actions__btn')).toHaveCount(5);
         await assertDashboardBounds(page, 360);
       },
     );
@@ -175,11 +175,11 @@ test.describe('dashboard', () => {
       { width: 360, height: 800 },
       createDashboardScenario({ state: 'empty' }),
       async (page) => {
-        await expect(page.locator('.latest-sales-panel__empty')).toBeVisible();
-        await expect(page.locator('.alerts-panel__empty')).toBeVisible();
-        await expect(page.locator('.kpi-card')).toHaveCount(8);
+        await expect(page.locator('.dashboard-bento__sales ib-empty-state')).toBeVisible();
+        await expect(page.locator('.dashboard-bento__alerts ib-empty-state')).toBeVisible();
+        await expect(page.locator('.kpi-cards article')).toHaveCount(8);
         await expect(page.getByTestId('sales-revenue-value')).toContainText('₹0');
-        await expect(page.locator('.dashboard-chart-card canvas')).toHaveCount(2);
+        await expect(page.locator('.dashboard-charts ib-card canvas')).toHaveCount(2);
         await assertChartCanvasesRendered(page);
         await assertDashboardBounds(page, 360);
       },
@@ -219,13 +219,13 @@ test.describe('dashboard', () => {
           viewport,
           createDashboardScenario({ state: 'long-label', locale }),
           async (page) => {
-            await expect(page.locator('.kpi-label').first()).not.toHaveText(
+            await expect(page.locator('.ib-kpi__label').first()).not.toHaveText(
               'dashboard.kpis.salesRevenue',
             );
-            await expect(page.locator('.dashboard-chart-card h2').first()).not.toHaveText(
+            await expect(page.locator('.dashboard-charts ib-card h2').first()).not.toHaveText(
               'dashboard.charts.salesTrend',
             );
-            await expect(page.locator('.dashboard-quick-actions__button').first()).not.toHaveText(
+            await expect(page.locator('.dashboard-quick-actions__btn').first()).not.toHaveText(
               'dashboard.quickActions.newSale',
             );
             await assertDashboardBounds(page, viewport.width);
@@ -238,10 +238,10 @@ test.describe('dashboard', () => {
           viewport,
           createDashboardScenario({ state: 'empty', locale }),
           async (page) => {
-            await expect(page.locator('.latest-sales-panel__empty')).not.toContainText(
+            await expect(page.locator('.dashboard-bento__sales ib-empty-state')).not.toContainText(
               'dashboard.latestSales.',
             );
-            await expect(page.locator('.alerts-panel__empty')).not.toHaveText(
+            await expect(page.locator('.dashboard-bento__alerts ib-empty-state')).not.toHaveText(
               'dashboard.alerts.empty',
             );
             await assertDashboardBounds(page, viewport.width);
@@ -252,7 +252,7 @@ test.describe('dashboard', () => {
           viewport,
           createDashboardScenario({ state: 'error', locale }),
           async (page) => {
-            await expect(page.locator('.dashboard-page__error')).not.toHaveText(
+            await expect(page.locator('ib-error-banner')).not.toContainText(
               'dashboard.errors.loadFailed',
             );
             await assertDashboardBounds(page, viewport.width);
@@ -332,10 +332,8 @@ async function assertDashboardBounds(page: Page, viewportWidth: number): Promise
 
 async function assertResponsiveGrids(page: Page, viewportWidth: number): Promise<void> {
   const expected = {
-    kpis: viewportWidth <= 640 ? 1 : viewportWidth <= 1100 ? 2 : 4,
-    charts: viewportWidth <= 960 ? 1 : 2,
-    panels: viewportWidth <= 1100 ? 1 : 2,
-    quickActions: viewportWidth <= 640 ? 1 : viewportWidth <= 1100 ? 2 : 5,
+    kpis: viewportWidth <= 960 ? 2 : 4,
+    panels: viewportWidth <= 1024 ? 1 : 2,
   };
   const actual = await page.evaluate(() => {
     const columns = (selector: string) =>
@@ -344,9 +342,7 @@ async function assertResponsiveGrids(page: Page, viewportWidth: number): Promise
         .filter(Boolean).length;
     return {
       kpis: columns('.kpi-cards'),
-      charts: columns('.dashboard-charts'),
-      panels: columns('.dashboard-panels'),
-      quickActions: columns('.dashboard-quick-actions'),
+      panels: columns('.dashboard-bento'),
     };
   });
 
@@ -358,8 +354,8 @@ async function assertLongContentFits(page: Page): Promise<void> {
     const selectors = [
       '.kpi-value',
       '.kpi-change',
-      '.dashboard-hero h1',
-      '.dashboard-hero__period-pill',
+      'ib-page-header h1',
+      '.dashboard-header__meta ib-tag',
       '.latest-sales-list__customer',
       '.alerts-list__badge',
       '.alerts-list__message',
@@ -400,7 +396,9 @@ interface ChartCanvasProbe {
 }
 
 async function probeChartCanvases(page: Page): Promise<ChartCanvasProbe[]> {
-  return page.locator('.dashboard-charts ib-card canvas').evaluateAll(
+  return page
+    .locator('.dashboard-charts .dashboard-chart__canvas:not(.dashboard-chart__canvas--hidden) canvas')
+    .evaluateAll(
     (elements, bandRatio) =>
       elements.map((element) => {
         const canvas = element as HTMLCanvasElement;
@@ -436,7 +434,7 @@ async function probeChartCanvases(page: Page): Promise<ChartCanvasProbe[]> {
 async function assertChartCanvasesRendered(page: Page): Promise<void> {
   const canvases = await probeChartCanvases(page);
 
-  expect(canvases).toHaveLength(2);
+  expect(canvases).toHaveLength(1);
   for (const canvas of canvases) {
     expect(canvas.width).toBeGreaterThan(0);
     expect(canvas.height).toBeGreaterThan(0);

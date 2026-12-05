@@ -245,7 +245,7 @@
         ],
         "totals": {
           "subtotalBeforeDiscount": 300,
-          "totalBeforeDiscount": 327,
+          "totalBeforeDiscount": 328,
           "totalDiscount": 20,
           "totalTax": 27,
           "grandTotal": 307,
@@ -603,7 +603,7 @@
         ],
         "totals": {
           "subtotalBeforeDiscount": 200,
-          "totalBeforeDiscount": 234.92,
+          "totalBeforeDiscount": 236,
           "totalDiscount": 6,
           "totalTax": 34.92,
           "grandTotal": 228.92,
@@ -673,7 +673,7 @@
         ],
         "totals": {
           "subtotalBeforeDiscount": 600,
-          "totalBeforeDiscount": 697.2,
+          "totalBeforeDiscount": 708,
           "totalDiscount": 60,
           "totalTax": 97.2,
           "grandTotal": 637.2,
@@ -851,7 +851,7 @@
         ],
         "totals": {
           "subtotalBeforeDiscount": 110,
-          "totalBeforeDiscount": 118.4,
+          "totalBeforeDiscount": 119.33,
           "totalDiscount": 11,
           "totalTax": 8.4,
           "grandTotal": 107.4,
@@ -917,7 +917,7 @@
         ],
         "totals": {
           "subtotalBeforeDiscount": 110,
-          "totalBeforeDiscount": 115.93,
+          "totalBeforeDiscount": 123.2,
           "totalDiscount": 60.55,
           "totalTax": 5.93,
           "grandTotal": 55.38,
@@ -983,7 +983,7 @@
         ],
         "totals": {
           "subtotalBeforeDiscount": 104.62,
-          "totalBeforeDiscount": 113.16,
+          "totalBeforeDiscount": 113.85,
           "totalDiscount": 7.85,
           "totalTax": 8.54,
           "grandTotal": 105.31,
@@ -1029,7 +1029,7 @@
         ],
         "totals": {
           "subtotalBeforeDiscount": 100,
-          "totalBeforeDiscount": 116.2,
+          "totalBeforeDiscount": 118,
           "totalDiscount": 10,
           "totalTax": 16.2,
           "grandTotal": 106.2,
@@ -1095,7 +1095,7 @@
         ],
         "totals": {
           "subtotalBeforeDiscount": 94.75,
-          "totalBeforeDiscount": 94.75,
+          "totalBeforeDiscount": 110,
           "totalDiscount": 84.75,
           "totalTax": 0,
           "grandTotal": 10,

@@ -40,6 +40,10 @@ expect 'merchant API' merchant_web false "${merchant_change}"
 expect 'merchant API' admin_web false "${merchant_change}"
 expect 'merchant tests' backend_suites "[${merchant_suite}]" \
   tests/backend/intelibill/unit/Intelibill.Domain.Unit.Tests/SomeTests.cs
+expect 'release fixture' backend_suites "[${merchant_suite}]" \
+  tests/release/Intelibill.Onboarding.Fixture/Program.cs
+expect 'release fixture' images "[${api_image},${migrate_image}]" \
+  tests/release/Intelibill.Onboarding.Fixture/Program.cs
 
 # A licensing change runs the licensing suite and nothing else.
 licensing_change=src/backend/licensing/Intelibill.Licensing.Api/Program.cs

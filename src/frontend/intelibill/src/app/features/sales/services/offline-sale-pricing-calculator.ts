@@ -150,6 +150,7 @@ export function calculateOfflineFrozenSale(input: OfflineSalePricingInput): Offl
   );
 
   let subtotal = 0n;
+  let grossBeforeDiscount = 0n;
   let discounts = 0n;
   let taxes = 0n;
   let grandTotal = 0n;
@@ -158,16 +159,20 @@ export function calculateOfflineFrozenSale(input: OfflineSalePricingInput): Offl
     const taxable = draft.taxableBeforeSaleDiscount - saleDiscount;
     let tax: bigint;
     let lineTotal: bigint;
+    let lineGrossBeforeDiscount: bigint;
     if (draft.taxInclusive) {
       // The shelf price less the tax-inclusive equivalent of the discounts, as online sales total it.
       const grossDiscount = roundDiv((draft.itemDiscount + saleDiscount) * (10_000n + draft.taxRate), 10_000n);
       lineTotal = draft.gross > grossDiscount ? draft.gross - grossDiscount : 0n;
       tax = lineTotal > taxable ? lineTotal - taxable : 0n;
+      lineGrossBeforeDiscount = draft.gross;
     } else {
       tax = roundDiv(taxable * draft.taxRate, 10_000n);
       lineTotal = taxable + tax;
+      lineGrossBeforeDiscount = draft.preTax + roundDiv(draft.preTax * draft.taxRate, 10_000n);
     }
     subtotal += draft.preTax;
+    grossBeforeDiscount += lineGrossBeforeDiscount;
     discounts += draft.itemDiscount + saleDiscount;
     taxes += tax;
     grandTotal += lineTotal;
@@ -210,8 +215,8 @@ export function calculateOfflineFrozenSale(input: OfflineSalePricingInput): Offl
     lines,
     totals: {
       subtotalBeforeDiscount: money(subtotal),
-      // Matches the domain definition (line totals plus discounts) that online sales store.
-      totalBeforeDiscount: money(grandTotal + discounts),
+      // Undiscounted tax-inclusive total across lines (shelf gross for tax-inclusive taxed lines; pre-tax plus undiscounted tax otherwise).
+      totalBeforeDiscount: money(grossBeforeDiscount),
       totalDiscount: money(discounts),
       totalTax: money(taxes),
       grandTotal: money(grandTotal),

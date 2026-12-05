@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 function required(name: string): string {
-  const value = process.env['SubscriptionRenewal_' + name];
+  const value = process.env['SUBSCRIPTION_RENEWAL_' + name];
   if (!value) throw new Error('Missing renewal fixture variable ' + name);
   return value;
 }

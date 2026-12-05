@@ -535,7 +535,11 @@
             </div>
 
             @if (accountWorkspaceTab() === 'ledger') {
-              <div class="ib-seg-filter" [attr.aria-label]="'customers.ledgerFilters' | transloco">
+              <div
+                class="ib-seg-filter"
+                role="group"
+                [attr.aria-label]="'customers.ledgerFilters' | transloco"
+              >
                 <button
                   type="button"
                   class="ib-seg-filter__item"

@@ -138,7 +138,7 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
 
         await invoiceLeaseRepository.AddAsync(lease, cancellationToken);
 
-        var evidence = await CaptureLicenceEvidenceAsync(command, shop.Id, lease, cancellationToken);
+        var evidence = await CaptureLicenceEvidenceAsync(command, shop.Id, lease, terms.ReservedAt, cancellationToken);
         if (evidence.Refusal is { } refusal)
             return refusal;
 
@@ -149,12 +149,13 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
         ReserveInvoiceLeaseCommand command,
         Guid shopId,
         InvoiceLease lease,
+        DateTimeOffset reservedAt,
         CancellationToken cancellationToken)
     {
         if (command.Session is null)
             return new LicenceEvidenceOutcome(null, null);
 
-        var capture = await permitIssuer.CaptureGrantAsync(command.Session, lease, cancellationToken);
+        var capture = await permitIssuer.CaptureGrantAsync(command.Session, lease, reservedAt, cancellationToken);
         if (capture.IsError)
         {
             var refusal = await ClassifyCaptureErrorAsync(shopId, capture.FirstError, cancellationToken);

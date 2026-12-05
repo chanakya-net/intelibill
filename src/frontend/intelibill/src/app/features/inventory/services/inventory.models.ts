@@ -7,7 +7,7 @@ export interface Item {
   readonly isActive: boolean;
   readonly currentStock: number;
   readonly unitPrice: number | null;
-  readonly currentStockValue: number;
+  readonly stockValueAtSalesPrice: number;
   readonly reorderLevel: number;
   readonly stockStatus: ItemStockStatus;
   readonly hsnCode: string | null;
@@ -35,7 +35,7 @@ export interface InventoryCatalogSummary {
   readonly inactiveItems: number;
   readonly runningLowStockCount: number;
   readonly criticalStockCount: number;
-  readonly totalStockValue: number;
+  readonly totalStockValueAtSalesPrice: number;
 }
 
 export interface InventoryCatalogResponse {

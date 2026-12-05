@@ -11,7 +11,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { stubMemoryStorage } from '../billing.test-utils';
-import { BillingPlansService } from '../plans/billing-plans.service';
+import { BillingPlansService, type PublishedPlan } from '../plans/billing-plans.service';
 import type { BillingAccount } from '../services/billing-account.models';
 import { BillingAccountService } from '../services/billing-account.service';
 import { BillingRealtime, type BillingInvalidation } from '../services/billing-realtime.service';
@@ -97,6 +97,7 @@ describe('SubscriptionHubPageComponent', () => {
   function renderHub(options: {
     role?: 'Owner' | 'Manager' | 'Staff';
     accounts?: readonly BillingAccount[];
+    plans?: readonly PublishedPlan[];
     shopStatus?: ShopSubscriptionStatus;
     shopStatusProvider?: () => ShopSubscriptionStatus;
     trialPreviewProvider?: () => TrialPreview;
@@ -140,7 +141,10 @@ describe('SubscriptionHubPageComponent', () => {
         { provide: AuthService, useValue: { session } },
         { provide: BillingAccountService, useValue: { list: listAccounts } },
         { provide: BillingRealtime, useValue: { watch: () => options.realtime$ ?? EMPTY } },
-        { provide: BillingPlansService, useValue: { list: () => of({ items: [], nextCursor: null }) } },
+        {
+          provide: BillingPlansService,
+          useValue: { list: () => of({ items: options.plans ?? [], nextCursor: null }) },
+        },
         { provide: ShopTrialService, useValue: { preview: previewTrialSpy } },
         { provide: ShopSubscriptionCueService, useValue: { syncFromStatus } },
         {
@@ -302,5 +306,75 @@ describe('SubscriptionHubPageComponent', () => {
     fixture.detectChanges();
 
     expect(previewTrialSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses singular staff limit copy for cap 1 and plural copy for cap 3 on plans and status steps', () => {
+    const planFixture = (planId: string, membersPerShop: number): PublishedPlan => ({
+      planId,
+      versionId: `${planId}-v1`,
+      versionNumber: 1,
+      kind: 'single-shop',
+      name: `Plan ${membersPerShop}`,
+      monthlyPricePaise: 49900,
+      annualPricePaise: 499900,
+      includedShops: 1,
+      membersPerShop,
+      extraShopsOffered: false,
+      extraShopMonthlyPricePaise: null,
+      extraShopAnnualPricePaise: null,
+      customerTermsVersion: '2026-12-01',
+      refundPolicyVersion: '2026-12-01',
+      eligiblePaidGraceDays: 7,
+      billingTimeZone: 'Asia/Kolkata',
+      developmentFixture: false,
+      trialPolicy: {
+        versionNumber: 1,
+        durationDays: 14,
+        activeMemberCap: membersPerShop,
+        maxConcurrentTrialShops: 1,
+        trialTermsVersion: '2026-12-01',
+      },
+    });
+
+    const singleCapPlans = renderHub({
+      role: 'Owner',
+      accounts: [sampleAccount],
+      plans: [planFixture('plan-solo', 1), planFixture('plan-team', 3)],
+      shopStatus: statusFixture({ state: 'PendingActivation', term: null, accountId: accountA }),
+      trialPreviewProvider: () => trialPreviewFixture(),
+    });
+    expect(singleCapPlans.page.textContent).toContain('1 member');
+    expect(singleCapPlans.page.textContent).not.toContain('Up to 1 members');
+    expect(singleCapPlans.page.textContent).toContain('1 member per shop');
+    expect(singleCapPlans.page.textContent).toContain('Up to 3 members per shop');
+    TestBed.resetTestingModule();
+
+    const multiCapPlans = renderHub({
+      role: 'Owner',
+      accounts: [sampleAccount],
+      shopStatus: statusFixture({ state: 'PendingActivation', term: null, accountId: accountA }),
+      trialPreviewProvider: () =>
+        trialPreviewFixture({
+          policy: { ...trialPreviewFixture().policy!, memberCap: 3 },
+        }),
+    });
+    expect(multiCapPlans.page.textContent).toContain('Up to 3 members');
+    TestBed.resetTestingModule();
+
+    const singleAllowanceStatus = renderHub({
+      role: 'Owner',
+      accounts: [sampleAccount],
+      shopStatus: statusFixture({ term: { ...trialTerm, memberAllowance: 1 } }),
+    });
+    expect(singleAllowanceStatus.page.textContent).toContain('1 member');
+    expect(singleAllowanceStatus.page.textContent).not.toContain('Up to 1 members');
+    TestBed.resetTestingModule();
+
+    const multiAllowanceStatus = renderHub({
+      role: 'Owner',
+      accounts: [sampleAccount],
+      shopStatus: statusFixture({ term: { ...trialTerm, memberAllowance: 3 } }),
+    });
+    expect(multiAllowanceStatus.page.textContent).toContain('Up to 3 members');
   });
 });

@@ -43,7 +43,10 @@ public sealed class SearchSellablesQueryHandler(
 
             var goodsBatches = query.IsBarcodeLookup
                 ? await inventoryBatchRepository.GetAvailableByBarcodeAsync(query.ShopId, searchTerm, cancellationToken)
-                : await inventoryBatchRepository.SearchAvailableByProductNameOrBatchNumberAsync(query.ShopId, searchTerm, cancellationToken);
+                : await inventoryBatchRepository.SearchAvailableByNameBatchNumberOrBarcodeAsync(
+                    query.ShopId,
+                    searchTerm,
+                    cancellationToken);
             IReadOnlyList<Service> services = query.IsBarcodeLookup
                 ? []
                 : await serviceRepository.SearchActiveAsync(query.ShopId, searchTerm, cancellationToken);

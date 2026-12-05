@@ -252,7 +252,7 @@
       "customerCreditDue": "গ্রাহক ক্রেডিট বকেয়া",
       "expenses": "নথিভুক্ত খরচ / বহির্গমন",
       "supplierPayables": "সরবরাহকারী প্রদেয়",
-      "stockValue": "স্টক মূল্য",
+      "stockValue": "ক্রয়মূল্যে স্টক মূল্য",
       "salesRevenue": "বিক্রয় রাজস্ব",
       "invoiceCount": "চালান",
       "netProfit": "নিট লাভ",
@@ -892,7 +892,7 @@
     "optionalDetailsCollapseLabel": "ঐচ্ছিক বিবরণ সঙ্কুচিত করুন",
     "pricingGuard": "এই সারি যোগ করার আগে MRP এবং বিক্রয় মূল্য যোগ করুন।",
     "activeProducts": "সক্রিয় পণ্য",
-    "currentStockValue": "বর্তমান স্টক মূল্য",
+    "currentStockValue": "বিক্রয়মূল্যে স্টক মূল্য",
     "lowStock": "কম স্টক",
     "outOfStock": "স্টক আউট",
     "productCatalog": "পণ্য ক্যাটালগ",
@@ -1262,6 +1262,14 @@
       "bankSaved": "ব্যাংক তথ্য সংরক্ষণ করা হয়েছে।",
       "operatingUnavailable": "এই দোকানের জন্য পরিচালনা সেটিংস এখন উপলব্ধ নয়।",
       "offlineDiagnostics": "প্রযুক্তিগত বিবরণ (প্যাক ও অনুমতি)"
+    },
+    "offline": {
+      "statusCannotIssue": "অফলাইনে জারি করা যাবে না",
+      "cannotIssue": {
+        "noTrustedKey": "এই অ্যাপ বিল্ডটি কোনো অফলাইন সাইনিং কী বিশ্বাস করে না এবং অফলাইন চালান জারি করতে পারে না।",
+        "permitMissing": "এই ডিভাইসের জন্য এখনো কোনো অফলাইন অনুমতি সংরক্ষিত নেই। অফলাইনে যাওয়ার আগে অনলাইনে থেকে রিফ্রেশ করুন।",
+        "permitUnverified": "এই ডিভাইসে সংরক্ষিত অফলাইন অনুমতি যাচাই করা যায়নি। অনলাইনে থেকে অফলাইন বিলিং আবার সক্রিয় করুন।"
+      }
     }
   },
   "notFound": {
@@ -1744,7 +1752,12 @@
       "servicePriceOf": "{{item}}-এর মূল্য",
       "advancedLineEditOf": "{{item}}-এর উন্নত সম্পাদনা",
       "hsnCodeOf": "{{item}}-এর HSN কোড",
-      "taxRatePercentOf": "{{item}}-এর করের হার"
+      "taxRatePercentOf": "{{item}}-এর করের হার",
+      "scanner": {
+        "eyebrow": "নতুন বিক্রয়",
+        "title": "আইটেম স্ক্যান করুন",
+        "subtitle": "প্রতিটি বারকোডের দিকে ক্যামেরা ধরুন। স্ক্যান করা আইটেম বিক্রয়ে যোগ হয়ে যাবে।"
+      }
     },
     "detail": {
       "title": "বিক্রয় বিবরণ",
@@ -1803,6 +1816,7 @@
       "totalAmount": "মোট পরিমাণ",
       "totalBeforeDiscount": "সাবটোটাল (ডিসকাউন্টের আগে)",
       "discount": "ছাড়",
+      "discountIncludingTax": "ছাড় (করসহ)",
       "creditNoteSettlement": "ক্রেডিট নোট নিষ্পত্তি",
       "creditNoteSettlementWithCodes": "ক্রেডিট নোট নিষ্পত্তি ({{ codes }})",
       "tax": "ট্যাক্স",
@@ -2099,7 +2113,11 @@
           "sourceCancelled": "এই বিক্রয় বাতিল হয়েছে এবং ফেরত দেওয়া যাবে না।",
           "sourceQuantityChanged": "ফেরতযোগ্য অবশিষ্ট পরিমাণ বদলেছে। বিক্রয় রিফ্রেশ করে উপলব্ধ পরিমাণ দেখুন।",
           "serverQuantityPrecision": "একটি ফেরতের পরিমাণে তার পণ্যের এককের অনুমোদিত সংখ্যার চেয়ে বেশি দশমিক স্থান আছে। ঠিক করে আবার চেষ্টা করুন।"
-        }
+        },
+        "selectLineFor": "ফেরতের জন্য {{item}}, লাইন {{line}} নির্বাচন করুন",
+        "quantityToReturnFor": "{{item}}, লাইন {{line}} এর ফেরত পরিমাণ",
+        "decreaseQuantityFor": "{{item}}, লাইন {{line}} এর ফেরত পরিমাণ কমান",
+        "increaseQuantityFor": "{{item}}, লাইন {{line}} এর ফেরত পরিমাণ বাড়ান"
       }
     },
     "creditNotes": {
@@ -4561,7 +4579,9 @@
         "staffPerShop": "প্রতি দোকানে সর্বোচ্চ {{count}} জন সদস্য",
         "graceIncluded": "{{days}} দিনের নবায়ন গ্রেস পিরিয়ড অন্তর্ভুক্ত",
         "choosePlan": "{{name}} নিয়ে এগিয়ে যান",
-        "createAccountFirst": "প্রথমে বিলিং অ্যাকাউন্ট তৈরি করুন"
+        "createAccountFirst": "প্রথমে বিলিং অ্যাকাউন্ট তৈরি করুন",
+        "oneStaff": "১ জন সদস্য",
+        "oneStaffPerShop": "প্রতি দোকানে ১ জন সদস্য"
       },
       "status": {
         "noPlanHeading": "এখনো কোনো সক্রিয় প্ল্যান নেই",

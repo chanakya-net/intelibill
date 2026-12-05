@@ -216,6 +216,9 @@
 
       <app-barcode-scanner-dialog
         [visible]="vm.isScannerOpen()"
+        eyebrowKey="sales.newSale.scanner.eyebrow"
+        headerKey="sales.newSale.scanner.title"
+        subtitleKey="sales.newSale.scanner.subtitle"
         (visibleChange)="onScannerVisibilityChange($event)"
         (detected)="onScannedBarcode($event)"
       />

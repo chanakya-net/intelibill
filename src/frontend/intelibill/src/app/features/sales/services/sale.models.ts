@@ -13,6 +13,8 @@ export interface SellableGoodsDto {
   readonly itemName: string;
   readonly batchNumber: string;
   readonly quantity: number;
+  /** Recorded unit cost; present only for batches from the offline catalog (online search does not send it). */
+  readonly costPrice?: number;
   readonly salesPrice: number;
   readonly mrp: number;
   readonly taxRatePercent: number;
@@ -542,6 +544,7 @@ export interface SaleDto {
   readonly soldAt: string;
   readonly paidAmount: number;
   readonly dueAmount: number;
+  readonly subtotalBeforeDiscount?: number;
   readonly totalBeforeDiscount: number;
   readonly totalDiscountAmount: number;
   readonly totalAmount: number;

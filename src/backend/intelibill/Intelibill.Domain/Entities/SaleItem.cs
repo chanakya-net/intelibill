@@ -37,6 +37,27 @@ public sealed class SaleItem : BaseEntity
 
     private SaleItem() { }
 
+    /// <summary>
+    /// Undiscounted tax-inclusive line price: shelf gross for tax-inclusive taxed lines, or
+    /// undiscounted pre-tax amount plus tax on that undiscounted pre-tax amount otherwise.
+    /// </summary>
+    public decimal GrossAmountBeforeDiscount()
+    {
+        if (IsPriceIncludingTax && TaxRatePercent > 0m)
+        {
+            return decimal.Round(Quantity * SalesPrice, 2, MidpointRounding.AwayFromZero);
+        }
+
+        var undiscountedTax = decimal.Round(
+            PreTaxAmountBeforeDiscount * TaxRatePercent / 100m,
+            2,
+            MidpointRounding.AwayFromZero);
+        return decimal.Round(
+            PreTaxAmountBeforeDiscount + undiscountedTax,
+            2,
+            MidpointRounding.AwayFromZero);
+    }
+
     internal static SaleItem CreateGoods(
         Guid shopId,
         Guid itemId,

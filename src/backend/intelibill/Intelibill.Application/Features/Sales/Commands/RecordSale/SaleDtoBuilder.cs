@@ -109,6 +109,7 @@ public sealed class SaleDtoBuilder(IItemRepository itemRepository, ISaleCancella
                 }).ToList(),
             warnings)
         {
+            SubtotalBeforeDiscount = sale.SubtotalBeforeDiscount,
             CreditNoteRedemptions = creditNoteRedemptions,
             Status = sale.Status,
             Version = sale.Version,

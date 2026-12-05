@@ -73,7 +73,7 @@ public sealed class SearchSellablesQueryHandlerTests
         _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
         _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(membership);
-        _inventoryBatchRepository.SearchAvailableByProductNameOrBatchNumberAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>()).Returns([batch]);
+        _inventoryBatchRepository.SearchAvailableByNameBatchNumberOrBarcodeAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>()).Returns([batch]);
         _serviceRepository.SearchActiveAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>()).Returns([service]);
 
         var result = await CreateHandler().HandleAsync(new SearchSellablesQuery(user.Id, shop.Id, searchTerm), CancellationToken.None);
@@ -88,7 +88,7 @@ public sealed class SearchSellablesQueryHandlerTests
         Assert.Equal(SellableKind.Service, result.Value[1].Kind);
         Assert.Equal(service.Id, result.Value[1].ServiceId);
 
-        await _inventoryBatchRepository.Received(1).SearchAvailableByProductNameOrBatchNumberAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
+        await _inventoryBatchRepository.Received(1).SearchAvailableByNameBatchNumberOrBarcodeAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
         await _inventoryBatchRepository.DidNotReceive().GetAvailableByBarcodeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _serviceRepository.Received(1).SearchActiveAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
     }
@@ -110,7 +110,7 @@ public sealed class SearchSellablesQueryHandlerTests
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
         _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(membership);
         _inventoryBatchRepository
-            .SearchAvailableByProductNameOrBatchNumberAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>())
+            .SearchAvailableByNameBatchNumberOrBarcodeAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 goodsSearchStarted.SetResult();
@@ -144,7 +144,7 @@ public sealed class SearchSellablesQueryHandlerTests
         _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
         _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(membership);
-        _inventoryBatchRepository.SearchAvailableByProductNameOrBatchNumberAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>()).Returns([batch]);
+        _inventoryBatchRepository.SearchAvailableByNameBatchNumberOrBarcodeAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>()).Returns([batch]);
         _serviceRepository.SearchActiveAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>()).Returns([]);
 
         var result = await CreateHandler().HandleAsync(new SearchSellablesQuery(user.Id, shop.Id, searchTerm), CancellationToken.None);
@@ -158,7 +158,7 @@ public sealed class SearchSellablesQueryHandlerTests
         Assert.Equal(batch.Id, sellable.InventoryBatchId);
         Assert.Null(sellable.ServiceId);
 
-        await _inventoryBatchRepository.Received(1).SearchAvailableByProductNameOrBatchNumberAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
+        await _inventoryBatchRepository.Received(1).SearchAvailableByNameBatchNumberOrBarcodeAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
         await _inventoryBatchRepository.DidNotReceive().GetAvailableByBarcodeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -174,7 +174,7 @@ public sealed class SearchSellablesQueryHandlerTests
         _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
         _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(membership);
-        _inventoryBatchRepository.SearchAvailableByProductNameOrBatchNumberAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>()).Returns([]);
+        _inventoryBatchRepository.SearchAvailableByNameBatchNumberOrBarcodeAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>()).Returns([]);
         _serviceRepository.SearchActiveAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>()).Returns([service]);
 
         var result = await CreateHandler().HandleAsync(new SearchSellablesQuery(user.Id, shop.Id, searchTerm), CancellationToken.None);
@@ -189,7 +189,7 @@ public sealed class SearchSellablesQueryHandlerTests
         Assert.Equal(service.Price, sellable.Price);
         Assert.Null(sellable.InventoryBatchId);
 
-        await _inventoryBatchRepository.Received(1).SearchAvailableByProductNameOrBatchNumberAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
+        await _inventoryBatchRepository.Received(1).SearchAvailableByNameBatchNumberOrBarcodeAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
         await _inventoryBatchRepository.DidNotReceive().GetAvailableByBarcodeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -217,7 +217,7 @@ public sealed class SearchSellablesQueryHandlerTests
         Assert.Equal(batch.Id, result.Value[0].InventoryBatchId);
 
         await _inventoryBatchRepository.Received(1).GetAvailableByBarcodeAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
-        await _inventoryBatchRepository.DidNotReceive().SearchAvailableByProductNameOrBatchNumberAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _inventoryBatchRepository.DidNotReceive().SearchAvailableByNameBatchNumberOrBarcodeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -254,7 +254,7 @@ public sealed class SearchSellablesQueryHandlerTests
         _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
         _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(membership);
-        _inventoryBatchRepository.SearchAvailableByProductNameOrBatchNumberAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>()).Returns([]);
+        _inventoryBatchRepository.SearchAvailableByNameBatchNumberOrBarcodeAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>()).Returns([]);
         _serviceRepository.SearchActiveAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>()).Returns([]);
 
         var result = await CreateHandler().HandleAsync(new SearchSellablesQuery(user.Id, shop.Id, searchTerm), CancellationToken.None);

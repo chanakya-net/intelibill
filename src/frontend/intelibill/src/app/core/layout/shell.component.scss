@@ -136,6 +136,7 @@
   min-height: var(--ib-touch-min);
   width: min(19rem, 100%);
   flex: 0 1 19rem;
+  min-width: 0;
   padding: 0 0.75rem;
   border: 1px solid var(--ib-border);
   border-radius: var(--ib-radius-md);
@@ -159,6 +160,7 @@
 
 .shell-cmdk-trigger__text {
   flex: 1 1 auto;
+  min-width: 0;
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
@@ -169,6 +171,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  flex-shrink: 0;
   min-width: 0;
 }
 
@@ -176,6 +179,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
+  flex-shrink: 0;
   min-height: var(--ib-touch-min);
   padding: 0 0.75rem;
   border: 1px solid var(--ib-border);
@@ -214,6 +218,8 @@
 
 .shell-shop {
   position: relative;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
 .active-shop-trigger {
@@ -221,7 +227,10 @@
   align-items: center;
   gap: 0.45rem;
   min-height: var(--ib-touch-min);
-  max-width: 17rem;
+  max-width: 14rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 0 0.75rem;
   border: 1px solid var(--ib-border-strong);
   border-radius: var(--ib-radius-md);
@@ -238,6 +247,7 @@
 }
 
 .active-shop-caption {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -301,6 +311,11 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.shell-actions {
+  flex-shrink: 0;
 }
 
 .shell-banner {
@@ -355,6 +370,12 @@
   font-size: 0.95rem;
 }
 
+@media (max-width: 1180px) {
+  .active-shop-trigger {
+    max-width: 11.5rem;
+  }
+}
+
 @media (max-width: 960px) {
   .shell-sidebar {
     display: none;
@@ -365,6 +386,7 @@
   }
 
   .shell-cmdk-trigger {
+    flex: 0 0 auto;
     width: auto;
     min-width: var(--ib-touch-min);
     padding: 0 0.6rem;
@@ -372,12 +394,33 @@
 
   .shell-cmdk-trigger__text,
   .shell-cmdk-trigger__kbd,
-  .shell-shortcuts-btn {
+  .shell-shortcuts-btn,
+  .shell-utility-controls,
+  .offline-sales-toggle__label {
     display: none;
+  }
+
+  .offline-sales-toggle {
+    min-width: var(--ib-touch-min);
+    justify-content: center;
+    padding: 0 0.55rem;
   }
 
   .shell-header-subscription {
     max-width: min(14rem, 38vw);
+  }
+
+  .shell-header-controls {
+    flex: 0 1 auto;
+  }
+
+  .shell-shop {
+    max-width: min(14rem, calc(100vw - 12rem));
+  }
+
+  .active-shop-trigger {
+    width: 100%;
+    max-width: 100%;
   }
 
   .shell-main {
@@ -397,30 +440,11 @@
     gap: 0.3rem;
   }
 
-  .shell-utility-controls {
-    display: none;
-  }
-
-  .offline-sales-toggle {
-    min-width: var(--ib-touch-min);
-    justify-content: center;
-    padding: 0 0.55rem;
-  }
-
-  .offline-sales-toggle__label {
-    display: none;
-  }
-
   .shell-shop {
-    min-width: 0;
-    flex: 0 1 auto;
     max-width: calc(100vw - 10.5rem);
   }
 
   .active-shop-trigger {
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
     padding: 0 0.55rem;
   }
 

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { SUPPORTED_LANGUAGES } from '../../../src/app/core/i18n/language.constants';
@@ -15,6 +16,7 @@ import {
   mockExternalRequests,
   waitForStablePage,
 } from '../support/audit-page';
+import { assertNoClippedControls } from './layout-clipping.helpers';
 
 type ListState = 'ready' | 'loading' | 'empty' | 'error';
 
@@ -163,16 +165,18 @@ test.describe('offline-reconciliation', () => {
       await detail
         .locator('select.resolve-action-select')
         .selectOption({ label: 'Link to an existing sale' });
-      await expect(detail.locator('.linked-operation-input')).toBeVisible();
+      const linkedSelect = detail.locator('select.linked-operation-select');
+      await expect(linkedSelect).toBeVisible();
       await detail.locator('.resolve-submit-btn').click();
       await expect(detail.locator('.field-error')).toHaveCount(2);
 
       await detail.locator('.resolve-reason').fill('x'.repeat(501));
       await expect(detail.locator('.reason-count.over')).toContainText('501/500');
       await detail.locator('.resolve-reason').fill('Matched the paper copy to the posted sale.');
-      await detail.locator('.linked-operation-input').fill('not-an-id');
-      await expect(detail.locator('.field-error')).toContainText('Enter a valid ID.');
-      await detail.locator('.linked-operation-input').fill(LINKED_SALE_ID);
+      const matchingLinkedOption = await linkedSelect
+        .locator('option', { hasText: /OFF-2026-27-0002/ })
+        .getAttribute('value');
+      await linkedSelect.selectOption(matchingLinkedOption!);
 
       const conflict = page.waitForResponse((response) => response.url().endsWith('/case-held/resolve'));
       await detail.locator('.resolve-submit-btn').click();
@@ -193,6 +197,7 @@ test.describe('offline-reconciliation', () => {
       expect(resolveBodies[1]).toMatchObject({ expectedVersion: 8 });
       expect(resolveBodies[1]['operationId']).not.toBe(resolveBodies[0]['operationId']);
 
+      await closeMobileDetailIfOpen(page);
       await page.locator('.case-row', { hasText: 'OFF-2026-27-0005' }).locator('.case-open-btn').click();
       await expect(detail.locator('.quantity-cell.unresolved')).toContainText('2');
       await detail.locator('.close-detail-btn').click();
@@ -620,6 +625,7 @@ test.describe('offline-reconciliation', () => {
       await detail.locator('.resolve-submit-btn').click();
       await okRetry;
       await expect(detail.locator('.case-status')).toContainText('Resolved');
+      await detail.locator('[data-testid="detail-tab-audit"]').click();
       await expect(detail.locator('.event-list')).toContainText('Archived signing key restored; original proof verified.');
       await expect(detail.locator('.detail-invoice')).toContainText('A/2627/000904');
       expect(resolveBodies[0]).toMatchObject({ action: 'RetryHistoricalLease', expectedVersion: 4 });
@@ -634,6 +640,7 @@ test.describe('offline-reconciliation', () => {
       }
 
       // 3. Exact posted sale match case -> select server candidate and resolve via LinkExistingSale.
+      await closeMobileDetailIfOpen(page);
       await page.locator('.case-row', { hasText: 'A/2627/000905' }).locator('.case-open-btn').click();
       await expect(detail.locator('.licence-history-outcome')).toContainText(
         'Matching posted sale found; linking is available',
@@ -658,6 +665,7 @@ test.describe('offline-reconciliation', () => {
       });
 
       // 4. Legacy #903 ProvenanceReview case without stored observations renders translated unknown note safely.
+      await closeMobileDetailIfOpen(page);
       await page.locator('.case-row', { hasText: 'A/2627/000903' }).locator('.case-open-btn').click();
       await expect(detail.locator('.observations-unknown')).toContainText(
         'Detailed conflict observations were not recorded when this earlier case was opened.',
@@ -764,6 +772,92 @@ test.describe('offline-reconciliation', () => {
         await assertNoPageOverflow(page);
       }
 
+      assertNoUnexpectedBrowserFailures(collector.failures);
+    } finally {
+      collector.dispose();
+    }
+  });
+
+  test('renders case detail definition lists without invalid children including expiry review', async ({
+    page,
+  }) => {
+    const collector = collectBrowserFailures(page);
+    const expirySummary = summary(
+      'case-expiry',
+      'OFF-2026-27-0009',
+      'ExpiryReview',
+      'OfflineReconciliation.ExpiryReviewRequired',
+    );
+    try {
+      await mockExternalRequests(page, {
+        authenticated: true,
+        locale: 'en-IN',
+        localStorageEntries: { [`intelibill.offlineSales.deviceId.v1:${SHOP_ID}`]: DEVICE_ID },
+      });
+      await page.route('**/api/offline-reconciliation**', async (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname === '/api/offline-reconciliation') {
+          await fulfillJson(route, {
+            items: [OPEN_CASES[0], expirySummary],
+            page: 1,
+            pageSize: 20,
+            totalCount: 2,
+            unresolvedCount: 2,
+          });
+          return;
+        }
+        const detailMatch = url.pathname.match(/^\/api\/offline-reconciliation\/([^/]+)$/);
+        if (detailMatch?.[1] === 'case-expiry') {
+          await fulfillJson(
+            route,
+            caseDetail('case-expiry', {
+              invoiceNumber: 'OFF-2026-27-0009',
+              issueType: 'ExpiryReview',
+              reasonCodes: ['OfflineReconciliation.ExpiryReviewRequired'],
+            }),
+          );
+          return;
+        }
+        await fulfillJson(route, caseDetail('case-held'));
+      });
+
+      await visitConsole(page);
+      for (const invoiceNumber of ['OFF-2026-27-0002', 'OFF-2026-27-0009']) {
+        await closeMobileDetailIfOpen(page);
+        await page.locator('.case-row', { hasText: invoiceNumber }).locator('.case-open-btn').click();
+        const detail = page.locator('.case-detail');
+        await expect(detail.locator('dl.detail-grid')).toBeVisible();
+        await expect(detail.locator('dl.detail-grid details')).toHaveCount(0);
+        await expect(detail.locator('dl.detail-grid > div > p')).toHaveCount(0);
+        const scan = await new AxeBuilder({ page })
+          .include('.case-detail')
+          .withRules(['definition-list', 'dlitem'])
+          .analyze();
+        expect(scan.violations).toEqual([]);
+      }
+      assertNoUnexpectedBrowserFailures(collector.failures);
+    } finally {
+      collector.dispose();
+    }
+  });
+
+  test('keeps offline reconciliation tabs and filters unclipped across responsive widths', async ({
+    page,
+  }) => {
+    const collector = collectBrowserFailures(page);
+    try {
+      await installConsoleScenario(page, {});
+      for (const viewport of [
+        { width: 320, height: 800 },
+        { width: 640, height: 800 },
+        { width: 1280, height: 900 },
+      ]) {
+        await page.setViewportSize(viewport);
+        await visitConsole(page);
+        await expect(page.locator('.cases-controls')).toBeVisible();
+        await assertNoClippedControls(page.locator('.console-tabs'));
+        await assertNoClippedControls(page.locator('.cases-controls'));
+      }
       assertNoUnexpectedBrowserFailures(collector.failures);
     } finally {
       collector.dispose();
@@ -1033,6 +1127,17 @@ function caseDetail(caseId: string, overrides: Partial<ReconciliationCase> = {})
           },
         },
     availableActions: isLegacy ? ['Escalate'] : ['RetryHistoricalLease', 'LinkExistingSale', 'Escalate'],
+    linkCandidates: isLegacy
+      ? []
+      : [
+          {
+            operationId: LINKED_SALE_ID,
+            kind: 'Sale',
+            label: listed.invoiceNumber ?? 'OFF-2026-27-0002',
+            quantity: null,
+            occurredAt: '2026-10-28T10:00:00.000Z',
+          },
+        ],
     events: [
       {
         action: 'Escalate',
@@ -1192,6 +1297,14 @@ function licenceHistoryReviewCaseDetail(
     },
     ...overrides,
   });
+}
+
+async function closeMobileDetailIfOpen(page: Page): Promise<void> {
+  const dialog = page.getByRole('dialog');
+  if (await dialog.isVisible()) {
+    await page.locator('.case-detail .close-detail-btn').click();
+    await expect(dialog).toBeHidden();
+  }
 }
 
 async function assertNoPageOverflow(page: Page): Promise<void> {

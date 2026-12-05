@@ -201,7 +201,7 @@ public class ReserveInvoiceLeaseCommandHandlerTests
         var session = new SessionClaims(actor.Id, Guid.NewGuid(), 1, 1, shop.Id, "Owner");
         var grantId = Guid.NewGuid();
         const string signedGrant = "hdr.payload.sig";
-        _permitIssuer.CaptureGrantAsync(session, Arg.Any<InvoiceLease>(), Arg.Any<CancellationToken>())
+        _permitIssuer.CaptureGrantAsync(session, Arg.Any<InvoiceLease>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
             .Returns(new OfflineGrantEvidence(grantId, "key-1", signedGrant));
 
         var result = await CreateHandler().HandleAsync(
@@ -230,7 +230,7 @@ public class ReserveInvoiceLeaseCommandHandlerTests
             "OfflinePermit.AuthorityUnavailable" => Errors.OfflinePermit.AuthorityUnavailable,
             _ => Errors.Licence.VerificationUnavailable,
         };
-        _permitIssuer.CaptureGrantAsync(session, Arg.Any<InvoiceLease>(), Arg.Any<CancellationToken>())
+        _permitIssuer.CaptureGrantAsync(session, Arg.Any<InvoiceLease>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
             .Returns(error);
 
         var result = await CreateHandler().HandleAsync(
@@ -266,7 +266,7 @@ public class ReserveInvoiceLeaseCommandHandlerTests
             "OfflinePermit.OutsideValidity" => Errors.OfflinePermit.OutsideValidity,
             _ => Errors.OfflinePermit.DeadlineReached(OfflineLicencePermitPolicy.LeaseExpiry),
         };
-        _permitIssuer.CaptureGrantAsync(session, Arg.Any<InvoiceLease>(), Arg.Any<CancellationToken>())
+        _permitIssuer.CaptureGrantAsync(session, Arg.Any<InvoiceLease>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
             .Returns(error);
 
         var result = await CreateHandler().HandleAsync(
@@ -290,7 +290,7 @@ public class ReserveInvoiceLeaseCommandHandlerTests
             new LicenceDecision(LicenceOutcome.Blocked, true, Errors.Licence.VerificationUnavailable));
         _licenceFence.EnterAsync(shop.Id, LicenceAction.NewTrading, Arg.Any<CancellationToken>())
             .Returns(allowed, denied);
-        _permitIssuer.CaptureGrantAsync(session, Arg.Any<InvoiceLease>(), Arg.Any<CancellationToken>())
+        _permitIssuer.CaptureGrantAsync(session, Arg.Any<InvoiceLease>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
             .Returns(Errors.Licence.VerificationUnavailable);
 
         var result = await CreateHandler().HandleAsync(

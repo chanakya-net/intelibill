@@ -1164,6 +1164,29 @@ describe('OfflineReconciliationPageComponent', () => {
       'Detailed conflict observations were not recorded when this earlier case was opened.',
     );
   });
+
+  it('keeps overview definition list groups restricted to dt/dd and places technical details outside dl', async () => {
+    reconciliation.getCase.mockReturnValue(of(caseDetail({ issueType: 'ExpiryReview' })));
+    await render();
+    await openCase();
+
+    const detailGrid = el().querySelector('dl.detail-grid');
+    expect(detailGrid).not.toBeNull();
+    expect(detailGrid?.querySelector('details')).toBeNull();
+
+    for (const group of Array.from(detailGrid!.children)) {
+      expect(group.tagName).toBe('DIV');
+      const childTags = Array.from(group.children).map((child) => child.tagName);
+      expect(childTags).toEqual(['DT', 'DD']);
+    }
+
+    const expiryStatus = detailGrid?.querySelector('dd > p[role="status"]');
+    expect(expiryStatus).not.toBeNull();
+
+    const technicalDetails = el().querySelector('.case-detail__body details');
+    expect(technicalDetails).not.toBeNull();
+    expect(detailGrid?.contains(technicalDetails!)).toBe(false);
+  });
 });
 
 class MemoryStorage implements Storage {

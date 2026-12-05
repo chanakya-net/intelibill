@@ -21,6 +21,10 @@ import {
   OfflineSalesDeviceSettingsStorage,
 } from '../../../../core/storage/offline-sales-device-settings.storage';
 import { LocaleInstantPipe } from '../../../../shared/pipes/locale-instant.pipe';
+import {
+  OfflineLicencePermitService,
+  type OfflineIssuanceReadiness,
+} from '../../../sales/services/offline-licence-permit.service';
 import { OfflineSalesDeviceEnablementService } from '../../../sales/services/offline-sales-device-enablement.service';
 import {
   formatOfflinePackVersion,
@@ -30,6 +34,7 @@ import {
   getOfflineReadinessState,
   offlineEnablementErrorKeyForReason,
   offlineEnablementProgressKey,
+  type OfflineReadinessState,
 } from './manage-shop-offline.helper';
 
 @Component({
@@ -46,6 +51,7 @@ export class ShopOfflineDeviceSettingsComponent {
   readonly networkStatus = inject(NetworkStatusService);
   private readonly offlineDeviceSettingsStorage = inject(OfflineSalesDeviceSettingsStorage);
   private readonly offlineDeviceEnablement = inject(OfflineSalesDeviceEnablementService);
+  private readonly offlineLicencePermit = inject(OfflineLicencePermitService);
   private readonly offlinePack = inject(OfflinePackService);
   private readonly localeFormatting = inject(LocaleFormattingService);
 
@@ -58,6 +64,8 @@ export class ShopOfflineDeviceSettingsComponent {
   readonly deviceSettings = signal<OfflineSalesDeviceSettings | null>(null);
   readonly deviceLabel = signal('');
   readonly enablementErrorKey = signal('');
+  readonly issuanceReadiness = signal<OfflineIssuanceReadiness | undefined>(undefined);
+  private readinessCheckId = 0;
 
   readonly offlinePackStatus = this.offlinePack.status;
   readonly offlinePackNeedsUpdate = this.offlinePack.reloadRequired;
@@ -90,8 +98,8 @@ export class ShopOfflineDeviceSettingsComponent {
     return display.kind === 'deadline' ? this.localeFormatting.formatExactInstant(display.validUntil) : '';
   });
 
-  readonly readinessState = computed<'enabled' | 'needsSetup'>(() =>
-    getOfflineReadinessState(this.shopId(), this.deviceSettings()),
+  readonly readinessState = computed<OfflineReadinessState>(() =>
+    getOfflineReadinessState(this.shopId(), this.deviceSettings(), this.issuanceReadiness()),
   );
 
   readonly isPackIncomplete = computed(
@@ -99,10 +107,43 @@ export class ShopOfflineDeviceSettingsComponent {
   );
 
   readonly statusTone = computed<IbTagTone>(() => {
-    if (this.readinessState() !== 'enabled') {
+    const state = this.readinessState();
+    if (state === 'cannotIssue') {
+      return 'warn';
+    }
+    if (state !== 'enabled') {
       return 'neutral';
     }
     return this.isPackIncomplete() ? 'warn' : 'success';
+  });
+
+  readonly statusLabelKey = computed<string>(() => {
+    const state = this.readinessState();
+    if (state === 'cannotIssue') {
+      return 'shops.offline.statusCannotIssue';
+    }
+    if (state === 'enabled') {
+      return this.isPackIncomplete()
+        ? 'offlineSalesDevice.statusPackIncomplete'
+        : 'offlineSalesDevice.statusEnabled';
+    }
+    return 'offlineSalesDevice.statusNeedsSetup';
+  });
+
+  readonly cannotIssueReasonKey = computed<string>(() => {
+    if (this.readinessState() !== 'cannotIssue') {
+      return '';
+    }
+    switch (this.issuanceReadiness()) {
+      case 'noTrustedKey':
+        return 'shops.offline.cannotIssue.noTrustedKey';
+      case 'permitMissing':
+        return 'shops.offline.cannotIssue.permitMissing';
+      case 'permitUnverified':
+        return 'shops.offline.cannotIssue.permitUnverified';
+      default:
+        return '';
+    }
   });
 
   readonly snapshotAgeLabel = computed(() =>
@@ -137,6 +178,25 @@ export class ShopOfflineDeviceSettingsComponent {
       this.deviceSettings.set(settings);
       this.deviceLabel.set(settings?.label ?? '');
     });
+
+    effect(() => {
+      const id = this.shopId();
+      const settings = this.deviceSettings();
+      if (!id || !settings?.enabled) {
+        this.readinessCheckId += 1;
+        this.issuanceReadiness.set(undefined);
+        return;
+      }
+      void this.refreshIssuanceReadiness(id);
+    });
+  }
+
+  private async refreshIssuanceReadiness(shopId: string): Promise<void> {
+    const checkId = ++this.readinessCheckId;
+    const readiness = await this.offlineLicencePermit.issuanceReadiness(shopId);
+    if (checkId === this.readinessCheckId && this.shopId() === shopId) {
+      this.issuanceReadiness.set(readiness);
+    }
   }
 
   onOfflineStorageChange(event: StorageEvent): void {
@@ -186,6 +246,7 @@ export class ShopOfflineDeviceSettingsComponent {
       }
       this.deviceSettings.set(result.settings);
       this.deviceLabel.set(result.settings.label);
+      await this.refreshIssuanceReadiness(id);
     } finally {
       this.isEnablePending.set(false);
     }

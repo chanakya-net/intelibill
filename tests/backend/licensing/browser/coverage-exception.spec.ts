@@ -4,8 +4,8 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { fillSecret, otp } from './admin-recovery-fixture';
 
 function env(name: string): string {
-  const v = process.env['CoverageException_' + name];
-  if (!v) throw new Error('Missing CoverageException_' + name);
+  const v = process.env['COVERAGE_EXCEPTION_' + name];
+  if (!v) throw new Error('Missing COVERAGE_EXCEPTION_' + name);
   return v;
 }
 

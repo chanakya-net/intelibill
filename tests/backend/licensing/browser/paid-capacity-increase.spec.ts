@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 function required(name: string): string {
-  const value = process.env['PaidCapacityIncrease_' + name];
+  const value = process.env['PAID_CAPACITY_INCREASE_' + name];
   if (!value) throw new Error('Missing capacity quote fixture variable ' + name);
   return value;
 }

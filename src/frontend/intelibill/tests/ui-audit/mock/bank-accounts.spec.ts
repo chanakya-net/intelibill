@@ -40,8 +40,10 @@ test.describe('bank-accounts', () => {
       await mockExternalRequests(page, { authenticated: true, returnEmptyAccounts: true });
       await visitBankAccounts(page);
       await expect(page.locator('.empty-state')).toBeVisible();
-      await expect(page.locator('.empty-state h2')).toHaveText('No bank accounts found');
-      await expect(page.locator('.empty-state p')).toHaveText(
+      await expect(page.locator('.empty-state .ib-empty__title')).toHaveText(
+        'No bank accounts found',
+      );
+      await expect(page.locator('.empty-state .ib-empty__desc')).toHaveText(
         'Start by adding your first bank account.',
       );
       assertNoUnexpectedBrowserFailures(collector.failures);
@@ -56,7 +58,7 @@ test.describe('bank-accounts', () => {
       await mockExternalRequests(page, { authenticated: true, bankAccountsState: 'loading' });
       await page.goto('/bank-accounts');
       await expect(page.locator('.bank-accounts-page')).toBeVisible();
-      await expect(page.locator('.loading')).toBeVisible();
+      await expect(page.locator('app-page-skeleton')).toBeVisible();
       assertNoUnexpectedBrowserFailures(loadingCollector.failures);
     } finally {
       loadingCollector.dispose();
@@ -71,10 +73,10 @@ test.describe('bank-accounts', () => {
     try {
       await mockExternalRequests(page, { authenticated: true, bankAccountsState: 'error' });
       await visitBankAccounts(page);
-      await expect(page.locator('.error')).toHaveText(
+      await expect(page.locator('.error')).toContainText(
         'Unable to load bank accounts right now. Please try again.',
       );
-      await expect(page.locator('.table-card')).toBeVisible();
+      await expect(page.locator('.ib-table-wrap')).toBeVisible();
       assertNoUnexpectedBrowserFailures(errorCollector.failures);
     } finally {
       errorCollector.dispose();
@@ -182,7 +184,7 @@ test.describe('bank-accounts', () => {
           await page.setViewportSize(viewport);
           await visitBankAccounts(page);
           const overlay = page.locator('.cdk-overlay-pane.manage-bank-account-dialog [role="dialog"]');
-          await page.locator('.page-header button').click();
+          await page.locator('ib-page-header button.ib-btn--primary').click();
           await expect(overlay).toBeVisible();
           await assertOverlayFits(page, overlay);
           await overlay.locator('.ib-modal__header button').click();

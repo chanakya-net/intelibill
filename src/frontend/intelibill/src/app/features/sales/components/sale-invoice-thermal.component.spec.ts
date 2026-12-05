@@ -421,6 +421,30 @@ describe('SaleInvoiceThermalComponent', () => {
     expect(summary?.textContent).toContain('Subtotal');
   });
 
+  it('reconciles legacy totals with tax-inclusive discount for discounted taxed lines', () => {
+    const sale = makeSale({
+      subtotalBeforeDiscount: 860,
+      totalBeforeDiscount: 968,
+      totalDiscountAmount: 50,
+      totalTaxAmount: 99,
+      totalAmount: 909,
+      paidAmount: 909,
+      dueAmount: 0,
+    });
+
+    component.sale = sale;
+    component.shop = makeShop();
+    fixture.detectChanges();
+
+    expect(component.legacyDiscountIncludingTax).toBe(59);
+    expect(sale.totalBeforeDiscount - component.legacyDiscountIncludingTax).toBe(sale.totalAmount);
+    const totals = fixture.nativeElement.querySelector('.thermal-invoice__totals');
+    expect(totals?.textContent).toContain('Discount (incl. tax)');
+    expect(totals?.textContent).toContain('968.00');
+    expect(totals?.textContent).toContain('59.00');
+    expect(totals?.textContent).toContain('909.00');
+  });
+
   it('renders Unpaid when nothing was paid and Paid when nothing is due', () => {
     component.sale = makeSale({ paidAmount: 0, dueAmount: 95 });
     component.shop = makeShop();

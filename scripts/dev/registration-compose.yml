@@ -6,6 +6,13 @@ services:
       EntitlementDelivery__PeerOrigin: https://licensing-api:8443
       EntitlementDelivery__LocalKeyId: local-shop-registration
       EntitlementDelivery__LocalPrivateKeyPem: ${REGISTRATION_MERCHANT_PEM:?}
+      MerchantBillingDelegation__LicensingOrigin: https://licensing-api:8443
+      MerchantBillingDelegation__LocalKeyId: local-billing-delegation
+      MerchantBillingDelegation__LocalPrivateKeyPem: ${REGISTRATION_BILLING_DELEGATION_PEM:?}
+      ShopAffiliationDelivery__LocalKeyId: local-shop-affiliation
+      ShopAffiliationDelivery__LocalPrivateKeyPem: ${REGISTRATION_SHOP_AFFILIATION_PEM:?}
+      ShopTrialDelivery__LocalKeyId: local-shop-trial
+      ShopTrialDelivery__LocalPrivateKeyPem: ${REGISTRATION_SHOP_TRIAL_PEM:?}
     volumes:
       - ${REGISTRATION_LOCAL_DIR:?}/ca.crt:/etc/ssl/certs/${REGISTRATION_CA_HASH:?}.0:ro
   licensing-api:
@@ -18,5 +25,8 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Password: ${REGISTRATION_PFX_PASSWORD:?}
       EntitlementDelivery__Enabled: "true"
       EntitlementDelivery__PublicKeys__local-shop-registration: ${REGISTRATION_MERCHANT_PUBLIC:?}
+      MerchantBillingVerification__PublicKeys__local-billing-delegation: ${REGISTRATION_BILLING_DELEGATION_PUBLIC:?}
+      ShopAffiliationDelivery__PublicKeys__local-shop-affiliation: ${REGISTRATION_SHOP_AFFILIATION_PUBLIC:?}
+      ShopTrialDelivery__PublicKeys__local-shop-trial: ${REGISTRATION_SHOP_TRIAL_PUBLIC:?}
     volumes:
       - ${REGISTRATION_LOCAL_DIR:?}/server.pfx:/run/intelibill/registration.pfx:ro

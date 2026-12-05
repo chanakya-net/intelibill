@@ -65,7 +65,7 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         var payload = new {
             clientSaleId, invoiceNumber = invoice, soldAt = DateTimeOffset.UtcNow, issuedByUserId = owner.UserId,
             calculationVersion = 1, paymentMethod = 1, paidAmount = 82.6m, dueAmount = 0m, subtotalBeforeDiscount = 100m,
-            totalBeforeDiscount = 112.6m, totalDiscountAmount = 30m, totalTaxAmount = 12.6m, totalAmount = 82.6m,
+            totalBeforeDiscount = 118m, totalDiscountAmount = 30m, totalTaxAmount = 12.6m, totalAmount = 82.6m,
             saleDiscountOverrideType = 0, saleDiscountOverrideValue = 0m,
             items = new[] { new { barcode = stock.Barcode, batchNumber = "B-001", itemName = "Test Item", quantity = 1m,
                 costPrice = 80m, salesPrice = 100m, mrp = 120m, taxRatePercent = 18m, isPriceIncludingTax = false,

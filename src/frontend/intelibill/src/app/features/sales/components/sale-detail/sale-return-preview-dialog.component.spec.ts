@@ -905,4 +905,42 @@ describe('SaleReturnPreviewDialogComponent', () => {
       expect(component.getDraft(item.saleItemId)?.quantity).toBe(1.1);
     });
   });
+
+  it('names each return line checkbox, quantity input, and stepper buttons accessibly', async () => {
+    const { fixture, component } = await createComponent();
+    component.sale = {
+      ...makeSale(),
+      items: [
+        makeGoodsItem({ saleItemId: 'line-1', itemName: 'Ledger QA Lentils' }),
+        makeGoodsItem({ saleItemId: 'line-2', itemName: 'Soap' }),
+      ],
+    };
+    component.visible = true;
+    fixture.detectChanges();
+
+    const rows = document.querySelectorAll('.return-preview-line');
+    expect(rows).toHaveLength(2);
+
+    const firstRow = rows[0];
+    const checkbox = firstRow.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    const quantityInput = firstRow.querySelector<HTMLInputElement>('.return-preview-stepper input');
+    const stepperButtons = firstRow.querySelectorAll<HTMLButtonElement>('.return-preview-stepper button');
+
+    expect(checkbox?.getAttribute('aria-label')).toBe(
+      'Select Ledger QA Lentils, line 1 for return',
+    );
+    expect(quantityInput?.getAttribute('aria-label')).toBe(
+      'Quantity to return for Ledger QA Lentils, line 1',
+    );
+    expect(stepperButtons).toHaveLength(2);
+    expect(stepperButtons[0].getAttribute('aria-label')).toBe(
+      'Decrease return quantity for Ledger QA Lentils, line 1',
+    );
+    expect(stepperButtons[1].getAttribute('aria-label')).toBe(
+      'Increase return quantity for Ledger QA Lentils, line 1',
+    );
+
+    const secondCheckbox = rows[1].querySelector<HTMLInputElement>('input[type="checkbox"]');
+    expect(secondCheckbox?.getAttribute('aria-label')).toBe('Select Soap, line 2 for return');
+  });
 });

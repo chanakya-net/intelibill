@@ -168,6 +168,55 @@ test.describe('purchase-order-print (A4 media audit)', () => {
       declaredError,
     );
   });
+
+  test('fits screen preview inside a 360px phone viewport without horizontal overflow', async ({
+    page,
+  }) => {
+    const order = {
+      ...PURCHASE_ORDER_STATUSES[1]!,
+      purchaseOrderNumber: 'PO-2026-UNBROKEN-MOBILE-PREVIEW-000001',
+    };
+    const collector = collectBrowserFailures(page);
+    try {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await installPurchaseOrdersFixture(
+        page,
+        createPurchaseOrdersScenario({
+          orders: [order],
+          withLongSupplierDetails: true,
+          withLongShopAddress: true,
+        }),
+      );
+      await page.goto(`${ROUTE}/${order.purchaseOrderId}/print`);
+      await page.emulateMedia({ media: 'screen', colorScheme: 'light' });
+      await waitForStablePage(page);
+      await assertDocumentSections(page);
+
+      const metrics = await page.evaluate(() => {
+        const selectors = [
+          'article.po-document',
+          '.po-document__header',
+          '.po-document__grid',
+          'table',
+        ];
+        const overflowing = selectors.filter((selector) => {
+          const element = document.querySelector<HTMLElement>(selector);
+          return !element || element.getBoundingClientRect().right > window.innerWidth;
+        });
+        return {
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+          overflowing,
+        };
+      });
+
+      expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth);
+      expect(metrics.overflowing).toEqual([]);
+      assertNoUnexpectedBrowserFailures(collector.failures);
+    } finally {
+      collector.dispose();
+    }
+  });
 });
 
 async function withPrintDocument(

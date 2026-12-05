@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { INVENTORY_DRAFT_DB_VERSION } from '../../../src/app/core/storage/inventory-draft-indexeddb.service';
 import { createShellScenario, installShellFixture } from '../fixtures/shell.fixture';
 import {
   assertFieldsFitViewport,
@@ -43,7 +44,8 @@ test.describe('inventory-batch-entry', () => {
     await page.getByRole('button', { name: 'Save' }).click();
 
     await expect(page.locator('.table-card')).toHaveAttribute('aria-busy', 'true');
-    await expect(page.locator('.loading')).toHaveAttribute('role', 'status');
+    await expect(page.locator('app-page-skeleton')).toBeVisible();
+    await expect(page.locator('app-page-skeleton [role="status"]')).toBeVisible();
   });
 
   test('keeps empty draft actions explicit', async ({ page }) => {
@@ -246,6 +248,26 @@ async function openBatchPage(page: Page, scenario: BatchScenario, locale = 'en-I
 }
 
 async function installBatchRoutes(page: Page, scenario: BatchScenario): Promise<void> {
+  await page.route(`${API_BASE}/expiry-policies**`, (route) => {
+    const policy = {
+      version: 1,
+      mode: 'Ignore',
+      expiryRequired: false,
+      sellThroughExpiryDate: true,
+      warningDays: 7,
+      overrideAllowed: false,
+    };
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        defaultPolicy: policy,
+        overridePolicy: null,
+        effectivePolicy: policy,
+        catalogVersion: 1,
+      }),
+    });
+  });
   await page.route(`${API_BASE}/items/details**`, (route) =>
     route.fulfill({
       contentType: 'application/json',
@@ -327,29 +349,35 @@ async function installBatchRoutes(page: Page, scenario: BatchScenario): Promise<
 }
 
 async function seedDraft(page: Page, rows: readonly ReturnType<typeof draftRow>[]): Promise<void> {
-  await page.evaluate(async (draftRows) => {
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('intelibill-offline-drafts', 1);
-      request.onupgradeneeded = () => {
-        if (!request.result.objectStoreNames.contains('inventory-inbound-batch')) {
-          request.result.createObjectStore('inventory-inbound-batch', { keyPath: 'shopId' });
-        }
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction('inventory-inbound-batch', 'readwrite');
-      transaction.objectStore('inventory-inbound-batch').put({
-        shopId: 'shop-primary',
-        rows: draftRows,
-        updatedAt: '2026-07-29T00:00:00.000Z',
+  await page.evaluate(
+    async ({ draftRows, dbVersion }) => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('intelibill-offline-drafts', dbVersion);
+        request.onupgradeneeded = () => {
+          if (!request.result.objectStoreNames.contains('inventory-inbound-batch')) {
+            request.result.createObjectStore('inventory-inbound-batch', { keyPath: 'shopId' });
+          }
+          if (!request.result.objectStoreNames.contains('inventory-inbound-submission')) {
+            request.result.createObjectStore('inventory-inbound-submission', { keyPath: 'shopId' });
+          }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
       });
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error);
-    });
-    database.close();
-  }, rows);
+      await new Promise<void>((resolve, reject) => {
+        const transaction = database.transaction('inventory-inbound-batch', 'readwrite');
+        transaction.objectStore('inventory-inbound-batch').put({
+          shopId: 'shop-primary',
+          rows: draftRows,
+          updatedAt: '2026-07-29T00:00:00.000Z',
+        });
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+      });
+      database.close();
+    },
+    { draftRows: rows, dbVersion: INVENTORY_DRAFT_DB_VERSION },
+  );
 }
 
 async function waitForBatchPage(page: Page): Promise<void> {

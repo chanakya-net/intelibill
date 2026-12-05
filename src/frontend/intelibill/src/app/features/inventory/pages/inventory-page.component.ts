@@ -163,7 +163,7 @@ export class InventoryPageComponent {
       {
         id: 'value',
         label: this.translocoService.translate('inventory.currentStockValue'),
-        value: `${currency}${rupeeFormatter.format(s?.totalStockValue ?? 0)}`,
+        value: `${currency}${rupeeFormatter.format(s?.totalStockValueAtSalesPrice ?? 0)}`,
         tone: 'success',
       },
       {

@@ -250,6 +250,10 @@
     min-width: 0;
   }
 
+  .ib-dialog-split__rail .ib-field__hint {
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
+  }
+
   .ib-dialog-split--rail-left > .ib-dialog-split__rail {
     border-inline-start: 0;
     border-inline-end: 1px solid var(--ib-border);

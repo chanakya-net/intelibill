@@ -29,7 +29,7 @@ test('merchant Owner keeps the existing editor error, form and barcode confirmat
               inactiveItems: 0,
               runningLowStockCount: 0,
               criticalStockCount: 0,
-              totalStockValue: 0,
+              totalStockValueAtSalesPrice: 0,
             },
           },
         });

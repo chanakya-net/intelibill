@@ -49,13 +49,13 @@ internal static class TallyLedgerBuilder
         if (ledgerName == TallyVoucherBuilder.SalesLedger)
             return "Sales Accounts";
         if (ledgerName == "Cash")
-            return "Bank Accounts";
+            return "Cash-in-Hand";
         if (ledgerName == "UPI" || ledgerName == "Card")
             return "Bank Accounts";
         if (ledgerName == TallyVoucherBuilder.CustomerReceivableLedger)
             return "Sundry Debtors";
         if (TallyVoucherBuilder.IsOutputTaxLedger(ledgerName))
-            return "Tax Payable";
+            return "Duties & Taxes";
         if (ledgerName is TallyVoucherBuilder.CreditNoteLiabilityLedger or TallyVoucherBuilder.CustomerRefundsClearingLedger)
             return "Current Liabilities";
         if (ledgerName == TallyVoucherBuilder.SalesReturnAdjustmentsLedger)

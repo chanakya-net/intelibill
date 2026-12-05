@@ -43,7 +43,7 @@
                 {{ 'inventory.currentStockValue' | transloco }}:
                 <strong class="ib-num">
                   {{ 'common.currencySymbol' | transloco
-                  }}{{ item.currentStockValue | number: '1.2-2' }}
+                  }}{{ item.stockValueAtSalesPrice | number: '1.2-2' }}
                 </strong>
               </span>
             </div>
@@ -209,7 +209,7 @@
               </td>
               <td class="ib-table__num">
                 {{ 'common.currencySymbol' | transloco
-                }}{{ item.currentStockValue | number: '1.2-2' }}
+                }}{{ item.stockValueAtSalesPrice | number: '1.2-2' }}
               </td>
               <td>
                 <div class="status-group">

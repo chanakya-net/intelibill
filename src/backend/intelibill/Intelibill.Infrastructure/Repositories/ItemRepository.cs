@@ -95,7 +95,7 @@ internal sealed class ItemRepository(ApplicationDbContext context)
                     .ThenByDescending(batch => batch.Id)
                     .Select(batch => (decimal?)batch.SalesPrice)
                     .FirstOrDefault(),
-                CurrentStockValue: _context.InventoryBatches
+                StockValueAtSalesPrice: _context.InventoryBatches
                     .Where(batch => batch.ShopId == item.ShopId && batch.ItemId == item.Id && !batch.IsVoided)
                     .Select(batch => (decimal?)(batch.Quantity * batch.SalesPrice))
                     .Sum() ?? 0m,
@@ -112,7 +112,7 @@ internal sealed class ItemRepository(ApplicationDbContext context)
             InactiveItems: summaryRows.Count(r => !r.IsActive),
             RunningLowStockCount: summaryRows.Count(r => r.IsActive && r.CurrentStock > 0m && r.CurrentStock <= r.ReorderLevel),
             CriticalStockCount: summaryRows.Count(r => r.IsActive && r.CurrentStock <= 0m),
-            TotalStockValue: summaryRows.Sum(r => r.CurrentStockValue));
+            TotalStockValueAtSalesPrice: summaryRows.Sum(r => r.StockValueAtSalesPrice));
 
         var pageRows = await filteredItems
             .OrderBy(item => item.Name)
@@ -141,7 +141,7 @@ internal sealed class ItemRepository(ApplicationDbContext context)
                     .ThenByDescending(batch => batch.Id)
                     .Select(batch => (decimal?)batch.SalesPrice)
                     .FirstOrDefault(),
-                CurrentStockValue: _context.InventoryBatches
+                StockValueAtSalesPrice: _context.InventoryBatches
                     .Where(batch => batch.ShopId == item.ShopId && batch.ItemId == item.Id && !batch.IsVoided)
                     .Select(batch => (decimal?)(batch.Quantity * batch.SalesPrice))
                     .Sum() ?? 0m,
@@ -162,7 +162,7 @@ internal sealed class ItemRepository(ApplicationDbContext context)
                 item.IsActive,
                 item.CurrentStock,
                 item.UnitPrice,
-                item.CurrentStockValue,
+                item.StockValueAtSalesPrice,
                 item.ReorderLevel,
                 DeriveStockStatus(item.IsActive, item.CurrentStock, item.ReorderLevel),
                 item.HsnCode,
@@ -267,7 +267,7 @@ internal sealed class ItemRepository(ApplicationDbContext context)
         decimal CurrentStock,
         decimal ReorderLevel,
         decimal? UnitPrice,
-        decimal CurrentStockValue,
+        decimal StockValueAtSalesPrice,
         string? HsnCode,
         decimal DefaultTaxRatePercent,
         bool DefaultTaxIncluded,

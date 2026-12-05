@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Browser, type BrowserContext, type Page, type Response } from '@playwright/test';
 
 function setting(name: string): string {
-  const value = process.env['BillingInvitation_' + name];
+  const value = process.env['BILLING_INVITATION_' + name];
   if (!value) throw new Error('Missing local fixture setting ' + name);
   return value;
 }

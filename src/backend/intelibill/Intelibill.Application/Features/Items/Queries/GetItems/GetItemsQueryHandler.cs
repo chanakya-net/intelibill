@@ -42,7 +42,7 @@ public sealed class GetItemsQueryHandler(
                 result.Summary.InactiveItems,
                 result.Summary.RunningLowStockCount,
                 result.Summary.CriticalStockCount,
-                result.Summary.TotalStockValue));
+                result.Summary.TotalStockValueAtSalesPrice));
     }
 
     private static ItemDto ToDto(ItemCatalogReadModel item) =>
@@ -55,7 +55,7 @@ public sealed class GetItemsQueryHandler(
             item.IsActive,
             item.CurrentStock,
             item.UnitPrice,
-            item.CurrentStockValue,
+            item.StockValueAtSalesPrice,
             item.ReorderLevel,
             item.StockStatus,
             item.HsnCode,

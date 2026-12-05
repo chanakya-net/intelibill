@@ -315,6 +315,7 @@ merchant_paths = %w[
   src/frontend/intelibill/**
   src/frontend/shared/**
   tests/backend/intelibill/**
+  tests/release/**
   Directory.Build.props
   Directory.Packages.props
   global.json

@@ -252,7 +252,7 @@
       "customerCreditDue": "ग्राहक ऋण देय",
       "expenses": "दर्ज खर्च / भुगतान",
       "supplierPayables": "आपूर्तिकर्ता देय",
-      "stockValue": "स्टॉक मूल्य",
+      "stockValue": "लागत पर स्टॉक मूल्य",
       "salesRevenue": "बिक्री राजस्व",
       "invoiceCount": "चालान",
       "netProfit": "शुद्ध लाभ",
@@ -892,7 +892,7 @@
     "optionalDetailsCollapseLabel": "वैकल्पिक विवरण संक्षिप्त करें",
     "pricingGuard": "इस पंक्ति को जोड़ने से पहले MRP और बिक्री मूल्य जोड़ें।",
     "activeProducts": "सक्रिय उत्पाद",
-    "currentStockValue": "वर्तमान स्टॉक मूल्य",
+    "currentStockValue": "बिक्री मूल्य पर स्टॉक मूल्य",
     "lowStock": "कम स्टॉक",
     "outOfStock": "स्टॉक से बाहर",
     "productCatalog": "उत्पाद सूची",
@@ -1262,6 +1262,14 @@
       "bankSaved": "बैंक विवरण सहेजा गया।",
       "operatingUnavailable": "इस दुकान के लिए संचालन सेटिंग्स अभी उपलब्ध नहीं हैं।",
       "offlineDiagnostics": "तकनीकी विवरण (पैक और अनुमति)"
+    },
+    "offline": {
+      "statusCannotIssue": "ऑफ़लाइन जारी नहीं हो सकता",
+      "cannotIssue": {
+        "noTrustedKey": "यह ऐप बिल्ड किसी ऑफ़लाइन साइनिंग कुंजी पर भरोसा नहीं करता और ऑफ़लाइन चालान जारी नहीं कर सकता।",
+        "permitMissing": "इस डिवाइस के लिए अभी कोई ऑफ़लाइन अनुमति सहेजी नहीं गई है। ऑफ़लाइन जाने से पहले ऑनलाइन रहते हुए रीफ़्रेश करें।",
+        "permitUnverified": "इस डिवाइस पर सहेजी गई ऑफ़लाइन अनुमति सत्यापित नहीं हो सकी। ऑनलाइन रहते हुए ऑफ़लाइन बिलिंग फिर से सक्षम करें।"
+      }
     }
   },
   "notFound": {
@@ -1744,7 +1752,12 @@
       "servicePriceOf": "{{item}} की कीमत",
       "advancedLineEditOf": "{{item}} के लिए उन्नत संपादन",
       "hsnCodeOf": "{{item}} का एचएसएन कोड",
-      "taxRatePercentOf": "{{item}} की कर दर"
+      "taxRatePercentOf": "{{item}} की कर दर",
+      "scanner": {
+        "eyebrow": "नई बिक्री",
+        "title": "आइटम स्कैन करें",
+        "subtitle": "कैमरा प्रत्येक बारकोड पर रखें। स्कैन किया गया आइटम बिक्री में जुड़ जाएगा।"
+      }
     },
     "detail": {
       "title": "बिक्री विवरण",
@@ -1803,6 +1816,7 @@
       "totalAmount": "कुल राशि",
       "totalBeforeDiscount": "उप योग (छूट से पहले)",
       "discount": "छूट",
+      "discountIncludingTax": "छूट (कर सहित)",
       "creditNoteSettlement": "क्रेडिट नोट निपटान",
       "creditNoteSettlementWithCodes": "क्रेडिट नोट निपटान ({{ codes }})",
       "tax": "कर",
@@ -2099,7 +2113,11 @@
           "sourceCancelled": "यह बिक्री रद्द हो चुकी है और इसकी वापसी नहीं हो सकती।",
           "sourceQuantityChanged": "वापसी के लिए बची मात्रा बदल गई है। बिक्री रीफ़्रेश करके उपलब्ध मात्रा देखें।",
           "serverQuantityPrecision": "किसी वापसी मात्रा में उसकी वस्तु की इकाई से अधिक दशमलव स्थान हैं। इसे सुधारें और फिर से प्रयास करें।"
-        }
+        },
+        "selectLineFor": "वापसी के लिए {{item}}, पंक्ति {{line}} चुनें",
+        "quantityToReturnFor": "{{item}}, पंक्ति {{line}} के लिए वापसी की मात्रा",
+        "decreaseQuantityFor": "{{item}}, पंक्ति {{line}} के लिए वापसी की मात्रा कम करें",
+        "increaseQuantityFor": "{{item}}, पंक्ति {{line}} के लिए वापसी की मात्रा बढ़ाएँ"
       }
     },
     "creditNotes": {
@@ -4561,7 +4579,9 @@
         "staffPerShop": "प्रति दुकान अधिकतम {{count}} सदस्य",
         "graceIncluded": "{{days}} दिन की नवीनीकरण ग्रेस अवधि शामिल",
         "choosePlan": "{{name}} के साथ आगे बढ़ें",
-        "createAccountFirst": "पहले बिलिंग खाता बनाएं"
+        "createAccountFirst": "पहले बिलिंग खाता बनाएं",
+        "oneStaff": "1 सदस्य",
+        "oneStaffPerShop": "प्रति दुकान 1 सदस्य"
       },
       "status": {
         "noPlanHeading": "अभी कोई सक्रिय प्लान नहीं है",

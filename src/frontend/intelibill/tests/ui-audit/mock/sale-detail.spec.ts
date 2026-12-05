@@ -116,6 +116,17 @@ test.describe('sale-detail', () => {
       const preview = page.locator('.cdk-overlay-pane.return-preview-dialog .ib-modal:visible');
       await expect(preview).toBeVisible();
 
+      const checkboxes = await preview.getByRole('checkbox').all();
+      expect(checkboxes.length).toBeGreaterThan(0);
+      for (const checkbox of checkboxes) {
+        await expect(checkbox).toHaveAccessibleName(/.+/);
+      }
+      const spinbuttons = await preview.getByRole('spinbutton').all();
+      expect(spinbuttons.length).toBeGreaterThan(0);
+      for (const spinbutton of spinbuttons) {
+        await expect(spinbutton).toHaveAccessibleName(/.+/);
+      }
+
       const firstLine = preview.locator('.return-preview-line').first();
       await firstLine.getByRole('checkbox').click();
       await firstLine.locator('select.return-preview-select').selectOption({ label: 'Restockable' });

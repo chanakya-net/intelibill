@@ -24,7 +24,7 @@ export class SaleSummaryPanelComponent {
   @Input() currency = 'INR';
 
   subtotalAmount(): number {
-    return this.sale.totalBeforeDiscount - this.sale.totalTaxAmount;
+    return this.sale.subtotalBeforeDiscount ?? (this.sale.totalBeforeDiscount - this.sale.totalTaxAmount);
   }
 
   hasDiscount(): boolean {

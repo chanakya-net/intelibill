@@ -120,7 +120,7 @@ async function setup(
     .click();
   await page.getByTestId('shop-tab-operations').click();
   const card = page.locator('app-shop-till-settings');
-  await expect(card.locator('.settings-status')).toBeVisible();
+  await expect(card.locator('ib-tag[role="status"]')).toBeVisible();
   await card.scrollIntoViewIfNeeded();
   return { controls, card };
 }
@@ -177,7 +177,7 @@ for (const [language, width] of [
       .fill('Start named cashier counts');
     await card.getByLabel(tr(language, 'tills.settings.enableConfirm'), { exact: true }).check();
     await enable.click();
-    await expect(card.locator('.settings-status')).toHaveText(
+    await expect(card.locator('ib-tag[role="status"]')).toHaveText(
       tr(language, 'tills.settings.enabled'),
     );
     expect(controls.posts[0]).toEqual({
@@ -197,7 +197,7 @@ for (const [language, width] of [
     await card
       .getByRole('button', { name: tr(language, 'tills.settings.confirmDisable'), exact: true })
       .click();
-    await expect(card.locator('.settings-status')).toHaveText(
+    await expect(card.locator('ib-tag[role="status"]')).toHaveText(
       tr(language, 'tills.settings.disabled'),
     );
     expect(controls.posts[1]).toEqual({
@@ -252,7 +252,7 @@ test('lost response keeps the same request pending through an early status check
   await expect(card.locator('[data-testid="till-settings-change"]')).toHaveCount(0);
   controls.drop = false;
   await card.getByRole('button', { name: 'Retry original change', exact: true }).click();
-  await expect(card.locator('.settings-status')).toHaveText('Enabled');
+  await expect(card.locator('ib-tag[role="status"]')).toHaveText('Enabled');
   expect(controls.posts).toHaveLength(2);
   expect(controls.posts[1]).toEqual(controls.posts[0]);
 });

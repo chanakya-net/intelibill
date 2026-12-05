@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 function setting(name: string): string {
-  const value = process.env['CheckoutRecovery_' + name];
+  const value = process.env['CHECKOUT_RECOVERY_' + name];
   if (!value) throw new Error('Missing checkout recovery fixture variable ' + name);
   return value;
 }

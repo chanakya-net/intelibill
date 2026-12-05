@@ -425,6 +425,7 @@ public class GetSaleDetailQueryHandlerTests
         var result = await handler.Handle(new GetSaleDetailQuery(user.Id, shop.Id, sale.Id), CancellationToken.None);
 
         Assert.False(result.IsError);
+        Assert.Equal(500m, result.Value.SubtotalBeforeDiscount);
         Assert.Equal(550m, result.Value.TotalBeforeDiscount);
         Assert.Equal(0m, result.Value.TotalDiscountAmount);
         Assert.Equal(50m, result.Value.TotalTaxAmount);
@@ -487,6 +488,7 @@ public class GetSaleDetailQueryHandlerTests
         var result = await handler.Handle(new GetSaleDetailQuery(user.Id, shop.Id, sale.Id), CancellationToken.None);
 
         Assert.False(result.IsError);
+        Assert.Equal(500m, result.Value.SubtotalBeforeDiscount);
         Assert.Equal(550m, result.Value.TotalBeforeDiscount);
         Assert.Equal(50m, result.Value.TotalDiscountAmount);
         Assert.Equal(45m, result.Value.TotalTaxAmount);
