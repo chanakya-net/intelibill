@@ -65,6 +65,12 @@ INTELIBILL_LICENSING_ENFORCEMENT_ENABLED=true scripts/dev/start-registration-sta
 INTELIBILL_LICENSING_ENFORCEMENT_ENABLED=false scripts/dev/start-registration-stack.sh up -d
 ```
 
+- Local catalogue publication defaults: `scripts/dev/registration-compose.yml` wires
+  `CataloguePublication__Mode=LocalFixture` (with `CataloguePublication__Revision=local-dev-1`,
+  `CataloguePublication__PriceBasis=TaxInclusiveFinal` and
+  `CataloguePublication__AccountingTreatmentReference=local-dev-plan-v1`) on `licensing-api` for local catalogue
+  testing.
+
 - `INTELIBILL_ADMIN_MFA_LOCAL_KEY` and `INTELIBILL_ADMIN_SESSION_SIGNING_KEY`, when exported in the environment,
   take precedence over `.env.registration/mfa-key` and `.env.registration/session-key`.
 - On first startup, the script records a 16-hex-character SHA-256 fingerprint of the effective admin MFA key in
@@ -152,10 +158,12 @@ is the key version.
     refunds, audit logs, billing documents, or supported offline/historical recovery.
   - Temporary commercial relaxation for an already-enforced shop requires an explicit, reasoned complimentary grant
     by a Licensing Manager—never a configuration bypass or database edit.
-- **Dev catalogue approval hashes**: removing `Transition` from `GraceExclusions` in published plan terms means
-  future plan publications produce new approval hashes. Any already-published Dev catalogue offer whose stored
-  snapshot still contains `Transition` will be rejected by merchant catalogue validation until superseded by a
-  newly approved plan publication (or refreshed in the Dev database).
+- **Dev catalogue publication**: removing `Transition` from `GraceExclusions` in published plan terms means any
+  already-published Dev catalogue offer whose stored snapshot still contains `Transition` will be rejected by
+  merchant catalogue validation until superseded by a new plan publication (or refreshed in the Dev database).
+  Publishing a successor plan version in Dev only requires confirming with a live 6-digit TOTP code in Provider
+  Console—no `.tofu/` snapshot hash approval or infrastructure apply is needed. For local testing,
+  `scripts/dev/registration-compose.yml` wires `CataloguePublication__Mode=LocalFixture` on `licensing-api`.
 
 ### Delivery in Needs review
 

@@ -172,12 +172,12 @@ Contract: `complimentary-grant-v1.json`. Policy `complimentary-access/1`.
   capacities are 1 to 100,000.
 - Single-shop: one shop, no extra shops. Multi-shop: at least two shops, extra shops priced only when offered.
   Custom: a negotiation reason of 1 to 500 characters, no extra shops, never listed in the merchant catalogue.
-- Publication is prepare then confirm, with MFA under five minutes old. It needs a complete draft
-  (`Catalogue.Incomplete`) and the published trial policy of the same source
-  (`Catalogue.PublishedTrialRequired`); a change after prepare answers `Catalogue.PublicationConflict`. A
-  successor retires the plan's previous version.
-- `CataloguePublication:Mode` is `LocalFixture` in Development and Testing, `Live` elsewhere. `Live` publishes
-  only a snapshot whose hash is in `ApprovedSnapshots` (403 `Catalogue.PublicationNotApproved`).
+- Publication is prepare then confirm. Confirming publication requires a live 6-digit TOTP code from the Licensing
+  Manager's enrolled authenticator, replacing server-pinned `ApprovedSnapshots` hashes and server-pinned policy
+  version strings (`TrialTermsVersion`, `CustomerTermsVersion`, `RefundPolicyVersion`). It needs a complete draft
+  (`Catalogue.Incomplete`) and the published trial policy of the same source (`Catalogue.PublishedTrialRequired`);
+  a change after prepare answers `Catalogue.PublicationConflict`. A successor retires the plan's previous version.
+- `CataloguePublication:Mode` separates `LocalFixture` (Development and Testing) from `Live` (Production).
 - Retirement names the published version and its revision, with a reason and recent MFA. The offer leaves the
   catalogue in the same transaction; a saved link still shows the frozen terms. The same administrator recovers
   the result by operation key.

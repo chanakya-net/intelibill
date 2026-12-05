@@ -430,25 +430,20 @@ run "licensing_placeholders_share_hosting_but_keep_separate_identities" {
         setting.name => setting.value if startswith(setting.name, "CataloguePublication__")
         } == {
         "CataloguePublication__Mode"                         = "Live"
-        "CataloguePublication__Revision"                     = "dev-catalogue-v2"
-        "CataloguePublication__TrialTermsVersion"            = "Trial-v1"
-        "CataloguePublication__CustomerTermsVersion"         = "1"
-        "CataloguePublication__RefundPolicyVersion"          = "1"
+        "CataloguePublication__Revision"                     = "dev-catalogue-v3"
         "CataloguePublication__PriceBasis"                   = "TaxInclusiveFinal"
         "CataloguePublication__AccountingTreatmentReference" = "dev-paid-plan-v1"
-        "CataloguePublication__ApprovedSnapshots__01a2304a-7bce-750a-8b7d-40f177fbfc07" = (
-          "38D53514A1BFF07312D5D4FFB419E0FB1DBEF64537B3FFEC7D6BD67BF4BCC765"
-        )
-        "CataloguePublication__ApprovedSnapshots__01a22f84-de2b-70cf-92ad-4a217e1600a9" = (
-          "36FEE9EE3769C65704ED74966251F6BB98581853FE699414D881E2FDF21B9E98"
-        )
       } &&
+      length([
+        for setting in azurerm_container_app.licensing["api"].template[0].container[0].env :
+        setting.name if startswith(setting.name, "CataloguePublication__ApprovedSnapshots__")
+      ]) == 0 &&
       alltrue([
         for setting in azurerm_container_app.licensing["web"].template[0].container[0].env :
         !startswith(setting.name, "CataloguePublication__")
       ])
     )
-    error_message = "The Dev Licensing API must retain the reviewed trial and paid-plan approvals and publication settings."
+    error_message = "The Dev Licensing API must keep only the four live catalogue publication settings with no pinned snapshot hashes."
   }
 }
 

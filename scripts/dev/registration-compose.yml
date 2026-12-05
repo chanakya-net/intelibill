@@ -32,6 +32,10 @@ services:
       ASPNETCORE_URLS: http://+:8080;https://+:8443
       ASPNETCORE_Kestrel__Certificates__Default__Path: /run/intelibill/registration.pfx
       ASPNETCORE_Kestrel__Certificates__Default__Password: ${REGISTRATION_PFX_PASSWORD:?}
+      CataloguePublication__Mode: LocalFixture
+      CataloguePublication__Revision: local-dev-1
+      CataloguePublication__PriceBasis: TaxInclusiveFinal
+      CataloguePublication__AccountingTreatmentReference: local-dev-plan-v1
       EntitlementDelivery__Enabled: "true"
       EntitlementDelivery__PeerOrigin: https://backend:8443
       EntitlementDelivery__LocalKeyId: local-licensing-entitlement
