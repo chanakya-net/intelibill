@@ -303,7 +303,8 @@ Resolved by `tsconfig.json` path aliases to source under `src/frontend/shared` (
   target must stay on the `API_ORIGIN` origin. Any other `/api` or `/hubs` path answers `404`.
 - **Forwarding**: hop-by-hop headers are stripped, the browser-facing `Host` is preserved,
   `x-forwarded-proto` is set to `http` and `x-forwarded-for` to the socket address. Upstream timeout
-  is 15 s; failures answer `502` with no detail.
+  is 15 s; failures answer `502` with no detail. The upstream request takes its scheme, host and port
+  from `API_ORIGIN` alone; the browser request supplies only the checked path and query.
 - **Caching**: proxied responses are always `Cache-Control: no-store` (the upstream value is
   dropped). HTML is `no-cache`; other static files are `public, max-age=3600`. Plain error answers
   are `no-store`.
