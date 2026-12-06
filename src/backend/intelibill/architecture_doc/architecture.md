@@ -113,6 +113,9 @@ API enforces what it receives.
 - The schema starts from one `Baseline` migration. Never edit it and never revert it: recreate the database.
 - No business logic in SQL ([maintainability §4](../../../../.agents/rules/maintainability.md)). A test fails on a
   trigger or SQL function that is not listed deliberately.
+- GST filing profile revisions (`shop_gst_filing_profile_revisions`) are tenant-isolated and append-only, protected
+  from `UPDATE` and `DELETE` by an immutability trigger (`till_reject_fact_mutation`). Other features read the active
+  profile or history exclusively through `IGstFilingProfileReader`.
 
 ## Offline selling
 

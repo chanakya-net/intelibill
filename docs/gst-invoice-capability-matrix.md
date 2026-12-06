@@ -63,13 +63,13 @@ Review 1 covers invoices, outward returns and initial Tally vouchers. Review 2 c
 
 ### Filing profile
 
-Review 1.
+Review 1 (built).
 
 | Rule | Proposed treatment for review |
 |---|---|
-| R-PRF-1 | Effective-date the filing frequency per GSTIN. Verify quarter boundaries, QRMP eligibility and the proposed ₹5 crore threshold. |
-| R-PRF-2 | Owner declares aggregate turnover band per financial year. The bands are up to ₹5 crore and above ₹5 crore. |
-| R-PRF-3 | Regular sellers receive GSTR-1 and GSTR-3B screens. Confirm the exclusions for composition and unregistered sellers. |
+| R-PRF-1 | **Built.** Effective-dated `Monthly` / `Quarterly` (QRMP) filing frequency per regular GST shop (`shop_gst_filing_profile_revisions`, append-only). `Quarterly` requires AATO ≤ ₹5 crore; frequency changes take effect on quarter starts (1 Apr / 1 Jul / 1 Oct / 1 Jan), except a newly registered shop's first declaration starting in its registration month. |
+| R-PRF-2 | **Built.** Owner self-declares preceding-FY PAN-level aggregate turnover band (`UpToFiveCrore` / `AboveFiveCrore`) per shop; subsequent band changes take effect on 1 April (start of a financial year). Optional `GstRegistrationDate` (≥ 2017-07-01, not in the future) is stored on `Shop`. |
+| R-PRF-3 | **Built.** Only Regular GST shops declare a filing profile (Composition and Unregistered shops are refused; Composition shops may still record a GST registration date). Regular shops are not blocked from selling before declaring a filing profile. |
 
 ### Supply classification
 

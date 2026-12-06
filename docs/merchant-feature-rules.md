@@ -185,3 +185,24 @@ Rules and operating facts:
   `{SaleId:D}`, return credit note `{SaleReturnId:D}`, return void reversal `{SaleReturnId:D}-void`, and sale
   cancellation `{CancellationId:D}` — with `ACTION="Create"`. Re-importing an overlapping period is not deduplicated
   automatically; operators should export non-overlapping date ranges.
+
+## GST filing profile
+
+Regular GST shops declare their effective-dated filing frequency (`Monthly` or `Quarterly` / QRMP) and preceding-FY
+PAN-level aggregate annual turnover (AATO) band (`UpToFiveCrore` or `AboveFiveCrore`), plus an optional GST
+registration date (`Shop.GstRegistrationDate`).
+
+- **Authority:** Owners declare (`PUT /api/shops/{shopId}/gst-filing-profile`, `BasicShopSetup`, refused under trading
+  or security suspension); Owners and Managers read (`GET /api/shops/{shopId}/gst-filing-profile`, `History`); Staff
+  are refused.
+- **Append-only history:** Declarations are stored as immutable revisions (`shop_gst_filing_profile_revisions`,
+  guarded by a PostgreSQL `BEFORE UPDATE OR DELETE` trigger and `ExpectedRevision` concurrency check). Earlier
+  revisions are never edited or deleted; a correction for an existing start month appends a higher revision for that
+  same `EffectiveFrom` date, and the resolver selects the highest revision among equal start dates.
+- **Effective-date and statutory rules:** Every `EffectiveFrom` is the 1st of a month, not before the registration
+  month (if recorded), and at most 12 months ahead of the shop's current business month. `Quarterly` requires
+  `UpToFiveCrore`. Changing frequency (or declaring `Quarterly`) requires a quarter start (1 Jan, 1 Apr, 1 Jul or
+  1 Oct), except a shop's first declaration when starting in its registration month. Changing the turnover band
+  requires 1 April. Composition and Unregistered shops cannot declare a filing profile; Composition shops may still
+  record `GstRegistrationDate` (≥ 2017-07-01, not in the future). Regular shops are not blocked from selling before
+  declaring a filing profile.
