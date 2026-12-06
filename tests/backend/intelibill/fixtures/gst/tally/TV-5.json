@@ -1,0 +1,95 @@
+{
+  "id": "TV-5",
+  "fixtureVersion": 1,
+  "title": "Interstate sale with IGST.",
+  "review": 1,
+  "rules": [
+    "R-TLY-1",
+    "R-TLY-2",
+    "R-TLY-3",
+    "R-TLY-4",
+    "R-TLY-5"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "kind": "Sales",
+      "id": "94d88231-a7ae-5dbb-b5f3-4f28498d7381",
+      "number": "A/2627/000005",
+      "date": "2026-11-03",
+      "reference": "A/2627/000005",
+      "referenceDate": "2026-11-03",
+      "taxable": "100.00",
+      "gstRate": "18",
+      "placeOfSupply": "33",
+      "settlement": [
+        {
+          "ledger": "Cash",
+          "amount": "118.00"
+        }
+      ],
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "100.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable"
+        }
+      ],
+      "buyer": {
+        "registrationType": "Unregistered",
+        "name": null
+      }
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "tally": {
+      "xml": "TV-5.xml",
+      "vouchers": [
+        {
+          "type": "Sales",
+          "party": "Cash",
+          "sourceId": "94d88231-a7ae-5dbb-b5f3-4f28498d7381",
+          "remoteId": "94d88231-a7ae-5dbb-b5f3-4f28498d7381",
+          "number": "A/2627/000005",
+          "date": "2026-11-03",
+          "reference": "A/2627/000005",
+          "referenceDate": "2026-11-03",
+          "entries": [
+            {
+              "ledger": "Cash",
+              "debit": "118.00",
+              "credit": "0.00"
+            },
+            {
+              "ledger": "Sales",
+              "debit": "0.00",
+              "credit": "100.00"
+            },
+            {
+              "ledger": "Output IGST 18%",
+              "debit": "0.00",
+              "credit": "18.00"
+            }
+          ],
+          "narration": null
+        }
+      ]
+    }
+  }
+}

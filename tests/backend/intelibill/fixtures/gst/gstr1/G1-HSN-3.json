@@ -1,0 +1,145 @@
+{
+  "id": "G1-HSN-3",
+  "fixtureVersion": 1,
+  "title": "12, service SAC and UQC, credit note reduces totals.",
+  "review": 1,
+  "rules": [
+    "R-HSN-1",
+    "R-HSN-2",
+    "R-HSN-3"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "id": "2097c2c9-47fb-5a93-9458-ffbc57e3083b",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/002001",
+      "series": "A",
+      "date": "2026-11-03",
+      "buyer": {
+        "registrationType": "Unregistered",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": null
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "998719",
+          "uqc": "NA",
+          "quantity": "1",
+          "taxable": "1000.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "90.00",
+          "sgst": "90.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00",
+          "itemType": "Service"
+        }
+      ],
+      "gross": "1180.00"
+    },
+    {
+      "id": "a2361811-9d9b-5ef6-99f4-357299653d4c",
+      "kind": "CreditNote",
+      "type": "CreditNote",
+      "number": "CN/2627/002002",
+      "series": "CN",
+      "date": "2026-11-19",
+      "buyer": {
+        "registrationType": "Unregistered",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": null
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "998719",
+          "uqc": "NA",
+          "quantity": "1",
+          "taxable": "200.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "18.00",
+          "sgst": "18.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00",
+          "itemType": "Service"
+        }
+      ],
+      "gross": "236.00",
+      "original": {
+        "number": "A/2627/002001",
+        "date": "2026-11-03"
+      },
+      "reason": "Goods returned"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr1": {
+      "hsn": {
+        "hsn_b2c": [
+          {
+            "num": 1,
+            "hsn_sc": "998719",
+            "rt": "18",
+            "uqc": "NA",
+            "qty": "0",
+            "txval": "800.00",
+            "iamt": "0.00",
+            "camt": "72.00",
+            "samt": "72.00",
+            "csamt": "0.00"
+          }
+        ]
+      }
+    },
+    "outwardLines": [
+      {
+        "number": "A/2627/002001",
+        "line": 1,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "1000.00",
+        "iamt": "0.00",
+        "camt": "90.00",
+        "samt": "90.00",
+        "csamt": "0.00"
+      },
+      {
+        "number": "CN/2627/002002",
+        "line": 1,
+        "documentDate": "2026-11-19",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "-200.00",
+        "iamt": "-0.00",
+        "camt": "-18.00",
+        "samt": "-18.00",
+        "csamt": "-0.00"
+      }
+    ],
+    "sectionScope": "Only the GSTR-1 sections shown are asserted for this example."
+  }
+}

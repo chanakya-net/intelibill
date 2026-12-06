@@ -1,0 +1,109 @@
+{
+  "id": "G3-5-1",
+  "fixtureVersion": 1,
+  "title": "Exempt and composition inward, split as required.",
+  "review": 2,
+  "rules": [
+    "R-RND-1",
+    "R-RND-2",
+    "R-ITC-1",
+    "R-ITC-4"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [],
+  "inward": [
+    {
+      "kind": "SupplierBill",
+      "number": "CMP-1",
+      "date": "2026-11-01",
+      "supplierGstin": "29ZZZZZ3003Q1ZV",
+      "placeOfSupply": "29",
+      "reverseCharge": false,
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "100.00",
+          "ratePercent": "0",
+          "supplyClass": "Exempt",
+          "cgst": "0.00",
+          "sgst": "0.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00",
+          "itcClass": "Ineligible"
+        }
+      ],
+      "supplierRegistration": "Composition"
+    },
+    {
+      "kind": "SupplierBill",
+      "number": "EX-1",
+      "date": "2026-11-01",
+      "supplierGstin": "33ZZZZZ3003Q1Z6",
+      "placeOfSupply": "29",
+      "reverseCharge": false,
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "50.00",
+          "ratePercent": "0",
+          "supplyClass": "Exempt",
+          "cgst": "0.00",
+          "sgst": "0.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00",
+          "itcClass": "Ineligible"
+        }
+      ],
+      "supplyClass": "Exempt"
+    }
+  ],
+  "gstr2b": null,
+  "expected": {
+    "gstr3b": {
+      "5": {
+        "books": {
+          "txval": "150.00",
+          "iamt": "0.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "comparison": {
+          "txval": "0.00",
+          "iamt": "0.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "difference": {
+          "txval": "150.00",
+          "iamt": "0.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        }
+      }
+    },
+    "allocation": {
+      "intrastateComposition": "100.00",
+      "interstateExempt": "50.00"
+    }
+  }
+}

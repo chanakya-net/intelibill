@@ -1,0 +1,140 @@
+{
+  "id": "G1-PER-1",
+  "fixtureVersion": 1,
+  "title": "Invoice dated 30 March, synced 4 April after March filing. Preserve date, keep March filed and propose next-open-period reporting with “Carried forward from March”.",
+  "review": 1,
+  "rules": [
+    "R-PER-2",
+    "R-PER-3",
+    "R-PER-4"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-04",
+  "documents": [
+    {
+      "id": "dc3cbffe-2b80-53e3-8b09-64004d7ca603",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2526/000001",
+      "series": "A",
+      "date": "2026-03-30",
+      "buyer": {
+        "registrationType": "Unregistered",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": null
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "100.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "9.00",
+          "sgst": "9.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "118.00",
+      "syncedOn": "2026-04-04"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr1": {
+      "b2cs": [
+        {
+          "sply_ty": "INTRA",
+          "typ": "OE",
+          "pos": "29",
+          "rt": "18",
+          "txval": "100.00",
+          "iamt": "0.00",
+          "camt": "9.00",
+          "samt": "9.00",
+          "csamt": "0.00"
+        }
+      ]
+    },
+    "priorPeriodStatus": "Filed",
+    "label": "Carried forward from March",
+    "reportingPeriod": "2026-04",
+    "outwardLines": [
+      {
+        "number": "A/2526/000001",
+        "line": 1,
+        "documentDate": "2026-03-30",
+        "returnMonth": 202604,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "100.00",
+        "iamt": "0.00",
+        "camt": "9.00",
+        "samt": "9.00",
+        "csamt": "0.00"
+      }
+    ],
+    "sectionScope": "Only the GSTR-1 sections shown are asserted for this example."
+  },
+  "periodHistory": [
+    {
+      "period": "2026-03",
+      "status": "Filed"
+    },
+    {
+      "period": "2026-04",
+      "status": "Open"
+    }
+  ],
+  "variants": [
+    {
+      "role": "Owner",
+      "confirmed": false,
+      "selectedReturn": "Gstr1",
+      "warning": "Edits may diverge from the filed portal return. Local edits do not change the filing on the portal.",
+      "expected": {
+        "status": "Filed",
+        "filedFiguresRetained": true,
+        "otherFiledReturnsReopened": false
+      }
+    },
+    {
+      "role": "Owner",
+      "confirmed": true,
+      "selectedReturn": "Gstr1",
+      "warning": "Edits may diverge from the filed portal return. Local edits do not change the filing on the portal.",
+      "expected": {
+        "status": "Open",
+        "filedFiguresRetained": true,
+        "otherFiledReturnsReopened": false
+      }
+    },
+    {
+      "role": "Manager",
+      "confirmed": true,
+      "selectedReturn": "Gstr1",
+      "warning": "Edits may diverge from the filed portal return. Local edits do not change the filing on the portal.",
+      "expected": {
+        "status": "Filed",
+        "filedFiguresRetained": true,
+        "otherFiledReturnsReopened": false
+      }
+    }
+  ]
+}

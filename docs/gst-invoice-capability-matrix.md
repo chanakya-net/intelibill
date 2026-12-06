@@ -1,8 +1,9 @@
 # GST Invoice Capability Matrix
 
 Status: **awaiting accountant approval** before GST documents are enabled for public merchants. These are
-product scope choices for the documents Intelibill issues, not statutory claims. Rule text was last cross-checked
-on 2026-10-21; revalidate amendments before approval.
+product scope choices for the documents Intelibill issues, not statutory claims. Invoice rule text was last
+cross-checked on 2026-10-21. The returns and Tally proposals below were drafted on 2026-12-06; the accountant
+checks them against the law in each review. Revalidate amendments before approval.
 
 ## Seller profile (declared by the shop owner)
 
@@ -56,10 +57,284 @@ document and open an informational `DocumentReview` case.
 ## Out of scope
 
 IRN e-invoicing and B2C dynamic QR, exports and SEZ supplies, reverse charge, cess, special valuation,
-device-side GST printing, credit-note documents.
+device-side GST printing, credit-note documents. Reverse charge and GST credit notes are proposed below for the returns
+scope; they stay unavailable until that scope is approved and built.
+
+## GST returns and Tally scope under accountant review
+
+Review 1 covers invoices, outward returns and initial Tally vouchers. Review 2 covers inward supplies, ITC, GSTR-3B and the remaining Tally vouchers. The proposed tax treatments and synthetic figures await both dated reviews.
+
+### Filing profile
+
+Review 1.
+
+| Rule | Proposed treatment for review |
+|---|---|
+| R-PRF-1 | Effective-date the filing frequency per GSTIN. Verify quarter boundaries, QRMP eligibility and the proposed ₹5 crore threshold. |
+| R-PRF-2 | Owner declares aggregate turnover band per financial year. The bands are up to ₹5 crore and above ₹5 crore. |
+| R-PRF-3 | Regular sellers receive GSTR-1 and GSTR-3B screens. Confirm the exclusions for composition and unregistered sellers. |
+
+### Supply classification
+
+Review 1.
+
+| Rule | Proposed treatment for review |
+|---|---|
+| R-CLS-1 | Classify goods and services as Taxable, Nil-rated, Exempt or Non-GST. Obtain a verified retail example for each class. |
+| R-CLS-2 | From the version that adds supply classes, every line records its class when the invoice is issued. Invoices issued by earlier versions show every 0% line of a regular seller as exempt, whether it was nil-rated, exempt or non-GST. For each such line the draft shows the invoice and item, and the owner chooses Nil-rated, Exempt or Non-GST before the filing-ready export. The choice is stored as a reporting decision and the issued invoice stays unchanged. If no invoices predate supply classes, nothing needs choosing. |
+| R-CLS-3 | Confirm table 8’s nil, exempt and non-GST columns across interstate/intrastate and registered/unregistered recipients. |
+| R-CLS-4 | Confirm table allocation for mixed supplies on a permitted invoice-cum-bill of supply. Preserve the existing registered-buyer refusal. |
+
+### HSN, SAC and units
+
+Review 1.
+
+| Rule | Proposed treatment for review |
+|---|---|
+| R-HSN-1 | Require HSN or SAC on every taxable line issued by a regular seller, including a walk-in sale. Accountant confirms digit counts for each turnover band and the relevant effective dates. |
+| R-HSN-2 | Confirm the table 12 B2B/B2C split, periods and grouping keys. |
+| R-HSN-3 | Verify the goods UQC mapping, custom units and the proposed service SAC/UQC treatment. |
+
+### Large B2C sales
+
+Review 1.
+
+| Rule | Proposed treatment for review |
+|---|---|
+| R-B2CL-1 | For an interstate sale to an unregistered buyer, test the tax-inclusive invoice value. Verify the proposed thresholds of ₹2,50,000 before 1 August 2024 and ₹1,00,000 from that date, and test equality as well as values above the threshold. |
+| R-B2CL-2 | Verify CDNUR for a B2CL note and netting against B2CS in the note’s reporting month for a B2CS note. |
+
+### Credit and debit notes
+
+Review 1.
+
+| Rule | Proposed treatment for review |
+|---|---|
+| R-CN-1 | Confirm which tax-reversing returns issue a GST credit note and how to separate a purely commercial adjustment. |
+| R-CN-2 | Separate sequential note series per GSTIN and financial year, up to 16 characters. Verify grouping by document nature for table 13. |
+| R-CN-3 | Propose the return’s business date as note date and the original invoice’s buyer and place of supply. |
+| R-CN-4 | Accountant confirms the applicable deadline, annual-return cutoff and effective dates. After the deadline allow a commercial refund. Before posting, tell the owner the amount, that GST stays unchanged and that Intelibill will issue no GST credit note. Require explicit confirmation. Cancelling leaves the refund unposted. Exclude the commercial amount from GST credit-note exports. |
+| R-CN-5 | A return whose note is in a filed return can be voided only after the owner explicitly reopens the affected return. Reopening alone leaves the note intact. A subsequent void preserves the note and records its cancellation. Confirm table 13 and any manual portal amendment. |
+| R-CN-6 | Defer post-sale discounts without a return and financial credit notes in phase 1. |
+| R-CN-7 | Label the merchant’s spendable balance instrument “store credit voucher” and use “GST credit note” for the statutory document. |
+| R-CN-8 | Outward price-increase debit notes are deferred. Goods returned to a supplier are recorded against the supplier bill (review 2) and exported to Tally as a Debit Note voucher (TV-11). |
+| R-CN-9 | Composition and unregistered sellers use a commercial return record. Confirm the applicable document treatment. |
+
+### Document series
+
+Review 1.
+
+| Rule | Proposed treatment for review |
+|---|---|
+| R-DOC-1 | Sign the complete list of reportable natures, including the disposition of receipts. |
+| R-DOC-2 | Show series, nature, first and last numbers, total, cancelled and net issued. Agree which period owns each range. |
+| R-DOC-3 | Propose 200 total, 163 cancelled and 37 net issued for a closed offline range of 200 with 37 issued, after sync confirms the other 163 were unused. Expiry alone cannot establish the count while a device may still hold issued invoices. Accountant approves the treatment of the unused numbers. |
+| R-DOC-4 | An issued-document requirement missing on an offline sale blocks filing-ready GSTR-1 export for that GSTIN and period until resolved. The draft stays accessible and identifies the sale. Limit the check to sales requiring the document. |
+| R-DOC-5 | Count a cancelled credit note in its own series and document nature. |
+
+### Filing and reopening
+
+Review 1.
+
+| Rule | Proposed treatment for review |
+|---|---|
+| R-PER-1 | Verify QRMP/IFF months, eligible entries, monthly cap, and quarterly inclusion without double-counting. The brief proposes months 1–2 and a ₹50 lakh monthly cap. |
+| R-PER-2 | Only the owner can reopen a filed return. Explain that edits can diverge from the filed portal return, reopening is discouraged, and local edits do not update the portal. Default to “Keep period filed”. Explicit “Reopen for editing” reopens only the selected GSTIN, return type and period. Retain the filed figures and record the actor and time. If edited GSTR-1 figures affect a filed GSTR-3B, show filed amount, revised amount and difference. The original GSTR-3B stays filed until the owner confirms a separate reopening. |
+| R-PER-3 | Propose carrying a late invoice into the next eligible open period while preserving the invoice date and the earlier filed return. Show both dates and “Carried forward from March” for the March case. Accountant verifies eligibility and cutoffs before this becomes a filing rule. |
+| R-PER-4 | Portal amendments remain manual in phase 1. Confirm the treatment of prior-period corrections and applicable amendment tables. |
+
+### Rounding
+
+Review 1.
+
+| Rule | Proposed treatment for review |
+|---|---|
+| R-RND-1 | Sum frozen line taxes rounded at issue to two decimals, half away from zero. Show any paise difference against portal recomputation. |
+| R-RND-2 | Confirm GSTR-3B input precision, display precision and any portal-specific rounding. |
+
+### Reverse charge
+
+Review 2.
+
+| Rule | Proposed treatment for review |
+|---|---|
+| R-RCM-1 | Accountant confirms which retail purchase scenarios to show as hints and the applicability dates, including freight, legal/security services, rent and sponsorship. The user flags each applicable bill or expense. |
+| R-RCM-2 | Confirm the liability row, cash-payment requirement, ITC eligibility, timing and evidence separately. Show recorded reverse-charge liability even when documentation is incomplete. |
+| R-RCM-3 | Phase 1 accepts an externally prepared self-invoice. The owner records its number and date against the purchase. If either required field is missing, identify the bill and missing field in the draft and both Excel and PDF exports. Export remains available and includes the recorded liability. Verify which purchases require a reference. |
+
+### Input tax credit
+
+Review 2.
+
+| Rule | Proposed treatment for review |
+|---|---|
+| R-ITC-1 | Confirm eligible inputs and capital goods, section 17(5), place-of-supply ineligibility and manual 42/43 reversals. Obtain examples and exact worksheet row mappings. |
+| R-ITC-2 | For ordinary domestic purchases, show unmatched ITC as pending. Include an otherwise eligible bill in 4A(5) only once linked to a matching GSTR-2B entry. A user can resolve a real pair. Owner confirmation alone cannot supply a missing entry. Keep RCM under its separate rule. |
+| R-ITC-3 | Include a phase 1 report for fully or partially unpaid bills with ITC claimed at 180 days. Show supplier, invoice date, unpaid balance and ITC claimed per bill. Include a paid-in-full control and partial payments in the review. Running the report leaves GSTR-3B unchanged. Accountant confirms the start date, applicability and exceptions. |
+| R-ITC-4 | Confirm the statutory claim deadline, earlier applicable cutoffs, and dated exceptions. |
+
+### GSTR-2B matching
+
+Review 2.
+
+| Rule | Proposed treatment for review |
+|---|---|
+| R-2B-1 | Use supplier GSTIN, financial year and normalized invoice number. Compare numbers in capitals, ignoring spaces and the characters / - \ . _ and dropping leading zeros from each group of digits, so INV/0012 and INV-12 both compare as INV12. Retain original numbers. A collision such as INV/0012 and INV-12 in 2B shows both numbers, marks DuplicateIn2B and leaves the bill unpaired until manual selection, even for identical amounts. |
+| R-2B-2 | Default to ₹1.00 inclusive per shop, configurable. Compare taxable value and each tax component independently. Show exact differences within and outside tolerance. ₹1.00 passes and ₹1.01 exceeds tolerance. Record date differences for review. |
+| R-2B-3 | Accountant approves outcomes, pairing decisions, ITC amounts and advisory IMS actions for all six cases. Use “no portal action” where no IMS entry exists. The application provides advice only. |
+
+### Inventory cost
+
+Review 2.
+
+| Rule | Proposed treatment for review |
+|---|---|
+| R-COST-1 | A regular-shop owner can opt in with an effective date. Once active and the supplier bill is recorded, exclude recoverable GST from inventory cost for subsequent sales of the linked goods. Retain frozen costs for earlier sales. Ineligible GST remains in cost. Avoid a second deduction on already tax-exclusive costs. Confirm the treatment for composition and unregistered shops. |
+
+### Tally vouchers
+
+Review 1 and 2.
+
+| Rule | Proposed treatment for review |
+|---|---|
+| R-TLY-1 | Accounts-only vouchers first. Defer stock-item and batch invoice mode. |
+| R-TLY-2 | TV-1 posts a fully paid walk-in cash sale to Cash as party. Omit debtor and bill-wise allocation. |
+| R-TLY-3 | Confirm Sales, Credit Note and Journal for the first export and Purchase, Debit Note, Receipt, Payment and Contra in the full export. TV-9 and TV-14 post Cash in a Journal: confirm whether the Tally company must allow cash ledgers in Journals, or whether these should be Payment vouchers. TV-9 and TV-14 post Cash in a Journal: confirm whether the Tally company must allow cash ledgers in Journals, or whether these should be Payment vouchers. |
+| R-TLY-4 | Confirm ledger names, tax-head/rate separation, groups, clearing and adjustment treatment. Initial source groups include Sales Accounts, Cash-in-Hand, Bank Accounts for UPI/Card, Sundry Debtors for receivables, Duties & Taxes for output GST, Current Liabilities for store credit/refund clearing, and Indirect Expenses for sales return adjustments. |
+| R-TLY-5 | New Ref on credit sales and Agst Ref on returns/cancellations for debtor ledgers. Confirm allocation amounts for partial settlements. |
+
+## GSTR-1 table map for review
+
+| Section | Proposed source | Rules |
+|---|---|---|
+| 4A B2B | Issued taxable lines to registered recipients by invoice and rate | R-HSN-1, R-CLS-4, R-RND-1 |
+| 5 B2CL and 7 B2CS | Unregistered sales by place of supply, invoice value and effective threshold | R-B2CL-1, R-B2CL-2 |
+| 9B CDNR / CDNUR | GST notes linked to the original invoice and recipient | R-CN-1 through R-CN-5, R-B2CL-2 |
+| 8 Nil, exempt and non-GST | Supply class by recipient registration and inter/intrastate status | R-CLS-1 through R-CLS-4 |
+| 12 HSN and SAC | Goods or service code, rate, unit and recipient type, net of applicable notes | R-HSN-1 through R-HSN-3 |
+| 13 Documents issued | Issued series, cancellations and reconciled offline ranges | R-DOC-1 through R-DOC-5 |
+| IFF | Eligible first- and second-month documents, reconciled with quarterly GSTR-1 | R-PRF-1, R-PER-1 |
+
+## GSTR-3B worksheet map for review
+
+| Row | Proposed source or disposition | Rules |
+|---|---|---|
+| 3.1(a), (c), (e) | Outward taxable net of GST notes, nil/exempt and non-GST amounts respectively | R-CLS-1, R-CN-1, R-RND-1 |
+| 3.1(d) | Recorded reverse-charge liability. Show missing required external self-invoice references in both exports. | R-RCM-1 through R-RCM-3 |
+| 3.2 | Interstate outward figures split by place of supply and recipient class | R-B2CL-1, R-CLS-1 |
+| 4A(3), 4A(5) | Eligible reverse-charge ITC and eligible ordinary domestic purchase ITC respectively | R-RCM-2, R-ITC-1, R-ITC-2 |
+| 4B(1), 4B(2), 4C | Permanent and temporary reversals, then net ITC. Confirm row eligibility and amounts. | R-ITC-1, R-ITC-2 |
+| 4D(1), 4D(2) | Confirm treatment of earlier temporary reversals reclaimed and time/POS-ineligible ITC separately. | R-ITC-1, R-ITC-4 |
+| 5 | Exempt, composition and non-GST inward by inter/intrastate status | R-ITC-1 |
+| 3.1(b), 3.1.1, import/ISD rows, 5.1 and 6.1 | See the scope register for unsupported and portal-completed entries | R-OUT |
+
+## GSTR-2B outcomes and proposed advice
+
+| Outcome | Review action | Worksheet handling |
+|---|---|---|
+| Matched | Accept if eligible. | Include eligible amount. |
+| MatchedWithDifference | Review the discrepancy before acting on IMS. | Hold pending reviewer resolution. |
+| OnlyIn2B | Verify against the supplier and purchase evidence. | Hold until a genuine bill is recorded and linked. |
+| OnlyInBooks | Follow up with supplier. No IMS entry to act on. | Show pending. |
+| DuplicateIn2B | Inspect original numbers and select the genuine entry. | Hold while unpaired. |
+| GstinMismatch | Verify supplier identity and the underlying document. | Hold while unresolved. |
+
+## Output formats
+
+| Feature | Decision |
+|---|---|
+| GSTR-1 | Offline-tool JSON and Excel. The draft shows outstanding issues. |
+| GSTR-3B | Excel and PDF worksheets. Both include missing-reference warnings and recorded RCM liability. |
+| GSTR-2B | Portal JSON import, Excel fallback. |
+| Tally | TallyPrime XML masters and vouchers, accounts-only first. |
+
+## R-OUT scope decisions for review
+
+| Review | Subject | Proposed treatment |
+|---|---|---|
+| 1 | IRN/e-invoicing and dynamic QR | Keep the existing refusal where applicable. |
+| 1 | Exports, SEZ and deemed exports | Exclude 6A/6B/6C and proposed 3.1(b) output. |
+| 1 | E-commerce operator supplies | Exclude 14/15 and 3.1.1. |
+| 1 | Advances | Exclude 11A/11B. Confirm applicability for goods and services. |
+| 1 | Portal amendments | Owner completes applicable amendments on the portal. |
+| 1 | Cess | Exclude cess-bearing supplies from supported scope. |
+| 1 | E-way bills | Outside the supported document set. |
+| 1 | Financial credit notes and outward debit notes | Defer statutory export of these documents. |
+| 2 | Imports and ISD | Exclude import/ISD credit from supported books calculations. Identify portal-only comparison rows. |
+| 2 | TDS and TCS credits | Exclude from worksheets. |
+| 2 | GSP/API filing and IMS actions | Export and advisory review only. Merchant makes portal submissions. |
+| 2 | Annual return and reconciliation statement | GSTR-9 and 9C outside scope. |
+| 2 | Interest, late fee and payment | Complete 3B 5.1 and 6.1 on the portal. |
+
+## Worked examples for returns and Tally
+
+The figures in the linked files are drafts. Each JSON file carries its review number and version. Approval applies only to the reviewed figures and variants.
+
+| Review | ID | Case | Fixture |
+|---|---|---|---|
+| 1 | G1-B2B-1 | 4A, intrastate one-rate CGST/SGST. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-B2B-1.json) |
+| 1 | G1-B2B-2 | 4A, interstate POS 33, two rates and two rows. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-B2B-2.json) |
+| 1 | G1-B2B-3 | 4A, Chandigarh intraterritory UTGST in the portal state-tax field. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-B2B-3.json) |
+| 1 | G1-B2B-4 | 4A, odd paisa and per-rate reconciliation. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-B2B-4.json) |
+| 1 | G1-B2CL-1 | 5, interstate unregistered ₹1,20,000 and threshold/date boundary variants. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-B2CL-1.json) |
+| 1 | G1-B2CL-2 | Same invoice value intrastate, expected B2CS. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-B2CL-2.json) |
+| 1 | G1-B2CS-1 | 7, counter sales at two rates, POS 29. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-B2CS-1.json) |
+| 1 | G1-B2CS-2 | 7, small interstate sale, POS 33 and IGST. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-B2CS-2.json) |
+| 1 | G1-B2CS-3 | 7, same-month B2CS credit-note netting. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-B2CS-3.json) |
+| 1 | G1-CDNR-1 | 9B, full B2B return in the same month, with composition and not-registered seller variants. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-CDNR-1.json) |
+| 1 | G1-CDNR-2 | 9B, partial return against a prior-month invoice. Add a deadline-expired commercial refund variant with unchanged GST. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-CDNR-2.json) |
+| 1 | G1-CDNR-3 | 9B, return across two rates. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-CDNR-3.json) |
+| 1 | G1-CDNUR-1 | 9B, return against B2CL. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-CDNUR-1.json) |
+| 1 | G1-CDNUR-2 | B2CS return allocated to the approved table. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-CDNUR-2.json) |
+| 1 | G1-EXEMP-1 | 8, intrastate exempt supply to unregistered buyer, including a 0% line on an older invoice that needs the owner’s class. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-EXEMP-1.json) |
+| 1 | G1-EXEMP-2 | 8, interstate nil-rated and non-GST lines to registered buyer. Include the owner’s class choice for 0% lines on older invoices. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-EXEMP-2.json) |
+| 1 | G1-EXEMP-3 | Permitted mixed invoice, taxable and exempt parts. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-EXEMP-3.json) |
+| 1 | G1-HSN-1 | 12, same HSN and rate on two B2B invoices aggregated. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-HSN-1.json) |
+| 1 | G1-HSN-2 | 12, same HSN at two rates on B2C sales, with missing-code and turnover-band digit-count input variants. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-HSN-2.json) |
+| 1 | G1-HSN-3 | 12, service SAC and UQC, credit note reduces totals. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-HSN-3.json) |
+| 1 | G1-DOC-1 | 13, contiguous online series. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-DOC-1.json) |
+| 1 | G1-DOC-2 | 13, reconciled closed lease and proposed 200/163/37 counts. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-DOC-2.json) |
+| 1 | G1-DOC-3 | 13, cancelled credit note in its series, including the owner-reopen prerequisite. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-DOC-3.json) |
+| 1 | G1-DOC-4 | 13, tax invoice and bill-of-supply series in one month. Include draft/export behavior for a missing required document. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-DOC-4.json) |
+| 1 | G1-QRMP-1 | IFF month 1 B2B and quarterly B2CS allocation. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-QRMP-1.json) |
+| 1 | G1-PER-1 | Invoice dated 30 March, synced 4 April after March filing. Preserve date, keep March filed and propose next-open-period reporting with “Carried forward from March”. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr1/G1-PER-1.json) |
+| 2 | G3-31A-1 | Outward taxable net of notes. Include filed GSTR-3B figures and a revised GSTR-1 comparison with separate reopening. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr3b/G3-31A-1.json) |
+| 2 | G3-31C-1 | Nil and exempt outward. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr3b/G3-31C-1.json) |
+| 2 | G3-31D-1 | RCM freight liability and external self-invoice reference warnings when applicable. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr3b/G3-31D-1.json) |
+| 2 | G3-31E-1 | Non-GST outward. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr3b/G3-31E-1.json) |
+| 2 | G3-32-1 | Interstate supplies to unregistered recipients by POS. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr3b/G3-32-1.json) |
+| 2 | G3-32-2 | Interstate supplies to composition buyers by POS. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr3b/G3-32-2.json) |
+| 2 | G3-4A3-1 | Eligible RCM ITC and approved period. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr3b/G3-4A3-1.json) |
+| 2 | G3-4A5-1 | Matched and MatchedWithDifference ordinary purchases. Include ₹1.00/₹1.01 boundary and exact differences. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr3b/G3-4A5-1.json) |
+| 2 | G3-4A5-2 | OnlyInBooks, OnlyIn2B, DuplicateIn2B and GstinMismatch. For the ₹1,800 unmatched books example, show ₹1,800 pending and ₹0 in 4A(5). Include genuine manual selection and expected subsequent eligibility. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr3b/G3-4A5-2.json) |
+| 2 | G3-4B-1 | Manual 42/43 reversal and its row totals. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr3b/G3-4B-1.json) |
+| 2 | G3-4D-1 | Ineligibility and reclaim row mapping as signed for the period. Include 17(5) and verify which rows receive amounts. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr3b/G3-4D-1.json) |
+| 2 | G3-5-1 | Exempt and composition inward, split as required. | [JSON](../tests/backend/intelibill/fixtures/gst/gstr3b/G3-5-1.json) |
+| 2 | IN-ITC180-1 | Report of bills unpaid 180 days after the invoice date with ITC claimed. Unpaid, part-paid and paid-in-full bills, and the day-180 boundary. | [JSON](../tests/backend/intelibill/fixtures/gst/inward/IN-ITC180-1.json) |
+| 2 | IN-COST-1 | Inventory cost without recoverable GST after the owner opts in: earlier sale, later sale, ineligible GST and a cost already recorded without tax. | [JSON](../tests/backend/intelibill/fixtures/gst/inward/IN-COST-1.json) |
+| 1 | TV-1 | Fully paid walk-in Sales, Cash as party, CGST/SGST. | [JSON](../tests/backend/intelibill/fixtures/gst/tally/TV-1.json) · [XML](../tests/backend/intelibill/fixtures/gst/tally/TV-1.xml) |
+| 1 | TV-2 | Named customer sale on account, New Ref. | [JSON](../tests/backend/intelibill/fixtures/gst/tally/TV-2.json) · [XML](../tests/backend/intelibill/fixtures/gst/tally/TV-2.xml) |
+| 1 | TV-3 | Sale part UPI, part due. | [JSON](../tests/backend/intelibill/fixtures/gst/tally/TV-3.json) · [XML](../tests/backend/intelibill/fixtures/gst/tally/TV-3.xml) |
+| 1 | TV-4 | Store credit plus cash. | [JSON](../tests/backend/intelibill/fixtures/gst/tally/TV-4.json) · [XML](../tests/backend/intelibill/fixtures/gst/tally/TV-4.xml) |
+| 1 | TV-5 | Interstate sale with IGST. | [JSON](../tests/backend/intelibill/fixtures/gst/tally/TV-5.json) · [XML](../tests/backend/intelibill/fixtures/gst/tally/TV-5.xml) |
+| 1 | TV-6 | Credit Note reducing receivable, Agst Ref. | [JSON](../tests/backend/intelibill/fixtures/gst/tally/TV-6.json) · [XML](../tests/backend/intelibill/fixtures/gst/tally/TV-6.xml) |
+| 1 | TV-7 | Return to store credit and over-refund to Sales Return Adjustments. | [JSON](../tests/backend/intelibill/fixtures/gst/tally/TV-7.json) · [XML](../tests/backend/intelibill/fixtures/gst/tally/TV-7.xml) |
+| 1 | TV-8 | Journal reversing TV-6 at a later date. | [JSON](../tests/backend/intelibill/fixtures/gst/tally/TV-8.json) · [XML](../tests/backend/intelibill/fixtures/gst/tally/TV-8.xml) |
+| 1 | TV-9 | SC- receipt cancellation, cash and due. | [JSON](../tests/backend/intelibill/fixtures/gst/tally/TV-9.json) · [XML](../tests/backend/intelibill/fixtures/gst/tally/TV-9.xml) |
+| 2 | TV-10 | Purchase, intrastate supplier bill with eligible ITC. | [JSON](../tests/backend/intelibill/fixtures/gst/tally/TV-10.json) · [XML](../tests/backend/intelibill/fixtures/gst/tally/TV-10.xml) |
+| 2 | TV-11 | Debit Note for supplier return. | [JSON](../tests/backend/intelibill/fixtures/gst/tally/TV-11.json) · [XML](../tests/backend/intelibill/fixtures/gst/tally/TV-11.xml) |
+| 2 | TV-12 | Receipt against TV-2. | [JSON](../tests/backend/intelibill/fixtures/gst/tally/TV-12.json) · [XML](../tests/backend/intelibill/fixtures/gst/tally/TV-12.xml) |
+| 2 | TV-13 | Payment against TV-10 and expense with GST. | [JSON](../tests/backend/intelibill/fixtures/gst/tally/TV-13.json) · [XML](../tests/backend/intelibill/fixtures/gst/tally/TV-13.xml) |
+| 2 | TV-14 | Journal for till cash shortage. | [JSON](../tests/backend/intelibill/fixtures/gst/tally/TV-14.json) · [XML](../tests/backend/intelibill/fixtures/gst/tally/TV-14.xml) |
+| 2 | TV-15 | Contra, ₹5,000 cash deposit from till into mapped bank ledger. | [JSON](../tests/backend/intelibill/fixtures/gst/tally/TV-15.json) · [XML](../tests/backend/intelibill/fixtures/gst/tally/TV-15.xml) |
 
 ## Approval
 
-| Reviewer | Date | Decision | Notes |
-|---|---|---|---|
-| | | | |
+The owner retains the signed email or PDF privately. Record the rule and example IDs actually signed and an opaque evidence reference after each review.
+
+| Review | Scope submitted | Rule and example IDs submitted | Decision | Approval date | Statutory as of | Private reference |
+|---|---|---|---|---|---|---|
+| 1 | Invoices, outward, initial Tally | R-PRF, CLS, HSN, B2CL, CN, DOC, PER, RND, applicable TLY/OUT. Invoice 1–12, all G1, TV-1–9. | Pending | — | — | — |
+| 2 | Inward, 3B, remaining Tally | R-RCM, ITC, 2B, COST, applicable TLY/OUT. All G3, IN-ITC180-1, IN-COST-1, TV-10–15. | Pending | — | — | — |
+
+Portal references for the reviewer. [GSTR-1 portal guide](https://tutorial.gst.gov.in/userguide/returns/Creation_of_Outward_Supplies_Return_in_GSTR-1.htm) · [GST Portal HSN and document-series advisory](https://tutorial.gst.gov.in/downloads/news/updated_advisory_hsn_table12_25042025.pdf) · [GSTR-3B portal guide](https://tutorial.gst.gov.in/userguide/returns/Create_and_Submit_GSTR3B.htm) · [GSTR-2B portal FAQ](https://tutorial.gst.gov.in/userguide/returns/FAQ_gstr2b.htm) · [IMS portal FAQ](https://tutorial.gst.gov.in/userguide/returns/FAQ_IMS_Dashboard.htm)

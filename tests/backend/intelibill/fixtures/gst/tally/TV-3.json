@@ -1,0 +1,114 @@
+{
+  "id": "TV-3",
+  "fixtureVersion": 1,
+  "title": "Sale part UPI, part due.",
+  "review": 1,
+  "rules": [
+    "R-TLY-1",
+    "R-TLY-2",
+    "R-TLY-3",
+    "R-TLY-4",
+    "R-TLY-5"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "kind": "Sales",
+      "id": "76704d2b-790d-5a98-bb86-f9ffae5ea2b3",
+      "number": "A/2627/000003",
+      "date": "2026-11-03",
+      "reference": "A/2627/000003",
+      "referenceDate": "2026-11-03",
+      "taxable": "100.00",
+      "gstRate": "18",
+      "placeOfSupply": "29",
+      "settlement": [
+        {
+          "ledger": "Sample Retail Customer",
+          "amount": "68.00"
+        },
+        {
+          "ledger": "UPI",
+          "amount": "50.00"
+        }
+      ],
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "100.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable"
+        }
+      ],
+      "buyer": {
+        "registrationType": "Unregistered",
+        "name": "Sample Retail Customer"
+      }
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "tally": {
+      "xml": "TV-3.xml",
+      "vouchers": [
+        {
+          "type": "Sales",
+          "party": "Sample Retail Customer",
+          "sourceId": "76704d2b-790d-5a98-bb86-f9ffae5ea2b3",
+          "remoteId": "76704d2b-790d-5a98-bb86-f9ffae5ea2b3",
+          "number": "A/2627/000003",
+          "date": "2026-11-03",
+          "reference": "A/2627/000003",
+          "referenceDate": "2026-11-03",
+          "entries": [
+            {
+              "ledger": "Sample Retail Customer",
+              "debit": "68.00",
+              "credit": "0.00",
+              "billAllocation": {
+                "type": "New Ref",
+                "name": "A/2627/000003",
+                "amount": "-68.00"
+              }
+            },
+            {
+              "ledger": "UPI",
+              "debit": "50.00",
+              "credit": "0.00"
+            },
+            {
+              "ledger": "Sales",
+              "debit": "0.00",
+              "credit": "100.00"
+            },
+            {
+              "ledger": "Output CGST 9%",
+              "debit": "0.00",
+              "credit": "9.00"
+            },
+            {
+              "ledger": "Output SGST 9%",
+              "debit": "0.00",
+              "credit": "9.00"
+            }
+          ],
+          "narration": null
+        }
+      ]
+    }
+  }
+}

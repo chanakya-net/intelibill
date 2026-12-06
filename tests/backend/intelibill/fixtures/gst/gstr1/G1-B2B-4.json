@@ -1,0 +1,112 @@
+{
+  "id": "G1-B2B-4",
+  "fixtureVersion": 1,
+  "title": "4A, odd paisa and per-rate reconciliation.",
+  "review": 1,
+  "rules": [
+    "R-PRF-3",
+    "R-HSN-1",
+    "R-RND-1"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "id": "ba493284-8b48-5572-a590-de70f87b7af7",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/000401",
+      "series": "A",
+      "date": "2026-11-03",
+      "buyer": {
+        "registrationType": "Regular",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": "29ZZZZZ2002Q1ZY"
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "0.28",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "0.03",
+          "sgst": "0.02",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "0.33"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr1": {
+      "b2b": [
+        {
+          "ctin": "29ZZZZZ2002Q1ZY",
+          "inv": [
+            {
+              "inum": "A/2627/000401",
+              "idt": "03-11-2026",
+              "val": "0.33",
+              "itms": [
+                {
+                  "num": 1,
+                  "itm_det": {
+                    "rt": "18",
+                    "txval": "0.28",
+                    "iamt": "0.00",
+                    "camt": "0.03",
+                    "samt": "0.02",
+                    "csamt": "0.00"
+                  }
+                }
+              ],
+              "pos": "29",
+              "rchrg": "N",
+              "inv_typ": "R"
+            }
+          ]
+        }
+      ]
+    },
+    "roundingComparison": {
+      "frozenTotalTax": "0.05",
+      "separateHalvesRoundedSum": "0.06",
+      "difference": "0.01",
+      "adjustment": "0.00"
+    },
+    "outwardLines": [
+      {
+        "number": "A/2627/000401",
+        "line": 1,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "0.28",
+        "iamt": "0.00",
+        "camt": "0.03",
+        "samt": "0.02",
+        "csamt": "0.00"
+      }
+    ],
+    "sectionScope": "Only the GSTR-1 sections shown are asserted for this example."
+  }
+}

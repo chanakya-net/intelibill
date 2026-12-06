@@ -1,0 +1,208 @@
+{
+  "id": "G3-31D-1",
+  "fixtureVersion": 1,
+  "title": "RCM freight liability and external self-invoice reference warnings when applicable.",
+  "review": 2,
+  "rules": [
+    "R-RND-1",
+    "R-RND-2",
+    "R-CLS-1",
+    "R-PER-2",
+    "R-RCM-1",
+    "R-RCM-2",
+    "R-RCM-3"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [],
+  "inward": [
+    {
+      "kind": "SupplierBill",
+      "number": "GTA-1",
+      "date": "2026-11-01",
+      "supplierGstin": null,
+      "placeOfSupply": "29",
+      "reverseCharge": true,
+      "lines": [
+        {
+          "hsn": "9965",
+          "uqc": "NA",
+          "quantity": "1",
+          "taxable": "1000.00",
+          "ratePercent": "5",
+          "supplyClass": "Taxable",
+          "cgst": "25.00",
+          "sgst": "25.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00",
+          "itcClass": "Eligible"
+        }
+      ],
+      "externalSelfInvoice": {
+        "number": "SI/2627/01",
+        "date": "2026-11-01"
+      },
+      "service": "Synthetic freight",
+      "rcmPayment": {
+        "method": "Cash",
+        "date": "2026-11-10"
+      }
+    }
+  ],
+  "gstr2b": null,
+  "expected": {
+    "gstr3b": {
+      "3.1d": {
+        "books": {
+          "txval": "1000.00",
+          "iamt": "0.00",
+          "camt": "25.00",
+          "samt": "25.00",
+          "csamt": "0.00"
+        },
+        "comparison": {
+          "txval": "0.00",
+          "iamt": "0.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "difference": {
+          "txval": "1000.00",
+          "iamt": "0.00",
+          "camt": "25.00",
+          "samt": "25.00",
+          "csamt": "0.00"
+        }
+      }
+    }
+  },
+  "variants": [
+    {
+      "bill": "GTA-1",
+      "referenceRequired": true,
+      "externalSelfInvoice": {
+        "number": null,
+        "date": "2026-11-01"
+      },
+      "expected": {
+        "missingFields": [
+          "number"
+        ],
+        "warningBill": "GTA-1",
+        "warningVisibleIn": [
+          "Draft",
+          "Excel",
+          "PDF"
+        ],
+        "exportsAvailable": [
+          "Excel",
+          "PDF"
+        ],
+        "recordedLiability": {
+          "txval": "1000.00",
+          "iamt": "0.00",
+          "camt": "25.00",
+          "samt": "25.00",
+          "csamt": "0.00"
+        }
+      }
+    },
+    {
+      "bill": "GTA-1",
+      "referenceRequired": true,
+      "externalSelfInvoice": {
+        "number": "SI/2627/01",
+        "date": null
+      },
+      "expected": {
+        "missingFields": [
+          "date"
+        ],
+        "warningBill": "GTA-1",
+        "warningVisibleIn": [
+          "Draft",
+          "Excel",
+          "PDF"
+        ],
+        "exportsAvailable": [
+          "Excel",
+          "PDF"
+        ],
+        "recordedLiability": {
+          "txval": "1000.00",
+          "iamt": "0.00",
+          "camt": "25.00",
+          "samt": "25.00",
+          "csamt": "0.00"
+        }
+      }
+    },
+    {
+      "bill": "GTA-1",
+      "referenceRequired": true,
+      "externalSelfInvoice": {
+        "number": null,
+        "date": null
+      },
+      "expected": {
+        "missingFields": [
+          "number",
+          "date"
+        ],
+        "warningBill": "GTA-1",
+        "warningVisibleIn": [
+          "Draft",
+          "Excel",
+          "PDF"
+        ],
+        "exportsAvailable": [
+          "Excel",
+          "PDF"
+        ],
+        "recordedLiability": {
+          "txval": "1000.00",
+          "iamt": "0.00",
+          "camt": "25.00",
+          "samt": "25.00",
+          "csamt": "0.00"
+        }
+      }
+    },
+    {
+      "bill": "GTA-1",
+      "referenceRequired": true,
+      "externalSelfInvoice": {
+        "number": "SI/2627/01",
+        "date": "2026-11-01"
+      },
+      "expected": {
+        "missingFields": [],
+        "warningBill": null,
+        "warningVisibleIn": [],
+        "exportsAvailable": [
+          "Excel",
+          "PDF"
+        ],
+        "recordedLiability": {
+          "txval": "1000.00",
+          "iamt": "0.00",
+          "camt": "25.00",
+          "samt": "25.00",
+          "csamt": "0.00"
+        }
+      }
+    }
+  ]
+}

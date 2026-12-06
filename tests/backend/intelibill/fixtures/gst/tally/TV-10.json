@@ -1,0 +1,91 @@
+{
+  "id": "TV-10",
+  "fixtureVersion": 1,
+  "title": "Purchase, intrastate supplier bill with eligible ITC.",
+  "review": 2,
+  "rules": [
+    "R-TLY-1",
+    "R-TLY-2",
+    "R-TLY-3",
+    "R-TLY-4",
+    "R-TLY-5"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "kind": "Purchase",
+      "id": "af498835-56aa-57e3-aaea-c8fb3cb56bf1",
+      "number": "TV/10/1",
+      "date": "2026-11-03",
+      "reference": "GW/1187",
+      "referenceDate": "2026-11-03",
+      "supplierName": "Sample Wholesale",
+      "supplierGstin": "29ZZZZZ3003Q1ZV",
+      "supplierInvoice": "GW/1187",
+      "linkedBillId": "af498835-56aa-57e3-aaea-c8fb3cb56bf1",
+      "taxable": "10000.00",
+      "cgst": "900.00",
+      "sgst": "900.00",
+      "itcClass": "Eligible"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "tally": {
+      "xml": "TV-10.xml",
+      "vouchers": [
+        {
+          "type": "Purchase",
+          "party": "Sample Wholesale",
+          "sourceId": "af498835-56aa-57e3-aaea-c8fb3cb56bf1",
+          "remoteId": "af498835-56aa-57e3-aaea-c8fb3cb56bf1",
+          "number": "TV/10/1",
+          "date": "2026-11-03",
+          "reference": "GW/1187",
+          "referenceDate": "2026-11-03",
+          "entries": [
+            {
+              "ledger": "Sample Wholesale",
+              "debit": "0.00",
+              "credit": "11800.00",
+              "billAllocation": {
+                "type": "New Ref",
+                "name": "GW/1187",
+                "amount": "11800.00"
+              }
+            },
+            {
+              "ledger": "Purchase @18%",
+              "debit": "10000.00",
+              "credit": "0.00"
+            },
+            {
+              "ledger": "Input CGST 9%",
+              "debit": "900.00",
+              "credit": "0.00"
+            },
+            {
+              "ledger": "Input SGST 9%",
+              "debit": "900.00",
+              "credit": "0.00"
+            }
+          ],
+          "narration": null
+        }
+      ]
+    }
+  },
+  "sourceFacts": "Supplier bill for 10000.00 plus eligible CGST 900.00 and SGST 900.00, all on account."
+}

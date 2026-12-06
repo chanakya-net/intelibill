@@ -1,0 +1,183 @@
+{
+  "id": "G1-CDNR-2",
+  "fixtureVersion": 1,
+  "title": "9B, partial return against a prior-month invoice. Add a deadline-expired commercial refund variant with unchanged GST.",
+  "review": 1,
+  "rules": [
+    "R-CN-1",
+    "R-CN-2",
+    "R-CN-3",
+    "R-CN-4"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "id": "f18bf143-a182-5435-96f6-4035bee4f053",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/001101",
+      "series": "A",
+      "date": "2026-10-03",
+      "buyer": {
+        "registrationType": "Regular",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": "29ZZZZZ2002Q1ZY"
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "1000.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "90.00",
+          "sgst": "90.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "1180.00"
+    },
+    {
+      "id": "0c00e244-be7e-5814-84b9-cd9378f71754",
+      "kind": "CreditNote",
+      "type": "CreditNote",
+      "number": "CN/2627/001102",
+      "series": "CN",
+      "date": "2026-11-19",
+      "buyer": {
+        "registrationType": "Regular",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": "29ZZZZZ2002Q1ZY"
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "200.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "18.00",
+          "sgst": "18.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "236.00",
+      "original": {
+        "number": "A/2627/001101",
+        "date": "2026-10-03"
+      },
+      "reason": "Goods returned"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr1": {
+      "cdnr": [
+        {
+          "ctin": "29ZZZZZ2002Q1ZY",
+          "nt": [
+            {
+              "ntty": "C",
+              "nt_num": "CN/2627/001102",
+              "nt_dt": "19-11-2026",
+              "val": "236.00",
+              "pos": "29",
+              "itms": [
+                {
+                  "num": 1,
+                  "itm_det": {
+                    "rt": "18",
+                    "txval": "200.00",
+                    "iamt": "0.00",
+                    "camt": "18.00",
+                    "samt": "18.00",
+                    "csamt": "0.00"
+                  }
+                }
+              ],
+              "rchrg": "N",
+              "inv_typ": "R"
+            }
+          ]
+        }
+      ]
+    },
+    "sectionScope": "Selected credit-note section and any indicated B2CS netting.",
+    "outwardLines": [
+      {
+        "number": "A/2627/001101",
+        "line": 1,
+        "documentDate": "2026-10-03",
+        "returnMonth": 202610,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "1000.00",
+        "iamt": "0.00",
+        "camt": "90.00",
+        "samt": "90.00",
+        "csamt": "0.00"
+      },
+      {
+        "number": "CN/2627/001102",
+        "line": 1,
+        "documentDate": "2026-11-19",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "-200.00",
+        "iamt": "-0.00",
+        "camt": "-18.00",
+        "samt": "-18.00",
+        "csamt": "-0.00"
+      }
+    ]
+  },
+  "variants": [
+    {
+      "originalGross": "1180.00",
+      "requestedRefund": "1180.00",
+      "afterVerifiedDeadline": true,
+      "ownerConfirmed": false,
+      "expected": {
+        "commercialRefund": "0.00",
+        "gstCreditNoteCount": 0,
+        "gstChange": "0.00"
+      },
+      "confirmationMessage": "This commercial refund leaves GST unchanged. Confirm the refund of INR 1,180.00?"
+    },
+    {
+      "originalGross": "1180.00",
+      "requestedRefund": "1180.00",
+      "afterVerifiedDeadline": true,
+      "ownerConfirmed": true,
+      "expected": {
+        "commercialRefund": "1180.00",
+        "gstCreditNoteCount": 0,
+        "gstChange": "0.00"
+      },
+      "confirmationMessage": "This commercial refund leaves GST unchanged. Confirm the refund of INR 1,180.00?"
+    }
+  ]
+}

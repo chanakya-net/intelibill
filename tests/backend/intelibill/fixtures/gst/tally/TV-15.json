@@ -1,0 +1,73 @@
+{
+  "id": "TV-15",
+  "fixtureVersion": 1,
+  "title": "Contra, ₹5,000 cash deposit from till into mapped bank ledger.",
+  "review": 2,
+  "rules": [
+    "R-TLY-1",
+    "R-TLY-2",
+    "R-TLY-3",
+    "R-TLY-4",
+    "R-TLY-5"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "kind": "TillMovement",
+      "id": "b80e6f53-de8a-5aa5-83d4-760ce3ac085c",
+      "number": "TV/15/1",
+      "date": "2026-11-16",
+      "reference": "TV/15/1",
+      "referenceDate": "2026-11-16",
+      "reason": "Cash deposit",
+      "sourceLedger": "Cash",
+      "destinationLedger": "Sample Bank",
+      "destinationGroup": "Bank Accounts",
+      "amount": "5000.00"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "tally": {
+      "xml": "TV-15.xml",
+      "vouchers": [
+        {
+          "type": "Contra",
+          "party": null,
+          "sourceId": "b80e6f53-de8a-5aa5-83d4-760ce3ac085c",
+          "remoteId": "b80e6f53-de8a-5aa5-83d4-760ce3ac085c",
+          "number": "TV/15/1",
+          "date": "2026-11-16",
+          "reference": "TV/15/1",
+          "referenceDate": "2026-11-16",
+          "entries": [
+            {
+              "ledger": "Sample Bank",
+              "debit": "5000.00",
+              "credit": "0.00"
+            },
+            {
+              "ledger": "Cash",
+              "debit": "0.00",
+              "credit": "5000.00"
+            }
+          ],
+          "narration": "Till 1 cash deposit into Sample Bank."
+        }
+      ]
+    }
+  },
+  "sourceFacts": "Move 5000.00 from Till 1 to the mapped bank ledger."
+}

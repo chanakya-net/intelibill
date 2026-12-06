@@ -1,0 +1,168 @@
+{
+  "id": "G1-B2CL-1",
+  "fixtureVersion": 1,
+  "title": "5, interstate unregistered ₹1,20,000 and threshold/date boundary variants.",
+  "review": 1,
+  "rules": [
+    "R-B2CL-1"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "id": "cf957774-64f4-5093-af4c-065274a51aba",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/000501",
+      "series": "A",
+      "date": "2026-11-03",
+      "buyer": {
+        "registrationType": "Unregistered",
+        "stateCode": "33",
+        "name": "Sample Buyer",
+        "gstin": null
+      },
+      "placeOfSupply": "33",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "60000.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "0.00",
+          "sgst": "0.00",
+          "utgst": "0.00",
+          "igst": "10800.00",
+          "cess": "0.00"
+        },
+        {
+          "hsn": "4820",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "46857.14",
+          "ratePercent": "5",
+          "supplyClass": "Taxable",
+          "cgst": "0.00",
+          "sgst": "0.00",
+          "utgst": "0.00",
+          "igst": "2342.86",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "120000.00"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr1": {
+      "b2cl": [
+        {
+          "pos": "33",
+          "inv": [
+            {
+              "inum": "A/2627/000501",
+              "idt": "03-11-2026",
+              "val": "120000.00",
+              "itms": [
+                {
+                  "num": 1,
+                  "itm_det": {
+                    "rt": "18",
+                    "txval": "60000.00",
+                    "iamt": "10800.00",
+                    "camt": "0.00",
+                    "samt": "0.00",
+                    "csamt": "0.00"
+                  }
+                },
+                {
+                  "num": 2,
+                  "itm_det": {
+                    "rt": "5",
+                    "txval": "46857.14",
+                    "iamt": "2342.86",
+                    "camt": "0.00",
+                    "samt": "0.00",
+                    "csamt": "0.00"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "outwardLines": [
+      {
+        "number": "A/2627/000501",
+        "line": 1,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "60000.00",
+        "iamt": "10800.00",
+        "camt": "0.00",
+        "samt": "0.00",
+        "csamt": "0.00"
+      },
+      {
+        "number": "A/2627/000501",
+        "line": 2,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "5",
+        "txval": "46857.14",
+        "iamt": "2342.86",
+        "camt": "0.00",
+        "samt": "0.00",
+        "csamt": "0.00"
+      }
+    ],
+    "sectionScope": "Only the GSTR-1 sections shown are asserted for this example."
+  },
+  "variants": [
+    {
+      "invoiceDate": "2024-07-31",
+      "gross": "250000.00",
+      "pos": "33",
+      "buyer": "Unregistered",
+      "expectedSection": "b2cs"
+    },
+    {
+      "invoiceDate": "2024-07-31",
+      "gross": "250000.01",
+      "pos": "33",
+      "buyer": "Unregistered",
+      "expectedSection": "b2cl"
+    },
+    {
+      "invoiceDate": "2024-08-01",
+      "gross": "100000.00",
+      "pos": "33",
+      "buyer": "Unregistered",
+      "expectedSection": "b2cs"
+    },
+    {
+      "invoiceDate": "2024-08-01",
+      "gross": "100000.01",
+      "pos": "33",
+      "buyer": "Unregistered",
+      "expectedSection": "b2cl"
+    }
+  ]
+}

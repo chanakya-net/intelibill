@@ -1,0 +1,70 @@
+{
+  "id": "TV-14",
+  "fixtureVersion": 1,
+  "title": "Journal for till cash shortage.",
+  "review": 2,
+  "rules": [
+    "R-TLY-1",
+    "R-TLY-2",
+    "R-TLY-3",
+    "R-TLY-4",
+    "R-TLY-5"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "kind": "TillClose",
+      "id": "6ff0212c-822a-5308-9177-1933d04b3153",
+      "number": "TV/14/1",
+      "date": "2026-11-16",
+      "reference": "TV/14/1",
+      "referenceDate": "2026-11-16",
+      "expectedCash": "12150.00",
+      "countedCash": "12000.00"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "tally": {
+      "xml": "TV-14.xml",
+      "vouchers": [
+        {
+          "type": "Journal",
+          "party": null,
+          "sourceId": "6ff0212c-822a-5308-9177-1933d04b3153",
+          "remoteId": "6ff0212c-822a-5308-9177-1933d04b3153",
+          "number": "TV/14/1",
+          "date": "2026-11-16",
+          "reference": "TV/14/1",
+          "referenceDate": "2026-11-16",
+          "entries": [
+            {
+              "ledger": "Cash Short/Excess",
+              "debit": "150.00",
+              "credit": "0.00"
+            },
+            {
+              "ledger": "Cash",
+              "debit": "0.00",
+              "credit": "150.00"
+            }
+          ],
+          "narration": "Till 1 short by INR 150."
+        }
+      ]
+    }
+  },
+  "sourceFacts": "Expected till cash 12150.00. Counted 12000.00."
+}

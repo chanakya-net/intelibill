@@ -1,0 +1,126 @@
+{
+  "id": "G1-B2CL-2",
+  "fixtureVersion": 1,
+  "title": "Same invoice value intrastate, expected B2CS.",
+  "review": 1,
+  "rules": [
+    "R-B2CL-1"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "id": "f820e42d-cd42-586a-bc87-1d12238acbf3",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/000601",
+      "series": "A",
+      "date": "2026-11-03",
+      "buyer": {
+        "registrationType": "Unregistered",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": null
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "60000.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "5400.00",
+          "sgst": "5400.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        },
+        {
+          "hsn": "4820",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "46857.14",
+          "ratePercent": "5",
+          "supplyClass": "Taxable",
+          "cgst": "1171.43",
+          "sgst": "1171.43",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "120000.00"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr1": {
+      "b2cs": [
+        {
+          "sply_ty": "INTRA",
+          "typ": "OE",
+          "pos": "29",
+          "rt": "18",
+          "txval": "60000.00",
+          "iamt": "0.00",
+          "camt": "5400.00",
+          "samt": "5400.00",
+          "csamt": "0.00"
+        },
+        {
+          "sply_ty": "INTRA",
+          "typ": "OE",
+          "pos": "29",
+          "rt": "5",
+          "txval": "46857.14",
+          "iamt": "0.00",
+          "camt": "1171.43",
+          "samt": "1171.43",
+          "csamt": "0.00"
+        }
+      ]
+    },
+    "outwardLines": [
+      {
+        "number": "A/2627/000601",
+        "line": 1,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "60000.00",
+        "iamt": "0.00",
+        "camt": "5400.00",
+        "samt": "5400.00",
+        "csamt": "0.00"
+      },
+      {
+        "number": "A/2627/000601",
+        "line": 2,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "5",
+        "txval": "46857.14",
+        "iamt": "0.00",
+        "camt": "1171.43",
+        "samt": "1171.43",
+        "csamt": "0.00"
+      }
+    ],
+    "sectionScope": "Only the GSTR-1 sections shown are asserted for this example."
+  }
+}

@@ -1,0 +1,278 @@
+{
+  "id": "G3-4A5-1",
+  "fixtureVersion": 1,
+  "title": "Matched and MatchedWithDifference ordinary purchases. Include ₹1.00/₹1.01 boundary and exact differences.",
+  "review": 2,
+  "rules": [
+    "R-RND-1",
+    "R-RND-2",
+    "R-ITC-1",
+    "R-ITC-2",
+    "R-2B-1",
+    "R-2B-2",
+    "R-2B-3"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore",
+    "amountTolerance": "1.00"
+  },
+  "period": "2026-11",
+  "documents": [],
+  "inward": [
+    {
+      "kind": "SupplierBill",
+      "number": "EXACT",
+      "date": "2026-11-01",
+      "supplierGstin": "33ZZZZZ3003Q1Z6",
+      "placeOfSupply": "29",
+      "reverseCharge": false,
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "1000.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "0.00",
+          "sgst": "0.00",
+          "utgst": "0.00",
+          "igst": "180.00",
+          "cess": "0.00",
+          "itcClass": "Eligible"
+        }
+      ]
+    },
+    {
+      "kind": "SupplierBill",
+      "number": "WITHIN",
+      "date": "2026-11-01",
+      "supplierGstin": "33ZZZZZ3003Q1Z6",
+      "placeOfSupply": "29",
+      "reverseCharge": false,
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "1000.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "0.00",
+          "sgst": "0.00",
+          "utgst": "0.00",
+          "igst": "180.00",
+          "cess": "0.00",
+          "itcClass": "Eligible"
+        }
+      ]
+    },
+    {
+      "kind": "SupplierBill",
+      "number": "OVER",
+      "date": "2026-11-01",
+      "supplierGstin": "33ZZZZZ3003Q1Z6",
+      "placeOfSupply": "29",
+      "reverseCharge": false,
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "1000.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "0.00",
+          "sgst": "0.00",
+          "utgst": "0.00",
+          "igst": "180.00",
+          "cess": "0.00",
+          "itcClass": "Eligible"
+        }
+      ]
+    }
+  ],
+  "gstr2b": {
+    "data": {
+      "gstin": "29ZZZZZ1001Q1Z1",
+      "rtnprd": "112026",
+      "docdata": {
+        "b2b": [
+          {
+            "ctin": "33ZZZZZ3003Q1Z6",
+            "inv": [
+              {
+                "inum": "EXACT",
+                "dt": "01-11-2026",
+                "val": 1180.0,
+                "pos": "29",
+                "rev": "N",
+                "itcavl": "Y",
+                "typ": "R",
+                "txval": 1000,
+                "igst": 180,
+                "cgst": 0,
+                "sgst": 0,
+                "cess": 0,
+                "items": [
+                  {
+                    "num": 1,
+                    "rt": 18,
+                    "txval": 1000,
+                    "igst": 180,
+                    "cgst": 0,
+                    "sgst": 0,
+                    "cess": 0
+                  }
+                ]
+              },
+              {
+                "inum": "WITHIN",
+                "dt": "01-11-2026",
+                "val": 1181.0,
+                "pos": "29",
+                "rev": "N",
+                "itcavl": "Y",
+                "typ": "R",
+                "txval": 1000,
+                "igst": 181,
+                "cgst": 0,
+                "sgst": 0,
+                "cess": 0,
+                "items": [
+                  {
+                    "num": 1,
+                    "rt": 18,
+                    "txval": 1000,
+                    "igst": 181,
+                    "cgst": 0,
+                    "sgst": 0,
+                    "cess": 0
+                  }
+                ]
+              },
+              {
+                "inum": "OVER",
+                "dt": "01-11-2026",
+                "val": 1181.01,
+                "pos": "29",
+                "rev": "N",
+                "itcavl": "Y",
+                "typ": "R",
+                "txval": 1000,
+                "igst": 181.01,
+                "cgst": 0,
+                "sgst": 0,
+                "cess": 0,
+                "items": [
+                  {
+                    "num": 1,
+                    "rt": 18,
+                    "txval": 1000,
+                    "igst": 181.01,
+                    "cgst": 0,
+                    "sgst": 0,
+                    "cess": 0
+                  }
+                ]
+              }
+            ],
+            "supprd": "112026",
+            "trdnm": "Sample Wholesale"
+          }
+        ]
+      }
+    }
+  },
+  "expected": {
+    "gstr3b": {
+      "4A5": {
+        "books": {
+          "txval": "0.00",
+          "iamt": "360.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "comparison": {
+          "txval": "0.00",
+          "iamt": "542.01",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "difference": {
+          "txval": "0.00",
+          "iamt": "-182.01",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        }
+      }
+    },
+    "gstr2bMatches": [
+      {
+        "outcome": "Matched",
+        "booksNumber": "EXACT",
+        "statementNumbers": [
+          "EXACT"
+        ],
+        "differencesBooksMinus2B": {
+          "txval": "0.00",
+          "iamt": "0.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "suggestedAction": "Pair",
+        "imsAdvice": "Accept",
+        "claimedItc": "180.00",
+        "pendingBooksItc": "0.00"
+      },
+      {
+        "outcome": "Matched",
+        "booksNumber": "WITHIN",
+        "statementNumbers": [
+          "WITHIN"
+        ],
+        "differencesBooksMinus2B": {
+          "txval": "0.00",
+          "iamt": "-1.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "suggestedAction": "Pair and show difference",
+        "imsAdvice": "Accept",
+        "claimedItc": "180.00",
+        "pendingBooksItc": "0.00"
+      },
+      {
+        "outcome": "MatchedWithDifference",
+        "booksNumber": "OVER",
+        "statementNumbers": [
+          "OVER"
+        ],
+        "differencesBooksMinus2B": {
+          "txval": "0.00",
+          "iamt": "-1.01",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "suggestedAction": "Review discrepancy",
+        "imsAdvice": "Pending",
+        "claimedItc": "0.00",
+        "pendingBooksItc": "180.00"
+      }
+    ]
+  }
+}
