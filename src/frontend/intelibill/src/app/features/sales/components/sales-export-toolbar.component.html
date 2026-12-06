@@ -48,7 +48,10 @@
               [disabled]="item.disabled"
               (click)="selectMenuItem(item)"
             >
-              {{ item.label }}
+              <span>{{ item.label }}</span>
+              @if (item.hint) {
+                <span class="sales-export-menu__hint">{{ item.hint }}</span>
+              }
             </button>
           }
         </div>

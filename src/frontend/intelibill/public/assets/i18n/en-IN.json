@@ -24,7 +24,10 @@
     "requestTimedOut": "The request timed out. Check its result before retrying.",
     "serviceUnavailable": "The service is temporarily unavailable. Try again later.",
     "invalidField": "Check this field.",
-    "supportReference": "Support reference: {{reference}}"
+    "supportReference": "Support reference: {{reference}}",
+    "tallyCompanyNameTooLong": "The Tally company name can be at most 100 characters.",
+    "tallyCompanyNameInvalid": "The Tally company name cannot contain control characters.",
+    "tallyVersionConflict": "Tally settings were changed by someone else. Reload and try again."
   },
   "common": {
     "pagination": {
@@ -1263,11 +1266,28 @@
         "bankDescription": "Optional bank details printed on tax invoices for bank transfers.",
         "tillsDescription": "Shift-based cash counting and till reconciliation.",
         "expiryDescription": "Control how near-expiry and expired batches behave at checkout.",
-        "teamDescription": "Review people and roles with access to this shop."
+        "teamDescription": "Review people and roles with access to this shop.",
+        "tallyTitle": "TallyPrime Export",
+        "tallyDescription": "Configure the target TallyPrime company name used in exported XML packages."
       },
       "bankSaved": "Bank details saved.",
       "operatingUnavailable": "Operating settings are unavailable for this shop right now.",
-      "offlineDiagnostics": "Technical diagnostics (pack & permit)"
+      "offlineDiagnostics": "Technical diagnostics (pack & permit)",
+      "tally": {
+        "companyName": {
+          "label": "TallyPrime company name",
+          "placeholder": "Leave blank to import into the currently open company",
+          "hint": "Must match the company name in TallyPrime exactly. Leave blank to import into whichever company is open."
+        },
+        "save": "Save Tally settings",
+        "saving": "Saving...",
+        "saved": "Tally settings saved.",
+        "loading": "Loading Tally settings...",
+        "loadFailed": "Could not load Tally settings.",
+        "saveFailed": "Could not save Tally settings.",
+        "ownerOnly": "Only the shop owner can change Tally settings.",
+        "switchShop": "Switch to this shop to view or update Tally settings."
+      }
     },
     "offline": {
       "statusCannotIssue": "Cannot issue offline",
@@ -2262,7 +2282,8 @@
       "format": {
         "excel": "Excel",
         "pdf": "PDF",
-        "tally": "Tally"
+        "tally": "Tally",
+        "tallyHint": "ZIP package with 1-masters.xml and 2-vouchers.xml"
       },
       "validation": {
         "dateRequired": "Please select both start and end dates.",

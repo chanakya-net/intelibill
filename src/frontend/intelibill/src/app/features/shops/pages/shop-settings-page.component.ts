@@ -39,6 +39,7 @@ import { ShopLogoUploadComponent } from '../components/manage-shop/shop-logo-upl
 import { ShopMembersTableComponent } from '../components/manage-shop/shop-members-table.component';
 import { ShopOfflineDeviceSettingsComponent } from '../components/manage-shop/shop-offline-device-settings.component';
 import { ShopTaxProfileFormComponent } from '../components/manage-shop/shop-tax-profile-form.component';
+import { ShopTallySettingsComponent } from '../components/manage-shop/shop-tally-settings.component';
 import { ShopTillSettingsComponent } from '../components/manage-shop/shop-till-settings.component';
 import { ShopOverlayTriggersService } from '../services/shop-overlay-triggers.service';
 import { type ShopLicenceRefusal, shopSetupAccessFor, shopSetupStatusKey } from '../services/shop-setup-access';
@@ -74,6 +75,7 @@ import {
     ShopMembersTableComponent,
     ShopOfflineDeviceSettingsComponent,
     ShopTaxProfileFormComponent,
+    ShopTallySettingsComponent,
     ShopTillSettingsComponent,
     LucideExternalLink,
     LucidePlus,

@@ -25,7 +25,10 @@
 
 .sales-export-menu__item {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.1rem;
   width: 100%;
   min-height: 2.25rem;
   padding: 0.45rem 0.7rem;
@@ -47,6 +50,12 @@
     opacity: 0.55;
     cursor: not-allowed;
   }
+}
+
+.sales-export-menu__hint {
+  color: var(--ib-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
 }
 
 .export-status,

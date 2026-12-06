@@ -24,7 +24,10 @@
     "requestTimedOut": "অনুরোধের সময় শেষ হয়েছে। আবার চেষ্টা করার আগে ফলাফল যাচাই করুন।",
     "serviceUnavailable": "পরিষেবাটি সাময়িকভাবে উপলব্ধ নয়। পরে চেষ্টা করুন।",
     "invalidField": "এই ঘরটি যাচাই করুন।",
-    "supportReference": "সহায়তার সূত্র: {{reference}}"
+    "supportReference": "সহায়তার সূত্র: {{reference}}",
+    "tallyCompanyNameTooLong": "Tally কোম্পানির নাম সর্বাধিক 100 অক্ষরের হতে পারে।",
+    "tallyCompanyNameInvalid": "Tally কোম্পানির নামে কন্ট্রোল অক্ষর থাকতে পারবে না।",
+    "tallyVersionConflict": "অন্য কেউ Tally সেটিংস পরিবর্তন করেছেন। পুনরায় লোড করে আবার চেষ্টা করুন।"
   },
   "common": {
     "pagination": {
@@ -1263,11 +1266,28 @@
         "bankDescription": "ব্যাংক ট্রান্সফারের জন্য কর ইনভয়েসে ছাপা ঐচ্ছিক ব্যাংক তথ্য।",
         "tillsDescription": "শিফট-ভিত্তিক নগদ হিসাব ও টিল মেলানো।",
         "expiryDescription": "চেকআউটে মেয়াদোত্তীর্ণ ও প্রায়-মেয়াদোত্তীর্ণ ব্যাচের আচরণ নিয়ন্ত্রণ করুন।",
-        "teamDescription": "এই দোকানে অ্যাক্সেস থাকা সদস্য ও ভূমিকা দেখুন।"
+        "teamDescription": "এই দোকানে অ্যাক্সেস থাকা সদস্য ও ভূমিকা দেখুন।",
+        "tallyTitle": "TallyPrime রপ্তানি",
+        "tallyDescription": "রপ্তানি করা XML প্যাকেজের জন্য TallyPrime কোম্পানির নাম নির্ধারণ করুন।"
       },
       "bankSaved": "ব্যাংক তথ্য সংরক্ষণ করা হয়েছে।",
       "operatingUnavailable": "এই দোকানের জন্য পরিচালনা সেটিংস এখন উপলব্ধ নয়।",
-      "offlineDiagnostics": "প্রযুক্তিগত বিবরণ (প্যাক ও অনুমতি)"
+      "offlineDiagnostics": "প্রযুক্তিগত বিবরণ (প্যাক ও অনুমতি)",
+      "tally": {
+        "companyName": {
+          "label": "TallyPrime কোম্পানির নাম",
+          "placeholder": "বর্তমানে খোলা কোম্পানিতে আমদানি করতে খালি রাখুন",
+          "hint": "TallyPrime-এর কোম্পানির নামের সাথে হুবহু মিল থাকতে হবে। খোলা কোম্পানিতে আমদানি করতে খালি রাখুন।"
+        },
+        "save": "Tally সেটিংস সংরক্ষণ করুন",
+        "saving": "সংরক্ষণ করা হচ্ছে...",
+        "saved": "Tally সেটিংস সংরক্ষিত হয়েছে।",
+        "loading": "Tally সেটিংস লোড হচ্ছে...",
+        "loadFailed": "Tally সেটিংস লোড করা যায়নি।",
+        "saveFailed": "Tally সেটিংস সংরক্ষণ করা যায়নি।",
+        "ownerOnly": "শুধুমাত্র দোকানের মালিক Tally সেটিংস পরিবর্তন করতে পারেন।",
+        "switchShop": "Tally সেটিংস দেখতে বা আপডেট করতে এই দোকানে স্যুইচ করুন।"
+      }
     },
     "offline": {
       "statusCannotIssue": "অফলাইনে জারি করা যাবে না",
@@ -2262,7 +2282,8 @@
       "format": {
         "excel": "Excel",
         "pdf": "PDF",
-        "tally": "Tally"
+        "tally": "Tally",
+        "tallyHint": "মাস্টার্স ও ভাউচার XML ফাইলসহ ZIP প্যাকেজ"
       },
       "validation": {
         "dateRequired": "অনুগ্রহ করে শুরু এবং শেষ তারিখ উভয়ই নির্বাচন করুন।",

@@ -24,7 +24,10 @@
     "requestTimedOut": "विनंतीची वेळ संपली. पुन्हा प्रयत्न करण्यापूर्वी निकाल तपासा.",
     "serviceUnavailable": "सेवा तात्पुरती उपलब्ध नाही. नंतर प्रयत्न करा.",
     "invalidField": "हे फील्ड तपासा.",
-    "supportReference": "मदत संदर्भ: {{reference}}"
+    "supportReference": "मदत संदर्भ: {{reference}}",
+    "tallyCompanyNameTooLong": "Tally कंपनीचे नाव जास्तीत जास्त 100 वर्णांचे असू शकते.",
+    "tallyCompanyNameInvalid": "Tally कंपनीच्या नावात कंट्रोल वर्ण असू शकत नाहीत.",
+    "tallyVersionConflict": "इतर कोणीतरी Tally सेटिंग्ज बदलली आहेत. रीलोड करून पुन्हा प्रयत्न करा."
   },
   "common": {
     "pagination": {
@@ -1263,11 +1266,28 @@
         "bankDescription": "बँक हस्तांतरणासाठी कर चलनांवर छापण्याचा ऐच्छिक बँक तपशील.",
         "tillsDescription": "शिफ्ट-आधारित रोख मोजणी आणि टिल जुळवणी.",
         "expiryDescription": "चेकआउटवर कालबाह्य होणाऱ्या बॅचेसचे वर्तन नियंत्रित करा.",
-        "teamDescription": "या दुकानाचा प्रवेश असलेल्या व्यक्ती आणि भूमिका पहा."
+        "teamDescription": "या दुकानाचा प्रवेश असलेल्या व्यक्ती आणि भूमिका पहा.",
+        "tallyTitle": "TallyPrime निर्यात",
+        "tallyDescription": "निर्यात केलेल्या XML पॅकेजसाठी लक्ष्य TallyPrime कंपनीचे नाव सेट करा."
       },
       "bankSaved": "बँक तपशील जतन केला.",
       "operatingUnavailable": "या दुकानासाठी कार्यचालन सेटिंग्ज सध्या उपलब्ध नाहीत.",
-      "offlineDiagnostics": "तांत्रिक तपशील (पॅक आणि परवानगी)"
+      "offlineDiagnostics": "तांत्रिक तपशील (पॅक आणि परवानगी)",
+      "tally": {
+        "companyName": {
+          "label": "TallyPrime कंपनीचे नाव",
+          "placeholder": "सध्या उघडलेल्या कंपनीत आयात करण्यासाठी रिकामे ठेवा",
+          "hint": "TallyPrime मधील कंपनीच्या नावाशी तंतोतंत जुळले पाहिजे. उघडलेल्या कंपनीत आयात करण्यासाठी रिकामे ठेवा."
+        },
+        "save": "Tally सेटिंग्ज जतन करा",
+        "saving": "जतन करत आहे...",
+        "saved": "Tally सेटिंग्ज जतन झाली.",
+        "loading": "Tally सेटिंग्ज लोड होत आहेत...",
+        "loadFailed": "Tally सेटिंग्ज लोड करता आल्या नाहीत.",
+        "saveFailed": "Tally सेटिंग्ज जतन करता आल्या नाहीत.",
+        "ownerOnly": "केवळ दुकानाचे मालकच Tally सेटिंग्ज बदलू शकतात.",
+        "switchShop": "Tally सेटिंग्ज पाहण्यासाठी किंवा अद्यतनित करण्यासाठी या दुकानावर स्विच करा."
+      }
     },
     "offline": {
       "statusCannotIssue": "ऑफलाइन जारी करता येत नाही",
@@ -2262,7 +2282,8 @@
       "format": {
         "excel": "Excel",
         "pdf": "PDF",
-        "tally": "Tally"
+        "tally": "Tally",
+        "tallyHint": "मास्टर्स आणि व्हाउचर्स XML फायलींसह ZIP पॅकेज"
       },
       "validation": {
         "dateRequired": "कृपया प्रारंभ आणि समाप्ती दोन्ही तारखा निवडा.",

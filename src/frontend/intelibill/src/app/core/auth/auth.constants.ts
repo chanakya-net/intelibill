@@ -36,6 +36,8 @@ export const SHOP_ENDPOINTS = {
   bankDetails: (shopId: string) => `${API_BASE_URL}/shops/${shopId}/bank-details`,
   setup: (shopId: string) => `${API_BASE_URL}/shops/${shopId}/setup`,
   taxProfile: (shopId: string) => `${API_BASE_URL}/shops/${shopId}/tax-profile`,
+  tallySettings: (shopId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/tally-settings`,
   addBankAccount: (_: string) => `${API_BASE_URL}/bank-accounts`,
 } as const;
 

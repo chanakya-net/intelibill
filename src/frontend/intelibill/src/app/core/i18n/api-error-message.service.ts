@@ -29,6 +29,9 @@ const COMMON_CODES: Readonly<Record<string, string>> = {
   'PostingPeriod.Closed': 'apiErrors.postingPeriodClosed',
   'PostingPeriod.Busy': 'apiErrors.postingPeriodBusy',
   'PostingPeriod.NotEnded': 'apiErrors.postingPeriodNotEnded',
+  'TallySettings.CompanyNameTooLong': 'apiErrors.tallyCompanyNameTooLong',
+  'TallySettings.CompanyNameInvalid': 'apiErrors.tallyCompanyNameInvalid',
+  'TallySettings.VersionConflict': 'apiErrors.tallyVersionConflict',
 };
 
 const SAFE_REFERENCE = /^[A-Za-z0-9._:-]{1,128}$/;

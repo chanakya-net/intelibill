@@ -28,6 +28,7 @@ import {
 export interface SalesExportMenuItem {
   readonly id: string;
   readonly label: string;
+  readonly hint?: string;
   readonly disabled: boolean;
   readonly automationId: string;
   readonly command: () => void;
@@ -94,6 +95,7 @@ export class SalesExportToolbarComponent {
       {
         id: 'tallyXml',
         label: this.translocoService.translate('sales.export.format.tally'),
+        hint: this.translocoService.translate('sales.export.format.tallyHint'),
         disabled: exporting,
         automationId: 'tallyXml',
         command: () => this.exportToTally(),

@@ -1,0 +1,63 @@
+<section class="ib-form-section" aria-labelledby="shop-tally-settings-title">
+  <h3 id="shop-tally-settings-title" class="ib-panel__title">
+    {{ 'shops.settings.sections.tallyTitle' | transloco }}
+  </h3>
+
+  @if (!isActive()) {
+    <p class="ib-field__hint" role="status">{{ 'shops.settings.tally.switchShop' | transloco }}</p>
+  } @else if (loading()) {
+    <p class="ib-field__hint" role="status">{{ 'shops.settings.tally.loading' | transloco }}</p>
+  } @else {
+    <div class="ib-field">
+      <label for="tally-company-name">{{ 'shops.settings.tally.companyName.label' | transloco }}</label>
+      <input
+        id="tally-company-name"
+        type="text"
+        class="ib-input"
+        [attr.maxlength]="maxCompanyNameLength"
+        [placeholder]="'shops.settings.tally.companyName.placeholder' | transloco"
+        [value]="companyNameInput()"
+        [disabled]="formDisabled()"
+        aria-describedby="tally-company-name-hint"
+        data-testid="tally-company-name-input"
+        (input)="onCompanyNameInput($event)"
+      />
+      <p id="tally-company-name-hint" class="ib-field__hint">
+        {{ 'shops.settings.tally.companyName.hint' | transloco }}
+      </p>
+      @if (validationErrorKey()) {
+        <p class="ib-field__error" role="alert">{{ validationErrorKey() | transloco }}</p>
+      }
+    </div>
+
+    @if (!isOwner()) {
+      <p class="ib-field__hint">{{ 'shops.settings.tally.ownerOnly' | transloco }}</p>
+    }
+
+    @if (errorKey()) {
+      <ib-error-banner [message]="errorKey() | transloco" />
+    }
+
+    @if (saved()) {
+      <p class="ib-field__hint" role="status" data-testid="tally-settings-saved">
+        {{ 'shops.settings.tally.saved' | transloco }}
+      </p>
+    }
+
+    @if (isOwner()) {
+      <div class="flex justify-end">
+        <button
+          ibButton
+          variant="primary"
+          type="button"
+          data-testid="tally-settings-save"
+          [loading]="saving()"
+          [disabled]="!canSave()"
+          (click)="save()"
+        >
+          {{ (saving() ? 'shops.settings.tally.saving' : 'shops.settings.tally.save') | transloco }}
+        </button>
+      </div>
+    }
+  }
+</section>

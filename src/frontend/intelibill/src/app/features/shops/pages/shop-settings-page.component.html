@@ -249,6 +249,21 @@
 
         <section class="settings-row-card">
           <div class="settings-row-meta">
+            <h2 class="ib-panel__title">{{ 'shops.settings.sections.tallyTitle' | transloco }}</h2>
+            <p class="ib-field__hint">{{ 'shops.settings.sections.tallyDescription' | transloco }}</p>
+          </div>
+          <div class="settings-row-body">
+            <app-shop-tally-settings
+              [shopId]="selectedShopId()"
+              [canEdit]="canEditOperating()"
+              [disabled]="isSubmitting() || isLoadingDetails()"
+              (licenceRefused)="onOperatingSettingsRefused($event)"
+            />
+          </div>
+        </section>
+
+        <section class="settings-row-card">
+          <div class="settings-row-meta">
             <h2 class="ib-panel__title">{{ 'expiry.policyTitle' | transloco }}</h2>
             <p class="ib-field__hint">{{ 'shops.settings.sections.expiryDescription' | transloco }}</p>
           </div>
