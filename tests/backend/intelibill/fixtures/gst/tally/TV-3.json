@@ -10,10 +10,14 @@
     "R-TLY-4",
     "R-TLY-5"
   ],
-  "status": "draft",
-  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
-  "approval": null,
-  "statutoryAsOf": null,
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "TV-3"
+  },
+  "statutoryAsOf": "2026-12-06",
   "shop": {
     "gstin": "29ZZZZZ1001Q1Z1",
     "stateCode": "29",

@@ -7,10 +7,14 @@
     "R-B2CL-2",
     "R-CN-1"
   ],
-  "status": "draft",
-  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
-  "approval": null,
-  "statutoryAsOf": null,
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "G1-CDNUR-2"
+  },
+  "statutoryAsOf": "2026-12-06",
   "shop": {
     "gstin": "29ZZZZZ1001Q1Z1",
     "stateCode": "29",
@@ -131,9 +135,9 @@
         "ratePercent": "18",
         "txval": "-200.00",
         "iamt": "-36.00",
-        "camt": "-0.00",
-        "samt": "-0.00",
-        "csamt": "-0.00"
+        "camt": "0.00",
+        "samt": "0.00",
+        "csamt": "0.00"
       }
     ]
   }

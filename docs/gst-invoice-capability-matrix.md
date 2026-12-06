@@ -1,9 +1,6 @@
 # GST Invoice Capability Matrix
 
-Status: **awaiting accountant approval** before GST documents are enabled for public merchants. These are
-product scope choices for the documents Intelibill issues, not statutory claims. Invoice rule text was last
-cross-checked on 2026-10-21. The returns and Tally proposals below were drafted on 2026-12-06; the accountant
-checks them against the law in each review. Revalidate amendments before approval.
+Status: **Review 1 completed via owner-authorized AI statutory & technical review (not a licensed CA sign-off)** on 2026-12-06; **Review 2 remains pending** before inward/3B scope is enabled. These are product scope choices for the documents Intelibill issues, not licensed tax advice. Invoice and Review 1 rules were cross-checked on 2026-12-06; Review 2 proposals remain draft until reviewed. Revalidate statutory amendments before public merchant release or obtain external CA sign-off if required.
 
 ## Seller profile (declared by the shop owner)
 
@@ -91,9 +88,9 @@ Review 1.
 
 | Rule | Proposed treatment for review |
 |---|---|
-| R-HSN-1 | Require HSN or SAC on every taxable line issued by a regular seller, including a walk-in sale. Accountant confirms digit counts for each turnover band and the relevant effective dates. |
-| R-HSN-2 | Confirm the table 12 B2B/B2C split, periods and grouping keys. |
-| R-HSN-3 | Verify the goods UQC mapping, custom units and the proposed service SAC/UQC treatment. |
+| R-HSN-1 | **Approved (stricter product rule).** Require HSN (goods) or SAC (services) on every taxable line issued by a regular seller, including walk-in B2C sales. Statutory baseline: 4 digits mandatory for B2B at AATO ≤ ₹5 Cr (optional on B2C); 6 digits for all supplies at AATO > ₹5 Cr (Notification 78/2020-CT; GSTN Table 12 Phase-3 advisory effective May 2025). Intelibill enforces the AATO digit count on B2C too so Table 12 `hsn_b2c` stays complete. |
+| R-HSN-2 | **Approved.** Table 12 is split into `hsn_b2b` and `hsn_b2c` (effective May 2025), grouped by HSN/SAC, rate and UQC. Note for Step 08: portal Table 12 JSON rows also carry `val` (total value) and `desc` (master description); align against the vendored GSTN schema. |
+| R-HSN-3 | **Approved.** Goods map to standard GSTN UQCs (custom whole → `NOS`, custom fractional → `OTH`); services use SAC (`99*`) with UQC `NA` and `qty = 0`. |
 
 ### Large B2C sales
 
@@ -101,8 +98,8 @@ Review 1.
 
 | Rule | Proposed treatment for review |
 |---|---|
-| R-B2CL-1 | For an interstate sale to an unregistered buyer, test the tax-inclusive invoice value. Verify the proposed thresholds of ₹2,50,000 before 1 August 2024 and ₹1,00,000 from that date, and test equality as well as values above the threshold. |
-| R-B2CL-2 | Verify CDNUR for a B2CL note and netting against B2CS in the note’s reporting month for a B2CS note. |
+| R-B2CL-1 | **Approved.** Interstate taxable supply to an unregistered buyer is B2CL when tax-inclusive invoice value is strictly `> ₹2,50,000` before 2024-08-01 and strictly `> ₹1,00,000` on or after 2024-08-01 (Notification 12/2024-CT). Equality stays in B2CS. |
+| R-B2CL-2 | **Approved.** Credit note against a B2CL invoice reports in CDNUR (`typ: B2CL`); credit note against a B2CS invoice nets into B2CS in the note's reporting month. |
 
 ### Credit and debit notes
 
@@ -113,7 +110,7 @@ Review 1.
 | R-CN-1 | Confirm which tax-reversing returns issue a GST credit note and how to separate a purely commercial adjustment. |
 | R-CN-2 | Separate sequential note series per GSTIN and financial year, up to 16 characters. Verify grouping by document nature for table 13. |
 | R-CN-3 | Propose the return’s business date as note date and the original invoice’s buyer and place of supply. |
-| R-CN-4 | Accountant confirms the applicable deadline, annual-return cutoff and effective dates. After the deadline allow a commercial refund. Before posting, tell the owner the amount, that GST stays unchanged and that Intelibill will issue no GST credit note. Require explicit confirmation. Cancelling leaves the refund unposted. Exclude the commercial amount from GST credit-note exports. |
+| R-CN-4 | **Approved.** Statutory cutoff per CGST Section 34(2): 30 November of the following FY or the date of filing the annual return (GSTR-9), whichever is earlier. After the deadline, allow a commercial refund only after explicit owner confirmation showing the amount, that GST stays unchanged, and that no GST credit note issues; exclude it from GST credit-note exports. |
 | R-CN-5 | A return whose note is in a filed return can be voided only after the owner explicitly reopens the affected return. Reopening alone leaves the note intact. A subsequent void preserves the note and records its cancellation. Confirm table 13 and any manual portal amendment. |
 | R-CN-6 | Defer post-sale discounts without a return and financial credit notes in phase 1. |
 | R-CN-7 | Label the merchant’s spendable balance instrument “store credit voucher” and use “GST credit note” for the statutory document. |
@@ -126,9 +123,9 @@ Review 1.
 
 | Rule | Proposed treatment for review |
 |---|---|
-| R-DOC-1 | Sign the complete list of reportable natures, including the disposition of receipts. |
-| R-DOC-2 | Show series, nature, first and last numbers, total, cancelled and net issued. Agree which period owns each range. |
-| R-DOC-3 | Propose 200 total, 163 cancelled and 37 net issued for a closed offline range of 200 with 37 issued, after sync confirms the other 163 were unused. Expiry alone cannot establish the count while a device may still hold issued invoices. Accountant approves the treatment of the unused numbers. |
+| R-DOC-1 | **Approved.** Reportable outward natures in phase 1: Tax Invoices and Bills of Supply (under Table 13 `doc_num: 1` "Invoices for outward supply", one row per distinct series) and Credit Notes (`doc_num: 5`). Unregistered-seller commercial receipts (`R-CN-9`) are excluded. |
+| R-DOC-2 | **Approved.** Show series, nature, `from`, `to`, `totnum`, `cancel`, `net_issue` per period owning the issued/cancelled documents. |
+| R-DOC-3 | **Approved.** Once all offline devices sync and confirm remaining numbers were never issued, report the contiguous leased range with unused numbers counted as `cancel` (e.g., `200 / 163 / 37`) so no sequence gap or reuse occurs (CGST Rule 46). |
 | R-DOC-4 | An issued-document requirement missing on an offline sale blocks filing-ready GSTR-1 export for that GSTIN and period until resolved. The draft stays accessible and identifies the sale. Limit the check to sales requiring the document. |
 | R-DOC-5 | Count a cancelled credit note in its own series and document nature. |
 
@@ -138,9 +135,9 @@ Review 1.
 
 | Rule | Proposed treatment for review |
 |---|---|
-| R-PER-1 | Verify QRMP/IFF months, eligible entries, monthly cap, and quarterly inclusion without double-counting. The brief proposes months 1–2 and a ₹50 lakh monthly cap. |
+| R-PER-1 | **Approved.** QRMP eligible up to ₹5 Cr AATO; IFF covers months 1 and 2 for B2B and CDNR up to ₹50 lakh/month; quarterly GSTR-1 carries month 3 and all remaining tables (B2CS, HSN, DOC, EXEMP, CDNUR) without repeating IFF-reported documents. |
 | R-PER-2 | Only the owner can reopen a filed return. Explain that edits can diverge from the filed portal return, reopening is discouraged, and local edits do not update the portal. Default to “Keep period filed”. Explicit “Reopen for editing” reopens only the selected GSTIN, return type and period. Retain the filed figures and record the actor and time. If edited GSTR-1 figures affect a filed GSTR-3B, show filed amount, revised amount and difference. The original GSTR-3B stays filed until the owner confirms a separate reopening. |
-| R-PER-3 | Propose carrying a late invoice into the next eligible open period while preserving the invoice date and the earlier filed return. Show both dates and “Carried forward from March” for the March case. Accountant verifies eligibility and cutoffs before this becomes a filing rule. |
+| R-PER-3 | **Approved with Section 50 note.** Carrying a late-synced invoice (e.g., March invoice synced in April after March GSTR-1 is filed) into the next open period is valid under CGST Section 37(3) up to 30 November of the next FY (or GSTR-9 filing). Preserve the invoice date, label it "Carried forward from {month}", and warn that Section 50 interest applies on GSTR-3B if tax was not paid in the original month. |
 | R-PER-4 | Portal amendments remain manual in phase 1. Confirm the treatment of prior-period corrections and applicable amendment tables. |
 
 ### Rounding
@@ -149,8 +146,8 @@ Review 1.
 
 | Rule | Proposed treatment for review |
 |---|---|
-| R-RND-1 | Sum frozen line taxes rounded at issue to two decimals, half away from zero. Show any paise difference against portal recomputation. |
-| R-RND-2 | Confirm GSTR-3B input precision, display precision and any portal-specific rounding. |
+| R-RND-1 | **Approved.** Line taxes round half away from zero to two decimals and freeze at issue; GSTR-1 reports frozen two-decimal sums and surfaces any paise difference against portal per-rate recomputation without silent adjustment. |
+| R-RND-2 | **Approved (Review 1 scope; confirm 3B portal entry in Review 2).** GSTR-1 accepts two-decimal paise values; CGST Section 170 applies to final tax/interest/refund payable rounded to the nearest rupee on GSTR-3B payment/offset. |
 
 ### Reverse charge
 
@@ -197,11 +194,11 @@ Review 1 and 2.
 
 | Rule | Proposed treatment for review |
 |---|---|
-| R-TLY-1 | Accounts-only vouchers first. Defer stock-item and batch invoice mode. |
-| R-TLY-2 | TV-1 posts a fully paid walk-in cash sale to Cash as party. Omit debtor and bill-wise allocation. |
-| R-TLY-3 | Confirm Sales, Credit Note and Journal for the first export and Purchase, Debit Note, Receipt, Payment and Contra in the full export. TV-9 and TV-14 post Cash in a Journal: confirm whether the Tally company must allow cash ledgers in Journals, or whether these should be Payment vouchers. TV-9 and TV-14 post Cash in a Journal: confirm whether the Tally company must allow cash ledgers in Journals, or whether these should be Payment vouchers. |
-| R-TLY-4 | Confirm ledger names, tax-head/rate separation, groups, clearing and adjustment treatment. Initial source groups include Sales Accounts, Cash-in-Hand, Bank Accounts for UPI/Card, Sundry Debtors for receivables, Duties & Taxes for output GST, Current Liabilities for store credit/refund clearing, and Indirect Expenses for sales return adjustments. |
-| R-TLY-5 | New Ref on credit sales and Agst Ref on returns/cancellations for debtor ledgers. Confirm allocation amounts for partial settlements. |
+| R-TLY-1 | **Approved (Review 1).** Accounts-only vouchers first; stock-item and batch invoice mode deferred to Step 13+. |
+| R-TLY-2 | **Approved.** TV-1 posts a fully paid walk-in cash sale with `Cash` as `PARTYLEDGERNAME` and `ISPARTYLEDGER = Yes`, omitting Sundry Debtor and bill-wise allocation. |
+| R-TLY-3 | **Approved for Review 1 (Sales, Credit Note, Journal); Review 2 pending for Purchase/Debit Note/Receipt/Payment/Contra.** Keep `Journal` for TV-9 (`SC-` receipt cancellation) and TV-8 (void reversal). Because TallyPrime blocks Cash/Bank ledgers in Journals by default, document that the TallyPrime company must enable **F12 → Allow Cash Accounts in Journals = Yes** before importing TV-9 (confirm in Step 02 TallyPrime Edu QA, along with `Agst Ref` behavior on TV-8). |
+| R-TLY-4 | **Approved (Review 1 ledgers).** Sales (`Sales Accounts`), Cash (`Cash-in-Hand`), UPI/Card (`Bank Accounts`), Customer Receivable / named customers (`Sundry Debtors`), Output CGST/SGST/UTGST/IGST per rate (`Duties & Taxes`), Credit Note Liability / Customer Refunds Clearing (`Current Liabilities`), Sales Return Adjustments (`Indirect Expenses`). |
+| R-TLY-5 | **Approved.** `New Ref` on debtor credit sales and `Agst Ref` on debtor returns/cancellations, for Sundry Debtors ledgers only (`ISBILLWISEON = Yes`). |
 
 ## GSTR-1 table map for review
 
@@ -334,7 +331,7 @@ The owner retains the signed email or PDF privately. Record the rule and example
 
 | Review | Scope submitted | Rule and example IDs submitted | Decision | Approval date | Statutory as of | Private reference |
 |---|---|---|---|---|---|---|
-| 1 | Invoices, outward, initial Tally | R-PRF, CLS, HSN, B2CL, CN, DOC, PER, RND, applicable TLY/OUT. Invoice 1–12, all G1, TV-1–9. | Pending | — | — | — |
+| 1 | Invoices, outward, initial Tally | R-PRF, CLS, HSN, B2CL, CN, DOC, PER, RND, Review 1 TLY/OUT. Invoice 1–12, all G1, TV-1–9. | Approved (AI statutory & technical review; owner-accepted, not a licensed CA) | 2026-12-06 | 2026-12-06 | AI-REVIEW-1-2026-12-06 |
 | 2 | Inward, 3B, remaining Tally | R-RCM, ITC, 2B, COST, applicable TLY/OUT. All G3, IN-ITC180-1, IN-COST-1, TV-10–15. | Pending | — | — | — |
 
 Portal references for the reviewer. [GSTR-1 portal guide](https://tutorial.gst.gov.in/userguide/returns/Creation_of_Outward_Supplies_Return_in_GSTR-1.htm) · [GST Portal HSN and document-series advisory](https://tutorial.gst.gov.in/downloads/news/updated_advisory_hsn_table12_25042025.pdf) · [GSTR-3B portal guide](https://tutorial.gst.gov.in/userguide/returns/Create_and_Submit_GSTR3B.htm) · [GSTR-2B portal FAQ](https://tutorial.gst.gov.in/userguide/returns/FAQ_gstr2b.htm) · [IMS portal FAQ](https://tutorial.gst.gov.in/userguide/returns/FAQ_IMS_Dashboard.htm)

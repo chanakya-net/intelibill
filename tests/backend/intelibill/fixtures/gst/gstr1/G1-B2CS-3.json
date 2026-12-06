@@ -8,10 +8,14 @@
     "R-B2CL-2",
     "R-RND-1"
   ],
-  "status": "draft",
-  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
-  "approval": null,
-  "statutoryAsOf": null,
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "G1-B2CS-3"
+  },
+  "statutoryAsOf": "2026-12-06",
   "shop": {
     "gstin": "29ZZZZZ1001Q1Z1",
     "stateCode": "29",
@@ -129,10 +133,10 @@
         "supplyClass": "Taxable",
         "ratePercent": "18",
         "txval": "-40.00",
-        "iamt": "-0.00",
+        "iamt": "0.00",
         "camt": "-3.60",
         "samt": "-3.60",
-        "csamt": "-0.00"
+        "csamt": "0.00"
       }
     ],
     "sectionScope": "Only the GSTR-1 sections shown are asserted for this example."

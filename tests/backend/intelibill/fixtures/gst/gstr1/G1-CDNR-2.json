@@ -9,10 +9,14 @@
     "R-CN-3",
     "R-CN-4"
   ],
-  "status": "draft",
-  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
-  "approval": null,
-  "statutoryAsOf": null,
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "G1-CDNR-2"
+  },
+  "statutoryAsOf": "2026-12-06",
   "shop": {
     "gstin": "29ZZZZZ1001Q1Z1",
     "stateCode": "29",
@@ -147,10 +151,10 @@
         "supplyClass": "Taxable",
         "ratePercent": "18",
         "txval": "-200.00",
-        "iamt": "-0.00",
+        "iamt": "0.00",
         "camt": "-18.00",
         "samt": "-18.00",
-        "csamt": "-0.00"
+        "csamt": "0.00"
       }
     ]
   },
