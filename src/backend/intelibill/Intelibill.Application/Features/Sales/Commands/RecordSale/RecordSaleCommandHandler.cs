@@ -375,7 +375,8 @@ public sealed class RecordSaleCommandHandler
             context.SoldAt,
             context.FiscalYear,
             ValidatedSaleLines.DocumentUnitsOf(lines.ValidatedLines),
-            context.BusinessDay.Date);
+            context.BusinessDay.Date,
+            ValidatedSaleLines.SupplyClassesOf(lines.ValidatedLines));
         var documentOrError = InvoiceDocumentBuilder.Build(issueContext, sale);
         if (documentOrError.IsError)
             return documentOrError.Errors;

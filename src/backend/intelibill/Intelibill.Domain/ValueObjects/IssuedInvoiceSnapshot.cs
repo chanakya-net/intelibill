@@ -31,7 +31,7 @@ public sealed record IssuedInvoiceSnapshot(
     InvoiceSignatureMode SignatureMode,
     string TaxCalculation)
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 }
 
 public sealed record InvoiceSeller(
@@ -66,7 +66,9 @@ public sealed record InvoiceDocumentLine(
     decimal TaxRatePercent,
     bool IsExempt,
     IReadOnlyList<InvoiceTaxComponent> TaxComponents,
-    decimal LineTotal);
+    decimal LineTotal,
+    GstSupplyClass? SupplyClass = null,
+    Guid? SaleItemId = null);
 
 public sealed record InvoiceTaxComponent(
     TaxComponentKind Kind,
@@ -108,4 +110,5 @@ public enum InvoiceSignatureMode
 public sealed record InvoiceSellerProfile(
     InvoiceSeller Seller,
     EInvoiceStatus EInvoiceStatus,
-    string SeriesCode);
+    string SeriesCode,
+    AggregateTurnoverBand? TurnoverBand = null);

@@ -152,7 +152,8 @@ public class SyncOfflineSalesCommandHandlerTests
         Guid? inventoryBatchId = null,
         string barcode = "BC-001",
         string batchNumber = "B-01",
-        decimal quantity = 1m) =>
+        decimal quantity = 1m,
+        string? hsnCode = "1006") =>
         new(
             barcode,
             batchNumber,
@@ -174,7 +175,7 @@ public class SyncOfflineSalesCommandHandlerTests
             null,
             InstantDiscountType.None,
             0m,
-            null);
+            hsnCode);
 
     private static OfflineSaleSyncCommand CreateSale(
         string clientSaleId,

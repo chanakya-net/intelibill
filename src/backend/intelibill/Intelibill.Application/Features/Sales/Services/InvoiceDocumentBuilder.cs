@@ -20,7 +20,8 @@ public sealed record InvoiceIssueContext(
     DateTimeOffset IssuedAt,
     FiscalYear FiscalYear,
     IReadOnlyDictionary<Guid, string>? DocumentUnits = null,
-    DateOnly? BusinessDate = null);
+    DateOnly? BusinessDate = null,
+    IReadOnlyDictionary<Guid, GstSupplyClass>? SupplyClasses = null);
 
 /// <summary>
 /// Decides which document a priced sale may be issued as and freezes it. The capability matrix is
@@ -68,7 +69,11 @@ public static class InvoiceDocumentBuilder
         var isInterstate = !string.Equals(placeOfSupply.Code, seller.StateCode, StringComparison.Ordinal);
         var collectsTax = lines.Any(line => line.TaxAmount != 0m || line.TaxRatePercent != 0m);
 
-        var classification = ClassifyDocument(profile, buyer, sale, isInterstate, collectsTax);
+        var supplyClassCheck = InvoiceSupplyClassRules.Check(seller, lines, context.SupplyClasses);
+        if (supplyClassCheck.IsError)
+            return supplyClassCheck.Errors;
+
+        var classification = ClassifyDocument(profile, buyer, sale, isInterstate, collectsTax, context.SupplyClasses);
         if (classification.IsError)
             return classification.Errors;
 
@@ -107,7 +112,8 @@ public static class InvoiceDocumentBuilder
         InvoiceBuyer buyer,
         Sale sale,
         bool isInterstate,
-        bool collectsTax)
+        bool collectsTax,
+        IReadOnlyDictionary<Guid, GstSupplyClass>? supplyClasses)
     {
         var lines = sale.Items;
         InvoiceDocumentType documentType;
@@ -141,7 +147,7 @@ public static class InvoiceDocumentBuilder
                 if (documentType == InvoiceDocumentType.InvoiceCumBillOfSupply && buyer.IsRegistered)
                     return Errors.Invoice.MixedSupplyToRegisteredBuyer;
 
-                var regularCheck = InvoiceRegularParticulars.Check(profile.EInvoiceStatus, documentType, buyer, sale);
+                var regularCheck = InvoiceRegularParticulars.Check(profile, documentType, buyer, sale, supplyClasses);
                 if (regularCheck.IsError)
                     return regularCheck.Errors;
                 if (profile.EInvoiceStatus == EInvoiceStatus.Exempt)
@@ -166,7 +172,8 @@ public static class InvoiceDocumentBuilder
         for (var i = 0; i < lines.Count; i++)
         {
             var line = lines[i];
-            var isExempt = seller.TaxRegime == TaxRegime.Regular && line.TaxRatePercent == 0m;
+            var supplyClass = InvoiceSupplyClassRules.ResolveFor(line, context.SupplyClasses);
+            var isExempt = seller.TaxRegime == TaxRegime.Regular && supplyClass != GstSupplyClass.Taxable;
             var components = seller.TaxRegime == TaxRegime.Regular && !isExempt
                 ? SplitTax(line.TaxableAmount, line.TaxRatePercent, line.TaxAmount, isInterstate, unionTerritoryTax)
                 : [];
@@ -183,7 +190,9 @@ public static class InvoiceDocumentBuilder
                 line.TaxRatePercent,
                 isExempt,
                 components,
-                line.TotalAmount));
+                line.TotalAmount,
+                supplyClass,
+                line.Id));
         }
 
         return documentLines;

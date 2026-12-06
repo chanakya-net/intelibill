@@ -450,7 +450,8 @@ internal sealed class OfflineSalePoster(
                 saleEntity.SoldAt,
                 fiscalYear,
                 ValidatedSaleLines.DocumentUnitsOf(validatedLines),
-                saleEntity.BusinessDate),
+                saleEntity.BusinessDate,
+                ValidatedSaleLines.SupplyClassesOf(validatedLines)),
             saleEntity));
 
         if (!document.IsError)

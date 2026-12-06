@@ -11,7 +11,7 @@ namespace Intelibill.Application.Features.Sales.Services;
 public static class InvoiceSellerProfileCapture
 {
     /// <summary>The shop's identity and capability as it stands now, or why it cannot issue documents.</summary>
-    public static ErrorOr<InvoiceSellerProfile> Capture(Shop shop)
+    public static ErrorOr<InvoiceSellerProfile> Capture(Shop shop, AggregateTurnoverBand? turnoverBand = null)
     {
         if (shop.TaxRegime == TaxRegime.NotDeclared || GstStateCodes.Find(shop.StateCode) is not { } state)
             return Errors.Invoice.TaxProfileRequired;
@@ -45,6 +45,7 @@ public static class InvoiceSellerProfileCapture
             gstin,
             shop.TaxRegime);
 
-        return new InvoiceSellerProfile(seller, shop.EInvoiceStatus, shop.InvoiceSeriesCode);
+        var capturedBand = shop.TaxRegime == TaxRegime.Regular ? turnoverBand : null;
+        return new InvoiceSellerProfile(seller, shop.EInvoiceStatus, shop.InvoiceSeriesCode, capturedBand);
     }
 }

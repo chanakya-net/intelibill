@@ -42,6 +42,21 @@ public static class ValidatedSaleLines
             .Where(l => l.LineType == SaleLineType.Goods && l.Item is not null)
             .GroupBy(l => l.Item!.Id)
             .ToDictionary(g => g.Key, g => g.First().Item!.DocumentUnit);
+
+    /// <summary>The GST supply class of each item or service sold, by item or service id.</summary>
+    public static IReadOnlyDictionary<Guid, GstSupplyClass> SupplyClassesOf(IEnumerable<ValidatedSaleLine> lines)
+    {
+        var classes = new Dictionary<Guid, GstSupplyClass>();
+        foreach (var line in lines)
+        {
+            if (line.LineType == SaleLineType.Goods && line.Item is not null)
+                classes[line.Item.Id] = line.Item.SupplyClass;
+            else if (line.LineType == SaleLineType.Service && line.Service is not null)
+                classes[line.Service.Id] = line.Service.SupplyClass;
+        }
+
+        return classes;
+    }
 }
 
 public sealed record SaleLineValidationResult(

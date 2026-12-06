@@ -11,10 +11,11 @@ namespace Intelibill.Application.Features.Sales.Services;
 public static class InvoiceRegularParticulars
 {
     public static ErrorOr<Success> Check(
-        EInvoiceStatus eInvoiceStatus,
+        InvoiceSellerProfile profile,
         InvoiceDocumentType documentType,
         InvoiceBuyer buyer,
-        Sale sale)
+        Sale sale,
+        IReadOnlyDictionary<Guid, GstSupplyClass>? supplyClasses)
     {
         var isInvoice = documentType is InvoiceDocumentType.TaxInvoice or InvoiceDocumentType.InvoiceCumBillOfSupply;
         if (buyer.IsRegistered)
@@ -30,11 +31,16 @@ public static class InvoiceRegularParticulars
                 return Errors.Invoice.BuyerDetailsRequired;
         }
 
-        // HSN digits (Notification 78/2020): turnover above the e-invoice threshold (an exempt
-        // registration) needs six digits on every line; at or below it, four on B2B invoices.
-        var minimumDigits = eInvoiceStatus == EInvoiceStatus.Exempt ? 6 : buyer.IsRegistered && isInvoice ? 4 : 0;
-        if (minimumDigits > 0 && sale.Items.Any(line => !HsnCode.HasAtLeastDigits(line.HsnCode, minimumDigits)))
-            return Errors.Invoice.HsnRequired;
+        // Every Regular line except NonGst requires a valid HSN/SAC meeting the turnover band's minimum digits.
+        var minimumDigits = HsnDigitRule.MinimumDigits(profile.TurnoverBand, profile.EInvoiceStatus);
+        foreach (var line in sale.Items)
+        {
+            if (InvoiceSupplyClassRules.ResolveFor(line, supplyClasses) == GstSupplyClass.NonGst)
+                continue;
+
+            if (!HsnCode.HasAtLeastDigits(line.HsnCode, minimumDigits))
+                return Errors.Invoice.HsnRequired;
+        }
 
         return Result.Success;
     }

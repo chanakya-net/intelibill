@@ -51,6 +51,16 @@ public static partial class Errors
         public static Error HsnRequired =>
             Error.Validation("Invoice.HsnRequired", "Every line on this invoice needs a valid HSN or SAC code.");
 
+        public static Error SupplyClassRequired =>
+            Error.Validation(
+                "Invoice.SupplyClassRequired",
+                "A 0% line must be marked nil-rated, exempt or non-GST on its item or service.");
+
+        public static Error SupplyClassRateMismatch =>
+            Error.Validation(
+                "Invoice.SupplyClassRateMismatch",
+                "A nil-rated, exempt or non-GST line cannot carry tax.");
+
         public static Error AmountsDoNotReconcile =>
             Error.Conflict(
                 "Invoice.AmountsDoNotReconcile",

@@ -21,7 +21,8 @@ internal static class ReturnAccountingFixtures
             mrp: 120m,
             taxRatePercent: 18m,
             isPriceIncludingTax: false,
-            hasPriceMismatch: false);
+            hasPriceMismatch: false,
+            hsnCode: "1006");
 
         return TestSales.Create(
             shopId,

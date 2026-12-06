@@ -59,7 +59,15 @@ public sealed class ShopSetupSampleBuilder(
             {
                 var line = new SalePricingLineCalculationRequest(SaleLineType.Service, Guid.Empty, service.Id,
                     1m, 0m, service.Price, service.Price, service.TaxRatePercent, service.TaxIncluded, NoDiscount, false);
-                var sample = await BuildAsync(context, line, service.Name, service.Code, service.HsnCode, null, ct);
+                var sample = await BuildAsync(
+                    context,
+                    line,
+                    service.Name,
+                    service.Code,
+                    service.HsnCode,
+                    null,
+                    service.SupplyClass,
+                    ct);
                 if (!sample.IsError)
                     return new(sample.Value, false, null, null);
                 reason ??= sample.FirstError.Code;
@@ -98,7 +106,15 @@ public sealed class ShopSetupSampleBuilder(
                 var (item, batch, _) = candidate;
                 var line = new SalePricingLineCalculationRequest(batch.Id, stock.Value, batch.GetProfitCostPrice(),
                     batch.SalesPrice, batch.Mrp, batch.TaxRatePercent, batch.TaxIncluded, NoDiscount);
-                var sample = await BuildAsync(context, line, item.Name, item.Barcode, item.HsnCode, item, ct);
+                var sample = await BuildAsync(
+                    context,
+                    line,
+                    item.Name,
+                    item.Barcode,
+                    item.HsnCode,
+                    item,
+                    item.SupplyClass,
+                    ct);
                 if (!sample.IsError)
                     return new(sample.Value, true, null, null);
                 catalogReason ??= sample.FirstError.Code;
@@ -135,8 +151,15 @@ public sealed class ShopSetupSampleBuilder(
         return quantity;
     }
 
-    private static async Task<ErrorOr<ShopSetupSampleDto>> BuildAsync(SampleContext context, SalePricingLineCalculationRequest request,
-        string name, string code, string? hsn, Item? item, CancellationToken ct)
+    private static async Task<ErrorOr<ShopSetupSampleDto>> BuildAsync(
+        SampleContext context,
+        SalePricingLineCalculationRequest request,
+        string name,
+        string code,
+        string? hsn,
+        Item? item,
+        GstSupplyClass supplyClass,
+        CancellationToken ct)
     {
         if (!SaleLineValidator.IsValidTaxRatePercent(request.TaxRatePercent))
             return Errors.Sale.InvalidTaxRatePercent;
@@ -165,8 +188,20 @@ public sealed class ShopSetupSampleBuilder(
             return sale.Errors;
 
         var units = item is null ? null : new Dictionary<Guid, string> { [item.Id] = item.DocumentUnit };
+        var classKey = item?.Id ?? line.ServiceId;
+        var supplyClasses = classKey is { } id
+            ? new Dictionary<Guid, GstSupplyClass> { [id] = supplyClass }
+            : null;
         var document = InvoiceDocumentBuilder.Build(
-            new InvoiceIssueContext(context.Profile!, null, null, context.Now, FiscalYear.ForBusinessDate(context.Day.Date), units, context.Day.Date),
+            new InvoiceIssueContext(
+                context.Profile!,
+                null,
+                null,
+                context.Now,
+                FiscalYear.ForBusinessDate(context.Day.Date),
+                units,
+                context.Day.Date,
+                supplyClasses),
             sale.Value);
         if (document.IsError)
             return document.Errors;

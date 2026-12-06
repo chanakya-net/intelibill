@@ -19,8 +19,8 @@ public class InvoiceDocumentBuilderTests
     public void regime_selects_document_type()
     {
         Assert.Equal(InvoiceDocumentType.TaxInvoice, Build(RegularShop(), [Taxable(100m, 18m)]).Value.DocumentType);
-        Assert.Equal(InvoiceDocumentType.BillOfSupply, Build(RegularShop(), [Untaxed(50m)]).Value.DocumentType);
-        Assert.Equal(InvoiceDocumentType.InvoiceCumBillOfSupply, Build(RegularShop(), [Taxable(100m, 18m), Untaxed(50m)]).Value.DocumentType);
+        Assert.Equal(InvoiceDocumentType.BillOfSupply, Build(RegularShop(), [Untaxed(50m)], supplyClasses: Classes(GstSupplyClass.Exempt)).Value.DocumentType);
+        Assert.Equal(InvoiceDocumentType.InvoiceCumBillOfSupply, Build(RegularShop(), [Taxable(100m, 18m), Untaxed(50m)], supplyClasses: Classes(GstSupplyClass.Taxable, GstSupplyClass.Exempt)).Value.DocumentType);
 
         var composition = Build(Shop(TaxRegime.Composition, "29", KarnatakaSeller), [Untaxed(80m)]).Value;
         Assert.Equal(InvoiceDocumentType.BillOfSupply, composition.DocumentType);
@@ -38,11 +38,15 @@ public class InvoiceDocumentBuilderTests
     [Fact]
     public void exempt_lines_carry_no_components_and_count_as_exempt_value()
     {
-        var document = Build(RegularShop(), [Taxable(100m, 18m), Untaxed(50m)]).Value;
+        var document = Build(
+            RegularShop(),
+            [Taxable(100m, 18m), Untaxed(50m)],
+            supplyClasses: Classes(GstSupplyClass.Taxable, GstSupplyClass.Exempt)).Value;
 
         Assert.Equal(100m, document.Totals.TaxableValue);
         Assert.Equal(50m, document.Totals.ExemptValue);
         Assert.True(document.Lines[1].IsExempt);
+        Assert.Equal(GstSupplyClass.Exempt, document.Lines[1].SupplyClass);
         Assert.Empty(document.Lines[1].TaxComponents);
     }
 
@@ -184,9 +188,9 @@ public class InvoiceDocumentBuilderTests
     {
         var buyer = Customer.Create(Guid.NewGuid(), "Buyer Pvt Ltd", "9876543210", "4 Market St, Bengaluru", gstin: KarnatakaBuyer);
 
-        Assert.Equal("Invoice.MixedSupplyToRegisteredBuyer", Build(RegularShop(), [Taxable(100m, 18m), Untaxed(50m)], customer: buyer).FirstError.Code);
+        Assert.Equal("Invoice.MixedSupplyToRegisteredBuyer", Build(RegularShop(), [Taxable(100m, 18m), Untaxed(50m)], customer: buyer, supplyClasses: Classes(GstSupplyClass.Taxable, GstSupplyClass.Exempt)).FirstError.Code);
         Assert.Equal(InvoiceDocumentType.TaxInvoice, Build(RegularShop(), [Taxable(100m, 18m)], customer: buyer).Value.DocumentType);
-        Assert.Equal(InvoiceDocumentType.BillOfSupply, Build(RegularShop(), [Untaxed(50m)], customer: buyer).Value.DocumentType);
+        Assert.Equal(InvoiceDocumentType.BillOfSupply, Build(RegularShop(), [Untaxed(50m)], customer: buyer, supplyClasses: Classes(GstSupplyClass.Exempt)).Value.DocumentType);
     }
 
     [Fact]
@@ -246,6 +250,95 @@ public class InvoiceDocumentBuilderTests
         Assert.Equal(KarnatakaBuyer, document.Buyer.Gstin);
     }
 
+    [Fact]
+    public void regular_b2c_and_turnover_band_enforce_hsn_rules_except_non_gst()
+    {
+        Assert.Equal("Invoice.HsnRequired", Build(RegularShop(), [Taxable(100m, 18m, hsn: null)]).FirstError.Code);
+        Assert.Equal("Invoice.HsnRequired", Build(RegularShop(), [Taxable(100m, 18m, hsn: "8471")], turnoverBand: AggregateTurnoverBand.AboveFiveCrore).FirstError.Code);
+        Assert.False(Build(RegularShop(), [Taxable(100m, 18m, hsn: "8471")], turnoverBand: AggregateTurnoverBand.UpToFiveCrore).IsError);
+        Assert.False(Build(RegularShop(), [Taxable(100m, 18m, hsn: "847130")], turnoverBand: AggregateTurnoverBand.AboveFiveCrore).IsError);
+
+        var nonGst = Build(RegularShop(), [Line(100m, 0m, 0m, hsn: null)], supplyClasses: Classes(GstSupplyClass.NonGst));
+        Assert.False(nonGst.IsError, nonGst.IsError ? nonGst.FirstError.Code : null);
+        Assert.Equal(GstSupplyClass.NonGst, nonGst.Value.Lines[0].SupplyClass);
+
+        var compositionWithoutHsn = Build(Shop(TaxRegime.Composition, "29", KarnatakaSeller), [Line(80m, 0m, 0m, hsn: null)]);
+        Assert.False(compositionWithoutHsn.IsError, compositionWithoutHsn.IsError ? compositionWithoutHsn.FirstError.Code : null);
+    }
+
+    [Fact]
+    public void supply_class_and_rate_rules_are_enforced_for_regular_sellers()
+    {
+        Assert.Equal("Invoice.SupplyClassRequired", Build(RegularShop(), [Untaxed(50m)]).FirstError.Code);
+        Assert.Equal("Invoice.SupplyClassRateMismatch", Build(RegularShop(), [Taxable(100m, 5m)], supplyClasses: Classes(GstSupplyClass.Exempt)).FirstError.Code);
+
+        var mixed = Build(
+            RegularShop(),
+            [Taxable(100m, 18m), Untaxed(50m)],
+            supplyClasses: Classes(GstSupplyClass.Taxable, GstSupplyClass.NilRated)).Value;
+        Assert.Equal(InvoiceDocumentType.InvoiceCumBillOfSupply, mixed.DocumentType);
+        Assert.Equal(3, mixed.Version);
+        Assert.Equal([GstSupplyClass.Taxable, GstSupplyClass.NilRated], mixed.Lines.Select(l => l.SupplyClass!.Value));
+        Assert.All(mixed.Lines, l => Assert.NotNull(l.SaleItemId));
+    }
+
+    [Fact]
+    public void json_round_trip_supports_v2_and_v3_snapshots_and_legacy_seller_profiles()
+    {
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+        };
+
+        var v3 = Build(RegularShop(), [Taxable(100m, 18m)], turnoverBand: AggregateTurnoverBand.AboveFiveCrore, hsnOverride: "847130").Value;
+        var v3Json = JsonSerializer.Serialize(v3, options);
+        var v3Read = JsonSerializer.Deserialize<IssuedInvoiceSnapshot>(v3Json, options)!;
+        Assert.Equal(3, v3Read.Version);
+        Assert.Equal(GstSupplyClass.Taxable, v3Read.Lines[0].SupplyClass);
+        Assert.Equal(v3.Lines[0].SaleItemId, v3Read.Lines[0].SaleItemId);
+
+        var v2Json = """
+        {
+          "version": 2,
+          "documentType": "BillOfSupply",
+          "issuedAt": "2026-11-03T10:00:00+00:00",
+          "businessDate": "2026-11-03",
+          "fiscalYearStart": 2026,
+          "seriesCode": "A",
+          "number": "A/2627/000001",
+          "seller": { "legalName": "Shop", "tradeName": "Shop", "address": "Addr", "stateCode": "29", "stateName": "Karnataka", "gstin": "29AAPFU0939F1ZR", "taxRegime": "Regular" },
+          "buyer": { "name": null, "phone": null, "address": null, "gstin": null, "stateCode": null, "stateName": null },
+          "placeOfSupplyStateCode": "29",
+          "placeOfSupplyStateName": "Karnataka",
+          "isInterstate": false,
+          "reverseCharge": false,
+          "lines": [{ "lineNumber": 1, "description": "Milk", "hsnOrSac": "0401", "uom": "NOS", "quantity": 1, "unitPrice": 50, "discountAmount": 0, "taxableValue": 50, "taxRatePercent": 0, "isExempt": true, "taxComponents": [], "lineTotal": 50 }],
+          "totals": { "taxableValue": 0, "exemptValue": 50, "components": [], "totalTax": 0, "roundingAdjustment": 0, "invoiceTotal": 50 },
+          "declarations": [],
+          "signatureMode": "AuthorisedSignatory",
+          "taxCalculation": "component-split/1"
+        }
+        """;
+        var v2Read = JsonSerializer.Deserialize<IssuedInvoiceSnapshot>(v2Json, options)!;
+        Assert.Null(v2Read.Lines[0].SupplyClass);
+        Assert.Null(v2Read.Lines[0].SaleItemId);
+        Assert.Equal(GstSupplyClass.Exempt, InvoiceDocumentLines.SupplyClassOf(v2Read, v2Read.Lines[0]));
+        Assert.True(InvoiceDocumentLines.NeedsClassReview(v2Read, v2Read.Lines[0]));
+
+        var legacyProfileJson = """
+        {
+          "seller": { "legalName": "Shop", "tradeName": "Shop", "address": "Addr", "stateCode": "29", "stateName": "Karnataka", "gstin": "29AAPFU0939F1ZR", "taxRegime": "Regular" },
+          "eInvoiceStatus": "BelowThreshold",
+          "seriesCode": "A"
+        }
+        """;
+        var legacyProfile = JsonSerializer.Deserialize<InvoiceSellerProfile>(legacyProfileJson, options)!;
+        Assert.Null(legacyProfile.TurnoverBand);
+    }
+
+    private static GstSupplyClass[] Classes(params GstSupplyClass[] classes) => classes;
+
     private static void AssertComponents(IssuedInvoiceSnapshot document, params (TaxComponentKind Kind, decimal Rate, decimal Amount)[] expected) =>
         Assert.Equal(expected, document.Totals.Components.Select(c => (c.Kind, c.RatePercent, c.Amount)));
 
@@ -283,17 +376,37 @@ public class InvoiceDocumentBuilderTests
         IReadOnlyList<SaleLineInput> lines,
         string? placeOfSupply = null,
         Customer? customer = null,
-        decimal? paidOverride = null)
+        decimal? paidOverride = null,
+        GstSupplyClass[]? supplyClasses = null,
+        AggregateTurnoverBand? turnoverBand = null,
+        string? hsnOverride = null)
     {
-        var total = paidOverride ?? lines.Sum(l => l.TotalAmount!.Value);
-        var sale = Sale.Record(shop.Id, Actor, "key", "hash", "A/2627/000001", lines, customer?.Id, customer?.Name, customer?.PhoneNumber, PaymentMethod.Cash, total, 0m, IssuedAt, global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(IssuedAt));
+        var effectiveLines = hsnOverride is null
+            ? lines
+            : lines.Select(line => line with { HsnCode = hsnOverride }).ToList();
+        var total = paidOverride ?? effectiveLines.Sum(l => l.TotalAmount!.Value);
+        var sale = Sale.Record(shop.Id, Actor, "key", "hash", "A/2627/000001", effectiveLines, customer?.Id, customer?.Name, customer?.PhoneNumber, PaymentMethod.Cash, total, 0m, IssuedAt, global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(IssuedAt));
         Assert.False(sale.IsError, sale.IsError ? sale.FirstError.Code : null);
 
-        var profile = InvoiceSellerProfileCapture.Capture(shop);
+        var profile = InvoiceSellerProfileCapture.Capture(shop, turnoverBand);
         Assert.False(profile.IsError, profile.IsError ? profile.FirstError.Code : null);
 
+        Dictionary<Guid, GstSupplyClass>? classMap = null;
+        if (supplyClasses is not null)
+        {
+            classMap = [];
+            for (var i = 0; i < effectiveLines.Count && i < supplyClasses.Length; i++)
+            {
+                var key = effectiveLines[i].LineType == SaleLineType.Service
+                    ? effectiveLines[i].ServiceId
+                    : effectiveLines[i].ItemId;
+                if (key is { } id)
+                    classMap[id] = supplyClasses[i];
+            }
+        }
+
         return InvoiceDocumentBuilder.Build(
-            new InvoiceIssueContext(profile.Value, customer, placeOfSupply, IssuedAt, FiscalYear.ForDate(IssuedAt)),
+            new InvoiceIssueContext(profile.Value, customer, placeOfSupply, IssuedAt, FiscalYear.ForDate(IssuedAt), SupplyClasses: classMap),
             sale.Value);
     }
 }

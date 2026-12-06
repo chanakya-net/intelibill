@@ -9,6 +9,7 @@ using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Security;
 using Intelibill.Application.Features.Customers.Services;
+using Intelibill.Application.Features.Shops.GstFilingProfile;
 using Intelibill.Application.Features.Sales.Commands.RecordSale;
 using Intelibill.Application.Features.Sales.DTOs;
 using Intelibill.Application.Features.Sales.Services;
@@ -106,7 +107,7 @@ public class RecordSaleCommandHandlerTests
         var replayReader = new SaleReplayReader(_saleRepository, _sessionAuthority, Substitute.For<ISuspensionAccessReader>(), _creditNoteRepository, _saleDtoBuilder);
         return new(_customerResolver, _saleRepository, _saleDtoBuilder, _invoiceNumberAllocator, _unitOfWork, _postingPeriods, _tillPosting, ExpiryTestDoubles.Fence(), _licenceFence, _sessionAuthority,
             replayReader,
-            new SalePostingContextReader(_shopRepository, new BusinessClock(_time)),
+            new SalePostingContextReader(_shopRepository, new BusinessClock(_time), Substitute.For<IGstFilingProfileReader>()),
             new SaleLinePricer(_saleLineValidator, ExpiryTestDoubles.Guard(), _salePricingCalculator),
             new SaleCreditDecider(_customerRepository, _customerLedgerEntryRepository, _userRepository, replayReader),
             new SaleCreditNoteRedeemer(_creditNoteRepository),
@@ -124,7 +125,7 @@ public class RecordSaleCommandHandlerTests
         var inventory = MakeInventory(shopId, item.Id);
         var command = new RecordSaleCommand(TestSession(Guid.NewGuid(), shopId), $"sale-{Guid.NewGuid():N}", customer.Id, null, null,
             PaymentMethod.Credit, PaidAmount: 78m, DueAmount: 40m,
-            [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 18m, false, batch.Id)]);
+            [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 18m, false, batch.Id, HsnCode: "1006")]);
         var line = new ValidatedSaleLine(command.Items[0], item, batch, inventory, false);
         _saleLineValidator.ValidateLinesAsync(shopId, Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(), Arg.Any<List<string>>(), Arg.Any<CancellationToken>())
             .Returns(new SaleLineValidationResult(new List<ValidatedSaleLine> { line }, new Dictionary<Guid, string> { { item.Id, item.Name } }));
@@ -288,8 +289,8 @@ public class RecordSaleCommandHandlerTests
         return shop;
     }
 
-    private static Item MakeItem(Guid shopId, string barcode, string name = "Rice") =>
-        Item.Create(shopId, name, "desc", "kg", barcode, true, Guid.NewGuid());
+    private static Item MakeItem(Guid shopId, string barcode, string name = "Rice", string? hsnCode = "1006") =>
+        Item.Create(shopId, name, "desc", "kg", barcode, true, Guid.NewGuid(), hsnCode: hsnCode);
 
     private static InventoryBatch MakeBatch(
         Guid shopId,
@@ -321,7 +322,7 @@ public class RecordSaleCommandHandlerTests
         decimal quantity = 5m,
         Guid? inventoryBatchId = null,
         string? idempotencyKey = null,
-        string? hsnCode = null,
+        string? hsnCode = "1006",
         decimal creditNoteAppliedAmount = 0m,
         IReadOnlyList<CreditNoteRedemptionCommand>? creditNoteRedemptions = null,
         bool creditNoteCustomerMismatchConfirmed = false) =>
@@ -1094,8 +1095,8 @@ public class RecordSaleCommandHandlerTests
         var inv2 = MakeInventory(shopId, item2.Id);
 
         var command = new RecordSaleCommand(TestSession(actorId, shopId), $"sale-{Guid.NewGuid():N}", null, null, null, PaymentMethod.UPI, 905m, 0m,
-            [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 5m, 80m, 100m, 120m, 18m, false, batch1.Id),
-             new RecordSaleItemCommand("BC-002", "B-02", "Dal", 3m, 60m, 80m, 100m, 5m, false, batch2.Id)]);
+            [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 5m, 80m, 100m, 120m, 18m, false, batch1.Id, HsnCode: "1006"),
+             new RecordSaleItemCommand("BC-002", "B-02", "Dal", 3m, 60m, 80m, 100m, 5m, false, batch2.Id, HsnCode: "0713")]);
 
         var line1 = new ValidatedSaleLine(command.Items[0], item1, batch1, inv1, false);
         var line2 = new ValidatedSaleLine(command.Items[1], item2, batch2, inv2, false);
@@ -1123,7 +1124,7 @@ public class RecordSaleCommandHandlerTests
         var batch = MakeBatch(shopId, item.Id, "B-01");
         var inventory = MakeInventory(shopId, item.Id);
         var command = new RecordSaleCommand(TestSession(actorId, shopId), $"sale-{Guid.NewGuid():N}", null, "Guest Raj", "+919999999999", PaymentMethod.Cash, 590m, 0m,
-            [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 5m, 80m, 100m, 120m, 18m, false, batch.Id)]);
+            [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 5m, 80m, 100m, 120m, 18m, false, batch.Id, HsnCode: "1006")]);
         var line = new ValidatedSaleLine(command.Items[0], item, batch, inventory, false);
 
         _saleLineValidator.ValidateLinesAsync(shopId, Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(),
@@ -1157,8 +1158,8 @@ public class RecordSaleCommandHandlerTests
 
         var command = new RecordSaleCommand(TestSession(actorId, shopId), $"sale-{Guid.NewGuid():N}", null, "Guest", "+911111111111", PaymentMethod.Cash, 905m, 0m,
             [
-                new RecordSaleItemCommand("BC-001", "B-01", "Rice", 5m, 80m, 100m, 120m, 18m, false, batch1.Id),
-                new RecordSaleItemCommand("BC-002", "B-02", "Dal", 3m, 60m, 80m, 100m, 5m, false, batch2.Id),
+                new RecordSaleItemCommand("BC-001", "B-01", "Rice", 5m, 80m, 100m, 120m, 18m, false, batch1.Id, HsnCode: "1006"),
+                new RecordSaleItemCommand("BC-002", "B-02", "Dal", 3m, 60m, 80m, 100m, 5m, false, batch2.Id, HsnCode: "0713"),
             ]);
 
         var line1 = new ValidatedSaleLine(command.Items[0], item1, batch1, inv1, false);
@@ -1187,7 +1188,7 @@ public class RecordSaleCommandHandlerTests
         var inventory = MakeInventory(shopId, item.Id);
 
         var command = new RecordSaleCommand(TestSession(actorId, shopId), $"sale-{Guid.NewGuid():N}", null, "Walk In", "+919999999999", PaymentMethod.Credit, 78m, 40m,
-            [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 18m, false, batch.Id)]);
+            [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 18m, false, batch.Id, HsnCode: "1006")]);
         var line = new ValidatedSaleLine(command.Items[0], item, batch, inventory, false);
         var itemNameById = new Dictionary<Guid, string> { { item.Id, item.Name } };
 
@@ -1218,7 +1219,7 @@ public class RecordSaleCommandHandlerTests
         // qty=1, price=100, tax=18% exclusive → total=118, but PaidAmount=999 → mismatch
         var command = new RecordSaleCommand(TestSession(actorId, shopId), $"sale-{Guid.NewGuid():N}", null, "Ravi", "+919876543210",
             PaymentMethod.Cash, PaidAmount: 999m, DueAmount: 0m,
-            [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 18m, false, batch.Id)]);
+            [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 18m, false, batch.Id, HsnCode: "1006")]);
         var line = new ValidatedSaleLine(command.Items[0], item, batch, inventory, false);
         var itemNameById = new Dictionary<Guid, string> { { item.Id, item.Name } };
 
@@ -1246,7 +1247,7 @@ public class RecordSaleCommandHandlerTests
         // qty=1, price=100, tax=18% → total=118, paidAmount=78, dueAmount=40
         var command = new RecordSaleCommand(TestSession(actorId, shopId), $"sale-{Guid.NewGuid():N}", customer.Id, null, null,
             PaymentMethod.Credit, PaidAmount: 78m, DueAmount: 40m,
-            [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 18m, false, batch.Id)]);
+            [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 18m, false, batch.Id, HsnCode: "1006")]);
         var line = new ValidatedSaleLine(command.Items[0], item, batch, inventory, false);
 
         _saleLineValidator.ValidateLinesAsync(shopId, Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(), Arg.Any<List<string>>(), Arg.Any<CancellationToken>())
@@ -1478,7 +1479,7 @@ public class RecordSaleCommandHandlerTests
         // qty=1, price=100, tax=18% → total=118, paid=78, due=40
         var command = new RecordSaleCommand(TestSession(actorId ?? Guid.NewGuid(), shopId), $"sale-{Guid.NewGuid():N}", customer.Id, null, null,
             PaymentMethod.Credit, PaidAmount: 78m, DueAmount: 40m,
-            [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 18m, false, batch.Id)],
+            [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 18m, false, batch.Id, HsnCode: "1006")],
             CreditOverride: creditOverride);
         var line = new ValidatedSaleLine(command.Items[0], item, batch, inventory, false);
 
