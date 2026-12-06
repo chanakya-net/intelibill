@@ -1,5 +1,6 @@
 import express from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 import { cacheControlFor } from './server-cache-policy';
@@ -17,7 +18,12 @@ import { cacheControlFor } from './server-cache-policy';
  * with them the CORS configuration and the second hostname in the bundle.
  */
 const browserDistFolder = join(import.meta.dirname, '../browser');
-const indexHtml = join(browserDistFolder, 'index.html');
+/**
+ * The shell is read once at startup: it is fixed for the life of a deployment,
+ * and answering client-side routes from memory keeps those requests off the
+ * file system, so a flood of deep links cannot turn into a flood of disk reads.
+ */
+const indexHtml = readFileSync(join(browserDistFolder, 'index.html'));
 
 const app = express();
 
@@ -74,7 +80,7 @@ app.use(
  */
 app.use((_req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
-  res.sendFile(indexHtml);
+  res.type('html').send(indexHtml);
 });
 
 const port = Number(process.env['PORT'] ?? 4000);
