@@ -64,41 +64,34 @@ public sealed class SalesTallyXmlExportRenderer(IAccountingVoucherValidator vouc
         {
             cancellationToken.ThrowIfCancellationRequested();
             var voucher = TallyVoucherBuilder.BuildCancellationVoucher(cancellation);
-            if (voucher.Lines.Count > 0) vouchers.Add(voucher);
+            if (voucher.Lines.Count > 0)
+            {
+                vouchers.Add(voucher);
+            }
         }
 
         return vouchers;
     }
 
-    private static XElement BuildTallyEnvelope(SalesExportDatasetDto dataset, IReadOnlyList<AccountingVoucher> vouchers, CancellationToken cancellationToken)
+    private static XElement BuildTallyEnvelope(
+        SalesExportDatasetDto dataset,
+        IReadOnlyList<AccountingVoucher> vouchers,
+        CancellationToken cancellationToken)
     {
-        var envelope = new XElement("ENVELOPE");
-
-        envelope.Add(new XElement("HEADER",
-            new XElement("TALLYREQUEST", "Import"),
-            new XElement("TYPE", "Data"),
-            new XElement("ID", "SalesVoucherExport")));
-
-        var requestData = new XElement("REQUESTDATA");
+        var messages = new List<XElement>();
 
         foreach (var ledger in TallyLedgerBuilder.ExtractUniqueLedgers(dataset, vouchers))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            requestData.Add(TallyLedgerBuilder.BuildTallyMessage(TallyLedgerBuilder.BuildLedgerMaster(ledger)));
+            messages.Add(TallyLedgerBuilder.BuildTallyMessage(TallyLedgerBuilder.BuildLedgerMaster(ledger)));
         }
 
         foreach (var voucher in vouchers)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            requestData.Add(TallyLedgerBuilder.BuildTallyMessage(TallyVoucherBuilder.ToXml(voucher)));
+            messages.Add(TallyLedgerBuilder.BuildTallyMessage(TallyVoucherXmlWriter.ToXml(voucher)));
         }
 
-        var importData = new XElement(
-            "IMPORTDATA",
-            new XElement("REQUESTDESC", $"Intelibill Sales Export (accounting v{dataset.Metadata.AccountingExportVersion})"),
-            requestData);
-        envelope.Add(new XElement("BODY", importData));
-
-        return envelope;
+        return TallyEnvelopeWriter.Build(dataset.Metadata.AccountingExportVersion, messages);
     }
 }
