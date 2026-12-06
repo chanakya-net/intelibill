@@ -10,7 +10,8 @@ public sealed record ShopTaxProfileInput(
     string? StateCode,
     TaxRegime TaxRegime,
     string? InvoiceSeriesCode,
-    EInvoiceStatus? EInvoiceStatus);
+    EInvoiceStatus? EInvoiceStatus,
+    string? CreditNoteSeriesCode = null);
 
 public sealed record DeclareShopTaxProfileCommand(
     Guid UserId,

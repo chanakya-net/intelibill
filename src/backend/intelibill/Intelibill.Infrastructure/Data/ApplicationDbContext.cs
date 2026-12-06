@@ -88,6 +88,9 @@ public class ApplicationDbContext(
     public DbSet<ShopTillSettingEvent> ShopTillSettingEvents => Set<ShopTillSettingEvent>();
     public DbSet<ShopTallySettings> ShopTallySettings => Set<ShopTallySettings>();
     public DbSet<ShopGstFilingProfileRevision> ShopGstFilingProfileRevisions => Set<ShopGstFilingProfileRevision>();
+    public DbSet<GstOutwardLine> GstOutwardLines => Set<GstOutwardLine>();
+    public DbSet<GstReturnPeriod> GstReturnPeriods => Set<GstReturnPeriod>();
+    public DbSet<GstReturnPeriodEvent> GstReturnPeriodEvents => Set<GstReturnPeriodEvent>();
     public DbSet<Till> Tills => Set<Till>();
     public DbSet<TillSession> TillSessions => Set<TillSession>();
     public DbSet<TillSourceRecord> TillSourceRecords => Set<TillSourceRecord>();
@@ -129,6 +132,12 @@ public class ApplicationDbContext(
             modelBuilder.Entity<SupplierReturn>().Property(r => r.Version).IsRowVersion().HasColumnName("xmin").HasColumnType("xid");
 
             modelBuilder.Entity<PostingPeriod>()
+                .Property(p => p.Version)
+                .IsRowVersion()
+                .HasColumnName("xmin")
+                .HasColumnType("xid");
+
+            modelBuilder.Entity<GstReturnPeriod>()
                 .Property(p => p.Version)
                 .IsRowVersion()
                 .HasColumnName("xmin")

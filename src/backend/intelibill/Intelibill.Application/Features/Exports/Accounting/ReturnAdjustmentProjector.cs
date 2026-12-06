@@ -78,9 +78,11 @@ public static class ReturnAdjustmentProjector
             .Where(c => c.TaxableAmount != 0m || c.TaxAmount != 0m)
             .ToList();
 
-        var documentTaxComponents = sale.InvoiceDocument is { } document
-            ? DocumentComponents(document, taxComponents)
-            : null;
+        var documentTaxComponents = saleReturn.CreditNoteDocument is { } creditNoteDocument
+            ? FrozenCreditNoteComponents(creditNoteDocument, sign)
+            : sale.InvoiceDocument is { } document
+                ? DocumentComponents(document, taxComponents)
+                : null;
 
         var settlements = saleReturn.Settlements
             .OrderBy(s => s.Sequence)
@@ -117,6 +119,18 @@ public static class ReturnAdjustmentProjector
             kind == ReturnAdjustmentEntryKind.VoidReversal ? saleReturn.VoidReason : null,
             documentTaxComponents);
     }
+
+    private static List<InvoiceTaxComponent> FrozenCreditNoteComponents(
+        IssuedCreditNoteSnapshot creditNoteDocument,
+        decimal sign) =>
+        creditNoteDocument.Totals.Components
+            .Where(component => component.Amount != 0m)
+            .Select(component => new InvoiceTaxComponent(
+                component.Kind,
+                component.RatePercent,
+                sign * component.TaxableBase,
+                sign * component.Amount))
+            .ToList();
 
     /// <summary>The returned tax per rate, split with the document's own place of supply and rule.</summary>
     private static List<InvoiceTaxComponent> DocumentComponents(

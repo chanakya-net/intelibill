@@ -71,7 +71,9 @@ internal sealed class PostingPeriodRepository(ApplicationDbContext context) : IP
                 .ToListAsync(cancellationToken);
         }
         // Npgsql counts a lock timeout as transient, so the execution strategy hands it back wrapped.
-        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when (
+            (ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState
+            == PostgresErrorCodes.LockNotAvailable)
         {
             // The statement failed, so the transaction is now aborted; the caller rolls it back.
             return new PostingPeriodLock(RowLockOutcome.TimedOut, null);
@@ -79,6 +81,45 @@ internal sealed class PostingPeriodRepository(ApplicationDbContext context) : IP
 
         await context.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {previousTimeout}, true)", cancellationToken);
         return rows.Count == 0 ? new PostingPeriodLock(RowLockOutcome.NotFound, null) : new PostingPeriodLock(RowLockOutcome.Acquired, rows[0]);
+    }
+
+    public async Task<RowLockOutcome> LockForShareAsync(Guid shopId, DateOnly startDate, CancellationToken cancellationToken = default)
+    {
+        if (!context.Database.IsNpgsql())
+        {
+            await EnsureExistsAsync(shopId, startDate, PostingPeriod.MonthOf(startDate).End, cancellationToken);
+            return RowLockOutcome.Acquired;
+        }
+
+        if (context.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("The posting period share lock must be taken inside a transaction.");
+
+        var previousTimeout = (await context.Database
+            .SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"")
+            .ToListAsync(cancellationToken)).Single();
+        await context.SetLockTimeoutAsync(LockWait.Standard, cancellationToken);
+
+        List<Guid> ids;
+        try
+        {
+            await InsertIfMissingAsync(shopId, startDate, PostingPeriod.MonthOf(startDate).End, cancellationToken);
+            ids = await context.Database
+                .SqlQuery<Guid>($"""
+                    SELECT id AS "Value" FROM posting_periods
+                    WHERE shop_id = {shopId} AND start_date = {startDate}
+                    FOR SHARE
+                    """)
+                .ToListAsync(cancellationToken);
+        }
+        catch (Exception ex) when (
+            (ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState
+            == PostgresErrorCodes.LockNotAvailable)
+        {
+            return RowLockOutcome.TimedOut;
+        }
+
+        await context.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {previousTimeout}, true)", cancellationToken);
+        return ids.Count == 0 ? RowLockOutcome.NotFound : RowLockOutcome.Acquired;
     }
 
     public async Task<IReadOnlyList<PostingPeriod>> GetRangeAsync(Guid shopId, DateOnly fromDate, DateOnly toDate, CancellationToken cancellationToken = default) =>

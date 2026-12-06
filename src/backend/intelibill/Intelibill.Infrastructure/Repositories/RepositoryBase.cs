@@ -25,7 +25,7 @@ public abstract class RepositoryBase<TEntity>(ApplicationDbContext context) : IR
     public async Task AddAsync(TEntity entity, CancellationToken cancellationToken = default) =>
         await DbSet.AddAsync(entity, cancellationToken);
 
-    public void Update(TEntity entity) => DbSet.Update(entity);
+    public virtual void Update(TEntity entity) => DbSet.Update(entity);
 
     public void Remove(TEntity entity) => DbSet.Remove(entity);
 }

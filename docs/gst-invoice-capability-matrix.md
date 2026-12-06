@@ -50,15 +50,41 @@ seller's. A stated place of supply is used as given.
 | Line or sale amounts that do not add up | `Invoice.AmountsDoNotReconcile` |
 | Taxable and exempt items together for a registered buyer (Rule 46A is for unregistered recipients only) | `Invoice.MixedSupplyToRegisteredBuyer` |
 | Goods and services together whose places of supply differ (services for an out-of-state buyer), none stated | `Invoice.PlaceOfSupplyRequired` |
+| Sale return on a Regular invoice after 30 November following the invoice's financial year (CGST Section 34(2)) | `GstCreditNote.TimeLimitExpired` |
+| Voiding a sale return whose GST credit note belongs to a closed posting period | `GstCreditNote.OriginalPeriodClosed` |
+| Voiding a sale return whose GST credit note sits in a filed GST return (GSTR-1 or IFF) | `GstReturn.DocumentInFiledReturn` |
 
 Offline sales already handed over on a device always post; if their profile refuses them they post without a
 document and open an informational `DocumentReview` case.
 
+## Credit notes (Section 34)
+
+A Regular seller's sale return that reverses taxable value or output tax on a documented invoice issues one frozen
+`IssuedCreditNoteSnapshot` (`version: 1`) on `sale_returns` and projects negative rows into `gst_outward_lines` in the
+same transaction. Composition sellers, unregistered sellers, snapshot-less legacy sales, and commercial-only (non-tax)
+adjustments do not issue a GST credit note. Each shop configures a distinct `creditNoteSeriesCode` (default `CN`, up to
+4 ASCII letters/digits, must differ from `invoiceSeriesCode`); `invoice_sequences` enforces one `DocumentNature`
+(`Invoice` or `CreditNote`) per `(shop_id, fiscal_year_start, series_code)`.
+
+| # | Case (seller in Karnataka, 29) | Return | Credit note | Tax components | Note value |
+|---|---|---|---|---|---|
+| CN-1 | Regular, intrastate full return on ₹100 @ 18% | ₹118 refunded | Credit note (`CN/…`) | CGST 9% ₹9 + SGST 9% ₹9 | ₹118 |
+| CN-2 | Regular, interstate B2B (POS 33) full return | ₹118 refunded | Credit note (`CN/…`) | IGST 18% ₹18 | ₹118 |
+| CN-3 | Regular, Chandigarh (04) intrastate full return | ₹118 refunded | Credit note (`CN/…`) | CGST 9% ₹9 + UTGST 9% ₹9 | ₹118 |
+| CN-4 | Regular, partial return ₹50 on ₹118 (odd paisa) | ₹42.37 taxable + ₹7.63 tax | Credit note (`CN/…`) | CGST ₹3.82 + SGST ₹3.81 | ₹50.00 |
+| CN-5 | Regular, mixed invoice-cum-bill (₹100 @ 18% + ₹50 exempt) | ₹168 refunded | Credit note (`CN/…`) | CGST ₹9 + SGST ₹9; ₹50 exempt | ₹168 |
+| CN-6 | Regular, refund above paid share (₹150 on ₹118) | ₹100 taxable + ₹18 tax + ₹32 non-tax | Credit note omits ₹32 non-tax | CGST ₹9 + SGST ₹9 | ₹118 |
+
+Voiding a return with a credit note requires both the void month and the credit note's original month to be open and
+the credit note's covering outward GST return (`Gstr1`, or `Iff` for a QRMP registered buyer) not to be `Filed`
+(`GstReturn.DocumentInFiledReturn`). When allowed, the void marks `credit_note_status = Cancelled` and appends positive
+cancellation rows into `gst_outward_lines` in the credit note's original `return_period`.
+
 ## Out of scope
 
 IRN e-invoicing and B2C dynamic QR, exports and SEZ supplies, reverse charge, cess, special valuation,
-device-side GST printing, credit-note documents. Reverse charge and GST credit notes are proposed below for the returns
-scope; they stay unavailable until that scope is approved and built.
+device-side GST printing, financial credit notes without a return, and outward debit notes. Reverse charge is proposed
+below for Review 2 and stays unavailable until approved and built.
 
 ## GST returns and Tally scope under accountant review
 
@@ -82,8 +108,8 @@ Review 1 (built).
 |---|---|
 | R-CLS-1 | **Built.** Goods (`Item`) and services (`Service`) carry `GstSupplyClass` (`Taxable`, `NilRated`, `Exempt`, `NonGst`; default `Taxable`). Non-taxable classes require a 0% tax rate; Regular shops cannot bill a 0% line as `Taxable`. Catalogue endpoints expose `gstGap` (`MissingHsn`, `ShortHsn`, `ClassRequired`) and `GstGapCounts` for Regular shops. |
 | R-CLS-2 | **Built (capture).** From snapshot `version: 3`, every `InvoiceDocumentLine` records `SupplyClass` and `SaleItemId` at issue, and `InvoiceSellerProfile` freezes `TurnoverBand`. Older `version: 1`/`2` snapshots (and null-class 0% Regular lines) continue to deserialize cleanly and flag `InvoiceDocumentLines.NeedsClassReview(...)` for the GSTR-1 return-draft reporting choice in Step 08 without mutating issued invoices. |
-| R-CLS-3 | Confirm table 8’s nil, exempt and non-GST columns across interstate/intrastate and registered/unregistered recipients. |
-| R-CLS-4 | Confirm table allocation for mixed supplies on a permitted invoice-cum-bill of supply. Preserve the existing registered-buyer refusal. |
+| R-CLS-3 | **Built.** Table 8 (`exemp` / `nil.inv`) aggregates nil-rated, exempt and non-GST outward supplies (net of non-taxable credit-note lines) across `INTRB2B`, `INTRAB2B`, `INTRB2C`, and `INTRAB2C`, omitting zero buckets. |
+| R-CLS-4 | **Built.** Mixed supplies on an `InvoiceCumBillOfSupply` route taxable lines to B2B/B2CL/B2CS and nil/exempt/non-GST lines to Table 8 (`exemp`) only. The existing registered-buyer mixed-supply refusal is preserved. |
 
 ### HSN, SAC and units
 
@@ -92,8 +118,8 @@ Review 1 (HSN/SAC format & AATO length rules built).
 | Rule | Proposed treatment for review |
 |---|---|
 | R-HSN-1 | **Built (stricter product rule).** HSN/SAC values must be 4, 6, or 8 digits everywhere (`HsnCode`). Every Regular-shop line except `NonGst` (both B2B and B2C) requires an HSN/SAC of at least 4 digits (`UpToFiveCrore` or undeclared) or 6 digits (`AboveFiveCrore` or `EInvoiceStatus.Exempt`). Online sales default line HSN from the item/service master and refuse mismatches (`Sale.HsnCodeMismatch`); offline sync keeps the device-printed HSN and records a warning if the master changed. |
-| R-HSN-2 | **Approved.** Table 12 is split into `hsn_b2b` and `hsn_b2c` (effective May 2025), grouped by HSN/SAC, rate and UQC. Note for Step 08: portal Table 12 JSON rows also carry `val` (total value) and `desc` (master description); align against the vendored GSTN schema. |
-| R-HSN-3 | **Approved.** Goods map to standard GSTN UQCs (custom whole → `NOS`, custom fractional → `OTH`); services use SAC (`99*`) with UQC `NA` and `qty = 0`. |
+| R-HSN-2 | **Built.** Table 12 is split into `hsn_b2b` (registered buyers) and `hsn_b2c` (unregistered buyers), grouped by HSN/SAC, UQC and rate, with credit notes reducing net quantity, taxable value and tax, validated against the vendored GSTN offline-tool JSON schema. |
+| R-HSN-3 | **Built.** Goods carry standard GSTN UQCs (`NOS`, etc.); services (SAC `99*` or UQC `NA`) report `uqc = "NA"` and `qty = 0`. |
 
 ### Large B2C sales
 
@@ -101,8 +127,8 @@ Review 1.
 
 | Rule | Proposed treatment for review |
 |---|---|
-| R-B2CL-1 | **Approved.** Interstate taxable supply to an unregistered buyer is B2CL when tax-inclusive invoice value is strictly `> ₹2,50,000` before 2024-08-01 and strictly `> ₹1,00,000` on or after 2024-08-01 (Notification 12/2024-CT). Equality stays in B2CS. |
-| R-B2CL-2 | **Approved.** Credit note against a B2CL invoice reports in CDNUR (`typ: B2CL`); credit note against a B2CS invoice nets into B2CS in the note's reporting month. |
+| R-B2CL-1 | **Built.** Interstate taxable supply to an unregistered buyer is B2CL when tax-inclusive invoice value is strictly `> ₹2,50,000` before 2024-08-01 and strictly `> ₹1,00,000` on or after 2024-08-01 (Notification 02/2024-CT). Equality stays in B2CS. |
+| R-B2CL-2 | **Built.** Credit note against a B2CL invoice reports in CDNUR (`typ: B2CL`); credit note against a B2CS invoice nets into B2CS in the note's reporting month. |
 
 ### Credit and debit notes
 
@@ -110,15 +136,15 @@ Review 1.
 
 | Rule | Proposed treatment for review |
 |---|---|
-| R-CN-1 | Confirm which tax-reversing returns issue a GST credit note and how to separate a purely commercial adjustment. |
-| R-CN-2 | Separate sequential note series per GSTIN and financial year, up to 16 characters. Verify grouping by document nature for table 13. |
-| R-CN-3 | Propose the return’s business date as note date and the original invoice’s buyer and place of supply. |
-| R-CN-4 | **Approved.** Statutory cutoff per CGST Section 34(2): 30 November of the following FY or the date of filing the annual return (GSTR-9), whichever is earlier. After the deadline, allow a commercial refund only after explicit owner confirmation showing the amount, that GST stays unchanged, and that no GST credit note issues; exclude it from GST credit-note exports. |
-| R-CN-5 | A return whose note is in a filed return can be voided only after the owner explicitly reopens the affected return. Reopening alone leaves the note intact. A subsequent void preserves the note and records its cancellation. Confirm table 13 and any manual portal amendment. |
+| R-CN-1 | **Built.** Regular-seller returns that reverse taxable value or output tax on a documented invoice issue a frozen `IssuedCreditNoteSnapshot`; commercial-only non-tax remainders (e.g. refunds above paid share) are excluded from the credit note. |
+| R-CN-2 | **Built.** Separate sequential credit-note series per GSTIN and financial year (`creditNoteSeriesCode`, default `CN`, max 16-char formatted number), tracked by `invoice_sequences.document_nature = 'CreditNote'` and prevented from colliding with invoice series. |
+| R-CN-3 | **Built.** Credit note uses the return's shop-local business date as note date and inherits buyer, place of supply, interstate flag, HSN/SAC and UQC from the frozen original invoice snapshot. |
+| R-CN-4 | **Built (refusal).** Statutory cutoff per CGST Section 34(2): 30 November following the invoice's financial year (`CreditNoteTimeLimit`). Returns after the deadline are refused with `GstCreditNote.TimeLimitExpired` (carrying `lastIssueDate` and `invoiceFiscalYear` metadata); commercial-only post-deadline override is deferred. |
+| R-CN-5 | **Built.** Voiding a return whose credit note belongs to a closed posting period is refused with `GstCreditNote.OriginalPeriodClosed`; if the credit note's covering outward GST return (`Gstr1` or QRMP `Iff`) is `Filed`, voiding is refused with `GstReturn.DocumentInFiledReturn` even after an acknowledged posting-month reopen. When allowed, voiding marks `credit_note_status = Cancelled`, keeps the frozen snapshot intact, and appends positive cancellation rows to `gst_outward_lines` in the note's original `return_period`. |
 | R-CN-6 | Defer post-sale discounts without a return and financial credit notes in phase 1. |
-| R-CN-7 | Label the merchant’s spendable balance instrument “store credit voucher” and use “GST credit note” for the statutory document. |
+| R-CN-7 | **Built.** Label the merchant's spendable balance instrument "store credit voucher" and use "GST credit note" for the statutory document. |
 | R-CN-8 | Outward price-increase debit notes are deferred. Goods returned to a supplier are recorded against the supplier bill (review 2) and exported to Tally as a Debit Note voucher (TV-11). |
-| R-CN-9 | Composition and unregistered sellers use a commercial return record. Confirm the applicable document treatment. |
+| R-CN-9 | **Built.** Composition and unregistered sellers issue no GST credit note on returns; returns stay commercial records. |
 
 ### Document series
 
@@ -126,11 +152,11 @@ Review 1.
 
 | Rule | Proposed treatment for review |
 |---|---|
-| R-DOC-1 | **Approved.** Reportable outward natures in phase 1: Tax Invoices and Bills of Supply (under Table 13 `doc_num: 1` "Invoices for outward supply", one row per distinct series) and Credit Notes (`doc_num: 5`). Unregistered-seller commercial receipts (`R-CN-9`) are excluded. |
-| R-DOC-2 | **Approved.** Show series, nature, `from`, `to`, `totnum`, `cancel`, `net_issue` per period owning the issued/cancelled documents. |
-| R-DOC-3 | **Approved.** Once all offline devices sync and confirm remaining numbers were never issued, report the contiguous leased range with unused numbers counted as `cancel` (e.g., `200 / 163 / 37`) so no sequence gap or reuse occurs (CGST Rule 46). |
-| R-DOC-4 | An issued-document requirement missing on an offline sale blocks filing-ready GSTR-1 export for that GSTIN and period until resolved. The draft stays accessible and identifies the sale. Limit the check to sales requiring the document. |
-| R-DOC-5 | Count a cancelled credit note in its own series and document nature. |
+| R-DOC-1 | **Built.** Reportable outward natures in phase 1: Tax Invoices and Bills of Supply (Table 13 `doc_num: 1` "Invoices for outward supply", one row per distinct series) and Credit Notes (`doc_num: 5`). Unregistered-seller commercial receipts (`R-CN-9`) are excluded. |
+| R-DOC-2 | **Built.** Table 13 reports series, nature, `from`, `to`, `totnum`, `cancel`, `net_issue` per period owning the issued/cancelled documents. |
+| R-DOC-3 | **Built.** Expired offline invoice leases report the contiguous leased range with unused numbers counted as `cancel` (e.g., `200 / 163 / 37`) so no sequence gap or reuse occurs (CGST Rule 46). |
+| R-DOC-4 | **Built.** Snapshot-less GST sales (`SnapshotlessSales`) and unprojected GST sales (`UnprojectedSales`) surface as blocking GSTR-1 checklist items and refuse `prepare` (`GstReturn.Gstr1BlockingIssues`) until resolved; draft summary and export remain accessible and identify affected sales. |
+| R-DOC-5 | **Built.** Cancelled credit notes are excluded from value tables and counted as `cancel` in their own credit-note series (`doc_num: 5`). |
 
 ### Filing and reopening
 
@@ -138,9 +164,9 @@ Review 1.
 
 | Rule | Proposed treatment for review |
 |---|---|
-| R-PER-1 | **Approved.** QRMP eligible up to ₹5 Cr AATO; IFF covers months 1 and 2 for B2B and CDNR up to ₹50 lakh/month; quarterly GSTR-1 carries month 3 and all remaining tables (B2CS, HSN, DOC, EXEMP, CDNUR) without repeating IFF-reported documents. |
-| R-PER-2 | Only the owner can reopen a filed return. Explain that edits can diverge from the filed portal return, reopening is discouraged, and local edits do not update the portal. Default to “Keep period filed”. Explicit “Reopen for editing” reopens only the selected GSTIN, return type and period. Retain the filed figures and record the actor and time. If edited GSTR-1 figures affect a filed GSTR-3B, show filed amount, revised amount and difference. The original GSTR-3B stays filed until the owner confirms a separate reopening. |
-| R-PER-3 | **Approved with Section 50 note.** Carrying a late-synced invoice (e.g., March invoice synced in April after March GSTR-1 is filed) into the next open period is valid under CGST Section 37(3) up to 30 November of the next FY (or GSTR-9 filing). Preserve the invoice date, label it "Carried forward from {month}", and warn that Section 50 interest applies on GSTR-3B if tax was not paid in the original month. |
+| R-PER-1 | **Built (period model & filing lock).** QRMP eligible up to ₹5 Cr AATO; IFF covers months 1 and 2 for B2B and CDNR (does not close the posting month); quarterly GSTR-1 covers all three months (closes open posting months on filing) and excludes registered-buyer rows already reported in a filed IFF. |
+| R-PER-2 | **Built (phase 1 terminal filing + acknowledged posting reopen).** A `Filed` GST return is terminal in phase 1 (no un-filing; filed figures JSON and ARN are frozen). Reopening a posting month covered by a filed GST return requires Owner authority plus explicit `acknowledgeFiledReturn: true` (otherwise refused with `GstReturn.PostingMonthFiled`) and appends an immutable `PostingReopenAcknowledged` event on each covering filed return without changing the filed return's status or figures. |
+| R-PER-3 | **Built (carry-forward assignment; Section 50 warning in Step 08/12).** Carrying a late-synced invoice (e.g., March invoice synced in April after March GSTR-1 is filed) into the next open period is assigned automatically by the posting fence (`return_period` walks forward past filed returns; a filed quarter jumps to the next quarter's first month) while preserving the original `doc_date`. |
 | R-PER-4 | Portal amendments remain manual in phase 1. Confirm the treatment of prior-period corrections and applicable amendment tables. |
 
 ### Rounding

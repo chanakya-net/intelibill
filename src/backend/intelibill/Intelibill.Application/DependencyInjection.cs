@@ -54,10 +54,24 @@ public static class DependencyInjection
         services.AddScoped<Features.PurchaseOrders.Services.PurchaseOrderHistory>();
         services.AddScoped<IAuthSessionService, AuthSessionService>();
         services.AddScoped<SaleReturnStockPoster>();
+        services.AddScoped<Intelibill.Application.Features.Sales.Commands.RecordSaleReturn.SaleReturnPreparation>();
         services.AddScoped<Intelibill.Application.Features.Sales.Commands.RecordSaleReturn.SaleReturnCreditIssuer>();
+        services.AddScoped<Intelibill.Application.Features.Sales.Commands.RecordSaleReturn.SaleReturnCreditStaging>();
         services.AddScoped<Features.Tills.ITillPostingService, Features.Tills.Services.TillPostingService>();
         services.AddScoped<Features.Tills.Services.TillDtoBuilder>();
         services.AddScoped<Features.Shops.TillSettings.ShopTillSettingsService>();
+        services.AddScoped<Features.GstReturns.Periods.Services.GstReturnTransitionRunner>();
+        services.AddScoped<Features.GstReturns.Gstr1.Services.Gstr1ReportLoader>();
+        services.AddScoped<Features.GstReturns.Gstr1.Services.IGstr1SummaryProvider,
+            Features.GstReturns.Gstr1.Services.Gstr1SummaryProvider>();
+        services.AddScoped<Common.Gst.IGstReturnFiguresSource>(sp =>
+            new Features.GstReturns.Gstr1.Services.Gstr1FiguresSource(
+                Domain.Enums.GstReturnType.Gstr1,
+                sp.GetRequiredService<Features.GstReturns.Gstr1.Services.Gstr1ReportLoader>()));
+        services.AddScoped<Common.Gst.IGstReturnFiguresSource>(sp =>
+            new Features.GstReturns.Gstr1.Services.Gstr1FiguresSource(
+                Domain.Enums.GstReturnType.Iff,
+                sp.GetRequiredService<Features.GstReturns.Gstr1.Services.Gstr1ReportLoader>()));
         services.AddScoped<Features.Shops.Setup.ShopSetupService>();
         services.AddScoped<Features.Shops.Setup.ShopSetupAccess>();
         services.AddScoped<Features.Shops.Setup.ShopSetupSampleBuilder>();

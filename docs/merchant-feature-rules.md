@@ -144,7 +144,7 @@ read; no file is ever truncated.
 | Sales export date window | 366 days | `SalesExportRange.MaxDays` |
 | PDF logical rows | 2,000 | `ExportReadLimits.PdfRows` |
 | XLSX and Tally XML logical rows | 50,000 | `ExportReadLimits.FileRows` |
-| Distinct source records per export | 50,000 | `ExportReadLimits.SourceRows` |
+| Distinct source records per export (sales & GSTR-1) | 50,000 | `ExportReadLimits.SourceRows` |
 | Customer and supplier directory page | 100, default 20 | directory query validators |
 | Directory search text | 200 characters | directory query validators |
 
@@ -206,3 +206,92 @@ registration date (`Shop.GstRegistrationDate`).
   requires 1 April. Composition and Unregistered shops cannot declare a filing profile; Composition shops may still
   record `GstRegistrationDate` (≥ 2017-07-01, not in the future). Regular shops are not blocked from selling before
   declaring a filing profile.
+
+## GST outward ledger gaps
+
+- Every invoice issued by a GST-registered shop (Regular or Composition) projects its lines into `gst_outward_lines`
+  atomically when the document is attached; unregistered receipts produce no ledger rows.
+- Snapshot-less offline sales posted by a GST-registered shop are listed as GST gaps
+  (`GET /api/gst/outward-ledger/gaps`) alongside their open `DocumentReview` reconciliation case and must be resolved
+  before a GST return is prepared. Documented sales missing projection rows are repaired via the idempotent owner
+  backfill (`POST /api/gst/outward-ledger/backfill`).
+
+## GST credit notes from sale returns
+
+- **When a note issues:** A sale return on a Regular-seller documented invoice that reverses taxable value or output tax
+  issues one frozen statutory GST credit note (`IssuedCreditNoteSnapshot`) on `sale_returns` and projects negative rows
+  into `gst_outward_lines` atomically in the return transaction. Composition sellers, unregistered sellers,
+  snapshot-less legacy sales, zero-refund returns and purely commercial (non-tax) adjustments do not issue a GST credit
+  note. A spendable customer balance issued from a return is a **store credit voucher** (`CreditNote`), distinct from the
+  statutory GST credit note.
+- **Series and numbering:** Each shop configures `creditNoteSeriesCode` alongside its tax profile (default `CN`, up to
+  4 uppercase ASCII letters/digits, must differ from `invoiceSeriesCode` — otherwise `TaxProfile.SeriesCodesMustDiffer`).
+  Credit notes draw sequential numbers (`{series}/{YYZZ}/{000001}`) from `invoice_sequences` tagged with
+  `document_nature = 'CreditNote'`. Attempting to allocate a credit note on an invoice series (or vice versa) fails with
+  `Invoice.SeriesNatureConflict`.
+- **Statutory time limit:** Under CGST Section 34(2), a GST credit note can be issued only on or before 30 November
+  following the end of the original invoice's financial year. Later returns are refused before stock or numbering
+  changes with `GstCreditNote.TimeLimitExpired` (carrying `lastIssueDate` and `invoiceFiscalYear`).
+- **Voiding a return with a credit note:** Both the void's business month and the credit note's original month must be
+  open; if the original month is closed, the void is refused with `GstCreditNote.OriginalPeriodClosed`. When allowed,
+  voiding preserves the frozen credit-note document, sets `credit_note_status = Cancelled`, and appends positive
+  cancellation rows to `gst_outward_lines` in the credit note's original `return_period` (`reverses_line_id` pointing to
+  each original row).
+- **Document read endpoint:** `GET /api/sales/returns/{saleReturnId}/credit-note` (`History`) returns the frozen credit
+  note and its `Issued` or `Cancelled` status; `GET /api/sales/{saleId}` includes a `gstCreditNote` summary on each
+  active return.
+
+## GST return periods
+
+Regular GST shops track each return period (`Gstr1`, `Iff`, `Gstr3b`; `Month` or `Quarter` from the filing frequency in
+force on `period_start`, defaulting to `Monthly` when no revision is declared) per GSTIN. Composition and unregistered
+shops are marked `applicable: false` (`periods: []`).
+
+- **States:** `Open → Prepared → Filed`. A period can be prepared only after its last day has passed
+  (`GstReturn.PeriodNotEnded`) and may be re-prepared while `Prepared`. Filing requires the `Prepared` state, a matching
+  64-hex SHA-256 figures hash (`GstReturn.FiguresChanged` if outward figures changed since preparation), a valid
+  15-character GST portal ARN (`GstReturn.ArnInvalid`), and a `filedOn` date strictly after `periodEnd` and not in the
+  future (`GstReturn.FiledOnInvalid`). `Filed` is terminal in phase 1 (`GstReturn.AlreadyFiled`); there is no un-filing
+  API.
+- **Authority and idempotency:** Owners and Managers read (`GET /api/gst-returns/periods`,
+  `GET /api/gst-returns/{returnType}/{period}`, `History`); only a live Owner can prepare or file
+  (`POST /api/gst-returns/{returnType}/{period}/prepare`, `POST /api/gst-returns/{returnType}/{period}/file`,
+  `SourceCorrection`, `GstReturn.OwnerRequired`). Both write endpoints are idempotent by `operationKey` through
+  `IFinancialOperationExecutor`.
+- **Closing posting months on filing:** Filing `Gstr1` or `Gstr3b` closes every still-open posting month covered by the
+  period in the same transaction (recording the return type, period and ARN on `posting_period_events`). Filing `Iff`
+  does **not** close the posting month because B2C documents of that month remain reportable in the quarterly GSTR-1.
+- **Reopening a filed posting month:** `POST /api/posting-periods/{period}/reopen` is API-only and accepts
+  `acknowledgeFiledReturn` (default `false`). When any filed GST return covers the month, reopening without
+  acknowledgement is refused with `GstReturn.PostingMonthFiled`. With `acknowledgeFiledReturn: true`, the posting month
+  reopens and an immutable `PostingReopenAcknowledged` event is appended to each covering filed GST return; the filed
+  return itself remains `Filed` and its frozen figures never change.
+- **Carry-forward rule:** Under the posting fence, every newly attached outward invoice or credit note receives the first
+  month `t ≥ doc_month` whose covering outward return for the buyer scope (`Registered` vs `Other`) is not `Filed`.
+  Under QRMP, filing `Iff` for month 1 or 2 carries forward late `Registered` (B2B/CDNR) documents to the next month
+  while `Other` (B2C/CDNUR/exempt) documents remain in the open quarter. Filing a quarterly `Gstr1` jumps late documents
+  to the first month of the next quarter. Carried-forward rows keep their original `doc_date` and are counted on the
+  receiving return period.
+- **Credit-note void refusal:** Voiding a sale return whose statutory GST credit note sits in a `Filed` covering outward
+  return (`Gstr1` or, for a QRMP registered buyer, `Iff`) is refused with `GstReturn.DocumentInFiledReturn`, even after
+  an acknowledged posting-month reopen.
+
+## GSTR-1 and IFF report
+
+Regular GST shops inspect and export outward return figures from `gst_outward_lines` (never from `sales` directly) for
+`gstr1` (monthly or quarterly) and `iff` (QRMP months 1 and 2). Composition and unregistered shops are refused with
+`GstReturn.NotRegularTaxpayer`.
+
+- **Endpoints & exports:** Owners and Managers read `GET /api/gst-returns/{returnType}/{period}/gstr1` (`History`) and
+  download `GET /api/gst-returns/{returnType}/{period}/gstr1/export?format=json|xlsx` (`History`), which returns
+  `GSTR1_{gstin}_{fp}.json|xlsx` (or `IFF_{gstin}_{fp}.json|xlsx`, with `fp` = `MMYYYY` of the period's ending month)
+  and exposes the canonical SHA-256 hash in `X-Gst-Figures-Hash`.
+- **Snapshot & limits:** Reads run in a `REPEATABLE READ READ ONLY` transaction, capped at `ExportReadLimits.SourceRows`
+  (50,000 source ledger rows; `Export.ReadLimitExceeded`) and paged in `ExportReadLimits.PageSize` (1,000) keyset batches.
+  Once a period is `Filed`, summary and exports serve the immutable `FiledFiguresJson` / `FiledHash` snapshot.
+- **Pre-filing checklist & prepare lock:** Blocking items (`SnapshotlessSales`, `UnprojectedSales`, `MissingHsn`,
+  `InvalidBuyerGstin`, `GstinChangedInPeriod`) refuse `prepare` with `GstReturn.Gstr1BlockingIssues` while draft
+  summary and exports remain downloadable. `PeriodNotEnded` marks the summary `isDraft: true` and refuses `prepare` with
+  `GstReturn.PeriodNotEnded`. Warnings (`NeedsClassReview` for pre-v3 0% lines defaulted to `Exempt`,
+  `CreditNoteTimeLimit`, `NumberingGaps`, `PreviousPeriodNotFiled`) and informational items (`CarriedForward`,
+  `RefusedSupplyTypes`) surface in the checklist without blocking preparation.

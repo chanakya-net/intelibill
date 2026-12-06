@@ -26,10 +26,11 @@ public sealed record ShopTaxProfileRequest(
     string? StateCode,
     TaxRegime TaxRegime,
     string? InvoiceSeriesCode,
-    EInvoiceStatus? EInvoiceStatus)
+    EInvoiceStatus? EInvoiceStatus,
+    string? CreditNoteSeriesCode = null)
 {
     public ShopTaxProfileInput ToInput() =>
-        new(LegalName, StateCode, TaxRegime, InvoiceSeriesCode, EInvoiceStatus);
+        new(LegalName, StateCode, TaxRegime, InvoiceSeriesCode, EInvoiceStatus, CreditNoteSeriesCode);
 }
 
 public sealed record DeclareShopTaxProfileRequest(
@@ -38,10 +39,11 @@ public sealed record DeclareShopTaxProfileRequest(
     TaxRegime TaxRegime,
     string? GstNumber,
     string? InvoiceSeriesCode,
-    EInvoiceStatus? EInvoiceStatus)
+    EInvoiceStatus? EInvoiceStatus,
+    string? CreditNoteSeriesCode = null)
 {
     public ShopTaxProfileInput ToInput() =>
-        new(LegalName, StateCode, TaxRegime, InvoiceSeriesCode, EInvoiceStatus);
+        new(LegalName, StateCode, TaxRegime, InvoiceSeriesCode, EInvoiceStatus, CreditNoteSeriesCode);
 }
 
 public sealed record SwitchActiveShopRequest(Guid ShopId);

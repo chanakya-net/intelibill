@@ -35,5 +35,15 @@ public static partial class Errors
 
         public static Error EInvoiceAttestationRequired =>
             Error.Validation("Shop.EInvoiceAttestationRequired", "A regular GST shop must state whether e-invoicing applies to it.");
+
+        public static Error CreditNoteSeriesCodeInvalid =>
+            Error.Validation(
+                "TaxProfile.CreditNoteSeriesCodeInvalid",
+                "The credit note series must be 1 to 4 letters or digits.");
+
+        public static Error SeriesCodesMustDiffer =>
+            Error.Validation(
+                "TaxProfile.SeriesCodesMustDiffer",
+                "The invoice and credit note series must be different.");
     }
 }

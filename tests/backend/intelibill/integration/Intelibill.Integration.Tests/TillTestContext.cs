@@ -44,7 +44,11 @@ internal sealed class TillTestContext : IAsyncDisposable
         var receipts = new OperationReceiptRepository(Db);
         var builder = new TillDtoBuilder(Tills);
         Posting = new(Tills, shops, new BankAccountRepository(Db), policy, Clock);
-        Periods = new(Db, new PostingPeriodRepository(Db));
+        Periods = new(
+            Db,
+            new PostingPeriodRepository(Db),
+            new GstReturnPeriodRepository(Db),
+            new GstReportingResolver(Db, new GstFilingProfileReader(new ShopGstFilingProfileRepository(Db))));
         IShopLicenceFence fence = enforceLicence ? new ShopLicenceFence(Db, new LicenceActionPolicy(), Time) : new UnenrolledLicenceFence();
         Lifecycle = new(Tills, shops, new UserRepository(Db), receipts, policy, Posting, new FinancialOperationExecutor(Db, fence), Periods,
             new UnitOfWork(Db), Clock, builder, fence);

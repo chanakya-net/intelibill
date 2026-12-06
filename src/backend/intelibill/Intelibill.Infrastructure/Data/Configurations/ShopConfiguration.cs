@@ -66,6 +66,11 @@ internal sealed class ShopConfiguration : IEntityTypeConfiguration<Shop>
             .HasMaxLength(InvoiceNumberFormat.MaxSeriesCodeLength)
             .HasDefaultValue(InvoiceNumberFormat.DefaultSeriesCode);
 
+        builder.Property(s => s.CreditNoteSeriesCode)
+            .IsRequired()
+            .HasMaxLength(InvoiceNumberFormat.MaxSeriesCodeLength)
+            .HasDefaultValue(InvoiceNumberFormat.DefaultCreditNoteSeriesCode);
+
         builder.Property(s => s.EInvoiceStatus)
             .IsRequired();
 

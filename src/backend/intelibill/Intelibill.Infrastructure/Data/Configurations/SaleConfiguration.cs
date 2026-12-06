@@ -181,5 +181,12 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
             .WithOne()
             .HasForeignKey(si => si.SaleId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(s => s.GstOutwardLines)
+            .WithOne()
+            .HasForeignKey(line => line.SaleId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Navigation(s => s.GstOutwardLines)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

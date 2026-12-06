@@ -11,6 +11,19 @@ Shop TallyPrime settings live at `GET/PUT /api/shops/{shopId}/tally-settings` (O
 Shop GST filing profiles live at `GET/PUT /api/shops/{shopId}/gst-filing-profile` (Owner declares revisions,
 Owner/Manager reads). `GET /api/exports/sales?format=tallyXml` returns a `.zip` package (`application/zip`) containing
 `1-masters.xml` and `2-vouchers.xml`.
+GST outward ledger diagnostics live at `GET /api/gst/outward-ledger/gaps?from=yyyy-MM&to=yyyy-MM` (Owner/Manager,
+`History`) and `POST /api/gst/outward-ledger/backfill` (Owner only, `OperationalCapacity`; idempotent — projects up to
+1,000 documented GST-registered sales per call that do not yet have `gst_outward_lines` rows).
+Statutory GST credit notes issued from Regular-seller sale returns are read at
+`GET /api/sales/returns/{saleReturnId}/credit-note` (`History`); each shop configures its separate
+`creditNoteSeriesCode` (default `CN`) through `PUT /api/shops/{shopId}/tax-profile` (and `POST /api/shops`).
+GST return periods live at `GET /api/gst-returns/periods?fiscalYear=YYYY` and
+`GET /api/gst-returns/{returnType}/{period}` (Owner/Manager, `History`), with GSTR-1 / IFF report summary and exports
+at `GET /api/gst-returns/{returnType}/{period}/gstr1` and
+`GET /api/gst-returns/{returnType}/{period}/gstr1/export?format=json|xlsx` (returning `X-Gst-Figures-Hash`), and
+Owner-only idempotent transitions at `POST /api/gst-returns/{returnType}/{period}/prepare` and
+`POST /api/gst-returns/{returnType}/{period}/file` (`SourceCorrection`); `POST /api/posting-periods/{period}/reopen`
+accepts `acknowledgeFiledReturn` when reopening a month covered by a filed return.
 
 ## Build, run, test
 

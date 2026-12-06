@@ -1,5 +1,7 @@
 using Intelibill.Domain.Entities;
+using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
+using Intelibill.Domain.ValueObjects;
 using Intelibill.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,10 +22,61 @@ internal sealed class SaleReturnRepository(ApplicationDbContext context)
             .Select(r => (Guid?)r.SaleId)
             .FirstOrDefaultAsync(cancellationToken);
 
+    public async Task<SaleReturnVoidTarget?> GetVoidTargetAsync(
+        Guid shopId,
+        Guid saleReturnId,
+        CancellationToken cancellationToken = default)
+    {
+        var row = await DbSet
+            .AsNoTracking()
+            .Where(r => r.ShopId == shopId && r.Id == saleReturnId)
+            .Select(r => new { r.SaleId, r.CreditNoteReturnPeriod, r.CreditNoteDocument })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (row is null)
+            return null;
+
+        DateOnly? noteMonthStart = row.CreditNoteReturnPeriod is { } period
+            ? new GstReturnMonth(period).FirstDay
+            : null;
+        GstCreditNoteVoidFence? creditNoteFence = row.CreditNoteReturnPeriod is { } returnPeriod
+            ? new GstCreditNoteVoidFence(
+                returnPeriod,
+                row.CreditNoteDocument?.Buyer.IsRegistered == true ? BuyerScope.Registered : BuyerScope.Other)
+            : null;
+        return new SaleReturnVoidTarget(row.SaleId, noteMonthStart, creditNoteFence);
+    }
+
+    public async Task<SaleReturn?> GetCreditNoteAsync(
+        Guid shopId,
+        Guid saleReturnId,
+        CancellationToken cancellationToken = default) =>
+        await DbSet
+            .AsNoTracking()
+            .FirstOrDefaultAsync(r => r.ShopId == shopId && r.Id == saleReturnId, cancellationToken);
+
     public async Task<SaleReturn?> GetByIdWithItemsAsync(Guid shopId, Guid saleReturnId, CancellationToken cancellationToken = default) =>
         await DbSet
             .Include(r => r.Items)
+            .Include(r => r.GstOutwardLines)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(r => r.ShopId == shopId && r.Id == saleReturnId, cancellationToken);
+
+    public override void Update(SaleReturn entity)
+    {
+        if (Context.Entry(entity).State == EntityState.Detached)
+        {
+            DbSet.Update(entity);
+            return;
+        }
+
+        foreach (var line in entity.GstOutwardLines)
+        {
+            var entry = Context.Entry(line);
+            if (entry.State == EntityState.Detached)
+                entry.State = EntityState.Added;
+        }
+    }
 
     public async Task<SaleReturn?> GetByReturnNumberAsync(Guid shopId, string returnNumber, CancellationToken cancellationToken = default) =>
         await DbSet

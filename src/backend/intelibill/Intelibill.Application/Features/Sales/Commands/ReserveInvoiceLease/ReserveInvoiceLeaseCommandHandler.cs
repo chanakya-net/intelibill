@@ -80,7 +80,12 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
         var fullTerm = reservedAt.AddDays(InvoiceLeaseDefaults.LeaseDurationDays);
         var expiresAt = fullTerm < fiscalYear.NextStartsAt ? fullTerm : fiscalYear.NextStartsAt;
 
-        var series = new InvoiceSeriesKey(shop.Id, shop.SellerRegistrationKey, profile.SeriesCode, fiscalYear);
+        var series = new InvoiceSeriesKey(
+            shop.Id,
+            shop.SellerRegistrationKey,
+            profile.SeriesCode,
+            fiscalYear,
+            DocumentNature.Invoice);
 
         return new LeaseTerms(series, fiscalYear, blockSize, profile, reservedAt, expiresAt);
     }

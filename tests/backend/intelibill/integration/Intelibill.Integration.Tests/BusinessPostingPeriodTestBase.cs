@@ -27,13 +27,16 @@ namespace Intelibill.Integration.Tests;
 /// list, dashboard, P&amp;L and every export read the stored business date, and a later change of the
 /// shop's time zone leaves posted dates alone.
 /// </summary>
-public abstract class BusinessPostingPeriodTestBase(PostgreSqlTestFixture fixture) : IAsyncLifetime, IDisposable
+public abstract class BusinessPostingPeriodTestBase(
+    PostgreSqlTestFixture fixture,
+    Action<IServiceCollection>? extraServices = null) : IAsyncLifetime, IDisposable
 {
     private protected readonly ApiWebApplicationFactory _factory = new(fixture, services =>
     {
         services.RemoveAll<TimeProvider>();
         services.AddSingleton<SettableClock>();
         services.AddSingleton<TimeProvider>(sp => sp.GetRequiredService<SettableClock>());
+        extraServices?.Invoke(services);
     }, productionLockBudgets: true);
 
     private protected SettableClock Clock => _factory.Services.GetRequiredService<SettableClock>();

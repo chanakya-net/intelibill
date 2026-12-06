@@ -36,11 +36,20 @@ internal sealed class InvoiceNumberAllocator(ApplicationDbContext context) : IIn
         var prefix = InvoiceNumberFormat.Prefix(series.SeriesCode, series.FiscalYear);
         await context.Database.ExecuteSqlRawAsync(
             """
-            INSERT INTO invoice_sequences (id, shop_id, fiscal_year_start, series_code, seller_registration_key, next_number, prefix, created_at)
-            VALUES ({0}, {1}, {2}, {3}, {4}, 1, {5}, now())
+            INSERT INTO invoice_sequences
+                (id, shop_id, fiscal_year_start, series_code, seller_registration_key, document_nature, next_number, prefix, created_at)
+            VALUES ({0}, {1}, {2}, {3}, {4}, {5}, 1, {6}, now())
             ON CONFLICT DO NOTHING;
             """,
-            [Guid.NewGuid(), series.ShopId, series.FiscalYear.StartYear, series.SeriesCode, series.SellerRegistrationKey, prefix],
+            [
+                Guid.NewGuid(),
+                series.ShopId,
+                series.FiscalYear.StartYear,
+                series.SeriesCode,
+                series.SellerRegistrationKey,
+                series.Nature.ToString(),
+                prefix,
+            ],
             cancellationToken);
 
         var sequence = await context.InvoiceSequences
@@ -53,6 +62,8 @@ internal sealed class InvoiceNumberAllocator(ApplicationDbContext context) : IIn
 
         if (sequence is null)
             return Errors.Invoice.SeriesRegisteredToAnotherShop;
+        if (sequence.Nature != series.Nature)
+            return Errors.Invoice.SeriesNatureConflict;
         if (!string.Equals(sequence.SellerRegistrationKey, series.SellerRegistrationKey, StringComparison.Ordinal))
             return Errors.Invoice.SeriesRegistrationChanged;
         if ((long)sequence.NextNumber + count - 1 > InvoiceNumberFormat.Capacity(sequence.Prefix))

@@ -218,7 +218,11 @@ public sealed partial class LicenceActionFenceLicensingTests
             var sourcePid = await PidAsync(source);
             var initial = await EnterAsync(source, binding.ShopId);
             Assert.Equal(Allowed, initial.Value.Decision.Outcome);
-            var periodPolicy = new PostingPeriodPolicy(source, new PostingPeriodRepository(source));
+            var periodPolicy = new PostingPeriodPolicy(
+                source,
+                new PostingPeriodRepository(source),
+                new GstReturnPeriodRepository(source),
+                new GstReportingResolver(source, new GstFilingProfileReader(new ShopGstFilingProfileRepository(source))));
             var posting = periodPolicy.AuthorizeForWriteAsync(binding.ShopId, date, Ct);
             Task? restriction = null;
             try

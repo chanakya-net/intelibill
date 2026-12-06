@@ -21,6 +21,7 @@ public sealed class PostingPeriodHandlerTests
     private readonly Shop _shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
     private readonly IShopRepository _shops = Substitute.For<IShopRepository>();
     private readonly IPostingPeriodRepository _periods = Substitute.For<IPostingPeriodRepository>();
+    private readonly IGstReturnPeriodRepository _gstReturnPeriods = Substitute.For<IGstReturnPeriodRepository>();
     private readonly IFinancialOperationExecutor _executor = Substitute.For<IFinancialOperationExecutor>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IBusinessClock _clock = Substitute.For<IBusinessClock>();
@@ -34,6 +35,8 @@ public sealed class PostingPeriodHandlerTests
         _periods.LockForTransitionAsync(_shop.Id, June, Arg.Any<CancellationToken>()).Returns(new PostingPeriodLock(RowLockOutcome.Acquired, _period));
         _periods.GetEventsAsync(_shop.Id, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<PostingPeriodEvent>());
+        _gstReturnPeriods.LockFiledCoveringAsync(_shop.Id, Arg.Any<string>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+            .Returns(new GstReturnFiledCoveringLock(RowLockOutcome.Acquired, []));
         _clock.UtcNow.Returns(new DateTimeOffset(2026, 7, 5, 6, 0, 0, TimeSpan.Zero));
         _clock.Today(Arg.Any<string>()).Returns(new DateOnly(2026, 7, 5));
         _executor.ExecuteAsync(
@@ -44,7 +47,8 @@ public sealed class PostingPeriodHandlerTests
 
     private ClosePostingPeriodCommandHandler CloseHandler() => new(_shops, _periods, _executor, _unitOfWork, _clock, Substitute.For<ILiveSessionAuthority>());
 
-    private ReopenPostingPeriodCommandHandler ReopenHandler() => new(_shops, _periods, _executor, _unitOfWork, _clock, Substitute.For<ILiveSessionAuthority>());
+    private ReopenPostingPeriodCommandHandler ReopenHandler() =>
+        new(_shops, _periods, _gstReturnPeriods, _executor, _unitOfWork, _clock, Substitute.For<ILiveSessionAuthority>());
 
     [Fact]
     public async Task Close_ByNonOwner_IsForbiddenAndNeverReachesTheExecutor()
@@ -177,6 +181,49 @@ public sealed class PostingPeriodHandlerTests
         _shops.GetActiveRoleAsync(_actor, _shop.Id, Arg.Any<CancellationToken>()).Returns(ShopRole.Staff);
         var refused = await handler.HandleAsync(new GetPostingPeriodsQuery(_shop.Id, _actor, 2026), default);
         Assert.Equal("PostingPeriod.OwnerOrManagerRequired", refused.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task Reopen_WhenCoveredByFiledGstReturn_RefusesWithoutAcknowledgementAndAllowsWithAcknowledgement()
+    {
+        const string gstin = "29AAPFU0939F1ZR";
+        Assert.False(_shop.DeclareTaxProfile(
+            "Main Traders",
+            "29",
+            TaxRegime.Regular,
+            gstin,
+            "INV",
+            EInvoiceStatus.BelowThreshold,
+            _actor,
+            _clock.UtcNow).IsError);
+        Assert.False(_period.Close(_actor, _clock.UtcNow, new DateOnly(2026, 7, 5), "done").IsError);
+
+        var filedReturn = GstReturnPeriod.Open(_shop.Id, gstin, GstReturnType.Gstr1, GstPeriodKind.Month, June);
+        var hash = new string('a', 64);
+        Assert.False(filedReturn.Prepare(new Domain.ValueObjects.GstReturnFigures("{}", hash), _actor, _clock.UtcNow, new DateOnly(2026, 7, 5)).IsError);
+        Assert.False(filedReturn.File(new Domain.ValueObjects.GstReturnFigures("{}", hash), hash, "AA290626123456A", new DateOnly(2026, 7, 5), _actor, _clock.UtcNow, new DateOnly(2026, 7, 5)).IsError);
+        _gstReturnPeriods.LockFiledCoveringAsync(_shop.Id, gstin, June, Arg.Any<CancellationToken>())
+            .Returns(new GstReturnFiledCoveringLock(RowLockOutcome.Acquired, [filedReturn]));
+
+        var refused = await ReopenHandler().HandleAsync(
+            new ReopenPostingPeriodCommand(_shop.Id, _actor, June, "late offline sale", "k-refuse", Session: null, AcknowledgeFiledReturn: false),
+            default);
+        Assert.True(refused.IsError);
+        Assert.Equal("GstReturn.PostingMonthFiled", refused.FirstError.Code);
+        Assert.Equal(PostingPeriodState.Closed, _period.State);
+        await _gstReturnPeriods.DidNotReceiveWithAnyArgs().AddEventAsync(default!, default);
+
+        var acknowledged = await ReopenHandler().HandleAsync(
+            new ReopenPostingPeriodCommand(_shop.Id, _actor, June, "late offline sale", "k-ack", Session: null, AcknowledgeFiledReturn: true),
+            default);
+        Assert.False(acknowledged.IsError);
+        Assert.Equal("Open", acknowledged.Value.State);
+        await _gstReturnPeriods.Received(1).AddEventAsync(
+            Arg.Is<GstReturnPeriodEvent>(e =>
+                e.GstReturnPeriodId == filedReturn.Id
+                && e.Action == GstReturnEventAction.PostingReopenAcknowledged
+                && e.Reason == "late offline sale"),
+            Arg.Any<CancellationToken>());
     }
 
     private static PostingPeriodDto PostingPeriodDtoStub() => new(June, new DateOnly(2026, 6, 30), "Closed", null, null, []);

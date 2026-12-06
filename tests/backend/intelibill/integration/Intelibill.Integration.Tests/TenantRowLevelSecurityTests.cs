@@ -375,4 +375,208 @@ public sealed class TenantRowLevelSecurityTests(PostgreSqlTestFixture fixture) :
                 "select count(*) from shop_gst_filing_profile_revisions where shop_id = @shop",
                 ("shop", victimShop)));
     }
+
+    [Fact]
+    public async Task GstOutwardLines_ForeignShopAccessDenied()
+    {
+        using var client = CreateClient();
+        var (victimShop, victimToken) = await CreateShopWithTokenAsync(client, "ledger-victim");
+        var (attackerShop, _) = await CreateShopWithTokenAsync(client, "ledger-attacker");
+
+        using var taxProfileRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{victimShop}/tax-profile");
+        taxProfileRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", victimToken);
+        taxProfileRequest.Content = JsonContent.Create(new
+        {
+            legalName = "Victim Ledger Shop Pvt Ltd",
+            stateCode = "29",
+            taxRegime = "Regular",
+            gstNumber = "29AAPFU0939F1ZR",
+            invoiceSeriesCode = "A",
+            eInvoiceStatus = "BelowThreshold",
+        });
+        (await client.SendAsync(taxProfileRequest)).EnsureSuccessStatusCode();
+
+        var barcode = $"ITM-{Guid.NewGuid():N}";
+        using var inboundReq = new HttpRequestMessage(HttpMethod.Post, "/api/inventory/inbound");
+        inboundReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", victimToken);
+        inboundReq.Content = JsonContent.Create(new
+        {
+            barcode,
+            itemName = "Ledger Item",
+            batchNumber = "B-RLS-1",
+            quantity = 5m,
+            costPrice = 80m,
+            salesPrice = 100m,
+            mrp = 120m,
+            taxRatePercent = 18m,
+            isPriceIncludingTax = false,
+            hsnCode = "8471",
+            uom = "pcs",
+        });
+        var inboundResp = await client.SendAsync(inboundReq);
+        inboundResp.EnsureSuccessStatusCode();
+        var batchId = (await inboundResp.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("inventoryBatchId").GetGuid();
+
+        using var saleReq = new HttpRequestMessage(HttpMethod.Post, "/api/sales");
+        saleReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", victimToken);
+        saleReq.Content = JsonContent.Create(new
+        {
+            idempotencyKey = Guid.NewGuid().ToString("N"),
+            paymentMethod = 0,
+            paidAmount = 118m,
+            dueAmount = 0m,
+            items = new[]
+            {
+                new
+                {
+                    barcode,
+                    batchNumber = "B-RLS-1",
+                    itemName = "Ledger Item",
+                    quantity = 1m,
+                    costPrice = 80m,
+                    salesPrice = 100m,
+                    mrp = 120m,
+                    taxRatePercent = 18m,
+                    isPriceIncludingTax = false,
+                    inventoryBatchId = batchId,
+                },
+            },
+        });
+        (await client.SendAsync(saleReq)).EnsureSuccessStatusCode();
+
+        await using var attacker = await OpenScopedAsync(attackerShop);
+        await using var select = new NpgsqlCommand(
+            "select count(*) from gst_outward_lines where shop_id = @shop",
+            attacker);
+        select.Parameters.AddWithValue("shop", victimShop);
+        Assert.Equal(0L, (long)(await select.ExecuteScalarAsync())!);
+
+        await using var insert = new NpgsqlCommand(
+            """
+            insert into gst_outward_lines
+                (id, shop_id, gstin, seller_tax_regime, doc_kind, entry_kind, doc_type, doc_series, doc_number,
+                 doc_date, return_period, fiscal_year_start, sale_id, buyer_reg_type, place_of_supply,
+                 is_interstate, reverse_charge, line_number, supply_class, needs_class_review, uqc, quantity,
+                 rate_percent, taxable_value, igst, cgst, sgst_utgst, cess, is_union_territory_tax,
+                 invoice_value, snapshot_version, created_at)
+            values
+                (@id, @shop, '29AAPFU0939F1ZR', 1, 1, 1, 1, 'A', 'A/2627/000999',
+                 date '2026-11-04', 202611, 2026, @sale, 0, '29',
+                 false, false, 1, 1, false, 'NOS', 1,
+                 18, 100, 0, 9, 9, 0, false,
+                 118, 3, now())
+            """,
+            attacker);
+        insert.Parameters.AddWithValue("id", Guid.NewGuid());
+        insert.Parameters.AddWithValue("shop", victimShop);
+        insert.Parameters.AddWithValue("sale", Guid.NewGuid());
+        var error = await Assert.ThrowsAsync<PostgresException>(() => insert.ExecuteNonQueryAsync());
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
+
+        await using var ownerConn = new NpgsqlConnection(_factory.MigratorConnectionString);
+        await ownerConn.OpenAsync();
+        await using var tx = await ownerConn.BeginTransactionAsync();
+        await using (var setScope = new NpgsqlCommand("select set_config('app.active_shop_id', @shop, true)", ownerConn, tx))
+        {
+            setScope.Parameters.AddWithValue("shop", victimShop.ToString());
+            await setScope.ExecuteNonQueryAsync();
+        }
+        await using var count = new NpgsqlCommand("select count(*) from gst_outward_lines where shop_id = @shop", ownerConn, tx);
+        count.Parameters.AddWithValue("shop", victimShop);
+        Assert.Equal(1L, (long)(await count.ExecuteScalarAsync())!);
+        await tx.RollbackAsync();
+    }
+
+    [Fact]
+    public async Task ForeignShop_GstReturnPeriodsAndEvents_SelectAndInsertDenied()
+    {
+        using var client = CreateClient();
+        var (victimShop, _) = await CreateShopWithTokenAsync(client, "gst-ret-victim");
+        var (attackerShop, _) = await CreateShopWithTokenAsync(client, "gst-ret-attacker");
+
+        var periodId = Guid.NewGuid();
+        var eventId = Guid.NewGuid();
+        await using (var seedConn = new NpgsqlConnection(_factory.MigratorConnectionString))
+        {
+            await seedConn.OpenAsync();
+            await using var seedPeriod = new NpgsqlCommand(
+                """
+                insert into gst_return_periods
+                    (id, shop_id, gstin, return_type, period_kind, period_start, period_end, status,
+                     prepared_at, prepared_by_user_id, prepared_hash, created_at)
+                values
+                    (@id, @shop, '29AAPFU0939F1ZR', 1, 1, date '2026-10-01', date '2026-10-31', 2,
+                     now(), @actor, repeat('a', 64), now())
+                """,
+                seedConn);
+            seedPeriod.Parameters.AddWithValue("id", periodId);
+            seedPeriod.Parameters.AddWithValue("shop", victimShop);
+            seedPeriod.Parameters.AddWithValue("actor", Guid.NewGuid());
+            await seedPeriod.ExecuteNonQueryAsync();
+
+            await using var seedEvent = new NpgsqlCommand(
+                """
+                insert into gst_return_period_events
+                    (id, shop_id, gst_return_period_id, action, hash, actor_user_id, occurred_at, created_at)
+                values
+                    (@id, @shop, @period, 1, repeat('a', 64), @actor, now(), now())
+                """,
+                seedConn);
+            seedEvent.Parameters.AddWithValue("id", eventId);
+            seedEvent.Parameters.AddWithValue("shop", victimShop);
+            seedEvent.Parameters.AddWithValue("period", periodId);
+            seedEvent.Parameters.AddWithValue("actor", Guid.NewGuid());
+            await seedEvent.ExecuteNonQueryAsync();
+        }
+
+        await using var attacker = await OpenScopedAsync(attackerShop);
+        await using (var selectPeriods = new NpgsqlCommand(
+            "select count(*) from gst_return_periods where shop_id = @shop",
+            attacker))
+        {
+            selectPeriods.Parameters.AddWithValue("shop", victimShop);
+            Assert.Equal(0L, (long)(await selectPeriods.ExecuteScalarAsync())!);
+        }
+
+        await using (var selectEvents = new NpgsqlCommand(
+            "select count(*) from gst_return_period_events where shop_id = @shop",
+            attacker))
+        {
+            selectEvents.Parameters.AddWithValue("shop", victimShop);
+            Assert.Equal(0L, (long)(await selectEvents.ExecuteScalarAsync())!);
+        }
+
+        await using (var insertPeriod = new NpgsqlCommand(
+            """
+            insert into gst_return_periods
+                (id, shop_id, gstin, return_type, period_kind, period_start, period_end, status, created_at)
+            values
+                (@id, @shop, '29AAPFU0939F1ZR', 1, 1, date '2026-11-01', date '2026-11-30', 1, now())
+            """,
+            attacker))
+        {
+            insertPeriod.Parameters.AddWithValue("id", Guid.NewGuid());
+            insertPeriod.Parameters.AddWithValue("shop", victimShop);
+            var ex = await Assert.ThrowsAsync<PostgresException>(() => insertPeriod.ExecuteNonQueryAsync());
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, ex.SqlState);
+        }
+
+        await using (var insertEvent = new NpgsqlCommand(
+            """
+            insert into gst_return_period_events
+                (id, shop_id, gst_return_period_id, action, hash, actor_user_id, occurred_at, created_at)
+            values
+                (@id, @shop, @period, 1, repeat('b', 64), @actor, now(), now())
+            """,
+            attacker))
+        {
+            insertEvent.Parameters.AddWithValue("id", Guid.NewGuid());
+            insertEvent.Parameters.AddWithValue("shop", victimShop);
+            insertEvent.Parameters.AddWithValue("period", periodId);
+            insertEvent.Parameters.AddWithValue("actor", Guid.NewGuid());
+            var ex = await Assert.ThrowsAsync<PostgresException>(() => insertEvent.ExecuteNonQueryAsync());
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, ex.SqlState);
+        }
+    }
 }

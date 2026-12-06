@@ -55,4 +55,10 @@ public enum FinancialOperationType
     SaleReturn = 25,
     SaleReturnVoid = 26,
     BatchDisposition = 27,
+
+    /// <summary>One preparation of a GST return period's figures.</summary>
+    GstReturnPrepare = 28,
+
+    /// <summary>One filing of a GST return period with its portal ARN.</summary>
+    GstReturnFile = 29,
 }

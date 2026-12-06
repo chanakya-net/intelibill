@@ -20,6 +20,8 @@ using Intelibill.Infrastructure.Services.Auth;
 using Intelibill.Infrastructure.Services.Exports;
 using Intelibill.Infrastructure.Services.Barcodes;
 using Intelibill.Application.Features.Exports.Sales;
+using Intelibill.Application.Features.GstLedger;
+using Intelibill.Infrastructure.Services.GstLedger;
 using Intelibill.Infrastructure.Services.ProductLookup;
 using Intelibill.Infrastructure.Services.PurchaseOrders;
 using Intelibill.Infrastructure.Services.Operations;
@@ -153,6 +155,9 @@ public static class DependencyInjection
         services.AddScoped<IShopTallySettingsRepository, ShopTallySettingsRepository>();
         services.AddScoped<IShopGstFilingProfileRepository, ShopGstFilingProfileRepository>();
         services.AddScoped<Application.Features.Shops.GstFilingProfile.IGstFilingProfileReader, GstFilingProfileReader>();
+        services.AddScoped<IGstOutwardLineRepository, GstOutwardLineRepository>();
+        services.AddScoped<IGstOutwardLedgerReader, GstOutwardLedgerReader>();
+        services.AddScoped<IGstReturnPeriodRepository, GstReturnPeriodRepository>();
         services.AddScoped<Application.Features.Shops.Setup.IShopSetupReadRepository, ShopSetupReadRepository>();
         services.AddScoped<ISupplierRepository, SupplierRepository>();
         services.AddScoped<ICustomerRepository, CustomerRepository>();
@@ -172,6 +177,7 @@ public static class DependencyInjection
         services.AddScoped<IPurchaseReceiptValueRepository, PurchaseReceiptValueRepository>();
         services.AddScoped<IPaymentReceiptRepository, PaymentReceiptRepository>();
         services.AddScoped<IPostingPeriodRepository, PostingPeriodRepository>();
+        services.AddScoped<Services.Posting.GstReportingResolver>();
         services.AddScoped<Application.Common.Posting.IPostingPeriodPolicy, Services.Posting.PostingPeriodPolicy>();
         services.AddScoped<IInvoiceBalanceReader, InvoiceBalanceReader>();
         services.AddScoped<IPurchaseReceiptCostAdjustmentRepository, PurchaseReceiptCostAdjustmentRepository>();
@@ -288,6 +294,12 @@ public static class DependencyInjection
         services.AddScoped<ISalesTallyXmlExportRenderer, Services.Exports.SalesTallyXmlExportRenderer>();
         services.AddScoped<IProfitLossExcelExportRenderer, Services.Exports.ProfitLossExcelExportRenderer>();
         services.AddScoped<IBarcodeLabelPdfRenderer, BarcodeLabelPdfRenderer>();
+        services.AddScoped<Application.Features.GstReturns.Gstr1.Services.IGstReturnReadStore,
+            Services.GstReturns.GstReturnReadStore>();
+        services.AddSingleton<Application.Features.GstReturns.Gstr1.Services.IGstr1JsonRenderer,
+            Services.GstReturns.Gstr1JsonRenderer>();
+        services.AddSingleton<Application.Features.GstReturns.Gstr1.Services.IGstr1ExcelRenderer,
+            Services.GstReturns.Gstr1ExcelRenderer>();
     }
 
     private static void AddSharedCaches(IServiceCollection services, IConfiguration configuration)

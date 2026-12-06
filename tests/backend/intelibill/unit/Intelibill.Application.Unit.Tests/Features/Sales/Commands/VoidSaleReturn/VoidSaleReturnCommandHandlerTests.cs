@@ -134,7 +134,7 @@ public sealed class VoidSaleReturnCommandHandlerTests
         Assert.False(result.IsError);
         Received.InOrder(() =>
         {
-            _saleReturnRepository.GetSaleIdAsync(fixture.Shop.Id, fixture.SaleReturn.Id, Arg.Any<CancellationToken>());
+            _saleReturnRepository.GetVoidTargetAsync(fixture.Shop.Id, fixture.SaleReturn.Id, Arg.Any<CancellationToken>());
             _saleRepository.LockForReturnMutationAsync(fixture.Shop.Id, fixture.Sale.Id, Arg.Any<CancellationToken>());
             _saleReturnRepository.GetByIdWithItemsAsync(fixture.Shop.Id, fixture.SaleReturn.Id, Arg.Any<CancellationToken>());
             _creditNoteRepository.GetBySaleReturnIdForUpdateWithRedemptionsAsync(fixture.Shop.Id, fixture.SaleReturn.Id, Arg.Any<CancellationToken>());
@@ -484,7 +484,8 @@ public sealed class VoidSaleReturnCommandHandlerTests
         _saleReturnRepository.GetByIdWithItemsAsync(shop.Id, saleReturn.Id, Arg.Any<CancellationToken>())
             .Returns(saleReturn);
         _saleRepository.GetByIdAsync(sale.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(sale);
-        _saleReturnRepository.GetSaleIdAsync(shop.Id, saleReturn.Id, Arg.Any<CancellationToken>()).Returns(sale.Id);
+        _saleReturnRepository.GetVoidTargetAsync(shop.Id, saleReturn.Id, Arg.Any<CancellationToken>())
+            .Returns(new SaleReturnVoidTarget(sale.Id, null));
         _saleRepository.LockForReturnMutationAsync(shop.Id, sale.Id, Arg.Any<CancellationToken>()).Returns(RowLockOutcome.Acquired);
         _inventoryBatchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
         _inventoryRepository.GetByItemAsync(shop.Id, itemId, Arg.Any<CancellationToken>()).Returns(inventory);
@@ -521,6 +522,31 @@ public sealed class VoidSaleReturnCommandHandlerTests
         Assert.False(fixture.SaleReturn.IsVoided);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+    [Fact]
+    public async Task ClosedOriginalCreditNoteMonth_RefusesVoidWithOriginalPeriodClosed_BeforeSaleLock()
+    {
+        _time.Now = DateTimeOffset.Parse("2026-12-05T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        var fixture = Arrange(ShopRole.Owner, returnDueReductionAmount: 75m);
+        var noteMonthStart = new DateOnly(2026, 11, 1);
+        _saleReturnRepository.GetVoidTargetAsync(fixture.Shop.Id, fixture.SaleReturn.Id, Arg.Any<CancellationToken>())
+            .Returns(new SaleReturnVoidTarget(fixture.Sale.Id, noteMonthStart));
+        _postingPeriods.AuthorizeForWriteAsync(
+                fixture.Shop.Id,
+                Arg.Is<IReadOnlyCollection<DateOnly>>(dates => dates.Contains(noteMonthStart)),
+                Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<ErrorOr.ErrorOr<IReadOnlyList<PostingPeriodLease>>>(Errors.PostingPeriod.Closed(noteMonthStart)));
+
+        var result = await CreateHandler().HandleAsync(
+            new VoidSaleReturnCommand(fixture.User.Id, fixture.Shop.Id, fixture.SaleReturn.Id, "Late void"),
+            CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Equal("GstCreditNote.OriginalPeriodClosed", result.FirstError.Code);
+        await _saleRepository.DidNotReceive().LockForReturnMutationAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        Assert.False(fixture.SaleReturn.IsVoided);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task KeyedVoid_SuspendedOwner_IsRefusedBeforeReplay()
     {

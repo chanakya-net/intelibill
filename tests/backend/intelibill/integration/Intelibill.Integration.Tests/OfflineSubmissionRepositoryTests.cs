@@ -151,7 +151,7 @@ public sealed class OfflineSubmissionRepositoryTests(PostgreSqlTestFixture fixtu
         await using (var transaction = await db.Database.BeginTransactionAsync())
         {
             var range = (await scope.ServiceProvider.GetRequiredService<IInvoiceNumberAllocator>().ReserveRangeAsync(
-                new InvoiceSeriesKey(shop.Id, shop.SellerRegistrationKey, "A", fiscalYear), 50, CancellationToken.None)).Value;
+                new InvoiceSeriesKey(shop.Id, shop.SellerRegistrationKey, "A", fiscalYear, DocumentNature.Invoice), 50, CancellationToken.None)).Value;
             lease = InvoiceLease.Create(
                 shop.Id, range.SequenceId, "device-1", fiscalYear.StartYear, range.Prefix, range.Start, range.End,
                 InvoiceNumberFormat.CounterPadding, reservedAt, reservedAt.AddDays(InvoiceLeaseDefaults.LeaseDurationDays), leaseUser, Guid.NewGuid());

@@ -4,8 +4,10 @@ using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Common.Posting;
 using Intelibill.Application.Common.Time;
+using Intelibill.Domain.Entities;
 using Intelibill.Domain.Interfaces;
 using Intelibill.Domain.Interfaces.Repositories;
+using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Application.Features.Sales.Services.Returns;
 
@@ -19,6 +21,7 @@ internal sealed class SaleReturnMutationCoordinator(
     : ISaleReturnMutationCoordinator
 {
     public DateTimeOffset? PostingInstant { get; private set; }
+    public GstReporting? GstReporting { get; private set; }
 
     // PostgreSQL SQLSTATEs that end the attempt without any effect and are safe to retry.
     private const string LockNotAvailable = "55P03";
@@ -31,13 +34,17 @@ internal sealed class SaleReturnMutationCoordinator(
         Func<CancellationToken, Task<ErrorOr<TResult>>> mutation,
         CancellationToken cancellationToken)
     {
-        return ExecuteAsync(shopId, _ => Task.FromResult<ErrorOr<Guid>>(saleId),
+        return ExecuteAsync(
+            shopId,
+            _ => Task.FromResult<ErrorOr<SaleReturnLockTarget>>(new SaleReturnLockTarget(saleId, [])),
             _ => Task.FromResult<ErrorOr<Success>>(Result.Success),
-            (_, ct) => mutation(ct), true, cancellationToken);
+            (_, ct) => mutation(ct),
+            true,
+            cancellationToken);
     }
 
     public async Task<ErrorOr<TResult>> ExecuteAsync<TResult>(Guid shopId,
-        Func<CancellationToken, Task<ErrorOr<Guid>>> resolveSale,
+        Func<CancellationToken, Task<ErrorOr<SaleReturnLockTarget>>> resolveSale,
         Func<CancellationToken, Task<ErrorOr<Success>>> beforeBusinessLocks,
         Func<ShopLicenceLease, CancellationToken, Task<ErrorOr<TResult>>> mutation,
         bool ownsTransaction, CancellationToken cancellationToken)
@@ -75,6 +82,7 @@ internal sealed class SaleReturnMutationCoordinator(
         finally
         {
             PostingInstant = null;
+            GstReporting = null;
             if (ownsTransaction && !committed)
             {
                 try
@@ -94,7 +102,7 @@ internal sealed class SaleReturnMutationCoordinator(
     }
 
     private async Task<ErrorOr<TResult>> ExecuteUnderFenceAsync<TResult>(Guid shopId,
-        Func<CancellationToken, Task<ErrorOr<Guid>>> resolveSale,
+        Func<CancellationToken, Task<ErrorOr<SaleReturnLockTarget>>> resolveSale,
         Func<CancellationToken, Task<ErrorOr<Success>>> beforeBusinessLocks,
         Func<ShopLicenceLease, CancellationToken, Task<ErrorOr<TResult>>> mutation,
         CancellationToken ct)
@@ -103,15 +111,35 @@ internal sealed class SaleReturnMutationCoordinator(
         if (licence.IsError) return licence.Errors;
         if (SaleReturnSourcePolicy.Denial(licence.Value.CurrentDecision()) is { } denied) return denied;
 
-        var sale = await resolveSale(ct);
-        if (sale.IsError) return sale.Errors;
+        var target = await resolveSale(ct);
+        if (target.IsError) return target.Errors;
 
         var shop = await shopRepository.GetByIdAsync(shopId, ct);
         if (shop is null) return Errors.Shop.ShopNotFound;
         PostingInstant = businessClock.UtcNow;
-        var period = await postingPeriodPolicy.AuthorizeForWriteAsync(
-            shopId, businessClock.GetBusinessDate(PostingInstant.Value, shop.BusinessTimeZoneId), ct);
-        if (period.IsError) return period.Errors;
+        var today = businessClock.GetBusinessDate(PostingInstant.Value, shop.BusinessTimeZoneId);
+        var periodError = await AuthorizePeriodsAsync(shopId, today, target.Value.ExtraPostingDates, ct);
+        if (target.Value.CreditNoteVoidFence is { } gstVoidFence)
+        {
+            var isClosedCreditNotePeriod = periodError is { Count: > 0 }
+                && (periodError[0].Code == Errors.GstCreditNote.OriginalPeriodClosedCode
+                    || (periodError[0].Code == Errors.PostingPeriod.ClosedCode
+                        && GstReturnMonth.Of(today).Value == gstVoidFence.ReturnPeriod));
+            if (periodError is null || isClosedCreditNotePeriod)
+            {
+                var gstCancel = await postingPeriodPolicy.AuthorizeGstCancellationAsync(
+                    shopId,
+                    gstVoidFence.ReturnPeriod,
+                    gstVoidFence.BuyerScope,
+                    ct);
+                if (gstCancel.IsError)
+                {
+                    return gstCancel.Errors;
+                }
+            }
+        }
+
+        if (periodError is { } closed) return closed;
 
         var expiry = await expiryFence.AcquireAsync(shopId, false, ct);
         if (expiry.IsError) return expiry.Errors;
@@ -119,11 +147,11 @@ internal sealed class SaleReturnMutationCoordinator(
         var ready = await beforeBusinessLocks(ct);
         if (ready.IsError) return ready.Errors;
 
-        var outcome = await saleRepository.LockForReturnMutationAsync(shopId, sale.Value, ct);
+        var outcome = await saleRepository.LockForReturnMutationAsync(shopId, target.Value.SaleId, ct);
         if (outcome != RowLockOutcome.Acquired)
             return outcome switch
             {
-                RowLockOutcome.NotFound => Errors.Sale.NotFound(sale.Value),
+                RowLockOutcome.NotFound => Errors.Sale.NotFound(target.Value.SaleId),
                 RowLockOutcome.TimedOut => Errors.Sale.ReturnSaleBusy,
                 _ => throw new InvalidOperationException($"Unknown sale lock outcome '{outcome}'."),
             };
@@ -132,6 +160,68 @@ internal sealed class SaleReturnMutationCoordinator(
         var result = await mutation(licence.Value, ct);
         return !result.IsError && SaleReturnSourcePolicy.Denial(licence.Value.CurrentDecision()) is { } writeDenial
             ? writeDenial : result;
+    }
+
+    private async Task<List<Error>?> AuthorizePeriodsAsync(
+        Guid shopId,
+        DateOnly today,
+        IReadOnlyList<DateOnly> extraPostingDates,
+        CancellationToken ct)
+    {
+        if (extraPostingDates.Count == 0)
+        {
+            var single = await postingPeriodPolicy.AuthorizeForWriteAsync(shopId, today, ct);
+            if (single.IsError)
+            {
+                return single.Errors;
+            }
+
+            GstReporting = single.Value?.Gst;
+            return null;
+        }
+
+        var dates = new List<DateOnly>(1 + extraPostingDates.Count) { today };
+        dates.AddRange(extraPostingDates);
+        var multi = await postingPeriodPolicy.AuthorizeForWriteAsync(shopId, dates, ct);
+        if (!multi.IsError)
+        {
+            var todayMonth = PostingPeriod.MonthOf(today).Start;
+            GstReporting = multi.Value?.FirstOrDefault(lease => lease.StartDate == todayMonth)?.Gst;
+            return null;
+        }
+
+        return MapClosedOriginalPeriodError(today, extraPostingDates, multi.Errors);
+    }
+
+    private static List<Error> MapClosedOriginalPeriodError(
+        DateOnly today,
+        IReadOnlyList<DateOnly> extraPostingDates,
+        List<Error> errors)
+    {
+        if (errors.Count == 0 || errors[0].Code != Errors.PostingPeriod.ClosedCode)
+        {
+            return errors;
+        }
+
+        var todayMonth = PostingPeriod.MonthOf(today).Start;
+        foreach (var extraDate in extraPostingDates)
+        {
+            var extraMonth = PostingPeriod.MonthOf(extraDate).Start;
+            if (extraMonth == todayMonth)
+            {
+                continue;
+            }
+
+            if (string.Equals(
+                errors[0].Description,
+                Errors.PostingPeriod.Closed(extraMonth).Description,
+                StringComparison.Ordinal))
+            {
+                return [Errors.GstCreditNote.OriginalPeriodClosed(extraMonth)];
+            }
+        }
+
+        return errors;
     }
 
     private static bool MarkFailing(ref bool failing)

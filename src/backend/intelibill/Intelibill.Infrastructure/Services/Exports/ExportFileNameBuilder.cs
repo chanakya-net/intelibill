@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Intelibill.Application.Features.Exports.Sales.Services;
+using Intelibill.Domain.Enums;
 
 namespace Intelibill.Infrastructure.Services.Exports;
 
@@ -19,10 +20,18 @@ public sealed class ExportFileNameBuilder : IExportFileNameBuilder
         return $"{sanitizedShop}-sales-{level_or_tally}-{startDate:yyyy-MM-dd}-to-{endDate:yyyy-MM-dd}{extension}";
     }
 
+    public string BuildGstr1FileName(GstReturnType returnType, string gstin, string fp, string format)
+    {
+        var prefix = returnType == GstReturnType.Iff ? "IFF" : "GSTR1";
+        var extension = GetExtension(format);
+        return $"{prefix}_{gstin}_{fp}{extension}";
+    }
+
     public string GetContentType(string format)
     {
         return format.ToLowerInvariant() switch
         {
+            "json" => "application/json",
             "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "pdf" => "application/pdf",
             "tallyxml" => "application/zip",
@@ -55,6 +64,7 @@ public sealed class ExportFileNameBuilder : IExportFileNameBuilder
     {
         return format.ToLowerInvariant() switch
         {
+            "json" => ".json",
             "xlsx" => ".xlsx",
             "pdf" => ".pdf",
             "tallyxml" => ".zip",

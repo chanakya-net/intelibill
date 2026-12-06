@@ -64,9 +64,13 @@ API enforces what it receives.
 - **Authority**: a token is not authority. Membership and role are rechecked against live data, and authorization
   runs before any replay.
 - **Locks**: an operation decides under its locks, taken in one order: idempotency key, offline device,
-  reconciliation case, shop licence fence, posting periods (earliest first), feature fences, customer or supplier,
-  sales and receipts, invoice sequence, credit notes, stock totals, batches. Waits are bounded; contention
-  answers 409.
+  reconciliation case, shop licence fence, posting periods (earliest first — return voids lock both the void month and
+  the original credit-note month in chronological order; postings carrying forward lock the target month ascending
+  too), GST return periods (always after posting periods: postings and reopens take `FOR SHARE` on filed rows, prepare
+  and file take `FOR UPDATE` on the target return row — both lock `posting_periods` ascending before
+  `gst_return_periods`, so no cycle can form), feature fences, customer or supplier, sales and receipts,
+  invoice/credit-note sequence (returns acquire the credit-note sequence after the sale lock and before batch locks),
+  store credit notes, stock totals, batches. Waits are bounded; contention answers 409.
 - **Idempotency**: a command that moves money or stock carries a client key. The key's record, the change and the
   response commit together; a resend returns the original response. Keys belong to the shop, not the person.
 - **Recorded facts**: what has been issued or posted is never edited. A void, return, reversal or correction is a
@@ -74,7 +78,11 @@ API enforces what it receives.
   (`IssuedInvoiceSnapshot.CurrentVersion = 3`), recording `SupplyClass` and `SaleItemId` on each line and freezing
   the active `TurnoverBand` in `InvoiceSellerProfile` (and on offline `InvoiceLease` reservations). Online sales
   always resolve line HSN/SAC from the item or service master and refuse client mismatches (`Sale.HsnCodeMismatch`);
-  offline sync preserves the device-printed HSN/SAC and emits a warning when it differs from the master.
+  offline sync preserves the device-printed HSN/SAC and emits a warning when it differs from the master. Regular-seller
+  returns that reverse taxable value or output tax on a documented invoice freeze an `IssuedCreditNoteSnapshot`
+  (`version: 1`) on `sale_returns`, numbered from `invoice_sequences` under `DocumentNature.CreditNote`. Voiding such a
+  return keeps the frozen snapshot, marks `credit_note_status = Cancelled`, and appends positive cancellation rows in
+  `gst_outward_lines`.
 - **Business time**: there is one clock, read once per operation. A posting stores its business date when written,
   and every dated write checks that its month is open.
 - **Outbound calls**: no transaction is held across a network call; outbound messages go through outboxes.
@@ -107,6 +115,10 @@ API enforces what it receives.
   `TallyEnvelopeWriter` → `TallyExportPackage`, emitting a deterministic zip (`1-masters.xml`, `2-vouchers.xml`) with
   entity-derived `REMOTEID`s (`{SaleId:D}`, `{SaleReturnId:D}`, `{SaleReturnId:D}-void`, `{CancellationId:D}`) and
   optional `SVCURRENTCOMPANY` from tenant-isolated `shop_tally_settings`.
+- **GST outward ledger signs**: `gst_outward_lines` stores original invoice lines as non-negative (`≥ 0`), original
+  credit-note lines as non-positive (`≤ 0`), and append-only cancellation rows with the opposite sign of the row they
+  reverse (while keeping that row's `return_period`). `rate_percent` is always unsigned, so `SUM()` over a period
+  produces net figures.
 
 ## Persistence
 
@@ -120,6 +132,26 @@ API enforces what it receives.
 - GST filing profile revisions (`shop_gst_filing_profile_revisions`) are tenant-isolated and append-only, protected
   from `UPDATE` and `DELETE` by an immutability trigger (`till_reject_fact_mutation`). Other features read the active
   profile or history exclusively through `IGstFilingProfileReader`.
+- **GST outward ledger** (`gst_outward_lines`): tenant-isolated, append-only relational projection written by the
+  aggregates (`Sale.AttachInvoiceDocument` → `GstOutwardProjection.ForInvoice`; `SaleReturn.AttachCreditNote` →
+  `GstOutwardProjection.ForCreditNote`; `SaleReturn.Void` → `GstOutwardProjection.ForCreditNoteCancellation`) in the
+  issuing or voiding transaction; immutable by PostgreSQL triggers (`gst_ledger_reject_mutation` blocks `UPDATE`,
+  `DELETE` and `TRUNCATE` with SQLSTATE `23514`). GST reports read only this table.
+- **GST return periods** (`gst_return_periods`, `gst_return_period_events`): tenant-isolated per-GSTIN return lifecycle
+  (`Open → Prepared → Filed`; `xmin` row version on `gst_return_periods`) and append-only audit log
+  (`Prepared`, `Filed`, `PostingReopenAcknowledged`; immutable by `gst_return_period_events_reject_mutation` blocking
+  `UPDATE`, `DELETE` and `TRUNCATE` with SQLSTATE `23514`). `IPostingPeriodPolicy` computes `GstReporting`
+  (carry-forward `return_period` for registered and other buyers) under the posting fence and enforces
+  `AuthorizeGstCancellationAsync` on return voids. Return figures plug in through `IGstReturnFiguresSource`.
+- **GSTR-1 & IFF reporting**: `Gstr1ReportLoader` reads `gst_outward_lines` under a `REPEATABLE READ READ ONLY`
+  snapshot (`IGstReturnReadStore`, keyset-paged in `ExportReadLimits.PageSize` batches and bounded by
+  `ExportReadLimits.SourceRows`), runs the pure `Gstr1ReportAssembler` (B2B, B2CL with dated Notification 02/2024-CT
+  threshold, B2CS net of non-B2CL credit notes, CDNR, CDNUR, Table 8 EXEMP, Table 12 `hsn_b2b`/`hsn_b2c`, Table 13
+  `doc_issue`, and 12-item pre-filing checklist), and renders deterministic portal JSON (`IGstr1JsonRenderer` + SHA-256
+  `X-Gst-Figures-Hash`) and 9-sheet ClosedXML Excel (`IGstr1ExcelRenderer`). `Gstr1FiguresSource` is registered for
+  both `Gstr1` and `Iff`, refusing prepare/file with `GstReturn.Gstr1BlockingIssues` when blocking checklist items
+  exist. Once `Filed`, `IGstr1SummaryProvider` and exports serve the immutable `FiledFiguresJson` / `FiledHash`
+  snapshot via `Gstr1FiledSnapshotParser`.
 
 ## Offline selling
 

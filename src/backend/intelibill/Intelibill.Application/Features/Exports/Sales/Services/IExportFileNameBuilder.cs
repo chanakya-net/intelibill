@@ -1,3 +1,5 @@
+using Intelibill.Domain.Enums;
+
 namespace Intelibill.Application.Features.Exports.Sales.Services;
 
 public interface IExportFileNameBuilder
@@ -18,10 +20,13 @@ public interface IExportFileNameBuilder
         DateOnly startDate,
         DateOnly endDate);
 
+    /// <summary>Builds a GSTN GSTR-1 or IFF export filename, e.g. <c>GSTR1_29ABCDE1234F1Z5_102026.json</c>.</summary>
+    string BuildGstr1FileName(GstReturnType returnType, string gstin, string fp, string format);
+
     /// <summary>
     /// Maps an export format to its corresponding MIME content type.
     /// </summary>
-    /// <param name="format">The export format (xlsx, pdf, tallyXml).</param>
+    /// <param name="format">The export format (xlsx, pdf, tallyXml, json).</param>
     /// <returns>The MIME type string for the format.</returns>
     string GetContentType(string format);
 }

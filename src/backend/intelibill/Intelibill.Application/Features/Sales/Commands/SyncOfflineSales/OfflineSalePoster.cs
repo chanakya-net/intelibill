@@ -124,7 +124,14 @@ internal sealed class OfflineSalePoster(
 
         saleEntity.AttachExpiryDecisions(expiry.Value);
         saleEntity.ApplyCreditTerms(resolvedCust?.CreditTermsDays);
-        AttachDocument(request, shop, saleEntity, resolvedCust, vLines, pendingIssues);
+        AttachDocument(
+            request,
+            shop,
+            saleEntity,
+            resolvedCust,
+            vLines,
+            period.Value?.Gst ?? GstReporting.Natural(saleEntity.BusinessDate),
+            pendingIssues);
 
         // Built before anything is staged so a refused entry leaves the unit of work untouched.
         CustomerLedgerEntry? dueEntry = null;
@@ -429,6 +436,7 @@ internal sealed class OfflineSalePoster(
         Sale saleEntity,
         Customer? customer,
         IReadOnlyList<ValidatedSaleLine> validatedLines,
+        GstReporting gstReporting,
         List<ReconciliationIssue> pendingIssues)
     {
         var lease = request.Lease;
@@ -457,7 +465,7 @@ internal sealed class OfflineSalePoster(
 
         if (!document.IsError)
         {
-            saleEntity.AttachInvoiceDocument(document.Value);
+            saleEntity.AttachInvoiceDocument(document.Value, gstReporting.For(document.Value.Buyer.IsRegistered));
             return;
         }
 

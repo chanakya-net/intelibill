@@ -129,7 +129,9 @@ public class ReserveInvoiceLeaseCommandHandlerTests
         var result = await CreateHandler(clock).HandleAsync(new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", null, sessionId), CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Equal(new InvoiceSeriesKey(shop.Id, Gstin, "A", new Domain.ValueObjects.FiscalYear(2026)), _reservedSeries);
+        Assert.Equal(
+            new InvoiceSeriesKey(shop.Id, Gstin, "A", new Domain.ValueObjects.FiscalYear(2026), DocumentNature.Invoice),
+            _reservedSeries);
         Assert.Equal(InvoiceLeaseDefaults.DefaultBlockSize, _reservedCount);
         Assert.NotNull(added);
         Assert.Equal(_sequenceId, added!.InvoiceSequenceId);

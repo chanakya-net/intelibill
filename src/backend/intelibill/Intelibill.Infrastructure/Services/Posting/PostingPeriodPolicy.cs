@@ -1,19 +1,45 @@
-using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Posting;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
+using Intelibill.Domain.ValueObjects;
 using Intelibill.Infrastructure.Data;
+using Intelibill.Shared.Web.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace Intelibill.Infrastructure.Services.Posting;
 
 /// <inheritdoc cref="IPostingPeriodPolicy"/>
-internal sealed class PostingPeriodPolicy(ApplicationDbContext context, IPostingPeriodRepository periods) : IPostingPeriodPolicy
+/// <remarks>
+/// Deadlock argument:
+/// <list type="bullet">
+/// <item>
+/// Postings acquire <c>posting_periods</c> rows strictly ascending by <c>start_date</c> (<c>FOR SHARE</c>) —
+/// including any carried-forward target month <c>t &gt; m</c> — before acquiring <c>gst_return_periods</c>
+/// rows (<c>status = Filed</c>, ascending by <c>period_start, return_type</c>, <c>FOR SHARE</c>).
+/// </item>
+/// <item>
+/// GST return filing acquires covered <c>posting_periods</c> rows strictly ascending (<c>FOR UPDATE</c>) before
+/// acquiring its <c>gst_return_periods</c> row (<c>FOR UPDATE</c>).
+/// </item>
+/// <item>
+/// Posting-period reopen acquires <c>posting_periods</c> (<c>FOR UPDATE</c>) before acquiring covering filed
+/// <c>gst_return_periods</c> (<c>FOR SHARE</c>).
+/// </item>
+/// </list>
+/// Every flow locks <c>posting_periods</c> in ascending order before any <c>gst_return_periods</c> row, so no
+/// lock-wait cycle can exist across postings, closes, reopens, prepares and filings.
+/// </remarks>
+internal sealed class PostingPeriodPolicy(
+    ApplicationDbContext context,
+    IPostingPeriodRepository periods,
+    IGstReturnPeriodRepository gstReturnPeriods,
+    GstReportingResolver gstResolver) : IPostingPeriodPolicy
 {
+    private const int MaxCarryForwardLockPasses = 4;
 
     private sealed class PeriodRow
     {
@@ -22,28 +48,71 @@ internal sealed class PostingPeriodPolicy(ApplicationDbContext context, IPosting
         public int State { get; set; }
     }
 
+    private sealed class FiledPeriodRow
+    {
+        public int ReturnType { get; set; }
+
+        public DateOnly PeriodStart { get; set; }
+
+        public DateOnly PeriodEnd { get; set; }
+    }
+
     public async Task<ErrorOr<IReadOnlyList<PostingPeriodLease>>> AuthorizeForWriteAsync(
         Guid shopId,
         IReadOnlyCollection<DateOnly> businessDates,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(businessDates);
+        RequireTransactionIfNpgsql();
 
-        // One date per month, lowest month first: the same global order for every transaction.
-        var ordered = businessDates
+        var orderedMonths = businessDates
             .Select(date => PostingPeriod.MonthOf(date).Start)
             .Distinct()
             .Order()
             .ToList();
 
-        var leases = new List<PostingPeriodLease>(ordered.Count);
-        foreach (var monthStart in ordered)
+        if (orderedMonths.Count == 0)
         {
-            var lease = await AuthorizeForWriteAsync(shopId, monthStart, cancellationToken);
-            if (lease.IsError)
-                return lease.Errors;
+            return Array.Empty<PostingPeriodLease>();
+        }
 
-            leases.Add(lease.Value);
+        // Lock all requested posting months strictly ascending before touching any GST return period row.
+        var lockedMonths = new List<(DateOnly Start, DateOnly End, Guid PeriodId)>(orderedMonths.Count);
+        foreach (var monthStart in orderedMonths)
+        {
+            var locked = await LockPostingMonthForShareAsync(shopId, monthStart, cancellationToken);
+            if (locked.IsError)
+            {
+                return locked.Errors;
+            }
+
+            lockedMonths.Add((monthStart, PostingPeriod.MonthOf(monthStart).End, locked.Value));
+        }
+
+        var gstContext = await gstResolver.ReadShopGstContextAsync(shopId, cancellationToken);
+        if (gstContext is null)
+        {
+            return lockedMonths
+                .Select(m => new PostingPeriodLease(m.PeriodId, m.Start, m.End, GstReporting.Natural(m.Start)))
+                .ToList();
+        }
+
+        var leases = new List<PostingPeriodLease>(lockedMonths.Count);
+        var alreadyLocked = orderedMonths.ToHashSet();
+        foreach (var month in lockedMonths)
+        {
+            var resolved = await ResolveAndLockCarryForwardAsync(
+                shopId,
+                month.Start,
+                gstContext,
+                alreadyLocked,
+                cancellationToken);
+            if (resolved.IsError)
+            {
+                return resolved.Errors;
+            }
+
+            leases.Add(new PostingPeriodLease(month.PeriodId, month.Start, month.End, resolved.Value));
         }
 
         return leases;
@@ -54,47 +123,174 @@ internal sealed class PostingPeriodPolicy(ApplicationDbContext context, IPosting
         DateOnly businessDate,
         CancellationToken cancellationToken = default)
     {
-        var npgsql = context.Database.IsNpgsql();
-        if (npgsql && context.Database.CurrentTransaction is null)
+        RequireTransactionIfNpgsql();
+        var (start, end) = PostingPeriod.MonthOf(businessDate);
+        var locked = await LockPostingMonthForShareAsync(shopId, start, cancellationToken);
+        if (locked.IsError)
         {
-            throw new InvalidOperationException(
-                "The posting period fence requires an open transaction. The shared lock it takes on the " +
-                "period is released when the transaction ends; without one it would be released at once " +
-                "and a close could commit between the check and the posting.");
+            return locked.Errors;
         }
 
-        var (start, end) = PostingPeriod.MonthOf(businessDate);
-
-        PeriodRow? row;
-        string previousTimeout;
-        if (npgsql)
+        var gstContext = await gstResolver.ReadShopGstContextAsync(shopId, cancellationToken);
+        if (gstContext is null)
         {
-            // The caller may already hold a budget of its own; put back exactly what was in force.
-            previousTimeout = (await context.Database
-                .SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"")
-                .ToListAsync(cancellationToken)).Single();
+            return new PostingPeriodLease(locked.Value, start, end, GstReporting.Natural(start));
+        }
+
+        var alreadyLocked = new HashSet<DateOnly> { start };
+        var reporting = await ResolveAndLockCarryForwardAsync(
+            shopId,
+            start,
+            gstContext,
+            alreadyLocked,
+            cancellationToken);
+        if (reporting.IsError)
+        {
+            return reporting.Errors;
+        }
+
+        return new PostingPeriodLease(locked.Value, start, end, reporting.Value);
+    }
+
+    public async Task<ErrorOr<Success>> AuthorizeGstCancellationAsync(
+        Guid shopId,
+        int returnPeriod,
+        BuyerScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        RequireTransactionIfNpgsql();
+        var gstContext = await gstResolver.ReadShopGstContextAsync(shopId, cancellationToken);
+        if (gstContext is null)
+        {
+            return Result.Success;
+        }
+
+        var monthStart = new GstReturnMonth(returnPeriod).FirstDay;
+        var locked = await gstReturnPeriods.LockFiledCoveringAsync(
+            shopId,
+            gstContext.Gstin,
+            monthStart,
+            cancellationToken);
+        if (locked.Outcome == RowLockOutcome.TimedOut)
+        {
+            return Errors.GstReturn.Busy;
+        }
+
+        return GstReportingResolver.IsCoveredByFiledReturn(monthStart, scope, gstContext.History, locked.Periods)
+            ? Errors.GstReturn.DocumentInFiledReturn
+            : Result.Success;
+    }
+
+    private async Task<ErrorOr<GstReporting>> ResolveAndLockCarryForwardAsync(
+        Guid shopId,
+        DateOnly monthStart,
+        GstReportingResolver.ShopGstContext gstContext,
+        HashSet<DateOnly> alreadyLockedMonths,
+        CancellationToken cancellationToken)
+    {
+        // Peek untracked first so any carried-forward posting months are share-locked ascending
+        // BEFORE we share-lock filed GST return rows.
+        var initialFiled = await gstResolver.ReadFiledPeriodsUntrackedAsync(
+            shopId,
+            gstContext.Gstin,
+            monthStart,
+            cancellationToken);
+        var reporting = GstReportingResolver.ResolveReporting(monthStart, gstContext.History, initialFiled);
+
+        for (var pass = 0; pass < MaxCarryForwardLockPasses; pass++)
+        {
+            var extraLocked = await LockTargetPostingMonthsAsync(
+                shopId,
+                reporting,
+                alreadyLockedMonths,
+                cancellationToken);
+            if (extraLocked.IsError)
+            {
+                return extraLocked.Errors;
+            }
+
+            var filedLocked = await LockFiledGstPeriodsForShareAsync(
+                shopId,
+                gstContext.Gstin,
+                monthStart,
+                cancellationToken);
+            if (filedLocked.IsError)
+            {
+                return filedLocked.Errors;
+            }
+
+            var verified = GstReportingResolver.ResolveReporting(monthStart, gstContext.History, filedLocked.Value);
+            if (verified == reporting)
+            {
+                return verified;
+            }
+
+            // A concurrent IFF filing landed before we locked the target month; lock the new target month and re-verify.
+            reporting = verified;
+        }
+
+        return Errors.GstReturn.Busy;
+    }
+
+    private async Task<ErrorOr<Success>> LockTargetPostingMonthsAsync(
+        Guid shopId,
+        GstReporting reporting,
+        HashSet<DateOnly> alreadyLockedMonths,
+        CancellationToken cancellationToken)
+    {
+        var targets = new[]
+            {
+                new GstReturnMonth(reporting.RegisteredBuyerPeriod).FirstDay,
+                new GstReturnMonth(reporting.OtherBuyerPeriod).FirstDay,
+            }
+            .Where(month => !alreadyLockedMonths.Contains(month))
+            .Distinct()
+            .Order()
+            .ToList();
+
+        foreach (var targetMonth in targets)
+        {
+            var lockedTarget = await LockPostingMonthForShareAsync(shopId, targetMonth, cancellationToken);
+            if (lockedTarget.IsError)
+            {
+                return lockedTarget.Errors;
+            }
+
+            alreadyLockedMonths.Add(targetMonth);
+        }
+
+        return Result.Success;
+    }
+
+    private async Task<ErrorOr<Guid>> LockPostingMonthForShareAsync(
+        Guid shopId,
+        DateOnly start,
+        CancellationToken cancellationToken)
+    {
+        var end = PostingPeriod.MonthOf(start).End;
+        PeriodRow? row;
+        if (context.Database.IsNpgsql())
+        {
+            var previousTimeout = await ReadLockTimeoutAsync(cancellationToken);
             await context.SetLockTimeoutAsync(LockWait.Standard, cancellationToken);
             try
             {
-                // The row exists before it is locked, so a month nobody has touched cannot be closed under a
-                // posting: the close finds the same row and waits on it.
                 await periods.EnsureExistsAsync(shopId, start, end, cancellationToken);
-
-                // FOR SHARE: postings share the row with one another and exclude only a close or reopen.
                 row = (await context.Database
-                    .SqlQuery<PeriodRow>($"SELECT id AS \"Id\", state AS \"State\" FROM posting_periods WHERE shop_id = {shopId} AND start_date = {start} FOR SHARE")
+                    .SqlQuery<PeriodRow>($"""
+                        SELECT id AS "Id", state AS "State" FROM posting_periods
+                        WHERE shop_id = {shopId} AND start_date = {start}
+                        FOR SHARE
+                        """)
                     .ToListAsync(cancellationToken))
                     .SingleOrDefault();
             }
-            // Npgsql counts a lock timeout as transient, so the execution strategy hands it back wrapped.
-            catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+            catch (Exception ex) when (IsLockTimeout(ex))
             {
-                // The statement failed, so the transaction is now aborted; the caller rolls it back.
                 return Errors.PostingPeriod.Busy;
             }
 
-            // The budget is for this lock only; later locks keep whatever the caller had set.
-            await context.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {previousTimeout}, true)", cancellationToken);
+            await RestoreLockTimeoutAsync(previousTimeout, cancellationToken);
         }
         else
         {
@@ -110,10 +306,81 @@ internal sealed class PostingPeriodPolicy(ApplicationDbContext context, IPosting
         }
 
         if (row is null)
+        {
             throw new InvalidOperationException("The posting period row was not visible after it was ensured.");
+        }
 
         return (PostingPeriodState)row.State == PostingPeriodState.Closed
             ? Errors.PostingPeriod.Closed(start)
-            : new PostingPeriodLease(row.Id, start, end);
+            : row.Id;
     }
+
+    private async Task<ErrorOr<IReadOnlyList<GstReportingResolver.FiledReturnPeriodSummary>>> LockFiledGstPeriodsForShareAsync(
+        Guid shopId,
+        string gstin,
+        DateOnly fromMonthStart,
+        CancellationToken cancellationToken)
+    {
+        if (!context.Database.IsNpgsql())
+        {
+            return (await gstResolver.ReadFiledPeriodsUntrackedAsync(shopId, gstin, fromMonthStart, cancellationToken))
+                .ToList();
+        }
+
+        var previousTimeout = await ReadLockTimeoutAsync(cancellationToken);
+        await context.SetLockTimeoutAsync(LockWait.Standard, cancellationToken);
+        List<FiledPeriodRow> rows;
+        try
+        {
+            rows = await context.Database
+                .SqlQuery<FiledPeriodRow>($"""
+                    SELECT return_type, period_start, period_end
+                    FROM gst_return_periods
+                    WHERE shop_id = {shopId}
+                        AND gstin = {gstin}
+                        AND status = {(int)GstReturnStatus.Filed}
+                        AND period_end >= {fromMonthStart}
+                    ORDER BY period_start, return_type
+                    FOR SHARE
+                    """)
+                .ToListAsync(cancellationToken);
+        }
+        catch (Exception ex) when (IsLockTimeout(ex))
+        {
+            return Errors.GstReturn.Busy;
+        }
+
+        await RestoreLockTimeoutAsync(previousTimeout, cancellationToken);
+        return rows
+            .Select(r => new GstReportingResolver.FiledReturnPeriodSummary(
+                (GstReturnType)r.ReturnType,
+                r.PeriodStart,
+                r.PeriodEnd))
+            .ToList();
+    }
+
+    private void RequireTransactionIfNpgsql()
+    {
+        if (context.Database.IsNpgsql() && context.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException(
+                "The posting period fence requires an open transaction. The shared lock it takes on the " +
+                "period is released when the transaction ends; without one it would be released at once " +
+                "and a close could commit between the check and the posting.");
+        }
+    }
+
+    private async Task<string> ReadLockTimeoutAsync(CancellationToken cancellationToken) =>
+        (await context.Database
+            .SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"")
+            .ToListAsync(cancellationToken)).Single();
+
+    private Task<int> RestoreLockTimeoutAsync(string previousTimeout, CancellationToken cancellationToken) =>
+        context.Database.ExecuteSqlAsync(
+            $"SELECT set_config('lock_timeout', {previousTimeout}, true)",
+            cancellationToken);
+
+    private static bool IsLockTimeout(Exception ex) =>
+        (ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState
+        == PostgresErrorCodes.LockNotAvailable;
 }

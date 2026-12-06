@@ -36,6 +36,14 @@ handler	Intelibill.Application.Features.Expenses.Queries.GetExpenses.GetExpenses
 handler	Intelibill.Application.Features.Exports.ProfitLoss.Queries.ExportProfitLoss.ExportProfitLossQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Exports.Sales.Queries.ExportSales.ExportSalesQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.FinancialOperations.Queries.GetFinancialOperation.GetFinancialOperationQueryHandler.Handle	Recovery	M12	-
+handler	Intelibill.Application.Features.GstLedger.BackfillGstOutwardLinesCommandHandler.HandleAsync	OperationalCapacity	M04	-
+handler	Intelibill.Application.Features.GstLedger.GetGstOutwardLedgerGapsQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr1.Queries.ExportGstr1.ExportGstr1QueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr1.Queries.GetGstr1Summary.GetGstr1SummaryQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Periods.Commands.FileGstReturn.FileGstReturnCommandHandler.HandleAsync	SourceCorrection	M09	-
+handler	Intelibill.Application.Features.GstReturns.Periods.Commands.PrepareGstReturn.PrepareGstReturnCommandHandler.HandleAsync	SourceCorrection	M09	-
+handler	Intelibill.Application.Features.GstReturns.Periods.Queries.GetGstReturnPeriod.GetGstReturnPeriodQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Periods.Queries.GetGstReturnPeriods.GetGstReturnPeriodsQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Hsn.Queries.LookupHsn.LookupHsnHandler.HandleAsync	BasicShopSetup	M02	-
 handler	Intelibill.Application.Features.Inventory.Commands.AddInventory.AddInventoryCommandHandler.HandleAsync	NewTrading	M03	-
 handler	Intelibill.Application.Features.Inventory.Commands.AddInventoryBatch.AddInventoryBatchCommandHandler.HandleAsync	NewTrading	M03	-
@@ -89,6 +97,7 @@ handler	Intelibill.Application.Features.Sales.Queries.GetProfitLossReport.GetPro
 handler	Intelibill.Application.Features.Sales.Queries.GetSaleByIdempotencyKey.GetSaleByIdempotencyKeyQueryHandler.Handle	Recovery	M12	-
 handler	Intelibill.Application.Features.Sales.Queries.GetSaleByReturnNumber.GetSaleByReturnNumberQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Sales.Queries.GetSaleDetail.GetSaleDetailQueryHandler.Handle	History	M05	-
+handler	Intelibill.Application.Features.Sales.Queries.GetSaleReturnCreditNote.GetSaleReturnCreditNoteQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Sales.Queries.GetSales.GetSalesQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Sales.Queries.PreviewSale.PreviewSaleQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Sales.Queries.PreviewSaleReturn.PreviewSaleReturnQueryHandler.Handle	SourceCorrection	M09	-
@@ -230,6 +239,11 @@ route	GET api/expiry-policies/readiness	History	M05	protected/request
 route	GET api/exports/profit-loss	History	M05	protected/request
 route	GET api/exports/sales	History	M05	protected/request
 route	GET api/financial-operations/{operationType}/{operationKey}	Recovery	M12	protected/request
+route	GET api/gst-returns/periods	History	M05	protected/request
+route	GET api/gst-returns/{returnType}/{period}	History	M05	protected/request
+route	GET api/gst-returns/{returnType}/{period}/gstr1	History	M05	protected/request
+route	GET api/gst-returns/{returnType}/{period}/gstr1/export	History	M05	protected/request
+route	GET api/gst/outward-ledger/gaps	History	M05	protected/request
 route	GET api/inventory/adjustments	History	M05	protected/request
 route	GET api/inventory/batches	History	M05	protected/request
 route	GET api/inventory/batches/available	History	M05	protected/request
@@ -259,6 +273,7 @@ route	GET api/sales/by-idempotency-key/{idempotencyKey}	Recovery	M12	protected/r
 route	GET api/sales/offline-snapshot/stream	NewTrading	M03	protected/request
 route	GET api/sales/profit-loss	History	M05	protected/request
 route	GET api/sales/returns/{returnNumber}	History	M05	protected/request
+route	GET api/sales/returns/{saleReturnId:guid}/credit-note	History	M05	protected/request
 route	GET api/sales/sellables	History	M05	protected/request
 route	GET api/sales/{saleId:guid}	History	M05	protected/request
 route	GET api/services	History	M05	protected/request
@@ -357,6 +372,9 @@ route	POST api/discounts/preview	History	M05	protected/request
 route	POST api/discounts/{id:guid}/disable	SourceCorrection	M09	protected/request
 route	POST api/expenses	NewTrading	M03	protected/recover-then-source
 route	POST api/expenses/{id:guid}/correct	SourceCorrection	M09	protected/request
+route	POST api/gst-returns/{returnType}/{period}/file	SourceCorrection	M09	protected/request
+route	POST api/gst-returns/{returnType}/{period}/prepare	SourceCorrection	M09	protected/request
+route	POST api/gst/outward-ledger/backfill	OperationalCapacity	M04	protected/source
 route	POST api/hsn/lookup	BasicShopSetup	M02	protected/request
 route	POST api/inventory/adjustments/{adjustmentId:guid}/void	SourceCorrection	M09	protected/request
 route	POST api/inventory/batches/{batchId:guid}/adjust	GeneralStock	M10	protected/request

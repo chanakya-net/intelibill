@@ -22,9 +22,17 @@ internal sealed class PostingPeriodTransitionRunner(
     IBusinessClock businessClock,
     ILiveSessionAuthority authority)
 {
-    public delegate ErrorOr<PostingPeriodEvent> Transition(PostingPeriod period, DateTimeOffset now, DateOnly today);
+    public delegate Task<ErrorOr<PostingPeriodEvent>> Transition(
+        PostingPeriod period,
+        DateTimeOffset now,
+        DateOnly today,
+        CancellationToken cancellationToken);
 
-    private sealed record TransitionPayload(string Action, DateOnly PeriodStart, string Reason);
+    private sealed record TransitionPayload(
+        string Action,
+        DateOnly PeriodStart,
+        string Reason,
+        bool AcknowledgeFiledReturn);
 
     public async Task<ErrorOr<PostingPeriodDto>> RunAsync(
         FinancialOperationType type,
@@ -35,7 +43,8 @@ internal sealed class PostingPeriodTransitionRunner(
         string operationKey,
         SessionClaims? session,
         Transition transition,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool acknowledgeFiledReturn = false)
     {
         // Authority is read live, not from the token, before anything is reserved or replayed.
         if (await AuthorizeAsync(shopId, actorUserId, session, cancellationToken) is { } denial)
@@ -48,7 +57,8 @@ internal sealed class PostingPeriodTransitionRunner(
         var key = FinancialOperationHasher.NormalizeKey(operationKey)
             ?? throw new InvalidOperationException("The validator requires an operation key.");
         var trimmedReason = reason.Trim();
-        var hash = FinancialOperationHasher.Compute(new TransitionPayload(type.ToString(), periodStart, trimmedReason));
+        var hash = FinancialOperationHasher.Compute(
+            new TransitionPayload(type.ToString(), periodStart, trimmedReason, acknowledgeFiledReturn));
 
         return await operationExecutor.ExecuteAsync(
             new FinancialOperationScope(shopId, type, key)
@@ -87,7 +97,7 @@ internal sealed class PostingPeriodTransitionRunner(
         if (await AuthorizeAsync(shopId, actorUserId, session, cancellationToken) is { } denial)
             return denial;
 
-        var applied = transition(period, businessClock.UtcNow, businessClock.Today(timeZoneId));
+        var applied = await transition(period, businessClock.UtcNow, businessClock.Today(timeZoneId), cancellationToken);
         if (applied.IsError)
             return applied.Errors;
 

@@ -183,6 +183,7 @@ public sealed class RecordSaleCommandHandler
                 saleLineInputs,
                 buyer,
                 context,
+                periodOrError.Value?.Gst ?? GstReporting.Natural(context.BusinessDay.Date),
                 lines,
                 pricing,
                 effectiveSaleDiscount,
@@ -333,6 +334,7 @@ public sealed class RecordSaleCommandHandler
         List<SaleLineInput> saleLineInputs,
         SaleBuyer buyer,
         SalePostingContext context,
+        GstReporting gstReporting,
         ValidatedSaleItems lines,
         SalePricingCalculationResult pricing,
         InstantDiscount effectiveSaleDiscount,
@@ -381,7 +383,8 @@ public sealed class RecordSaleCommandHandler
         if (documentOrError.IsError)
             return documentOrError.Errors;
 
-        sale.AttachInvoiceDocument(documentOrError.Value);
+        var document = documentOrError.Value;
+        sale.AttachInvoiceDocument(document, gstReporting.For(document.Buyer.IsRegistered));
         if (creditCheck is not null)
         {
             sale.ApplyCreditTerms(creditCheck.CreditTermsDays);

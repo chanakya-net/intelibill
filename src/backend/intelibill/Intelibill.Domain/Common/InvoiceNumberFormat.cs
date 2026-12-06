@@ -14,6 +14,7 @@ public static partial class InvoiceNumberFormat
     public const int CounterPadding = 6;
     public const int MaxSeriesCodeLength = 4;
     public const string DefaultSeriesCode = "A";
+    public const string DefaultCreditNoteSeriesCode = "CN";
 
     [GeneratedRegex("^[A-Z0-9]{1,4}$", RegexOptions.CultureInvariant, 250)]
     private static partial Regex SeriesShape();

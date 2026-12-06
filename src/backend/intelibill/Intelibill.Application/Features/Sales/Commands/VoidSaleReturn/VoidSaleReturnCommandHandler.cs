@@ -75,11 +75,18 @@ public sealed class VoidSaleReturnCommandHandler(
         }, (licence, token) => VoidAsync(command, shop, session, licence, token), ownsTransaction, ct);
     }
 
-    private async Task<ErrorOr<Guid>> ResolveSaleAsync(VoidSaleReturnCommand command, CancellationToken ct)
+    private async Task<ErrorOr<SaleReturnLockTarget>> ResolveSaleAsync(VoidSaleReturnCommand command, CancellationToken ct)
     {
-        // Only the immutable parent id is read before its lock. The return is reloaded under that lock.
-        var id = await saleReturnRepository.GetSaleIdAsync(command.ShopId, command.SaleReturnId, ct);
-        return id is { } saleId ? saleId : Errors.Sale.ReturnNotFound(command.SaleReturnId);
+        // Only immutable pre-lock facts (parent sale id + credit-note month) are read before locking.
+        // The return itself is reloaded under the sale lock.
+        var target = await saleReturnRepository.GetVoidTargetAsync(command.ShopId, command.SaleReturnId, ct);
+        if (target is null)
+        {
+            return Errors.Sale.ReturnNotFound(command.SaleReturnId);
+        }
+
+        DateOnly[] extraDates = target.CreditNoteMonthStart is { } noteMonth ? [noteMonth] : [];
+        return new SaleReturnLockTarget(target.SaleId, extraDates, target.CreditNote);
     }
 
     private async Task<ErrorOr<SaleReturnOperationOutcome>> VoidAsync(

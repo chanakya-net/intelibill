@@ -106,6 +106,7 @@ internal static class EdgeExtensions
                     .WithOrigins([.. origins])
                     .AllowAnyHeader()
                     .AllowAnyMethod()
+                    .WithExposedHeaders("Content-Disposition", "X-Gst-Figures-Hash")
                     .AllowCredentials();
             });
         });

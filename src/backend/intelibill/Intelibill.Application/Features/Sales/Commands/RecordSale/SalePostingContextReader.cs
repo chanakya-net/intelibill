@@ -44,7 +44,12 @@ public sealed class SalePostingContextReader(
 
         var sellerProfile = sellerProfileOrError.Value;
         var fiscalYear = FiscalYear.ForBusinessDate(businessDay.Date);
-        var series = new InvoiceSeriesKey(shop.Id, shop.SellerRegistrationKey, sellerProfile.SeriesCode, fiscalYear);
+        var series = new InvoiceSeriesKey(
+            shop.Id,
+            shop.SellerRegistrationKey,
+            sellerProfile.SeriesCode,
+            fiscalYear,
+            DocumentNature.Invoice);
         return new SalePostingContext(sellerProfile, soldAt, businessDay, fiscalYear, series);
     }
 }

@@ -78,5 +78,10 @@ public static partial class Errors
 
         public static Error SeriesExhausted =>
             Error.Conflict("Invoice.SeriesExhausted", "The invoice series has no numbers left this year; choose a new series code.");
+
+        public static Error SeriesNatureConflict =>
+            Error.Conflict(
+                "Invoice.SeriesNatureConflict",
+                "This series code is already used for another kind of document this fiscal year. Choose another series.");
     }
 }

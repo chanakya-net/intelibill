@@ -30,6 +30,16 @@ How code in the merchant API is written. Repository-wide rules are in [`AGENTS.m
 - `ApplicationDbContext` sets `UpdatedAt` on save. Domain events are published after the save, outside the
   transaction: use them for secondary work only, never for anything that must commit with the write.
 
+## Projection rows through the aggregate
+
+When an append-only relational projection must commit atomically with a frozen document (such as `gst_outward_lines`
+for `Sale` invoices, and later credit notes on `SaleReturn` or inward lines on `SupplierBill`), do **not** add a writer
+service dependency to posting handlers. Instead, project the rows through a pure domain projector
+(`GstOutwardProjection`) inside the aggregate's attach method (`Sale.AttachInvoiceDocument(document, returnPeriod)`)
+and persist them via an EF-mapped private collection on the aggregate. This keeps posting handlers within dependency
+limits, guarantees atomicity in the single `SaveChangesAsync`, and makes a document without ledger rows unrepresentable
+through the domain.
+
 ## Posting handlers
 
 A handler that posts money or stock reads as an ordered list of named steps. The top-level method keeps the
