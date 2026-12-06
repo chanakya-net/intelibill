@@ -14,6 +14,7 @@ public sealed class SalesTallyXmlExportRendererTests
 {
     private static readonly DateTimeOffset SoldAt = new(2026, 5, 1, 10, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset ReturnedAt = new(2026, 5, 4, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset GeneratedAt = new(2026, 5, 31, 18, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly SoldOn = new(2026, 5, 1);
     private static readonly DateOnly ReturnedOn = new(2026, 5, 4);
 
@@ -26,46 +27,58 @@ public sealed class SalesTallyXmlExportRendererTests
     {
         var result = await RenderAsync(Dataset([Sale("INV-001", "Alice", "Cash", paid: 590m, due: 0m, (18m, 500m, 90m))]));
 
-        Assert.Equal("application/xml", result.ContentType);
-        var root = Parse(result);
-        Assert.Equal("ENVELOPE", root.Name.LocalName);
-        Assert.Equal("Intelibill Sales Export (accounting v2)", root.Descendants("REQUESTDESC").Single().Value);
+        Assert.Equal("application/zip", result.ContentType);
+        var package = TallyImportXml.ReadPackage(result.Content);
+        Assert.Equal([TallyImportXml.MastersEntryName, TallyImportXml.VouchersEntryName], package.EntryNames);
+
+        Assert.Equal("ENVELOPE", package.Masters.Root!.Name.LocalName);
+        Assert.Equal("Import Data", package.Masters.Descendants("TALLYREQUEST").Single().Value);
+        Assert.Equal("All Masters", package.Masters.Descendants("REPORTNAME").Single().Value);
+        Assert.Contains(
+            package.Masters.Nodes().OfType<XComment>(),
+            c => c.Value.Contains("tallyprime/1", StringComparison.Ordinal) && c.Value.Contains("accounting v2", StringComparison.Ordinal));
+
+        Assert.Equal("ENVELOPE", package.Vouchers.Root!.Name.LocalName);
+        Assert.Equal("Import Data", package.Vouchers.Descendants("TALLYREQUEST").Single().Value);
+        Assert.Equal("Vouchers", package.Vouchers.Descendants("REPORTNAME").Single().Value);
+        Assert.Contains(
+            package.Vouchers.Nodes().OfType<XComment>(),
+            c => c.Value.Contains("tallyprime/1", StringComparison.Ordinal) && c.Value.Contains("accounting v2", StringComparison.Ordinal));
     }
 
     [Fact]
     public async Task RenderAsync_WithEmptyDataset_ReturnsValidEnvelopeWithNoVouchers()
     {
-        var root = Parse(await RenderAsync(Dataset([])));
+        var package = TallyImportXml.ReadPackage((await RenderAsync(Dataset([]))).Content);
 
-        Assert.Empty(root.Descendants("VOUCHER"));
-        Assert.NotEmpty(root.Descendants("MASTER"));
+        Assert.Empty(package.Vouchers.Descendants("VOUCHER"));
+        Assert.NotEmpty(package.Masters.Descendants("LEDGER"));
     }
 
     [Fact]
     public async Task RenderAsync_CreatesLedgerMasterForEveryLedgerUsed()
     {
         var sale = Sale("INV-001", "Customer A", "Cash", paid: 1062m, due: 0m, (18m, 900m, 162m));
-        var root = Parse(await RenderAsync(Dataset(
+        var package = TallyImportXml.ReadPackage((await RenderAsync(Dataset(
             [sale],
             [
                 Return("RET-1", sale, financial: 130m, taxable: 100m, tax: 18m, nonTax: 12m,
                     Settle(ReturnSettlementKind.ExternalRefund, 130m)),
-            ])));
+            ]))).Content);
 
-        var groups = root.Descendants("MASTER")
-            .ToDictionary(m => m.Element("NAME")!.Value, m => m.Element("GROUP")!.Value);
-        var usedLedgers = root.Descendants("VOUCHERLINE").Select(l => l.Element("LEDGER")!.Value).Distinct();
+        var masters = TallyImportXml.ReadLedgerMasters(package.Masters);
+        var usedLedgers = package.Vouchers.Descendants("LEDGERNAME").Select(l => l.Value).Distinct();
 
-        Assert.All(usedLedgers, ledger => Assert.True(groups.ContainsKey(ledger), $"No master for {ledger}"));
-        Assert.Equal("Sales Accounts", groups["Sales"]);
-        Assert.Equal("Cash-in-Hand", groups["Cash"]);
-        Assert.Equal("Bank Accounts", groups["UPI"]);
-        Assert.Equal("Bank Accounts", groups["Card"]);
-        Assert.Equal("Sundry Debtors", groups["Customer A"]);
-        Assert.Equal("Duties & Taxes", groups["Output GST 18%"]);
-        Assert.Equal("Current Liabilities", groups["Credit Note Liability"]);
-        Assert.Equal("Current Liabilities", groups["Customer Refunds Clearing"]);
-        Assert.Equal("Indirect Expenses", groups["Sales Return Adjustments"]);
+        Assert.All(usedLedgers, ledger => Assert.True(masters.ContainsKey(ledger), $"No master for {ledger}"));
+        Assert.Equal(("Sales Accounts", false), masters["Sales"]);
+        Assert.Equal(("Cash-in-Hand", false), masters["Cash"]);
+        Assert.Equal(("Bank Accounts", false), masters["UPI"]);
+        Assert.Equal(("Bank Accounts", false), masters["Card"]);
+        Assert.Equal(("Sundry Debtors", true), masters["Customer A"]);
+        Assert.Equal(("Duties & Taxes", false), masters["Output GST 18%"]);
+        Assert.Equal(("Current Liabilities", false), masters["Credit Note Liability"]);
+        Assert.Equal(("Current Liabilities", false), masters["Customer Refunds Clearing"]);
+        Assert.Equal(("Indirect Expenses", false), masters["Sales Return Adjustments"]);
     }
 
     // ── Sales vouchers ─────────────────────────────────────────────────────────
@@ -77,28 +90,29 @@ public sealed class SalesTallyXmlExportRendererTests
 
         Assert.Equal("INV-001", voucher.Element("VOUCHERNUMBER")!.Value);
         Assert.Equal("20260501", voucher.Element("DATE")!.Value);
+        Assert.Equal("Cash", voucher.Element("PARTYLEDGERNAME")!.Value);
         Assert.Equal(
-            [("Sales", 500m, false), ("Cash", 590m, true), ("Output GST 18%", 90m, false)],
+            [("Cash", 590m, true), ("Sales", 500m, false), ("Output GST 18%", 90m, false)],
             Lines(voucher));
     }
 
     [Fact]
     public async Task RenderAsync_GroupsGstByTaxRatePerInvoice()
     {
-        var root = Parse(await RenderAsync(Dataset(
+        var doc = Parse(await RenderAsync(Dataset(
         [
             Sale("INV-001", "Alice", "Cash", paid: 223m, due: 0m, (18m, 100m, 18m), (5m, 100m, 5m)),
             Sale("INV-002", "Bob", "UPI", paid: 236m, due: 0m, (18m, 150m, 27m), (18m, 50m, 9m)),
         ])));
 
-        var vouchers = root.Descendants("VOUCHER").ToDictionary(v => v.Element("VOUCHERNUMBER")!.Value);
+        var vouchers = doc.Descendants("VOUCHER").ToDictionary(v => v.Element("VOUCHERNUMBER")!.Value);
         Assert.Equal(
             [("Output GST 5%", 5m, false), ("Output GST 18%", 18m, false)],
             Lines(vouchers["INV-001"]).Where(l => l.Ledger.StartsWith("Output GST", StringComparison.Ordinal)));
         Assert.Equal(
             [("Output GST 18%", 36m, false)],
             Lines(vouchers["INV-002"]).Where(l => l.Ledger.StartsWith("Output GST", StringComparison.Ordinal)));
-        AssertEveryVoucherBalances(root);
+        AssertEveryVoucherBalances(doc);
     }
 
     [Fact]
@@ -106,24 +120,23 @@ public sealed class SalesTallyXmlExportRendererTests
     {
         var intrastate = Sale("A/2627/000001", "Alice", "Cash", paid: 118m, due: 0m, (18m, 100m, 18m));
         var interstate = Sale("A/2627/000002", "Bob", "Cash", paid: 118m, due: 0m, (18m, 100m, 18m));
-        var root = Parse(await RenderAsync(Dataset(
+        var package = TallyImportXml.ReadPackage((await RenderAsync(Dataset(
         [
             (intrastate.Summary with { TaxComponents = [new(TaxComponentKind.Cgst, 9m, 100m, 9m), new(TaxComponentKind.Sgst, 9m, 100m, 9m)] }, intrastate.Lines),
             (interstate.Summary with { TaxComponents = [new(TaxComponentKind.Igst, 18m, 100m, 18m)] }, interstate.Lines),
-        ])));
+        ]))).Content);
 
-        var vouchers = root.Descendants("VOUCHER").ToDictionary(v => v.Element("VOUCHERNUMBER")!.Value);
+        var vouchers = package.Vouchers.Descendants("VOUCHER").ToDictionary(v => v.Element("VOUCHERNUMBER")!.Value);
         Assert.Equal(
-            [("Sales", 100m, false), ("Cash", 118m, true), ("Output CGST 9%", 9m, false), ("Output SGST 9%", 9m, false)],
+            [("Cash", 118m, true), ("Sales", 100m, false), ("Output CGST 9%", 9m, false), ("Output SGST 9%", 9m, false)],
             Lines(vouchers["A/2627/000001"]));
         Assert.Equal(
-            [("Sales", 100m, false), ("Cash", 118m, true), ("Output IGST 18%", 18m, false)],
+            [("Cash", 118m, true), ("Sales", 100m, false), ("Output IGST 18%", 18m, false)],
             Lines(vouchers["A/2627/000002"]));
-        var groups = root.Descendants("MASTER")
-            .ToDictionary(m => m.Element("NAME")!.Value, m => m.Element("GROUP")!.Value);
-        Assert.Equal("Duties & Taxes", groups["Output CGST 9%"]);
-        Assert.Equal("Duties & Taxes", groups["Output IGST 18%"]);
-        AssertEveryVoucherBalances(root);
+        var masters = TallyImportXml.ReadLedgerMasters(package.Masters);
+        Assert.Equal("Duties & Taxes", masters["Output CGST 9%"].Parent);
+        Assert.Equal("Duties & Taxes", masters["Output IGST 18%"].Parent);
+        AssertEveryVoucherBalances(package.Vouchers);
     }
 
     [Fact]
@@ -177,7 +190,10 @@ public sealed class SalesTallyXmlExportRendererTests
     public async Task RenderAsync_SaleThatDoesNotBalance_IsRefusedNotPlugged()
     {
         // Paid ₹1100 against ₹590 of value: the old exporter wrote this as-is.
-        var result = await _renderer.RenderAsync(Dataset([Sale("INV-009", "Alice", "Cash", paid: 1000m, due: 100m, (18m, 500m, 90m))]), CancellationToken.None);
+        var result = await _renderer.RenderAsync(
+            Dataset([Sale("INV-009", "Alice", "Cash", paid: 1000m, due: 100m, (18m, 500m, 90m))]),
+            TallyExportOptions.Default,
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         var error = Assert.Single(result.Errors);
@@ -193,7 +209,7 @@ public sealed class SalesTallyXmlExportRendererTests
         var second = Sale("INV-002", "Bob", "UPI", paid: 105m, due: 0m, (5m, 100m, 5m));
         var dataset = Dataset([first, second]) with { LineItemRows = [] };
 
-        var result = await _renderer.RenderAsync(dataset, CancellationToken.None);
+        var result = await _renderer.RenderAsync(dataset, TallyExportOptions.Default, CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.All(result.Errors, e => Assert.Equal("Export.VoucherUnbalanced", e.Code));
@@ -202,9 +218,9 @@ public sealed class SalesTallyXmlExportRendererTests
     [Fact]
     public async Task RenderAsync_WithZeroValueSale_WritesNoVoucher()
     {
-        var root = Parse(await RenderAsync(Dataset([Sale("INV-000", "Alice", "Cash", paid: 0m, due: 0m, (0m, 0m, 0m))])));
+        var doc = Parse(await RenderAsync(Dataset([Sale("INV-000", "Alice", "Cash", paid: 0m, due: 0m, (0m, 0m, 0m))])));
 
-        Assert.Empty(root.Descendants("VOUCHER"));
+        Assert.Empty(doc.Descendants("VOUCHER"));
     }
 
     // ── Return vouchers ────────────────────────────────────────────────────────
@@ -213,20 +229,20 @@ public sealed class SalesTallyXmlExportRendererTests
     public async Task RenderAsync_PartialRefund_PostsApprovedAdjustmentNotOriginalValue()
     {
         var sale = Sale("INV-001", null, "Cash", paid: 118m, due: 0m, (18m, 100m, 18m));
-        var root = Parse(await RenderAsync(Dataset(
+        var doc = Parse(await RenderAsync(Dataset(
             [sale],
             [Return("RET-1", sale, financial: 50m, taxable: 42.37m, tax: 7.63m, nonTax: 0m, Settle(ReturnSettlementKind.ExternalRefund, 50m))])));
 
-        var voucher = SingleVoucher(root, "Credit Note");
+        var voucher = SingleVoucher(doc, "Credit Note");
         Assert.Equal("RET-1", voucher.Element("VOUCHERNUMBER")!.Value);
         Assert.Equal("20260504", voucher.Element("DATE")!.Value);
-        Assert.Equal("INV-001", voucher.Descendants("REFERENCENUMBER").Single().Value);
-        Assert.Equal("20260501", voucher.Descendants("REFERENCEDATE").Single().Value);
+        Assert.Equal("INV-001", voucher.Element("REFERENCE")!.Value);
+        Assert.Equal("20260501", voucher.Element("REFERENCEDATE")!.Value);
         Assert.Contains("proportional-line-tax/1", voucher.Element("NARRATION")!.Value, StringComparison.Ordinal);
         Assert.Equal(
-            [("Sales", 42.37m, true), ("Output GST 18%", 7.63m, true), ("Customer Refunds Clearing", 50m, false)],
+            [("Customer Refunds Clearing", 50m, false), ("Sales", 42.37m, true), ("Output GST 18%", 7.63m, true)],
             Lines(voucher));
-        AssertEveryVoucherBalances(root);
+        AssertEveryVoucherBalances(doc);
     }
 
     [Fact]
@@ -237,13 +253,13 @@ public sealed class SalesTallyXmlExportRendererTests
         var entry = Return("RET-1", sale, financial: 59m, taxable: 50m, tax: 9m, nonTax: 0m, Settle(ReturnSettlementKind.ExternalRefund, 59m))
             with { DocumentTaxComponents = [new(TaxComponentKind.Cgst, 9m, 50m, 4.5m), new(TaxComponentKind.Sgst, 9m, 50m, 4.5m)] };
 
-        var root = Parse(await RenderAsync(Dataset([(documented, sale.Lines)], [entry])));
+        var doc = Parse(await RenderAsync(Dataset([(documented, sale.Lines)], [entry])));
 
         Assert.Equal(
-            [("Sales", 50m, true), ("Output CGST 9%", 4.5m, true), ("Output SGST 9%", 4.5m, true), ("Customer Refunds Clearing", 59m, false)],
-            Lines(SingleVoucher(root, "Credit Note")));
-        Assert.DoesNotContain(root.Descendants("LEDGER"), l => l.Value.StartsWith("Output GST", StringComparison.Ordinal));
-        AssertEveryVoucherBalances(root);
+            [("Customer Refunds Clearing", 59m, false), ("Sales", 50m, true), ("Output CGST 9%", 4.5m, true), ("Output SGST 9%", 4.5m, true)],
+            Lines(SingleVoucher(doc, "Credit Note")));
+        Assert.DoesNotContain(doc.Descendants("LEDGERNAME"), l => l.Value.StartsWith("Output GST", StringComparison.Ordinal));
+        AssertEveryVoucherBalances(doc);
     }
 
     [Fact]
@@ -257,7 +273,7 @@ public sealed class SalesTallyXmlExportRendererTests
         var voucher = SingleVoucher(Parse(await RenderAsync(Dataset([(early, sale.Lines)], [entry]))), "Credit Note");
 
         Assert.Equal("20270403", voucher.Element("DATE")!.Value);
-        Assert.Equal("20270401", voucher.Element("REFERENCE")!.Element("REFERENCEDATE")!.Value);
+        Assert.Equal("20270401", voucher.Element("REFERENCEDATE")!.Value);
     }
 
     [Fact]
@@ -276,7 +292,7 @@ public sealed class SalesTallyXmlExportRendererTests
     public async Task RenderAsync_MixedSettlement_CreditsEachLegSeparately()
     {
         var sale = Sale("INV-001", "Asha", "Cash", paid: 78m, due: 40m, (18m, 100m, 18m));
-        var root = Parse(await RenderAsync(Dataset(
+        var doc = Parse(await RenderAsync(Dataset(
             [sale],
             [
                 Return("RET-1", sale, financial: 100m, taxable: 84.75m, tax: 15.25m, nonTax: 0m,
@@ -284,11 +300,11 @@ public sealed class SalesTallyXmlExportRendererTests
                     Settle(ReturnSettlementKind.StoreCreditIssued, 60m, "CN-0001")),
             ])));
 
-        var voucher = SingleVoucher(root, "Credit Note");
+        var voucher = SingleVoucher(doc, "Credit Note");
         var credits = Lines(voucher).Where(l => !l.IsDebit).ToList();
         Assert.Equal([("Asha", 40m, false), ("Credit Note Liability", 60m, false)], credits);
         Assert.Contains("CN-0001", voucher.Element("NARRATION")!.Value, StringComparison.Ordinal);
-        AssertEveryVoucherBalances(root);
+        AssertEveryVoucherBalances(doc);
     }
 
     [Fact]
@@ -296,21 +312,21 @@ public sealed class SalesTallyXmlExportRendererTests
     {
         var sale = Sale("INV-001", "Alice", "Cash", paid: 118m, due: 0m, (18m, 100m, 18m));
 
-        var root = Parse(await RenderAsync(Dataset([sale], [Return("RET-0", sale, financial: 0m, taxable: 0m, tax: 0m, nonTax: 0m)])));
+        var doc = Parse(await RenderAsync(Dataset([sale], [Return("RET-0", sale, financial: 0m, taxable: 0m, tax: 0m, nonTax: 0m)])));
 
-        Assert.DoesNotContain(root.Descendants("VOUCHER"), v => v.Element("VOUCHERTYPE")!.Value != "Sales");
+        Assert.DoesNotContain(doc.Descendants("VOUCHER"), v => (string)v.Attribute("VCHTYPE")! != "Sales");
     }
 
     [Fact]
     public async Task RenderAsync_OverRefund_DebitsCommercialAdjustmentWithoutTax()
     {
         var sale = Sale("INV-001", "Alice", "Cash", paid: 118m, due: 0m, (18m, 100m, 18m));
-        var root = Parse(await RenderAsync(Dataset(
+        var doc = Parse(await RenderAsync(Dataset(
             [sale],
             [Return("RET-1", sale, financial: 130m, taxable: 100m, tax: 18m, nonTax: 12m, Settle(ReturnSettlementKind.ExternalRefund, 130m))])));
 
-        Assert.Contains(("Sales Return Adjustments", 12m, true), Lines(SingleVoucher(root, "Credit Note")));
-        AssertEveryVoucherBalances(root);
+        Assert.Contains(("Sales Return Adjustments", 12m, true), Lines(SingleVoucher(doc, "Credit Note")));
+        AssertEveryVoucherBalances(doc);
     }
 
     [Fact]
@@ -320,11 +336,11 @@ public sealed class SalesTallyXmlExportRendererTests
         var entry = Return("RET-1", sale, financial: 223m, taxable: 200m, tax: 23m, nonTax: 0m, Settle(ReturnSettlementKind.ExternalRefund, 223m))
             with { TaxComponents = [new(5m, 100m, 5m), new(18m, 100m, 18m)] };
 
-        var root = Parse(await RenderAsync(Dataset([sale], [entry])));
+        var doc = Parse(await RenderAsync(Dataset([sale], [entry])));
 
         Assert.Equal(
-            [("Sales", 200m, true), ("Output GST 5%", 5m, true), ("Output GST 18%", 18m, true), ("Customer Refunds Clearing", 223m, false)],
-            Lines(SingleVoucher(root, "Credit Note")));
+            [("Customer Refunds Clearing", 223m, false), ("Sales", 200m, true), ("Output GST 5%", 5m, true), ("Output GST 18%", 18m, true)],
+            Lines(SingleVoucher(doc, "Credit Note")));
     }
 
     [Fact]
@@ -342,18 +358,20 @@ public sealed class SalesTallyXmlExportRendererTests
             VoidReason = "Entered twice",
         };
 
-        var root = Parse(await RenderAsync(Dataset([], [reversal])));
+        var doc = Parse(await RenderAsync(Dataset([], [reversal])));
 
-        var voucher = SingleVoucher(root, "Journal");
+        var voucher = SingleVoucher(doc, "Journal");
+        Assert.Equal($"{original.SaleReturnId:D}-void", (string)voucher.Attribute("REMOTEID")!);
         Assert.Equal("RET-1-VOID", voucher.Element("VOUCHERNUMBER")!.Value);
         Assert.Equal("20260602", voucher.Element("DATE")!.Value);
-        Assert.Equal("RET-1", voucher.Descendants("REFERENCENUMBER").Single().Value);
-        Assert.Equal("20260504", voucher.Descendants("REFERENCEDATE").Single().Value);
+        Assert.Equal("RET-1", voucher.Element("REFERENCE")!.Value);
+        Assert.Equal("20260504", voucher.Element("REFERENCEDATE")!.Value);
+        Assert.Equal("Asha", voucher.Element("PARTYLEDGERNAME")!.Value);
         Assert.Contains("Entered twice", voucher.Element("NARRATION")!.Value, StringComparison.Ordinal);
         Assert.Equal(
-            [("Sales", 84.75m, false), ("Output GST 18%", 15.25m, false), ("Asha", 40m, true), ("Credit Note Liability", 60m, true)],
+            [("Asha", 40m, true), ("Sales", 84.75m, false), ("Output GST 18%", 15.25m, false), ("Credit Note Liability", 60m, true)],
             Lines(voucher));
-        AssertEveryVoucherBalances(root);
+        AssertEveryVoucherBalances(doc);
     }
 
     [Fact]
@@ -361,7 +379,7 @@ public sealed class SalesTallyXmlExportRendererTests
     {
         var first = Sale("INV-001", "Asha", "Cash", paid: 78m, due: 40m, (18m, 100m, 18m));
         var second = Sale("INV-002", null, "UPI", paid: 223m, due: 0m, (18m, 100m, 18m), (5m, 100m, 5m));
-        var root = Parse(await RenderAsync(Dataset(
+        var doc = Parse(await RenderAsync(Dataset(
             [first, second],
             [
                 Return("RET-1", first, financial: 100m, taxable: 84.75m, tax: 15.25m, nonTax: 0m,
@@ -372,47 +390,145 @@ public sealed class SalesTallyXmlExportRendererTests
                 Return("RET-3", second, financial: 0m, taxable: 0m, tax: 0m, nonTax: 0m),
             ])));
 
-        Assert.Equal(2, root.Descendants("VOUCHER").Count(v => v.Element("VOUCHERTYPE")!.Value == "Sales"));
-        Assert.Equal(2, root.Descendants("VOUCHER").Count(v => v.Element("VOUCHERTYPE")!.Value == "Credit Note"));
-        AssertEveryVoucherBalances(root);
+        Assert.Equal(2, doc.Descendants("VOUCHER").Count(v => (string)v.Attribute("VCHTYPE")! == "Sales"));
+        Assert.Equal(2, doc.Descendants("VOUCHER").Count(v => (string)v.Attribute("VCHTYPE")! == "Credit Note"));
+        AssertEveryVoucherBalances(doc);
+    }
+
+    // ── TallyPrime schema details & package ────────────────────────────────────
+
+    [Fact]
+    public async Task RenderAsync_DebtorSaleAndReturn_EmitPartyFirstSignAndBillAllocations()
+    {
+        var creditSale = Sale("A/2627/000001", "Ravi Stores", "Cash", paid: 0m, due: 118m, (18m, 100m, 18m));
+        var cashSale = Sale("A/2627/000002", null, "Cash", paid: 118m, due: 0m, (18m, 100m, 18m));
+        var creditNote = Return(
+            "RET-1",
+            creditSale,
+            financial: 118m,
+            taxable: 100m,
+            tax: 18m,
+            nonTax: 0m,
+            Settle(ReturnSettlementKind.ReceivableReduction, 118m));
+
+        var doc = Parse(await RenderAsync(Dataset([creditSale, cashSale], [creditNote])));
+
+        var vouchers = doc.Descendants("VOUCHER").ToDictionary(v => v.Element("VOUCHERNUMBER")!.Value);
+
+        var debtorVoucher = vouchers["A/2627/000001"];
+        Assert.Equal(creditSale.Summary.SaleId.ToString("D"), (string)debtorVoucher.Attribute("REMOTEID")!);
+        Assert.Equal("Ravi Stores", debtorVoucher.Element("PARTYLEDGERNAME")!.Value);
+        var debtorFirstEntry = debtorVoucher.Elements("ALLLEDGERENTRIES.LIST").First();
+        Assert.Equal("Ravi Stores", debtorFirstEntry.Element("LEDGERNAME")!.Value);
+        Assert.Equal("Yes", debtorFirstEntry.Element("ISDEEMEDPOSITIVE")!.Value);
+        Assert.Equal("Yes", debtorFirstEntry.Element("ISPARTYLEDGER")!.Value);
+        Assert.Equal("-118.00", debtorFirstEntry.Element("AMOUNT")!.Value);
+        var newRef = Assert.Single(debtorFirstEntry.Elements("BILLALLOCATIONS.LIST"));
+        Assert.Equal("A/2627/000001", newRef.Element("NAME")!.Value);
+        Assert.Equal("New Ref", newRef.Element("BILLTYPE")!.Value);
+        Assert.Equal("-118.00", newRef.Element("AMOUNT")!.Value);
+
+        var cashVoucher = vouchers["A/2627/000002"];
+        Assert.Equal("Cash", cashVoucher.Element("PARTYLEDGERNAME")!.Value);
+        var cashFirstEntry = cashVoucher.Elements("ALLLEDGERENTRIES.LIST").First();
+        Assert.Equal("Cash", cashFirstEntry.Element("LEDGERNAME")!.Value);
+        Assert.Equal("Yes", cashFirstEntry.Element("ISPARTYLEDGER")!.Value);
+        Assert.Empty(cashFirstEntry.Elements("BILLALLOCATIONS.LIST"));
+
+        var cnVoucher = vouchers["RET-1"];
+        Assert.Equal(creditNote.SaleReturnId.ToString("D"), (string)cnVoucher.Attribute("REMOTEID")!);
+        var cnFirstEntry = cnVoucher.Elements("ALLLEDGERENTRIES.LIST").First();
+        Assert.Equal("Ravi Stores", cnFirstEntry.Element("LEDGERNAME")!.Value);
+        Assert.Equal("No", cnFirstEntry.Element("ISDEEMEDPOSITIVE")!.Value);
+        Assert.Equal("Yes", cnFirstEntry.Element("ISPARTYLEDGER")!.Value);
+        Assert.Equal("118.00", cnFirstEntry.Element("AMOUNT")!.Value);
+        var agstRef = Assert.Single(cnFirstEntry.Elements("BILLALLOCATIONS.LIST"));
+        Assert.Equal("A/2627/000001", agstRef.Element("NAME")!.Value);
+        Assert.Equal("Agst Ref", agstRef.Element("BILLTYPE")!.Value);
+        Assert.Equal("118.00", agstRef.Element("AMOUNT")!.Value);
+    }
+
+    [Fact]
+    public async Task RenderAsync_CompanyNameOption_EmitsSvCurrentCompanyOnlyWhenConfigured()
+    {
+        var dataset = Dataset([Sale("INV-001", "Alice", "Cash", paid: 118m, due: 0m, (18m, 100m, 18m))]);
+
+        var withoutCompany = TallyImportXml.ReadPackage((await RenderAsync(dataset, TallyExportOptions.Default)).Content);
+        Assert.Empty(withoutCompany.Masters.Descendants("STATICVARIABLES"));
+        Assert.Empty(withoutCompany.Vouchers.Descendants("STATICVARIABLES"));
+
+        var withCompany = TallyImportXml.ReadPackage((await RenderAsync(dataset, new TallyExportOptions("Green Mart Retail"))).Content);
+        Assert.Equal("Green Mart Retail", withCompany.Masters.Descendants("SVCURRENTCOMPANY").Single().Value);
+        Assert.Equal("Green Mart Retail", withCompany.Vouchers.Descendants("SVCURRENTCOMPANY").Single().Value);
+    }
+
+    [Fact]
+    public async Task RenderAsync_SpecialCharactersAndDevanagari_EscapeAndRoundTrip()
+    {
+        const string customer = "शर्मा & संस <Retail>";
+        var dataset = Dataset([Sale("INV-001", customer, "Cash", paid: 0m, due: 118m, (18m, 100m, 18m))]);
+
+        var package = TallyImportXml.ReadPackage((await RenderAsync(dataset, new TallyExportOptions("ग्रीन मार्ट & Co"))).Content);
+
+        Assert.Equal("ग्रीन मार्ट & Co", package.Vouchers.Descendants("SVCURRENTCOMPANY").Single().Value);
+        Assert.Equal(customer, package.Vouchers.Descendants("PARTYLEDGERNAME").Single().Value);
+        var masters = TallyImportXml.ReadLedgerMasters(package.Masters);
+        Assert.True(masters.ContainsKey(customer));
+    }
+
+    [Fact]
+    public async Task RenderAsync_SameInput_ProducesDeterministicZipBytes()
+    {
+        var sale = Sale("INV-001", "Ravi Stores", "Cash", paid: 0m, due: 118m, (18m, 100m, 18m));
+        var dataset = Dataset([sale]);
+        var options = new TallyExportOptions("Green Mart Retail");
+
+        var first = await RenderAsync(dataset, options);
+        var second = await RenderAsync(dataset, options);
+
+        Assert.Equal(first.Content, second.Content);
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────
 
-    private async Task<SalesExportResult> RenderAsync(SalesExportDatasetDto dataset)
+    private Task<SalesExportResult> RenderAsync(SalesExportDatasetDto dataset) =>
+        RenderAsync(dataset, TallyExportOptions.Default);
+
+    private async Task<SalesExportResult> RenderAsync(SalesExportDatasetDto dataset, TallyExportOptions options)
     {
-        var result = await _renderer.RenderAsync(dataset, CancellationToken.None);
+        var result = await _renderer.RenderAsync(dataset, options, CancellationToken.None);
         Assert.False(result.IsError, result.IsError ? result.FirstError.Description : null);
         return result.Value;
     }
 
-    /// <summary>Parses every voucher and sums its signed lines: debits must equal credits to the paisa.</summary>
-    private static void AssertEveryVoucherBalances(XElement root)
+    /// <summary>Parses every voucher and sums its signed lines: signed amounts must sum to zero to the paisa.</summary>
+    private static void AssertEveryVoucherBalances(XDocument vouchersDocument)
     {
-        foreach (var voucher in root.Descendants("VOUCHER"))
+        foreach (var voucher in vouchersDocument.Descendants("VOUCHER"))
         {
-            var lines = Lines(voucher);
-            Assert.True(lines.Count >= 2);
-            Assert.All(lines, l => Assert.True(l.Amount > 0m));
-            Assert.Equal(
-                lines.Where(l => l.IsDebit).Sum(l => l.Amount),
-                lines.Where(l => !l.IsDebit).Sum(l => l.Amount));
+            var entries = voucher.Elements("ALLLEDGERENTRIES.LIST").ToList();
+            Assert.True(entries.Count >= 2);
+            var signedSum = 0m;
+            foreach (var entry in entries)
+            {
+                var amount = decimal.Parse(entry.Element("AMOUNT")!.Value, CultureInfo.InvariantCulture);
+                var isDebit = entry.Element("ISDEEMEDPOSITIVE")!.Value == "Yes";
+                Assert.True(isDebit ? amount < 0m : amount > 0m);
+                signedSum += amount;
+            }
+
+            Assert.Equal(0m, signedSum);
         }
     }
 
     private static List<(string Ledger, decimal Amount, bool IsDebit)> Lines(XElement voucher) =>
-        voucher.Elements("VOUCHERLINE")
-            .Select(line => (
-                line.Element("LEDGER")!.Value,
-                decimal.Parse(line.Element("AMOUNT")!.Value, CultureInfo.InvariantCulture),
-                line.Element("ISDEBIT")!.Value == "Yes"))
-            .ToList();
+        TallyImportXml.ReadVoucherLines(voucher);
 
-    private static XElement SingleVoucher(XElement root, string type) =>
-        root.Descendants("VOUCHER").Single(v => v.Element("VOUCHERTYPE")!.Value == type);
+    private static XElement SingleVoucher(XDocument document, string type) =>
+        TallyImportXml.SingleVoucher(document, type);
 
-    private static XElement Parse(SalesExportResult result) =>
-        XDocument.Parse(System.Text.Encoding.UTF8.GetString(result.Content)).Root!;
+    private static XDocument Parse(SalesExportResult result) =>
+        TallyImportXml.ReadVouchers(result.Content);
 
     private static SalesExportDatasetDto Dataset(
         IReadOnlyList<(SalesExportSummaryRowDto Summary, List<SalesExportLineItemRowDto> Lines)> sales,
@@ -428,7 +544,7 @@ public sealed class SalesTallyXmlExportRendererTests
             "12 Market Lane, Mumbai",
             "27ABCDE1234F1Z5",
             "Ravi Kumar",
-            DateTimeOffset.UtcNow,
+            GeneratedAt,
             new DateOnly(2026, 5, 1),
             new DateOnly(2026, 5, 31),
             SalesExportLevel.LineItems);
@@ -448,7 +564,10 @@ public sealed class SalesTallyXmlExportRendererTests
         var tax = lines.Sum(l => l.Tax);
         var summary = new SalesExportSummaryRowDto(
             invoiceNumber, SoldAt, SoldOn, customerName, paymentMethod, paid, due, taxable + tax, 0m, taxable, tax, taxable + tax,
-            null, 0m, 0m, 0m, taxable + tax, false, lines.Length);
+            null, 0m, 0m, 0m, taxable + tax, false, lines.Length)
+        {
+            SaleId = Guid.NewGuid()
+        };
         var lineRows = lines
             .Select(l => new SalesExportLineItemRowDto(
                 invoiceNumber, SoldAt, SoldOn, customerName, "Product", 1m, l.Taxable, 0m, 0m, l.Rate, l.Taxable, l.Tax, l.Taxable + l.Tax, false, 0m, null, null))
@@ -472,7 +591,7 @@ public sealed class SalesTallyXmlExportRendererTests
             returnNumber,
             ReturnedAt,
             ReturnedOn,
-            Guid.NewGuid(),
+            sale.Summary.SaleId,
             sale.Summary.InvoiceNumber,
             sale.Summary.SaleDate,
             sale.Summary.BusinessDate,

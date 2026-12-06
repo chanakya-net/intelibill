@@ -29,9 +29,20 @@ public class ExportSalesQueryHandlerTests
     private readonly ISalesPdfExportRenderer _pdfRenderer = Substitute.For<ISalesPdfExportRenderer>();
     private readonly ISalesTallyXmlExportRenderer _tallyRenderer = Substitute.For<ISalesTallyXmlExportRenderer>();
     private readonly IExportFileNameBuilder _fileNameBuilder = Substitute.For<IExportFileNameBuilder>();
+    private readonly IShopTallySettingsRepository _tallySettingsRepository = Substitute.For<IShopTallySettingsRepository>();
 
     private ExportSalesQueryHandler CreateHandler() =>
-        new(_userRepository, _shopRepository, _datasetBuilder, _excelRenderer, _pdfRenderer, _tallyRenderer, _fileNameBuilder, BusinessTestDoubles.RealClock(), _readStore);
+        new(
+            _userRepository,
+            _shopRepository,
+            _datasetBuilder,
+            _excelRenderer,
+            _pdfRenderer,
+            _tallyRenderer,
+            _fileNameBuilder,
+            BusinessTestDoubles.RealClock(),
+            _readStore,
+            _tallySettingsRepository);
 
     private static User MakeUser() =>
         User.CreateWithEmail("export@test.com", "hash", "Export", "User");
@@ -182,6 +193,7 @@ public class ExportSalesQueryHandlerTests
 
         // Should not return authorization error
         Assert.False(result.IsError);
+        await _tallySettingsRepository.DidNotReceive().GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -257,10 +269,14 @@ public class ExportSalesQueryHandlerTests
             Arg.Any<CancellationToken>())
             .Returns(dataset);
         _fileNameBuilder.BuildFileName(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DateOnly>(), Arg.Any<DateOnly>())
-            .Returns("test-shop-sales-tally.xml");
+            .Returns("test-shop-sales-tally.zip");
         _fileNameBuilder.GetContentType(Arg.Any<string>())
-            .Returns("application/xml");
-        _tallyRenderer.RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<CancellationToken>())
+            .Returns("application/zip");
+        var tallySettings = ShopTallySettings.Create(shop.Id);
+        tallySettings.ChangeCompanyName("Green Mart Retail", user.Id, DateTimeOffset.UtcNow);
+        _tallySettingsRepository.GetAsync(shop.Id, Arg.Any<CancellationToken>())
+            .Returns(tallySettings);
+        _tallyRenderer.RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<TallyExportOptions>(), Arg.Any<CancellationToken>())
             .Returns(expectedResult);
 
         var handler = CreateHandler();
@@ -275,7 +291,11 @@ public class ExportSalesQueryHandlerTests
         var result = await handler.Handle(query, CancellationToken.None);
 
         Assert.False(result.IsError);
-        await _tallyRenderer.Received(1).RenderAsync(dataset, Arg.Any<CancellationToken>());
+        await _tallyRenderer.Received(1).RenderAsync(
+            dataset,
+            Arg.Is<TallyExportOptions>(options => options.CompanyName == "Green Mart Retail"),
+            Arg.Any<CancellationToken>());
+        await _tallySettingsRepository.Received(1).GetAsync(shop.Id, Arg.Any<CancellationToken>());
         await _datasetBuilder.Received(1).BuildAsync(
             _snapshot,
             shop,
@@ -311,7 +331,7 @@ public class ExportSalesQueryHandlerTests
         _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(ownerMembership);
         _datasetBuilder.BuildAsync(_snapshot, shop, user, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), SalesExportLevel.LineItems, Arg.Any<CancellationToken>())
             .Returns(dataset);
-        _tallyRenderer.RenderAsync(dataset, Arg.Any<CancellationToken>()).Returns(refusal);
+        _tallyRenderer.RenderAsync(dataset, Arg.Any<TallyExportOptions>(), Arg.Any<CancellationToken>()).Returns(refusal);
 
         var result = await CreateHandler().Handle(
             new ExportSalesQuery(user.Id, shop.Id, SalesExportFormat.TallyXml, SalesExportLevel.Summary, new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 30)),
@@ -374,7 +394,7 @@ public class ExportSalesQueryHandlerTests
         Assert.False(result.IsError);
         await _pdfRenderer.Received(1).RenderAsync(dataset, Arg.Any<CancellationToken>());
         await _excelRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<CancellationToken>());
-        await _tallyRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<CancellationToken>());
+        await _tallyRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<TallyExportOptions>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -429,7 +449,7 @@ public class ExportSalesQueryHandlerTests
         Assert.False(result.IsError);
         await _pdfRenderer.Received(1).RenderAsync(dataset, Arg.Any<CancellationToken>());
         await _excelRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<CancellationToken>());
-        await _tallyRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<CancellationToken>());
+        await _tallyRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<TallyExportOptions>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -540,7 +560,7 @@ public class ExportSalesQueryHandlerTests
         Assert.False(result.IsError);
         await _excelRenderer.Received(1).RenderAsync(dataset, Arg.Any<CancellationToken>());
         await _pdfRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<CancellationToken>());
-        await _tallyRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<CancellationToken>());
+        await _tallyRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<TallyExportOptions>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -617,7 +637,7 @@ public class ExportSalesQueryHandlerTests
         await _snapshot.Received(1).DisposeAsync();
         await _pdfRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<CancellationToken>());
         await _excelRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<CancellationToken>());
-        await _tallyRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<CancellationToken>());
+        await _tallyRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<TallyExportOptions>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]

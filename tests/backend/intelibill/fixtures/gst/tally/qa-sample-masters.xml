@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Intelibill sales export; Tally format tallyprime/1; accounting v2 -->
+<ENVELOPE>
+  <HEADER>
+    <TALLYREQUEST>Import Data</TALLYREQUEST>
+  </HEADER>
+  <BODY>
+    <IMPORTDATA>
+      <REQUESTDESC>
+        <REPORTNAME>All Masters</REPORTNAME>
+        <STATICVARIABLES>
+          <SVCURRENTCOMPANY>Intelibill QA</SVCURRENTCOMPANY>
+        </STATICVARIABLES>
+      </REQUESTDESC>
+      <REQUESTDATA>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Card" ACTION="Create">
+            <NAME.LIST TYPE="String">
+              <NAME>Card</NAME>
+            </NAME.LIST>
+            <PARENT>Bank Accounts</PARENT>
+            <ISBILLWISEON>No</ISBILLWISEON>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Cash" ACTION="Create">
+            <NAME.LIST TYPE="String">
+              <NAME>Cash</NAME>
+            </NAME.LIST>
+            <PARENT>Cash-in-Hand</PARENT>
+            <ISBILLWISEON>No</ISBILLWISEON>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Credit Note Liability" ACTION="Create">
+            <NAME.LIST TYPE="String">
+              <NAME>Credit Note Liability</NAME>
+            </NAME.LIST>
+            <PARENT>Current Liabilities</PARENT>
+            <ISBILLWISEON>No</ISBILLWISEON>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Customer Receivable" ACTION="Create">
+            <NAME.LIST TYPE="String">
+              <NAME>Customer Receivable</NAME>
+            </NAME.LIST>
+            <PARENT>Sundry Debtors</PARENT>
+            <ISBILLWISEON>Yes</ISBILLWISEON>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Customer Refunds Clearing" ACTION="Create">
+            <NAME.LIST TYPE="String">
+              <NAME>Customer Refunds Clearing</NAME>
+            </NAME.LIST>
+            <PARENT>Current Liabilities</PARENT>
+            <ISBILLWISEON>No</ISBILLWISEON>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Mehta Traders" ACTION="Create">
+            <NAME.LIST TYPE="String">
+              <NAME>Mehta Traders</NAME>
+            </NAME.LIST>
+            <PARENT>Sundry Debtors</PARENT>
+            <ISBILLWISEON>Yes</ISBILLWISEON>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Output CGST 9%" ACTION="Create">
+            <NAME.LIST TYPE="String">
+              <NAME>Output CGST 9%</NAME>
+            </NAME.LIST>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <ISBILLWISEON>No</ISBILLWISEON>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Output IGST 18%" ACTION="Create">
+            <NAME.LIST TYPE="String">
+              <NAME>Output IGST 18%</NAME>
+            </NAME.LIST>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <ISBILLWISEON>No</ISBILLWISEON>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Output SGST 9%" ACTION="Create">
+            <NAME.LIST TYPE="String">
+              <NAME>Output SGST 9%</NAME>
+            </NAME.LIST>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <ISBILLWISEON>No</ISBILLWISEON>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Ravi Stores" ACTION="Create">
+            <NAME.LIST TYPE="String">
+              <NAME>Ravi Stores</NAME>
+            </NAME.LIST>
+            <PARENT>Sundry Debtors</PARENT>
+            <ISBILLWISEON>Yes</ISBILLWISEON>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Sales" ACTION="Create">
+            <NAME.LIST TYPE="String">
+              <NAME>Sales</NAME>
+            </NAME.LIST>
+            <PARENT>Sales Accounts</PARENT>
+            <ISBILLWISEON>No</ISBILLWISEON>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="UPI" ACTION="Create">
+            <NAME.LIST TYPE="String">
+              <NAME>UPI</NAME>
+            </NAME.LIST>
+            <PARENT>Bank Accounts</PARENT>
+            <ISBILLWISEON>No</ISBILLWISEON>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Walk-in Customer" ACTION="Create">
+            <NAME.LIST TYPE="String">
+              <NAME>Walk-in Customer</NAME>
+            </NAME.LIST>
+            <PARENT>Sundry Debtors</PARENT>
+            <ISBILLWISEON>Yes</ISBILLWISEON>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="शर्मा &amp; संस" ACTION="Create">
+            <NAME.LIST TYPE="String">
+              <NAME>शर्मा &amp; संस</NAME>
+            </NAME.LIST>
+            <PARENT>Sundry Debtors</PARENT>
+            <ISBILLWISEON>Yes</ISBILLWISEON>
+          </LEDGER>
+        </TALLYMESSAGE>
+      </REQUESTDATA>
+    </IMPORTDATA>
+  </BODY>
+</ENVELOPE>

@@ -152,4 +152,32 @@ public sealed class ShopTallySettingsIntegrationTests(PostgreSqlTestFixture fixt
         using var putResponse = await client.SendAsync(managerPut);
         Assert.Equal(HttpStatusCode.Forbidden, putResponse.StatusCode);
     }
+
+    [Fact]
+    public async Task TallyExport_UsesSavedCompanyNameInSvCurrentCompanyAndOmitsWhenCleared()
+    {
+        using var client = CreateClient();
+        var (shopId, token, _) = await CreateShopAsync(client, "export-company");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var today = BusinessDates.Today;
+        var exportUrl = $"/api/exports/sales?format=tallyXml&level=summary&startDate={today.AddDays(-1):yyyy-MM-dd}&endDate={today:yyyy-MM-dd}";
+
+        using var blankResponse = await client.GetAsync(exportUrl);
+        Assert.Equal(HttpStatusCode.OK, blankResponse.StatusCode);
+        var blankPackage = TallyImportXml.ReadPackage(await blankResponse.Content.ReadAsByteArrayAsync());
+        Assert.Empty(blankPackage.Masters.Descendants("SVCURRENTCOMPANY"));
+        Assert.Empty(blankPackage.Vouchers.Descendants("SVCURRENTCOMPANY"));
+
+        using var put = await client.PutAsJsonAsync(
+            $"/api/shops/{shopId}/tally-settings",
+            new { companyName = "Intelibill QA", expectedVersion = 0 });
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+
+        using var configuredResponse = await client.GetAsync(exportUrl);
+        Assert.Equal(HttpStatusCode.OK, configuredResponse.StatusCode);
+        var configuredPackage = TallyImportXml.ReadPackage(await configuredResponse.Content.ReadAsByteArrayAsync());
+        Assert.Equal("Intelibill QA", configuredPackage.Masters.Descendants("SVCURRENTCOMPANY").Single().Value);
+        Assert.Equal("Intelibill QA", configuredPackage.Vouchers.Descendants("SVCURRENTCOMPANY").Single().Value);
+    }
 }

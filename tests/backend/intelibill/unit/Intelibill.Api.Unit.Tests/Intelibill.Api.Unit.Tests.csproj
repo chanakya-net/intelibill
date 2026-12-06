@@ -27,7 +27,15 @@
 
   <ItemGroup>
     <Compile Include="../../../shared/TestSales.cs" Link="TestSales.cs" />
+    <Compile Include="../../fixtures/TallyImportXml.cs" Link="TallyImportXml.cs" />
     <Using Include="Intelibill.Tests.Fixtures" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../fixtures/gst/tally/qa-sample-masters.xml"
+          Link="fixtures/gst/tally/qa-sample-masters.xml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../fixtures/gst/tally/qa-sample-vouchers.xml"
+          Link="fixtures/gst/tally/qa-sample-vouchers.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

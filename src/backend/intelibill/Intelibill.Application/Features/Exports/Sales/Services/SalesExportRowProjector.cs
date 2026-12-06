@@ -43,7 +43,10 @@ public static class SalesExportRowProjector
             sale.CreditNoteAppliedAmount,
             storeCreditCodes.Count == 0 ? null : string.Join(", ", storeCreditCodes),
             storeCredit.Sum(s => s.Amount),
-            sale.InvoiceDocument?.Totals.Components);
+            sale.InvoiceDocument?.Totals.Components)
+        {
+            SaleId = sale.Id
+        };
     }
 
     public static SalesExportLineItemRowDto BuildLineItemRow(

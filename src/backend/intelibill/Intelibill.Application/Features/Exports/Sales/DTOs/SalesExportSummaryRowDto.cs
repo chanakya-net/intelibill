@@ -27,6 +27,7 @@ public sealed record SalesExportSummaryRowDto(
     decimal IssuedCreditNoteAmount = 0m,
     IReadOnlyList<InvoiceTaxComponent>? TaxComponents = null)
 {
+    public Guid SaleId { get; init; }
     public string Status { get; init; } = "Posted";
     public string? CancellationReference { get; init; }
     public DateOnly? CancellationBusinessDate { get; init; }

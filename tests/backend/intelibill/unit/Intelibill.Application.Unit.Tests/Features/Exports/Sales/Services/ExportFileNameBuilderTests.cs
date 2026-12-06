@@ -54,7 +54,7 @@ public class ExportFileNameBuilderTests
 
         var result = _builder.BuildFileName(shopName, format, level, startDate, endDate);
 
-        Assert.EndsWith(".xml", result);
+        Assert.EndsWith(".zip", result);
         Assert.Contains("sales-tally", result);
     }
 
@@ -134,10 +134,10 @@ public class ExportFileNameBuilderTests
     }
 
     [Fact]
-    public void GetContentType_WithTallyXml_ReturnsXmlContentType()
+    public void GetContentType_WithTallyXml_ReturnsZipContentType()
     {
         var contentType = _builder.GetContentType("tallyXml");
 
-        Assert.Equal("application/xml", contentType);
+        Assert.Equal("application/zip", contentType);
     }
 }

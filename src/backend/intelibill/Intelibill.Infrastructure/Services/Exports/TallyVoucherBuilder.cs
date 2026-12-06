@@ -1,7 +1,6 @@
 using System.Globalization;
 using Intelibill.Application.Features.Exports.Accounting;
 using Intelibill.Application.Features.Exports.Sales.DTOs;
-using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
 
 namespace Intelibill.Infrastructure.Services.Exports;
@@ -26,6 +25,9 @@ internal static class TallyVoucherBuilder
     internal const string ReturnVoucherType = "Credit Note";
     internal const string ReversalVoucherType = "Journal";
 
+    private static readonly string[] OutputTaxLedgerPrefixes =
+        ["Output GST ", .. Enum.GetValues<TaxComponentKind>().Select(kind => $"Output {kind.ToString().ToUpperInvariant()} ")];
+
     internal static AccountingVoucher BuildSalesVoucher(
         SalesExportSummaryRowDto summary,
         List<SalesExportLineItemRowDto> lineItems,
@@ -33,26 +35,43 @@ internal static class TallyVoucherBuilder
         bool hasSingleInvoiceInDataset)
     {
         var lines = new List<AccountingVoucherLine>();
+        var customerLedger = CustomerLedgerName(summary.CustomerName);
+        var paymentLedger = GetPaymentLedgerName(summary.PaymentMethod);
+
         AddLine(lines, SalesLedger, Math.Abs(summary.TaxableAmount), isDebit: false);
-        AddLine(lines, CustomerLedgerName(summary.CustomerName), summary.DueAmount, isDebit: true);
-        AddLine(lines, GetPaymentLedgerName(summary.PaymentMethod), summary.PaidAmount, isDebit: true);
+        AddLine(
+            lines,
+            customerLedger,
+            summary.DueAmount,
+            isDebit: true,
+            BuildBill(customerLedger, summary.InvoiceNumber, AccountingBillKind.NewReference));
+        AddLine(
+            lines,
+            paymentLedger,
+            summary.PaidAmount,
+            isDebit: true,
+            BuildBill(paymentLedger, summary.InvoiceNumber, AccountingBillKind.NewReference));
         AddLine(lines, CreditNoteLiabilityLedger, summary.CreditNoteAppliedAmount, isDebit: true);
 
-        if (summary.TaxComponents is { } components)
-        {
-            // An issued document carries its own component split; the voucher posts exactly that.
-            foreach (var component in components)
-                AddLine(lines, FormatComponentLedgerName(component.Kind, component.RatePercent), component.Amount, isDebit: false);
-        }
-        else
-        {
-            foreach (var taxGroup in BuildTaxEntries(summary, lineItems, taxBreakup, hasSingleInvoiceInDataset).OrderBy(t => t.Rate))
-                AddLine(lines, FormatGstLedgerName(taxGroup.Rate), taxGroup.Amount, isDebit: false);
-        }
+        AddSalesTaxLines(lines, summary, lineItems, taxBreakup, hasSingleInvoiceInDataset);
 
         // Dated on the sale's stored business date, so a sale just after local midnight lands in its own day and fiscal year.
         var date = summary.BusinessDate;
-        return new AccountingVoucher(summary.InvoiceNumber, "Sales", date, summary.InvoiceNumber, date, null, lines);
+        var remoteId = FormatEntityRemoteId(summary.SaleId);
+        var partyLedger = lines.FirstOrDefault(line => line.IsDebit)?.Ledger;
+
+        return new AccountingVoucher(
+            remoteId,
+            summary.InvoiceNumber,
+            "Sales",
+            date,
+            summary.InvoiceNumber,
+            date,
+            null,
+            lines)
+        {
+            PartyLedger = partyLedger
+        };
     }
 
     /// <summary>
@@ -64,27 +83,38 @@ internal static class TallyVoucherBuilder
     {
         var adjustmentSide = !entry.IsReversal;
         var lines = new List<AccountingVoucherLine>();
+
         AddLine(lines, SalesLedger, Math.Abs(entry.TaxableAdjustment), adjustmentSide);
-        if (entry.DocumentTaxComponents is { } documentComponents)
-        {
-            // Reverses tax into the same component ledgers the sale's document posted to.
-            foreach (var component in documentComponents)
-                AddLine(lines, FormatComponentLedgerName(component.Kind, component.RatePercent), Math.Abs(component.Amount), adjustmentSide);
-        }
-        else
-        {
-            foreach (var component in entry.TaxComponents.OrderBy(c => c.TaxRatePercent))
-                AddLine(lines, FormatGstLedgerName(component.TaxRatePercent), Math.Abs(component.TaxAmount), adjustmentSide);
-        }
+        AddReturnTaxLines(lines, entry, adjustmentSide);
         AddLine(lines, SalesReturnAdjustmentsLedger, Math.Abs(entry.NonTaxAdjustment), adjustmentSide);
 
         foreach (var settlement in entry.Settlements)
-            AddLine(lines, SettlementLedgerName(settlement.Kind, entry.CustomerName), Math.Abs(settlement.Amount), !adjustmentSide);
+        {
+            var ledger = SettlementLedgerName(settlement.Kind, entry.CustomerName);
+            AddLine(
+                lines,
+                ledger,
+                Math.Abs(settlement.Amount),
+                !adjustmentSide,
+                BuildBill(ledger, entry.InvoiceNumber, AccountingBillKind.AgainstReference));
+        }
 
         // Stored business dates, like the sales voucher, so the reference date matches the invoice's own.
         var date = entry.BusinessDate;
+        var baseRemoteId = FormatEntityRemoteId(entry.SaleReturnId);
+        var remoteId = string.IsNullOrEmpty(baseRemoteId)
+            ? string.Empty
+            : entry.IsReversal
+                ? $"{baseRemoteId}-void"
+                : baseRemoteId;
+
+        var partyLedger = entry.IsReversal
+            ? lines.FirstOrDefault(line => TallyLedgerBuilder.IsDebtorLedger(line.Ledger))?.Ledger
+            : lines.FirstOrDefault(line => !line.IsDebit)?.Ledger;
+
         return entry.IsReversal
             ? new AccountingVoucher(
+                remoteId,
                 ReversalVoucherNumber(entry.ReturnNumber),
                 ReversalVoucherType,
                 date,
@@ -92,25 +122,51 @@ internal static class TallyVoucherBuilder
                 entry.ReturnBusinessDate,
                 $"Reversal of credit note {entry.ReturnNumber} for invoice {entry.InvoiceNumber}: return voided ({entry.VoidReason}).",
                 lines)
+            {
+                PartyLedger = partyLedger
+            }
             : new AccountingVoucher(
+                remoteId,
                 entry.ReturnNumber,
                 ReturnVoucherType,
                 date,
                 entry.InvoiceNumber,
                 entry.InvoiceBusinessDate,
                 ReturnNarration(entry),
-                lines);
+                lines)
+            {
+                PartyLedger = partyLedger
+            };
     }
 
     internal static AccountingVoucher BuildCancellationVoucher(SaleCancellationAdjustmentEntry entry)
     {
         var lines = new List<AccountingVoucherLine>();
+        var customerLedger = CustomerLedgerName(entry.CustomerName);
+
         AddLine(lines, SalesLedger, entry.RevenueAmount, isDebit: true);
         AddLine(lines, "Cash", entry.CashRefundAmount, isDebit: false);
-        AddLine(lines, CustomerLedgerName(entry.CustomerName), entry.DueReductionAmount, isDebit: false);
-        return new AccountingVoucher(entry.ReferenceNumber, "Journal", entry.BusinessDate,
-            entry.InvoiceNumber, entry.InvoiceBusinessDate,
-            $"Cancellation of invoice {entry.InvoiceNumber} ({entry.PolicyVersion}): {entry.Reason}. {entry.Disclaimer}", lines);
+        AddLine(
+            lines,
+            customerLedger,
+            entry.DueReductionAmount,
+            isDebit: false,
+            BuildBill(customerLedger, entry.InvoiceNumber, AccountingBillKind.AgainstReference));
+
+        var partyLedger = lines.FirstOrDefault(line => TallyLedgerBuilder.IsDebtorLedger(line.Ledger))?.Ledger;
+
+        return new AccountingVoucher(
+            FormatEntityRemoteId(entry.CancellationId),
+            entry.ReferenceNumber,
+            "Journal",
+            entry.BusinessDate,
+            entry.InvoiceNumber,
+            entry.InvoiceBusinessDate,
+            $"Cancellation of invoice {entry.InvoiceNumber} ({entry.PolicyVersion}): {entry.Reason}. {entry.Disclaimer}",
+            lines)
+        {
+            PartyLedger = partyLedger
+        };
     }
 
     internal static string ReversalVoucherNumber(string returnNumber) => $"{returnNumber}-VOID";
@@ -173,9 +229,6 @@ internal static class TallyVoucherBuilder
 
     internal static string FormatGstLedgerName(decimal taxRate) => $"Output GST {FormatRate(taxRate)}%";
 
-    private static readonly string[] OutputTaxLedgerPrefixes =
-        ["Output GST ", .. Enum.GetValues<TaxComponentKind>().Select(kind => $"Output {kind.ToString().ToUpperInvariant()} ")];
-
     internal static bool IsOutputTaxLedger(string ledgerName) =>
         OutputTaxLedgerPrefixes.Any(prefix => ledgerName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
@@ -183,13 +236,73 @@ internal static class TallyVoucherBuilder
     internal static string FormatComponentLedgerName(TaxComponentKind kind, decimal ratePercent) =>
         $"Output {kind.ToString().ToUpperInvariant()} {ratePercent.ToString("0.####", CultureInfo.InvariantCulture)}%";
 
-    private static string FormatRate(decimal taxRate) =>
-        taxRate == (int)taxRate ? ((int)taxRate).ToString(CultureInfo.InvariantCulture) : taxRate.ToString("F2", CultureInfo.InvariantCulture);
-
     internal static string GetCreditNoteLedgerName() => CreditNoteLiabilityLedger;
 
     internal static string CustomerLedgerName(string? customerName) =>
         !string.IsNullOrWhiteSpace(customerName) ? customerName : WalkInCustomerLedger;
+
+    private static void AddSalesTaxLines(
+        List<AccountingVoucherLine> lines,
+        SalesExportSummaryRowDto summary,
+        List<SalesExportLineItemRowDto> lineItems,
+        IReadOnlyList<SalesExportTaxBreakupDto> taxBreakup,
+        bool hasSingleInvoiceInDataset)
+    {
+        if (summary.TaxComponents is { } components)
+        {
+            // An issued document carries its own component split; the voucher posts exactly that.
+            foreach (var component in components)
+            {
+                AddLine(lines, FormatComponentLedgerName(component.Kind, component.RatePercent), component.Amount, isDebit: false);
+            }
+
+            return;
+        }
+
+        foreach (var taxGroup in BuildTaxEntries(summary, lineItems, taxBreakup, hasSingleInvoiceInDataset).OrderBy(t => t.Rate))
+        {
+            AddLine(lines, FormatGstLedgerName(taxGroup.Rate), taxGroup.Amount, isDebit: false);
+        }
+    }
+
+    private static void AddReturnTaxLines(
+        List<AccountingVoucherLine> lines,
+        ReturnAdjustmentEntry entry,
+        bool adjustmentSide)
+    {
+        if (entry.DocumentTaxComponents is { } documentComponents)
+        {
+            // Reverses tax into the same component ledgers the sale's document posted to.
+            foreach (var component in documentComponents)
+            {
+                AddLine(
+                    lines,
+                    FormatComponentLedgerName(component.Kind, component.RatePercent),
+                    Math.Abs(component.Amount),
+                    adjustmentSide);
+            }
+
+            return;
+        }
+
+        foreach (var component in entry.TaxComponents.OrderBy(c => c.TaxRatePercent))
+        {
+            AddLine(lines, FormatGstLedgerName(component.TaxRatePercent), Math.Abs(component.TaxAmount), adjustmentSide);
+        }
+    }
+
+    private static AccountingBillAllocation? BuildBill(string ledgerName, string referenceName, AccountingBillKind kind) =>
+        TallyLedgerBuilder.IsDebtorLedger(ledgerName)
+            ? new AccountingBillAllocation(referenceName, kind)
+            : null;
+
+    private static string FormatEntityRemoteId(Guid entityId) =>
+        entityId == Guid.Empty ? string.Empty : entityId.ToString("D");
+
+    private static string FormatRate(decimal taxRate) =>
+        taxRate == (int)taxRate
+            ? ((int)taxRate).ToString(CultureInfo.InvariantCulture)
+            : taxRate.ToString("F2", CultureInfo.InvariantCulture);
 
     private static string SettlementLedgerName(ReturnSettlementKind kind, string? customerName) =>
         kind switch
@@ -211,11 +324,16 @@ internal static class TallyVoucherBuilder
         return $"Return {entry.ReturnNumber} against invoice {entry.InvoiceNumber} ({entry.PolicyVersion}).{storeCredit}";
     }
 
-    private static void AddLine(List<AccountingVoucherLine> lines, string ledger, decimal amount, bool isDebit)
+    private static void AddLine(
+        List<AccountingVoucherLine> lines,
+        string ledger,
+        decimal amount,
+        bool isDebit,
+        AccountingBillAllocation? bill = null)
     {
         if (amount != 0m)
         {
-            lines.Add(new AccountingVoucherLine(ledger, amount, isDebit));
+            lines.Add(new AccountingVoucherLine(ledger, amount, isDebit) { Bill = bill });
         }
     }
 }

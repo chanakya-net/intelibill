@@ -21,8 +21,12 @@ public sealed class SalesPdfExportRenderer : ISalesPdfExportRenderer
 
 public sealed class SalesTallyXmlExportRenderer : ISalesTallyXmlExportRenderer
 {
-    public Task<ErrorOr<SalesExportResult>> RenderAsync(SalesExportDatasetDto dataset, CancellationToken cancellationToken)
+    public Task<ErrorOr<SalesExportResult>> RenderAsync(
+        SalesExportDatasetDto dataset,
+        TallyExportOptions options,
+        CancellationToken cancellationToken)
     {
-        return Task.FromResult<ErrorOr<SalesExportResult>>(new SalesExportResult(Array.Empty<byte>(), "application/xml", "sales-export.xml"));
+        return Task.FromResult<ErrorOr<SalesExportResult>>(
+            new SalesExportResult(Array.Empty<byte>(), "application/zip", "sales-export.zip"));
     }
 }

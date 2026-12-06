@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
-using System.Xml.Linq;
 using ClosedXML.Excel;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
@@ -58,7 +58,7 @@ public sealed class ReturnAccountingExportTests(PostgreSqlTestFixture fixture) :
         Assert.Equal(stored.ReturnNumber, voucher.Number);
         Assert.Equal(sale.InvoiceNumber, voucher.Reference);
         Assert.Equal(
-            [("Sales", 50m, true), ("Output CGST 9%", 4.5m, true), ("Output SGST 9%", 4.5m, true), ("Customer Refunds Clearing", 59m, false)],
+            [("Customer Refunds Clearing", 59m, false), ("Sales", 50m, true), ("Output CGST 9%", 4.5m, true), ("Output SGST 9%", 4.5m, true)],
             voucher.Lines.ToArray());
     }
 
@@ -427,23 +427,18 @@ public sealed class ReturnAccountingExportTests(PostgreSqlTestFixture fixture) :
     private static async Task<IReadOnlyList<TallyVoucher>> TallyVouchersAsync(Shop shop, DateOnly from, DateOnly to)
     {
         using var response = await ExportAsync(shop, "tallyXml", from, to);
-        var content = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == HttpStatusCode.OK, content);
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, Encoding.UTF8.GetString(bytes));
 
-        return XDocument.Parse(content)
+        return TallyImportXml.ReadVouchers(bytes)
             .Descendants("VOUCHER")
             .Select(v => new TallyVoucher(
                 (string)v.Element("VOUCHERNUMBER")!,
-                (string)v.Element("VOUCHERTYPE")!,
+                (string)v.Attribute("VCHTYPE")!,
                 (string)v.Element("DATE")!,
-                (string)v.Element("REFERENCE")!.Element("REFERENCENUMBER")!,
-                (string)v.Element("REFERENCE")!.Element("REFERENCEDATE")!,
-                v.Elements("VOUCHERLINE")
-                    .Select(l => (
-                        (string)l.Element("LEDGER")!,
-                        decimal.Parse((string)l.Element("AMOUNT")!, CultureInfo.InvariantCulture),
-                        (string)l.Element("ISDEBIT")! == "Yes"))
-                    .ToList()))
+                (string)v.Element("REFERENCE")!,
+                (string)v.Element("REFERENCEDATE")!,
+                TallyImportXml.ReadVoucherLines(v)))
             .ToList();
     }
 

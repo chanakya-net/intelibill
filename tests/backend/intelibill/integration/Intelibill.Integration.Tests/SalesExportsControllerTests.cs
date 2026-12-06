@@ -414,7 +414,7 @@ public sealed class SalesExportsControllerTests(PostgreSqlTestFixture fixture) :
     [Theory]
     [InlineData("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".xlsx")]
     [InlineData("pdf", "application/pdf", ".pdf")]
-    [InlineData("tallyXml", "application/xml", ".xml")]
+    [InlineData("tallyXml", "application/zip", ".zip")]
     public async Task ExportSales_SupportedFormats_ReturnsExpectedHeadersAndFilename(
         string format,
         string expectedContentType,
@@ -490,13 +490,17 @@ public sealed class SalesExportsControllerTests(PostgreSqlTestFixture fixture) :
         var response = await ExportSalesAsync(client, ownerScopedToken, "tallyXml", "summary", startDate, endDate);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("application/xml", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("application/zip", response.Content.Headers.ContentType?.MediaType);
 
         var bytes = await response.Content.ReadAsByteArrayAsync();
         Assert.NotEmpty(bytes);
-        var content = Encoding.UTF8.GetString(bytes);
+        var package = TallyImportXml.ReadPackage(bytes);
+        var voucherTypes = package.Vouchers
+            .Descendants("VOUCHER")
+            .Select(v => (string)v.Attribute("VCHTYPE")!)
+            .ToList();
 
-        Assert.Contains("<VOUCHERTYPE>Sales</VOUCHERTYPE>", content, StringComparison.Ordinal);
-        Assert.Contains("<VOUCHERTYPE>Credit Note</VOUCHERTYPE>", content, StringComparison.Ordinal);
+        Assert.Contains("Sales", voucherTypes);
+        Assert.Contains("Credit Note", voucherTypes);
     }
 }

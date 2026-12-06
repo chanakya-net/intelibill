@@ -36,6 +36,7 @@ public sealed class ExportSalesQueryHandler
     private readonly ISalesTallyXmlExportRenderer _tallyRenderer;
     private readonly IExportFileNameBuilder _fileNameBuilder;
     private readonly IBusinessClock _businessClock;
+    private readonly IShopTallySettingsRepository _tallySettingsRepository;
 
     public ExportSalesQueryHandler(
         IUserRepository userRepository,
@@ -46,7 +47,8 @@ public sealed class ExportSalesQueryHandler
         ISalesTallyXmlExportRenderer tallyRenderer,
         IExportFileNameBuilder fileNameBuilder,
         IBusinessClock businessClock,
-        IExportReadStore readStore)
+        IExportReadStore readStore,
+        IShopTallySettingsRepository tallySettingsRepository)
     {
         _userRepository = userRepository;
         _shopRepository = shopRepository;
@@ -57,6 +59,7 @@ public sealed class ExportSalesQueryHandler
         _fileNameBuilder = fileNameBuilder;
         _businessClock = businessClock;
         _readStore = readStore;
+        _tallySettingsRepository = tallySettingsRepository;
     }
 
     [LicenceAction(LicenceAction.History)]
@@ -96,6 +99,7 @@ public sealed class ExportSalesQueryHandler
         cancellationToken.ThrowIfCancellationRequested();
 
         var rendererResult = await RenderAsync(
+            shop.Id,
             query.Format,
             datasetResult.Value,
             cancellationToken);
@@ -223,19 +227,28 @@ public sealed class ExportSalesQueryHandler
     }
 
     private async Task<ErrorOr<SalesExportResult>> RenderAsync(
+        Guid shopId,
         string format,
         SalesExportDatasetDto dataset,
         CancellationToken cancellationToken)
     {
-        return format switch
+        if (string.Equals(format, SalesExportFormat.Xlsx, StringComparison.OrdinalIgnoreCase))
         {
-            _ when string.Equals(format, SalesExportFormat.Xlsx, StringComparison.OrdinalIgnoreCase) =>
-                await _excelRenderer.RenderAsync(dataset, cancellationToken),
-            _ when string.Equals(format, SalesExportFormat.Pdf, StringComparison.OrdinalIgnoreCase) =>
-                await _pdfRenderer.RenderAsync(dataset, cancellationToken),
-            _ when string.Equals(format, SalesExportFormat.TallyXml, StringComparison.OrdinalIgnoreCase) =>
-                await _tallyRenderer.RenderAsync(dataset, cancellationToken),
-            _ => Errors.Export.UnsupportedFormat
-        };
+            return await _excelRenderer.RenderAsync(dataset, cancellationToken);
+        }
+
+        if (string.Equals(format, SalesExportFormat.Pdf, StringComparison.OrdinalIgnoreCase))
+        {
+            return await _pdfRenderer.RenderAsync(dataset, cancellationToken);
+        }
+
+        if (string.Equals(format, SalesExportFormat.TallyXml, StringComparison.OrdinalIgnoreCase))
+        {
+            var settings = await _tallySettingsRepository.GetAsync(shopId, cancellationToken);
+            var options = new TallyExportOptions(settings?.CompanyName);
+            return await _tallyRenderer.RenderAsync(dataset, options, cancellationToken);
+        }
+
+        return Errors.Export.UnsupportedFormat;
     }
 }

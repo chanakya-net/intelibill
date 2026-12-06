@@ -25,7 +25,7 @@ public sealed class ExportFileNameBuilder : IExportFileNameBuilder
         {
             "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "pdf" => "application/pdf",
-            "tallyxml" => "application/xml",
+            "tallyxml" => "application/zip",
             _ => "application/octet-stream"
         };
     }
@@ -57,7 +57,7 @@ public sealed class ExportFileNameBuilder : IExportFileNameBuilder
         {
             "xlsx" => ".xlsx",
             "pdf" => ".pdf",
-            "tallyxml" => ".xml",
+            "tallyxml" => ".zip",
             _ => ".bin"
         };
     }

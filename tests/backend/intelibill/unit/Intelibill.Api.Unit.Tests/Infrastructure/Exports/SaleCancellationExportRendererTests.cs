@@ -1,5 +1,3 @@
-using System.Text;
-using System.Xml.Linq;
 using ClosedXML.Excel;
 using Intelibill.Application.Features.Exports.Accounting;
 using Intelibill.Application.Features.Exports.Sales;
@@ -20,21 +18,33 @@ public sealed class SaleCancellationExportRendererTests
     [Fact]
     public async Task Tally_CancellationOnlyPeriod_IsBalancedJournalWithOriginalReferencesAndFrozenBuyer()
     {
-        var result = await new SalesTallyXmlExportRenderer(new AccountingVoucherValidator()).RenderAsync(Dataset(), CancellationToken.None);
+        var result = await new SalesTallyXmlExportRenderer(new AccountingVoucherValidator())
+            .RenderAsync(Dataset(), TallyExportOptions.Default, CancellationToken.None);
         Assert.False(result.IsError);
-        var xml = XDocument.Parse(Encoding.UTF8.GetString(result.Value.Content));
-        var voucher = Assert.Single(xml.Descendants("VOUCHER"));
-        Assert.Equal("Journal", voucher.Element("VOUCHERTYPE")!.Value);
+        var package = TallyImportXml.ReadPackage(result.Value.Content);
+        var voucher = Assert.Single(package.Vouchers.Descendants("VOUCHER"));
+        Assert.Equal("Journal", (string)voucher.Attribute("VCHTYPE")!);
+        Assert.Equal("Journal", voucher.Element("VOUCHERTYPENAME")!.Value);
         Assert.Equal("SC-FROZEN", voucher.Element("VOUCHERNUMBER")!.Value);
         Assert.Equal("20261109", voucher.Element("DATE")!.Value);
-        Assert.Equal("A/2627/000001", voucher.Descendants("REFERENCENUMBER").Single().Value);
-        Assert.Equal("20261108", voucher.Descendants("REFERENCEDATE").Single().Value);
-        var lines = voucher.Elements("VOUCHERLINE").ToArray();
-        Assert.Equal(3, lines.Length);
-        Assert.Contains(lines, l => l.Element("LEDGER")!.Value == "Sales" && l.Element("ISDEBIT")!.Value == "Yes" && l.Element("AMOUNT")!.Value == "200.00");
-        Assert.Contains(lines, l => l.Element("LEDGER")!.Value == "Cash" && l.Element("ISDEBIT")!.Value == "No" && l.Element("AMOUNT")!.Value == "80.00");
-        Assert.Contains(lines, l => l.Element("LEDGER")!.Value == "Frozen buyer" && l.Element("ISDEBIT")!.Value == "No" && l.Element("AMOUNT")!.Value == "120.00");
-        Assert.Contains(xml.Descendants("MASTER"), m => m.Element("NAME")!.Value == "Frozen buyer");
+        Assert.Equal("A/2627/000001", voucher.Element("REFERENCE")!.Value);
+        Assert.Equal("20261108", voucher.Element("REFERENCEDATE")!.Value);
+        Assert.Equal("Frozen buyer", voucher.Element("PARTYLEDGERNAME")!.Value);
+
+        var entries = voucher.Elements("ALLLEDGERENTRIES.LIST").ToArray();
+        Assert.Equal(3, entries.Length);
+        Assert.Equal("Frozen buyer", entries[0].Element("LEDGERNAME")!.Value);
+        Assert.Equal("Yes", entries[0].Element("ISPARTYLEDGER")!.Value);
+        Assert.Equal("No", entries[0].Element("ISDEEMEDPOSITIVE")!.Value);
+        Assert.Equal("120.00", entries[0].Element("AMOUNT")!.Value);
+        var bill = Assert.Single(entries[0].Elements("BILLALLOCATIONS.LIST"));
+        Assert.Equal("A/2627/000001", bill.Element("NAME")!.Value);
+        Assert.Equal("Agst Ref", bill.Element("BILLTYPE")!.Value);
+        Assert.Equal("120.00", bill.Element("AMOUNT")!.Value);
+
+        Assert.Contains(entries, l => l.Element("LEDGERNAME")!.Value == "Sales" && l.Element("ISDEEMEDPOSITIVE")!.Value == "Yes" && l.Element("AMOUNT")!.Value == "-200.00");
+        Assert.Contains(entries, l => l.Element("LEDGERNAME")!.Value == "Cash" && l.Element("ISDEEMEDPOSITIVE")!.Value == "No" && l.Element("AMOUNT")!.Value == "80.00");
+        Assert.Contains(package.Masters.Descendants("LEDGER"), m => (string)m.Attribute("NAME")! == "Frozen buyer");
     }
 
     [Fact]

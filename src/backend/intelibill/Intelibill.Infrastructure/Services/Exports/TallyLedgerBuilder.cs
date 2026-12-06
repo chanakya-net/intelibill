@@ -6,8 +6,12 @@ namespace Intelibill.Infrastructure.Services.Exports;
 
 internal static class TallyLedgerBuilder
 {
+    internal const string SundryDebtorsGroup = "Sundry Debtors";
+
     /// <summary>The standard ledgers, every GST rate in the period and every ledger a voucher posts to.</summary>
-    internal static List<string> ExtractUniqueLedgers(SalesExportDatasetDto dataset, IEnumerable<AccountingVoucher> vouchers)
+    internal static List<string> ExtractUniqueLedgers(
+        SalesExportDatasetDto dataset,
+        IEnumerable<AccountingVoucher> vouchers)
     {
         var ledgers = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -20,54 +24,88 @@ internal static class TallyLedgerBuilder
         };
 
         foreach (var row in dataset.SummaryRows)
+        {
             ledgers.Add(TallyVoucherBuilder.CustomerLedgerName(row.CustomerName));
+        }
 
         foreach (var taxRate in dataset.TaxBreakup.Select(t => t.TaxRatePercent).Distinct())
+        {
             ledgers.Add(TallyVoucherBuilder.FormatGstLedgerName(taxRate));
+        }
 
         foreach (var line in vouchers.SelectMany(v => v.Lines))
+        {
             ledgers.Add(line.Ledger);
+        }
 
         return ledgers.Order(StringComparer.Ordinal).ToList();
     }
 
     internal static XElement BuildLedgerMaster(string ledgerName)
     {
-        var master = new XElement("MASTER",
-            new XAttribute("NAME", "LEDGER"),
-            new XAttribute("ACTION", "Create"));
+        var group = GetLedgerGroup(ledgerName);
+        var isBillWise = string.Equals(group, SundryDebtorsGroup, StringComparison.Ordinal);
 
-        master.Add(new XElement("NAME", ledgerName));
-        master.Add(new XElement("ISDEEMEDPOSITIVE", "No"));
-        master.Add(new XElement("GROUP", GetLedgerGroup(ledgerName)));
-
-        return master;
+        return new XElement(
+            "LEDGER",
+            new XAttribute("NAME", ledgerName),
+            new XAttribute("ACTION", "Create"),
+            new XElement(
+                "NAME.LIST",
+                new XAttribute("TYPE", "String"),
+                new XElement("NAME", ledgerName)),
+            new XElement("PARENT", group),
+            new XElement("ISBILLWISEON", isBillWise ? "Yes" : "No"));
     }
+
+    internal static bool IsDebtorLedger(string ledgerName) =>
+        string.Equals(GetLedgerGroup(ledgerName), SundryDebtorsGroup, StringComparison.Ordinal);
 
     internal static string GetLedgerGroup(string ledgerName)
     {
         if (ledgerName == TallyVoucherBuilder.SalesLedger)
+        {
             return "Sales Accounts";
+        }
+
         if (ledgerName == "Cash")
+        {
             return "Cash-in-Hand";
-        if (ledgerName == "UPI" || ledgerName == "Card")
+        }
+
+        if (ledgerName is "UPI" or "Card")
+        {
             return "Bank Accounts";
+        }
+
         if (ledgerName == TallyVoucherBuilder.CustomerReceivableLedger)
-            return "Sundry Debtors";
+        {
+            return SundryDebtorsGroup;
+        }
+
         if (TallyVoucherBuilder.IsOutputTaxLedger(ledgerName))
+        {
             return "Duties & Taxes";
+        }
+
         if (ledgerName is TallyVoucherBuilder.CreditNoteLiabilityLedger or TallyVoucherBuilder.CustomerRefundsClearingLedger)
+        {
             return "Current Liabilities";
+        }
+
         if (ledgerName == TallyVoucherBuilder.SalesReturnAdjustmentsLedger)
+        {
             return "Indirect Expenses";
+        }
+
         if (ledgerName == TallyVoucherBuilder.WalkInCustomerLedger)
-            return "Sundry Debtors";
+        {
+            return SundryDebtorsGroup;
+        }
 
-        return "Sundry Debtors";
+        return SundryDebtorsGroup;
     }
 
-    internal static XElement BuildTallyMessage(XElement payload)
-    {
-        return new XElement("TALLYMESSAGE", payload);
-    }
+    internal static XElement BuildTallyMessage(XElement payload) =>
+        new("TALLYMESSAGE", new XAttribute(XNamespace.Xmlns + "UDF", "TallyUDF"), payload);
 }

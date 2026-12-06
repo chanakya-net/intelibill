@@ -59,6 +59,7 @@
 
   <ItemGroup>
     <Compile Include="../../../shared/TestSales.cs" Link="TestSales.cs" />
+    <Compile Include="../../fixtures/TallyImportXml.cs" Link="TallyImportXml.cs" />
     <Using Include="Intelibill.Tests.Fixtures" />
   </ItemGroup>
 

@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
-using System.Xml.Linq;
 using ClosedXML.Excel;
 using ErrorOr;
 using Intelibill.Application.Common.Interfaces;
@@ -555,10 +555,10 @@ public abstract class BusinessPostingPeriodTestBase(PostgreSqlTestFixture fixtur
     private protected static async Task<IReadOnlyList<TallyVoucher>> TallyVouchersAsync(Shop shop, DateOnly from, DateOnly to)
     {
         using var response = await ExportAsync(shop, "tallyXml", from, to);
-        var content = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == HttpStatusCode.OK, content);
-        return XDocument.Parse(content).Descendants("VOUCHER")
-            .Select(v => new TallyVoucher((string)v.Element("VOUCHERNUMBER")!, (string)v.Element("VOUCHERTYPE")!, (string)v.Element("DATE")!))
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, Encoding.UTF8.GetString(bytes));
+        return TallyImportXml.ReadVouchers(bytes).Descendants("VOUCHER")
+            .Select(v => new TallyVoucher((string)v.Element("VOUCHERNUMBER")!, (string)v.Attribute("VCHTYPE")!, (string)v.Element("DATE")!))
             .ToList();
     }
 
