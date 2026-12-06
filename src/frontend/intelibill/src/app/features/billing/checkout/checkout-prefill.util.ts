@@ -1,6 +1,7 @@
 import type { ParamMap } from '@angular/router';
 import type { PublishedPlan } from '../plans/billing-plans.service';
 import type { PaymentDraft } from './checkout-drafts';
+import type { CheckoutPayment } from './checkout-payment.models';
 import type { CheckoutScope, CheckoutShop, CreateQuote, Period, Quote } from './checkout.models';
 
 export interface CheckoutSelectionDefaults {
@@ -93,20 +94,37 @@ export function buildAutoQuoteSelection(
 }
 
 /**
+ * True when an explicit hub plan click (`?auto=1`) should check server payment state before deciding whether to
+ * replace an accepted local draft: only when no local payment attempt is in flight.
+ */
+export function needsServerPaymentCheckForHubDraft(
+  query: ParamMap | null | undefined,
+  restored: Quote,
+  paymentDraft: PaymentDraft | null,
+): boolean {
+  if (query?.get('auto') !== '1' || !restored.acceptance) {
+    return false;
+  }
+  return paymentDraft === null || paymentDraft.state === 'failed';
+}
+
+/**
  * True when an explicit new plan click (`?auto=1`) should discard a previously stored local draft:
- * either an unaccepted quote that expired or chose another plan/period, or an already-verified order.
+ * - an unaccepted quote that expired or chose another plan/period;
+ * - an already-paid/fulfilled order (locally or verified on the server); or
+ * - an accepted quote whose server payment is confirmed NotStarted or Failed and whose quote expired or
+ *   differs from the newly requested plan/period.
+ * Never discards an in-flight payment or a quote whose server payment state could not be confirmed.
  */
 export function shouldReplaceHubDraft(
   query: ParamMap | null | undefined,
   restored: Quote,
   paymentDraft: PaymentDraft | null,
   nowMs: number,
+  serverPayment: CheckoutPayment | null = null,
 ): boolean {
   if (query?.get('auto') !== '1') {
     return false;
-  }
-  if (restored.acceptance) {
-    return paymentDraft?.state === 'verified';
   }
   const requestedPlan = query.get('plan');
   const requestedPeriod = query.get('period');
@@ -114,5 +132,42 @@ export function shouldReplaceHubDraft(
   const planChanged = !!requestedPlan && restored.planVersionId !== requestedPlan;
   const periodChanged =
     (requestedPeriod === 'Month' || requestedPeriod === 'Year') && restored.period !== requestedPeriod;
-  return expired || planChanged || periodChanged;
+  const wantsFreshQuote = expired || planChanged || periodChanged;
+
+  if (!restored.acceptance) {
+    return wantsFreshQuote;
+  }
+  if (paymentDraft?.state === 'verified') {
+    return true;
+  }
+  if (
+    paymentDraft?.state === 'intent' ||
+    paymentDraft?.state === 'awaiting' ||
+    paymentDraft?.state === 'pending'
+  ) {
+    return false;
+  }
+  if (!serverPayment) {
+    return false;
+  }
+  if (
+    serverPayment.fulfilment === 'Pending' ||
+    serverPayment.fulfilment === 'NeedsReview' ||
+    serverPayment.payment === 'AwaitingPayment' ||
+    serverPayment.payment === 'PendingVerification'
+  ) {
+    return false;
+  }
+  if (
+    serverPayment.fulfilment === 'Fulfilled' &&
+    (serverPayment.payment === 'Verified' || !!serverPayment.manualPayment)
+  ) {
+    return true;
+  }
+  return (
+    (serverPayment.payment === 'NotStarted' || serverPayment.payment === 'Failed') &&
+    serverPayment.fulfilment === 'NotFulfilled' &&
+    !serverPayment.manualPayment &&
+    wantsFreshQuote
+  );
 }
