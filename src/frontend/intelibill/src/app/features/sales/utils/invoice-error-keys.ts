@@ -12,6 +12,8 @@ export const INVOICE_ERROR_KEYS: Readonly<Record<string, string>> = {
   'Invoice.MixedSupplyToRegisteredBuyer': 'errors.invoice.mixedSupplyToRegisteredBuyer',
   'Invoice.BuyerDetailsRequired': 'errors.invoice.buyerDetailsRequired',
   'Invoice.HsnRequired': 'errors.invoice.hsnRequired',
+  'Invoice.SupplyClassRequired': 'errors.invoice.supplyClassRequired',
+  'Invoice.SupplyClassRateMismatch': 'errors.invoice.supplyClassRateMismatch',
   'Invoice.AmountsDoNotReconcile': 'errors.invoice.amountsDoNotReconcile',
   'Invoice.SellerGstinInvalid': 'errors.invoice.sellerGstinInvalid',
   'Invoice.SeriesRegisteredToAnotherShop': 'errors.invoice.seriesRegisteredToAnotherShop',

@@ -1,5 +1,10 @@
 import { gstinStateCode, isValidGstin } from '../../../shared/forms/input-validation';
 import { gstStateName, isUnionTerritoryWithoutLegislature } from '../../../shared/gst/gst-state-codes';
+import {
+  hasAtLeastHsnDigits,
+  minimumHsnDigits,
+  normalizeSupplyClass,
+} from '../../../shared/gst/gst-supply-class';
 import type { OfflineCustomerLiteSnapshot } from '../utils/offline-sales-snapshot.schema';
 import { MONEY_SCALE, fromScaled, roundDiv, toScaled } from './offline-money.math';
 import type { OfflineFrozenSaleLine, OfflineFrozenSalePricing } from './offline-sale-core.types';
@@ -10,7 +15,6 @@ import type {
   InvoiceDocumentLine,
   InvoiceDocumentSeller,
   InvoiceDocumentType,
-  InvoiceEInvoiceStatus,
   InvoiceSellerProfile,
   TaxComponent,
   TaxComponentKind,
@@ -18,7 +22,7 @@ import type {
 
 // The device's copy of the server's InvoiceDocumentBuilder.Build. A queued offline sale prints the document built
 // here, and the server issues its own from the same lease profile on sync, so the two must agree; both are pinned by
-// tests/contracts/offline-invoice-document-v2.json. Refusals carry the server's error codes.
+// tests/contracts/offline-invoice-document-v3.json. Refusals carry the server's error codes.
 
 export const TAX_CALCULATION = 'component-split/1';
 const GOODS_UOM = 'NOS';
@@ -67,74 +71,22 @@ export function buildOfflineInvoiceDocument(input: OfflineInvoiceDocumentInput):
   const place = resolvePlaceOfSupply(seller, buyer, lines);
   if ('errorCode' in place) return refuse(place.errorCode);
 
+  const supplyClassError = checkSupplyClasses(seller, lines);
+  if (supplyClassError) return refuse(supplyClassError);
+
   const isInterstate = place.code !== seller.stateCode;
   const collectsTax = lines.some((line) => line.taxAmount !== 0 || line.taxRatePercent !== 0);
-  const declarations: InvoiceDeclaration[] = [];
-  let documentType: InvoiceDocumentType;
-
-  switch (seller.taxRegime) {
-    case 'Composition':
-      if (collectsTax) return refuse('Invoice.CompositionCannotCollectTax');
-      if (isInterstate) return refuse('Invoice.CompositionInterstateUnsupported');
-      documentType = 'BillOfSupply';
-      declarations.push('CompositionTaxablePerson');
-      break;
-
-    case 'Unregistered':
-      if (collectsTax) return refuse('Invoice.UnregisteredCannotCollectTax');
-      documentType = 'Receipt';
-      declarations.push('NotRegisteredUnderGst');
-      break;
-
-    case 'Regular': {
-      const taxableLines = lines.filter((line) => line.taxRatePercent > 0).length;
-      documentType =
-        taxableLines === lines.length ? 'TaxInvoice' : taxableLines === 0 ? 'BillOfSupply' : 'InvoiceCumBillOfSupply';
-
-      // Rule 46A allows one invoice-cum-bill only to an unregistered recipient.
-      if (documentType === 'InvoiceCumBillOfSupply' && buyer.gstin !== null) {
-        return refuse('Invoice.MixedSupplyToRegisteredBuyer');
-      }
-
-      const particulars = checkRegularParticulars(profile.eInvoiceStatus, documentType, buyer, lines);
-      if (particulars) return refuse(particulars);
-      if (profile.eInvoiceStatus === 'Exempt') declarations.push('EInvoiceExemption');
-      break;
-    }
-
-    default:
-      return refuse('Invoice.TaxProfileRequired');
-  }
+  const classification = classifyDocument(profile, buyer, lines, isInterstate, collectsTax);
+  if ('errorCode' in classification) return refuse(classification.errorCode);
 
   const unionTerritoryTax = isUnionTerritoryWithoutLegislature(place.code);
-  const documentLines: InvoiceDocumentLine[] = lines.map((line, index) => {
-    const isExempt = seller.taxRegime === 'Regular' && line.taxRatePercent === 0;
-    const taxComponents =
-      seller.taxRegime === 'Regular' && !isExempt
-        ? splitTax(line.taxableAmount, line.taxRatePercent, line.taxAmount, isInterstate, unionTerritoryTax)
-        : [];
-
-    return {
-      lineNumber: index + 1,
-      description: line.itemName,
-      hsnOrSac: line.hsnCode,
-      uom: line.lineType === 'service' ? SERVICE_UOM : (line.documentUnit ?? GOODS_UOM),
-      quantity: line.quantity,
-      unitPrice: line.salesPrice,
-      discountAmount: addMoney(line.itemDiscountAmount, line.saleDiscountAmount),
-      taxableValue: line.taxableAmount,
-      taxRatePercent: line.taxRatePercent,
-      isExempt,
-      taxComponents,
-      lineTotal: line.lineTotal,
-    };
-  });
+  const documentLines = buildDocumentLines(seller, lines, isInterstate, unionTerritoryTax);
 
   return {
     ok: true,
     draft: {
-      version: 2,
-      documentType,
+      version: 3,
+      documentType: classification.documentType,
       issuedAt: input.soldAt,
       businessDate: indiaBusinessDate(input.soldAt),
       fiscalYearStart: input.fiscalYearStart,
@@ -154,11 +106,104 @@ export function buildOfflineInvoiceDocument(input: OfflineInvoiceDocumentInput):
         roundingAdjustment: 0,
         invoiceTotal: pricing.totals.grandTotal,
       },
-      declarations,
+      declarations: classification.declarations,
       signatureMode: 'AuthorisedSignatory',
       taxCalculation: TAX_CALCULATION,
     },
   };
+}
+
+function classifyDocument(
+  profile: InvoiceSellerProfile,
+  buyer: InvoiceDocumentBuyer,
+  lines: readonly OfflineFrozenSaleLine[],
+  isInterstate: boolean,
+  collectsTax: boolean,
+): { readonly documentType: InvoiceDocumentType; readonly declarations: InvoiceDeclaration[] } | { readonly errorCode: string } {
+  const declarations: InvoiceDeclaration[] = [];
+
+  switch (profile.seller.taxRegime) {
+    case 'Composition':
+      if (collectsTax) return { errorCode: 'Invoice.CompositionCannotCollectTax' };
+      if (isInterstate) return { errorCode: 'Invoice.CompositionInterstateUnsupported' };
+      declarations.push('CompositionTaxablePerson');
+      return { documentType: 'BillOfSupply', declarations };
+
+    case 'Unregistered':
+      if (collectsTax) return { errorCode: 'Invoice.UnregisteredCannotCollectTax' };
+      declarations.push('NotRegisteredUnderGst');
+      return { documentType: 'Receipt', declarations };
+
+    case 'Regular': {
+      const taxableLines = lines.filter((line) => line.taxRatePercent > 0).length;
+      const documentType: InvoiceDocumentType =
+        taxableLines === lines.length ? 'TaxInvoice' : taxableLines === 0 ? 'BillOfSupply' : 'InvoiceCumBillOfSupply';
+
+      // Rule 46A allows one invoice-cum-bill only to an unregistered recipient.
+      if (documentType === 'InvoiceCumBillOfSupply' && buyer.gstin !== null) {
+        return { errorCode: 'Invoice.MixedSupplyToRegisteredBuyer' };
+      }
+
+      const particulars = checkRegularParticulars(profile, documentType, buyer, lines);
+      if (particulars) return { errorCode: particulars };
+      if (profile.eInvoiceStatus === 'Exempt') declarations.push('EInvoiceExemption');
+      return { documentType, declarations };
+    }
+
+    default:
+      return { errorCode: 'Invoice.TaxProfileRequired' };
+  }
+}
+
+function buildDocumentLines(
+  seller: InvoiceDocumentSeller,
+  lines: readonly OfflineFrozenSaleLine[],
+  isInterstate: boolean,
+  unionTerritoryTax: boolean,
+): InvoiceDocumentLine[] {
+  return lines.map((line, index) => {
+    const supplyClass = normalizeSupplyClass(line.supplyClass);
+    const isExempt = seller.taxRegime === 'Regular' && supplyClass !== 'Taxable';
+    const taxComponents =
+      seller.taxRegime === 'Regular' && !isExempt
+        ? splitTax(line.taxableAmount, line.taxRatePercent, line.taxAmount, isInterstate, unionTerritoryTax)
+        : [];
+
+    return {
+      lineNumber: index + 1,
+      description: line.itemName,
+      hsnOrSac: line.hsnCode,
+      uom: line.lineType === 'service' ? SERVICE_UOM : (line.documentUnit ?? GOODS_UOM),
+      quantity: line.quantity,
+      unitPrice: line.salesPrice,
+      discountAmount: addMoney(line.itemDiscountAmount, line.saleDiscountAmount),
+      taxableValue: line.taxableAmount,
+      taxRatePercent: line.taxRatePercent,
+      isExempt,
+      taxComponents,
+      lineTotal: line.lineTotal,
+      supplyClass,
+    };
+  });
+}
+
+function checkSupplyClasses(
+  seller: InvoiceDocumentSeller,
+  lines: readonly OfflineFrozenSaleLine[],
+): string | null {
+  if (seller.taxRegime !== 'Regular') return null;
+
+  for (const line of lines) {
+    const supplyClass = normalizeSupplyClass(line.supplyClass);
+    if (supplyClass === 'Taxable' && line.taxRatePercent === 0) {
+      return 'Invoice.SupplyClassRequired';
+    }
+    if (supplyClass !== 'Taxable' && (line.taxRatePercent !== 0 || line.taxAmount !== 0)) {
+      return 'Invoice.SupplyClassRateMismatch';
+    }
+  }
+
+  return null;
 }
 
 /**
@@ -259,7 +304,7 @@ function resolvePlaceOfSupply(
 }
 
 function checkRegularParticulars(
-  eInvoiceStatus: InvoiceEInvoiceStatus,
+  profile: InvoiceSellerProfile,
   documentType: InvoiceDocumentType,
   buyer: InvoiceDocumentBuyer,
   lines: readonly OfflineFrozenSaleLine[],
@@ -280,18 +325,14 @@ function checkRegularParticulars(
     }
   }
 
-  // HSN digits (Notification 78/2020): an e-invoice-exempt registration needs six digits on every line; otherwise
-  // four on B2B invoices.
-  const minimumDigits = eInvoiceStatus === 'Exempt' ? 6 : isRegistered && isInvoice ? 4 : 0;
-  if (minimumDigits > 0 && lines.some((line) => !hasHsnDigits(line.hsnCode, minimumDigits))) {
-    return 'Invoice.HsnRequired';
+  // Every Regular line except NonGst requires a valid HSN/SAC meeting the turnover band's minimum digits.
+  const minDigits = minimumHsnDigits(profile.turnoverBand, profile.eInvoiceStatus);
+  for (const line of lines) {
+    if (normalizeSupplyClass(line.supplyClass) === 'NonGst') continue;
+    if (!hasAtLeastHsnDigits(line.hsnCode, minDigits)) return 'Invoice.HsnRequired';
   }
 
   return null;
-}
-
-function hasHsnDigits(code: string | null, minimumDigits: number): boolean {
-  return !!code && [4, 6, 8].includes(code.length) && code.length >= minimumDigits && /^[0-9]+$/.test(code);
 }
 
 /** One component per kind and rate, ordered as the server orders them: by kind, then by rate. */

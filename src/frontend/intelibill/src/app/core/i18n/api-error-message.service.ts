@@ -53,6 +53,12 @@ const COMMON_CODES: Readonly<Record<string, string>> = {
   'GstFilingProfile.RegistrationDateInvalid': 'errors.gstFilingProfile.registrationDateInvalid',
   'GstFilingProfile.RegistrationDateNotApplicable':
     'errors.gstFilingProfile.registrationDateNotApplicable',
+  'Invoice.SupplyClassRequired': 'errors.invoice.supplyClassRequired',
+  'Invoice.SupplyClassRateMismatch': 'errors.invoice.supplyClassRateMismatch',
+  'Sale.HsnCodeMismatch': 'errors.sale.hsnCodeMismatch',
+  'Item.SupplyClassInvalid': 'errors.item.supplyClassInvalid',
+  'Item.HsnCodeInvalid': 'errors.item.hsnCodeInvalid',
+  'Service.SupplyClassInvalid': 'errors.service.supplyClassInvalid',
 };
 
 const SAFE_REFERENCE = /^[A-Za-z0-9._:-]{1,128}$/;

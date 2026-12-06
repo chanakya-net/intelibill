@@ -1,3 +1,4 @@
+import type { GstSupplyClass } from '../../../shared/gst/gst-supply-class';
 import type { InstantDiscountRequest, InvoiceDocument } from './sale.models';
 
 export type OfflineSaleQueueStatus =
@@ -66,6 +67,7 @@ export interface OfflineFrozenSaleLine {
   readonly hsnCode: string | null;
   /** The unit printed on the issued document (UQC); absent on lines frozen before units, which print NOS. */
   readonly documentUnit?: string;
+  readonly supplyClass?: GstSupplyClass;
   readonly preTaxAmount: number;
   readonly itemDiscountAmount: number;
   readonly saleDiscountAmount: number;
