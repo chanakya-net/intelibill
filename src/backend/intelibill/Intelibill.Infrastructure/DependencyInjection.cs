@@ -150,6 +150,7 @@ public static class DependencyInjection
         services.AddScoped<IShopRepository, ShopRepository>();
         services.AddScoped<IMembershipAuthorityRepository, MembershipAuthorityRepository>();
         services.AddScoped<IShopSetupPreferencesRepository, ShopSetupPreferencesRepository>();
+        services.AddScoped<IShopTallySettingsRepository, ShopTallySettingsRepository>();
         services.AddScoped<Application.Features.Shops.Setup.IShopSetupReadRepository, ShopSetupReadRepository>();
         services.AddScoped<ISupplierRepository, SupplierRepository>();
         services.AddScoped<ICustomerRepository, CustomerRepository>();

@@ -263,4 +263,51 @@ public sealed class TenantRowLevelSecurityTests(PostgreSqlTestFixture fixture) :
             await context.Database.CloseConnectionAsync();
         }
     }
+
+    [Fact]
+    public async Task ShopTallySettings_ForeignShopAccessDenied()
+    {
+        using var client = CreateClient();
+        var (victimShop, victimToken) = await CreateShopWithTokenAsync(client, "tally-victim");
+        var (attackerShop, _) = await CreateShopWithTokenAsync(client, "tally-attacker");
+
+        using var saveRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{victimShop}/tally-settings");
+        saveRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", victimToken);
+        saveRequest.Content = JsonContent.Create(new { companyName = "Victim Tally Co", expectedVersion = 0 });
+        var saved = await client.SendAsync(saveRequest);
+        saved.EnsureSuccessStatusCode();
+
+        await using var attacker = await OpenScopedAsync(attackerShop);
+
+        await using var select = new NpgsqlCommand(
+            "select count(*) from shop_tally_settings where shop_id = @shop",
+            attacker);
+        select.Parameters.AddWithValue("shop", victimShop);
+        Assert.Equal(0L, (long)(await select.ExecuteScalarAsync())!);
+
+        await using var update = new NpgsqlCommand(
+            "update shop_tally_settings set company_name = 'Seized' where shop_id = @shop",
+            attacker);
+        update.Parameters.AddWithValue("shop", victimShop);
+        Assert.Equal(0, await update.ExecuteNonQueryAsync());
+
+        await using var delete = new NpgsqlCommand(
+            "delete from shop_tally_settings where shop_id = @shop",
+            attacker);
+        delete.Parameters.AddWithValue("shop", victimShop);
+        Assert.Equal(0, await delete.ExecuteNonQueryAsync());
+
+        await using var insert = new NpgsqlCommand(
+            "insert into shop_tally_settings (shop_id, version, company_name) values (@shop, 0, 'Injected')",
+            attacker);
+        insert.Parameters.AddWithValue("shop", victimShop);
+        var error = await Assert.ThrowsAsync<PostgresException>(() => insert.ExecuteNonQueryAsync());
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
+
+        Assert.Equal(
+            "Victim Tally Co",
+            await ReadAsOwnerAsync<string>(
+                "select company_name from shop_tally_settings where shop_id = @shop",
+                ("shop", victimShop)));
+    }
 }

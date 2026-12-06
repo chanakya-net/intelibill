@@ -110,6 +110,8 @@ handler	Intelibill.Application.Features.Shops.Setup.GetShopSetupPreferencesQuery
 handler	Intelibill.Application.Features.Shops.Setup.GetShopSetupQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Shops.Setup.GetShopSetupSampleQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Shops.Setup.UpdateShopSetupPreferencesCommandHandler.HandleAsync	BasicShopSetup	M02	-
+handler	Intelibill.Application.Features.Shops.TallySettings.GetShopTallySettingsQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Shops.TallySettings.UpdateShopTallySettingsCommandHandler.HandleAsync	BasicShopSetup	M02	-
 handler	Intelibill.Application.Features.Shops.TillSettings.GetShopTillSettingsQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Shops.TillSettings.UpdateShopTillSettingsCommandHandler.HandleAsync	OperationalCapacity	M04	-
 handler	Intelibill.Application.Features.SupplierLedger.Commands.MakeSupplierPayment.MakeSupplierPaymentCommandHandler.HandleAsync	DueSettlement	M07	-
@@ -264,6 +266,7 @@ route	GET api/shops/{shopId:guid}/invitations	History	M05	protected/request
 route	GET api/shops/{shopId:guid}/setup	History	M05	protected/request
 route	GET api/shops/{shopId:guid}/setup/preferences	History	M05	protected/request
 route	GET api/shops/{shopId:guid}/setup/sample	History	M05	protected/request
+route	GET api/shops/{shopId:guid}/tally-settings	History	M05	protected/request
 route	GET api/shops/{shopId:guid}/till-settings	History	M05	protected/request
 route	GET api/supplier-returns	History	M05	protected/request
 route	GET api/supplier-returns/page	History	M05	protected/request
@@ -422,6 +425,7 @@ route	PUT api/purchase-orders/{purchaseOrderId:guid}	NewTrading	M03	protected/re
 route	PUT api/shops/{shopId:guid}	BasicShopSetup	M02	protected/source
 route	PUT api/shops/{shopId:guid}/bank-details	OperationalCapacity	M04	protected/source
 route	PUT api/shops/{shopId:guid}/setup/preferences	BasicShopSetup	M02	protected/source
+route	PUT api/shops/{shopId:guid}/tally-settings	BasicShopSetup	M02	protected/source
 route	PUT api/shops/{shopId:guid}/tax-profile	BasicShopSetup	M02	protected/source
 route	PUT api/shops/{shopId:guid}/till-settings	OperationalCapacity	M04	protected/source
 route	PUT api/suppliers/{supplierId:guid}	OperationalCapacity	M04	protected/request

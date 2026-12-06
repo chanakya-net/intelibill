@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202171246_HsnCacheSuggestions";
+    public override string LastMigrationId => "20261206105527_ShopTallySettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6096,6 +6096,44 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Intelibill.Domain.Entities.ShopTallySettings", b =>
+            {
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("CompanyName")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("company_name");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid?>("UpdatedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("updated_by_user_id");
+
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
+                b.HasKey("ShopId")
+                    .HasName("pk_shop_tally_settings");
+
+                b.HasIndex("ShopId", "UpdatedByUserId")
+                    .HasDatabaseName("ix_shop_tally_settings_shop_id_updated_by_user_id");
+
+                b.ToTable("shop_tally_settings", t =>
+                    {
+                        t.HasCheckConstraint("ck_shop_tally_settings_audit", "(updated_at IS NULL) = (updated_by_user_id IS NULL)");
+
+                        t.HasCheckConstraint("ck_shop_tally_settings_version", "version >= 0");
+                    });
+            });
+
         modelBuilder.Entity("Intelibill.Domain.Entities.ShopTillSetting", b =>
             {
                 b.Property<Guid>("ShopId")
@@ -8953,6 +8991,23 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("ShopId", "UserId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_shop_setup_preferences_shop_memberships_shop_id_sample_rece");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.ShopTallySettings", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Shop", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_shop_tally_settings_shops_shop_id");
+
+                b.HasOne("Intelibill.Domain.Entities.ShopMembership", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId", "UpdatedByUserId")
+                    .HasPrincipalKey("ShopId", "UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_shop_tally_settings_shop_memberships_shop_id_updated_by_use");
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.ShopTillSetting", b =>

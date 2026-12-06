@@ -86,6 +86,7 @@ public class ApplicationDbContext(
 
     public DbSet<ShopTillSetting> ShopTillSettings => Set<ShopTillSetting>();
     public DbSet<ShopTillSettingEvent> ShopTillSettingEvents => Set<ShopTillSettingEvent>();
+    public DbSet<ShopTallySettings> ShopTallySettings => Set<ShopTallySettings>();
     public DbSet<Till> Tills => Set<Till>();
     public DbSet<TillSession> TillSessions => Set<TillSession>();
     public DbSet<TillSourceRecord> TillSourceRecords => Set<TillSourceRecord>();
