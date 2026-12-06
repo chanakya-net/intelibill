@@ -41,5 +41,8 @@ public static partial class Errors
 
         public static Error UnsupportedLevel =>
             Error.Validation("Export.UnsupportedLevel", "The requested export level is not supported.");
+
+        public static Error InvalidDateRange(string reason) =>
+            Error.Validation("Export.InvalidDateRange", reason);
     }
 }
