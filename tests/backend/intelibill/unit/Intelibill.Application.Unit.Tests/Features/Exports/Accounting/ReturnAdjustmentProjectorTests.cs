@@ -214,7 +214,7 @@ public class ReturnAdjustmentProjectorTests
     {
         var shop = Shop.Create("Main", "1 Road", "Bengaluru", "Karnataka", "560001", null, null, null);
         Assert.False(shop.DeclareTaxProfile(null, "29", TaxRegime.Regular, "29AAPFU0939F1ZR", null, EInvoiceStatus.BelowThreshold, Guid.NewGuid(), sale.SoldAt).IsError);
-        var profile = InvoiceDocumentBuilder.CaptureSellerProfile(shop).Value;
+        var profile = InvoiceSellerProfileCapture.Capture(shop).Value;
         var document = InvoiceDocumentBuilder.Build(
             new InvoiceIssueContext(profile, null, placeOfSupply, sale.SoldAt, FiscalYear.ForDate(sale.SoldAt)),
             sale);

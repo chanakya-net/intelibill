@@ -50,7 +50,7 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
 
         // A device issues documents offline under the identity frozen here, so a shop that could
         // not issue one online cannot reserve numbers either.
-        var profileOrError = InvoiceDocumentBuilder.CaptureSellerProfile(shop);
+        var profileOrError = InvoiceSellerProfileCapture.Capture(shop);
         if (profileOrError.IsError)
             return profileOrError.Errors;
 

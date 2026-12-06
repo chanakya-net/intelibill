@@ -57,10 +57,10 @@ public class InvoiceDocumentBuilderTests
     public void unsupported_transaction_is_blocked()
     {
         var undeclared = global::Intelibill.Domain.Entities.Shop.Create("Shop", "1 Road", "City", "Karnataka", "560001", null, null, KarnatakaSeller);
-        Assert.Equal("Invoice.TaxProfileRequired", InvoiceDocumentBuilder.CaptureSellerProfile(undeclared).FirstError.Code);
+        Assert.Equal("Invoice.TaxProfileRequired", InvoiceSellerProfileCapture.Capture(undeclared).FirstError.Code);
 
         var eInvoice = Shop(TaxRegime.Regular, "29", KarnatakaSeller, EInvoiceStatus.Required);
-        Assert.Equal("Invoice.EInvoiceUnsupported", InvoiceDocumentBuilder.CaptureSellerProfile(eInvoice).FirstError.Code);
+        Assert.Equal("Invoice.EInvoiceUnsupported", InvoiceSellerProfileCapture.Capture(eInvoice).FirstError.Code);
 
         var composition = Shop(TaxRegime.Composition, "29", KarnatakaSeller);
         Assert.Equal("Invoice.CompositionInterstateUnsupported", Build(composition, [Untaxed(80m)], placeOfSupply: "33").FirstError.Code);
@@ -80,7 +80,7 @@ public class InvoiceDocumentBuilderTests
 
         Assert.False(shop.UpdateDetails("Shop", "1 Road", "City", "Karnataka", "560001", null, null, null).IsError);
         Assert.Equal(KarnatakaSeller, shop.GstNumber);
-        Assert.Equal(KarnatakaSeller, InvoiceDocumentBuilder.CaptureSellerProfile(shop).Value.Seller.Gstin);
+        Assert.Equal(KarnatakaSeller, InvoiceSellerProfileCapture.Capture(shop).Value.Seller.Gstin);
     }
 
     [Fact]
@@ -289,7 +289,7 @@ public class InvoiceDocumentBuilderTests
         var sale = Sale.Record(shop.Id, Actor, "key", "hash", "A/2627/000001", lines, customer?.Id, customer?.Name, customer?.PhoneNumber, PaymentMethod.Cash, total, 0m, IssuedAt, global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(IssuedAt));
         Assert.False(sale.IsError, sale.IsError ? sale.FirstError.Code : null);
 
-        var profile = InvoiceDocumentBuilder.CaptureSellerProfile(shop);
+        var profile = InvoiceSellerProfileCapture.Capture(shop);
         Assert.False(profile.IsError, profile.IsError ? profile.FirstError.Code : null);
 
         return InvoiceDocumentBuilder.Build(

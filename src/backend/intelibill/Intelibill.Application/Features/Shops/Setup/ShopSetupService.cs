@@ -114,7 +114,7 @@ public sealed class ShopSetupService(
     {
         if (shop.TaxRegime is not (TaxRegime.Regular or TaxRegime.Composition or TaxRegime.Unregistered))
             return Error.Validation("Invoice.TaxProfileRequired", "Declare a supported tax profile.");
-        var captured = InvoiceDocumentBuilder.CaptureSellerProfile(shop);
+        var captured = InvoiceSellerProfileCapture.Capture(shop);
         if (!captured.IsError && !InvoiceNumberFormat.IsValidSeriesCode(captured.Value.SeriesCode))
             return Errors.ShopSetup.InvoiceSeriesInvalid;
         return captured;

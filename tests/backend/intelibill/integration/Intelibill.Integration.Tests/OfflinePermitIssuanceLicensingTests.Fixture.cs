@@ -204,7 +204,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
         await using var scope = host.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var shop = (await services.GetRequiredService<IShopRepository>().GetByIdAsync(actor.Shop, Ct))!;
-        var profile = InvoiceDocumentBuilder.CaptureSellerProfile(shop).Value;
+        var profile = InvoiceSellerProfileCapture.Capture(shop).Value;
         var reservedAt = _clock.Now;
         var year = FiscalYear.ForDate(reservedAt);
         var fullTerm = reservedAt.AddDays(InvoiceLeaseDefaults.LeaseDurationDays);

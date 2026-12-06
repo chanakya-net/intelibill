@@ -438,7 +438,7 @@ internal sealed class OfflineSalePoster(
         }
         else
         {
-            profile = InvoiceDocumentBuilder.CaptureSellerProfile(shop).Then(current => current with { SeriesCode = string.Empty });
+            profile = InvoiceSellerProfileCapture.Capture(shop).Then(current => current with { SeriesCode = string.Empty });
         }
 
         var fiscalYear = lease is null ? FiscalYear.ForBusinessDate(saleEntity.BusinessDate) : new FiscalYear(lease.FiscalYearStart);

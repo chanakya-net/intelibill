@@ -29,7 +29,7 @@ public sealed class SalePostingContextReader(
         if (shop is null)
             return Errors.Shop.ShopNotFound;
 
-        var sellerProfileOrError = InvoiceDocumentBuilder.CaptureSellerProfile(shop);
+        var sellerProfileOrError = InvoiceSellerProfileCapture.Capture(shop);
         if (sellerProfileOrError.IsError)
             return sellerProfileOrError.Errors;
 

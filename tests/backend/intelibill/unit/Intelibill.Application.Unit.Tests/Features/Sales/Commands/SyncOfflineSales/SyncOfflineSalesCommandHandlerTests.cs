@@ -1850,7 +1850,7 @@ public class SyncOfflineSalesCommandHandlerTests
     {
         var shop = Shop.Create("Main", "42 MG Road", "Bengaluru", "Karnataka", "560001", null, null, "29AAPFU0939F1ZR");
         Assert.False(shop.DeclareTaxProfile(legalName, "29", regime, "29AAPFU0939F1ZR", null, EInvoiceStatus.BelowThreshold, Guid.NewGuid(), Now).IsError);
-        return InvoiceDocumentBuilder.CaptureSellerProfile(shop).Value;
+        return InvoiceSellerProfileCapture.Capture(shop).Value;
     }
 
     [Fact]
