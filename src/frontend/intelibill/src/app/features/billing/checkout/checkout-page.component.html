@@ -45,6 +45,10 @@
         <dl class="billing-dl">
           <dt>{{ 'billing.checkout.total' | transloco }}</dt>
           <dd class="checkout-total ib-num" data-testid="checkout-total">{{ review.amountPaise / 100 | localeMoney }}</dd>
+          <dt>{{ 'billing.checkout.period' | transloco }}</dt>
+          <dd data-testid="checkout-quote-period">
+            {{ (review.period === 'Year' ? 'billing.plans.annual' : 'billing.plans.monthly') | transloco }}
+          </dd>
           <dt>{{ 'billing.checkout.capacity' | transloco }}</dt>
           <dd class="ib-num" data-testid="checkout-capacity">{{ review.capacity }}</dd>
           <dt>{{ 'billing.checkout.members' | transloco }}</dt>

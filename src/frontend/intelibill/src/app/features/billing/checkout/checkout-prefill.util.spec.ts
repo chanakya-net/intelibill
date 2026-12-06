@@ -2,7 +2,13 @@ import { convertToParamMap } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 import type { PublishedPlan } from '../plans/billing-plans.service';
 import type { PaymentDraft } from './checkout-drafts';
-import { buildAutoQuoteSelection, resolveCheckoutDefaults, shouldReplaceHubDraft } from './checkout-prefill.util';
+import type { CheckoutPayment } from './checkout-payment.models';
+import {
+  buildAutoQuoteSelection,
+  needsServerPaymentCheckForHubDraft,
+  resolveCheckoutDefaults,
+  shouldReplaceHubDraft,
+} from './checkout-prefill.util';
 import type { CheckoutScope, CheckoutShop, Quote } from './checkout.models';
 
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
@@ -161,5 +167,60 @@ describe('checkout-prefill.util', () => {
 
     expect(shouldReplaceHubDraft(yearQuery, acceptedQuote, pendingDraft, now)).toBe(false);
     expect(shouldReplaceHubDraft(yearQuery, acceptedQuote, verifiedDraft, now)).toBe(true);
+    expect(shouldReplaceHubDraft(yearQuery, acceptedQuote, null, now)).toBe(false);
+    expect(needsServerPaymentCheckForHubDraft(yearQuery, acceptedQuote, null)).toBe(true);
+    expect(needsServerPaymentCheckForHubDraft(yearQuery, acceptedQuote, pendingDraft)).toBe(false);
+    expect(needsServerPaymentCheckForHubDraft(yearQuery, acceptedQuote, verifiedDraft)).toBe(false);
+
+    const baseServerPayment: CheckoutPayment = {
+      schemaVersion: 1,
+      accountId: scope.account,
+      orderId: baseQuote.orderId,
+      attemptId: null,
+      payment: 'NotStarted',
+      fulfilment: 'NotFulfilled',
+      access: 'NotApplicable',
+      amountPaise: baseQuote.amountPaise,
+      currency: 'INR',
+      startedAt: null,
+      verifiedAt: null,
+      termId: null,
+      termStartsAt: null,
+      termEndsAt: null,
+      shopsTotal: 1,
+      shopsApplied: 0,
+      canStart: true,
+      launch: null,
+    };
+
+    expect(shouldReplaceHubDraft(yearQuery, acceptedQuote, null, now, baseServerPayment)).toBe(true);
+    expect(shouldReplaceHubDraft(sameQuery, acceptedQuote, null, now, baseServerPayment)).toBe(false);
+    expect(
+      shouldReplaceHubDraft(sameQuery, acceptedQuote, null, Date.parse('2026-12-01T00:16:00Z'), baseServerPayment),
+    ).toBe(true);
+
+    const failedPayment: CheckoutPayment = { ...baseServerPayment, attemptId: id(9), payment: 'Failed', canStart: false };
+    expect(
+      shouldReplaceHubDraft(yearQuery, acceptedQuote, { ...pendingDraft, state: 'failed' }, now, failedPayment),
+    ).toBe(true);
+
+    const awaitingPayment: CheckoutPayment = {
+      ...baseServerPayment,
+      attemptId: id(9),
+      payment: 'AwaitingPayment',
+      canStart: false,
+    };
+    expect(shouldReplaceHubDraft(yearQuery, acceptedQuote, null, now, awaitingPayment)).toBe(false);
+
+    const fulfilledExternally: CheckoutPayment = {
+      ...baseServerPayment,
+      attemptId: id(9),
+      payment: 'Verified',
+      fulfilment: 'Fulfilled',
+      access: 'Applied',
+      shopsApplied: 1,
+      canStart: false,
+    };
+    expect(shouldReplaceHubDraft(yearQuery, acceptedQuote, null, now, fulfilledExternally)).toBe(true);
   });
 });

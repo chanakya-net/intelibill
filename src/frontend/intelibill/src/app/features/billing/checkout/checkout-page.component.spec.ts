@@ -137,6 +137,7 @@ describe('CheckoutPageComponent', () => {
     await load(page);
     const first = http.expectOne(path + '/shops');
     expect(page.element('total')?.textContent).toBe('₹270.05');
+    expect(page.element('quote-period')?.textContent?.trim()).toBe(en.billing.plans.monthly);
     expect(page.element('reference')?.textContent?.trim()).toBe('ORD-8M7P-K9V2');
     expect(page.element('capacity')?.textContent).toBe('3');
     expect(page.element('member-limit')?.textContent).toBe('8');
@@ -254,6 +255,91 @@ describe('CheckoutPageComponent', () => {
       .flush({ ...shopPage(shops), accountId: otherAccount, orderId: otherOrder });
     await page.update();
     expect(page.element('total')?.textContent).toBe('₹450.00');
+  });
+
+  it('replaces an accepted unpaid monthly draft when arriving from the hub with period=Year&auto=1', async () => {
+    const singleShop = { shopId: id(5), name: 'Market Road', termId: null };
+    const singleHash = await shopSetHash([singleShop.shopId]);
+    const acceptedMonthly: Quote = {
+      ...quote,
+      period: 'Month',
+      capacity: 1,
+      shopCount: 1,
+      shopHash: singleHash,
+      acceptance: { operationKey: id(8), snapshotHash: quote.snapshotHash, acceptedAt: reviewTime },
+    };
+    const drafts = TestBed.inject(CheckoutDrafts);
+    await drafts.prepareCreate(scope, {
+      operationKey: id(9),
+      planVersionId: quote.planVersionId,
+      period: 'Month',
+      shopIds: [singleShop.shopId],
+      extraShops: 0,
+      expectedRevision: 1,
+      termId: null,
+    });
+    await drafts.finishCreate(scope, id(9), order);
+
+    query.next(convertToParamMap({ plan: quote.planVersionId, period: 'Year', auto: '1' }));
+    const page = render();
+
+    http.expectOne(path).flush(acceptedMonthly);
+    await page.update();
+    http.expectOne(path + '/shops').flush(shopPage([singleShop]));
+    await vi.waitFor(async () => {
+      await page.update();
+      expect(page.covered()).toEqual([singleShop.name]);
+    });
+
+    await vi.waitFor(() => {
+      for (const req of http.match(path + '/payment')) {
+        req.flush({ ...notStarted(), shopsTotal: 1, canStart: true });
+      }
+      const plansReq = http.match(API_BASE_URL + '/billing/plans');
+      expect(plansReq).toHaveLength(1);
+      plansReq[0].flush({
+        items: [{
+          planId: id(6), versionId: quote.planVersionId, versionNumber: 2, kind: 'single-shop', name: 'Starter',
+          monthlyPricePaise: 27005, annualPricePaise: 270000, includedShops: 1, membersPerShop: 8,
+          extraShopsOffered: false, extraShopMonthlyPricePaise: null, extraShopAnnualPricePaise: null,
+          customerTermsVersion: 'terms/3', refundPolicyVersion: 'refund/2', eligiblePaidGraceDays: 7,
+          billingTimeZone: 'Asia/Kolkata', developmentFixture: false,
+          trialPolicy: { versionNumber: 1, durationDays: 14, activeMemberCap: 2, maxConcurrentTrialShops: 1, trialTermsVersion: 'trial/1' },
+        }],
+        nextCursor: null,
+      });
+    });
+    http.expectOne(ordersPath(scope.account) + '/eligible-shops').flush({
+      accountId: scope.account, orderId: null, items: [singleShop], nextCursor: null,
+    });
+    await page.update();
+
+    const annualOrder = id(3);
+    const annualQuote: Quote = {
+      ...acceptedMonthly,
+      orderId: annualOrder,
+      period: 'Year',
+      amountPaise: 270000,
+      previewEndsAt: '2027-11-16T12:00:00Z',
+      acceptance: null,
+    };
+    await vi.waitFor(() => {
+      const createReq = http.expectOne({ method: 'POST', url: ordersPath(scope.account) });
+      expect(createReq.request.body.period).toBe('Year');
+      createReq.flush(annualQuote);
+    });
+    await vi.waitFor(() => {
+      const shopsReq = http.expectOne(pathFor(scope.account, annualOrder) + '/shops');
+      shopsReq.flush({
+        accountId: scope.account, orderId: annualOrder, items: [singleShop], nextCursor: null,
+      });
+    });
+    await vi.waitFor(async () => {
+      await page.update();
+      expect(page.element('quote-period')?.textContent?.trim()).toBe(en.billing.plans.annual);
+    });
+    expect(page.element('total')?.textContent).toBe('₹2,700.00');
+    expect(page.element('preview-dates')?.textContent).toContain('16 Nov 2027');
   });
 });
 

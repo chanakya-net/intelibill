@@ -26,9 +26,12 @@ import { formatBillingInstant } from '../status/subscription-status.models';
 import { SubscriptionRenewalPreviewComponent } from '../subscriptions/subscription-renewal-preview.component';
 import { CheckoutDrafts } from './checkout-drafts';
 import { CheckoutPaymentComponent } from './checkout-payment.component';
-import { buildAutoQuoteSelection, resolveCheckoutDefaults, shouldReplaceHubDraft } from './checkout-prefill.util';
+import { CheckoutPaymentService } from './checkout-payment.service';
+import {
+  buildAutoQuoteSelection, needsServerPaymentCheckForHubDraft, resolveCheckoutDefaults, shouldReplaceHubDraft,
+} from './checkout-prefill.util';
 import { CheckoutReview, DraftError, checkoutFailure, type Failure, type Invocation } from './checkout-review';
-import { isUuid, type CheckoutShop, type Period } from './checkout.models';
+import { isUuid, type CheckoutShop, type Period, type Quote } from './checkout.models';
 import { CheckoutService } from './checkout.service';
 
 @Component({
@@ -59,6 +62,7 @@ export class CheckoutPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly api = inject(CheckoutService);
+  private readonly paymentApi = inject(CheckoutPaymentService);
   private readonly drafts = inject(CheckoutDrafts);
   private readonly review = inject(CheckoutReview);
   private readonly locale = inject(LocalizationService);
@@ -306,6 +310,7 @@ export class CheckoutPageComponent {
     this.candidates.set([]);
     this.selected.set(new Set());
     this.planId.set('');
+    this.period.set('Month');
     this.term.set('');
     this.busy.set(false);
     await this.perform(async (invocation) => {
@@ -315,17 +320,7 @@ export class CheckoutPageComponent {
         return;
       }
       const existing = this.quote();
-      if (
-        !order &&
-        existing &&
-        this.createDraft() &&
-        shouldReplaceHubDraft(
-          this.orderParam(),
-          existing,
-          this.drafts.readPayment(invocation.scope, existing.orderId),
-          Date.now(),
-        )
-      ) {
+      if (!order && existing && this.createDraft() && (await this.shouldDiscardHubDraft(invocation, existing))) {
         await this.drafts.startOver(invocation.scope, existing.orderId);
         if (!invocation.current()) {
           return;
@@ -334,6 +329,22 @@ export class CheckoutPageComponent {
         await this.loadOptions(invocation);
       }
     }, 'unavailable');
+  }
+
+  private async shouldDiscardHubDraft(invocation: Invocation, existing: Quote): Promise<boolean> {
+    const query = this.orderParam();
+    const localPayment = this.drafts.readPayment(invocation.scope, existing.orderId);
+    if (shouldReplaceHubDraft(query, existing, localPayment, Date.now())) {
+      return true;
+    }
+    if (!needsServerPaymentCheckForHubDraft(query, existing, localPayment)) {
+      return false;
+    }
+    const serverPayment = await this.paymentApi.read(invocation.scope, existing.orderId).catch(() => null);
+    if (!invocation.current()) {
+      return false;
+    }
+    return shouldReplaceHubDraft(query, existing, localPayment, Date.now(), serverPayment);
   }
 
   private async loadOptions(invocation: Invocation) {
