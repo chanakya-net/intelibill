@@ -38,7 +38,9 @@ public sealed class UpdateItemCommandValidator : AbstractValidator<UpdateItemCom
 
         RuleFor(x => x.HsnCode)
             .MaximumLength(20)
-            .Must(value => value is null || HsnCode.IsDigitsBetween(value, 4, 8))
+            .Must(value => value is null || HsnCode.IsWellFormed(value))
+            .WithErrorCode(Errors.Item.HsnCodeInvalid.Code)
+            .WithMessage(Errors.Item.HsnCodeInvalid.Description)
             .When(x => !string.IsNullOrWhiteSpace(x.HsnCode));
 
         RuleFor(x => x.DefaultTaxRatePercent)

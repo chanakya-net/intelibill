@@ -46,13 +46,16 @@ public class AddServiceCommandValidatorTests
     [Theory]
     [InlineData("ABC")]
     [InlineData("123")]
+    [InlineData("12345")]
+    [InlineData("1234567")]
     public void Validate_WhenHsnCodeInvalid_ReturnsError(string hsnCode)
     {
         var command = CreateValidCommand() with { HsnCode = hsnCode };
 
         var result = _validator.TestValidate(command);
 
-        result.ShouldHaveValidationErrorFor(x => x.HsnCode);
+        result.ShouldHaveValidationErrorFor(x => x.HsnCode)
+            .WithErrorCode("Service.HsnCodeInvalid");
     }
 
     [Theory]

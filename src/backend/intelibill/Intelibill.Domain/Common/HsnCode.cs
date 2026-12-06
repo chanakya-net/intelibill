@@ -14,10 +14,4 @@ public static class HsnCode
         Normalize(value) is { Length: 4 or 6 or 8 } normalized
         && normalized.Length >= minimumDigits
         && normalized.All(char.IsAsciiDigit);
-
-    public static bool IsDigitsBetween(string? value, int minLength, int maxLength) =>
-        Normalize(value) is { } normalized
-        && normalized.Length >= minLength
-        && normalized.Length <= maxLength
-        && normalized.All(char.IsDigit);
 }

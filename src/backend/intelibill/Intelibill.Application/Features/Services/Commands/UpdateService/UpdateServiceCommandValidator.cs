@@ -20,8 +20,9 @@ internal sealed class UpdateServiceCommandValidator : AbstractValidator<UpdateSe
 
         RuleFor(x => x.HsnCode)
             .MaximumLength(20)
-            .Must(value => value is null || HsnCode.IsDigitsBetween(value, 4, 8))
+            .Must(value => value is null || HsnCode.IsWellFormed(value))
             .WithErrorCode(Errors.Service.HsnCodeInvalid.Code)
+            .WithMessage(Errors.Service.HsnCodeInvalid.Description)
             .When(x => !string.IsNullOrWhiteSpace(x.HsnCode));
 
         RuleFor(x => x.TaxRatePercent)

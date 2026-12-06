@@ -96,7 +96,7 @@ internal sealed class SaleLineValidator(
             return Errors.Sale.InvalidTaxRatePercent;
         }
 
-        if (!string.IsNullOrWhiteSpace(cmd.HsnCode) && !Domain.Common.HsnCode.IsDigitsBetween(cmd.HsnCode, 4, 8))
+        if (!string.IsNullOrWhiteSpace(cmd.HsnCode) && !Domain.Common.HsnCode.IsWellFormed(cmd.HsnCode))
         {
             return Errors.Sale.InvalidHsnCode;
         }
@@ -217,7 +217,7 @@ internal sealed class SaleLineValidator(
         if (!IsValidTaxRatePercent(cmdItem.TaxRatePercent))
             return Errors.Sale.InvalidTaxRatePercent;
 
-        if (!string.IsNullOrWhiteSpace(cmdItem.HsnCode) && !Domain.Common.HsnCode.IsDigitsBetween(cmdItem.HsnCode, 4, 8))
+        if (!string.IsNullOrWhiteSpace(cmdItem.HsnCode) && !Domain.Common.HsnCode.IsWellFormed(cmdItem.HsnCode))
             return Errors.Sale.InvalidHsnCode;
 
         if (!item.IsActive)
