@@ -61,20 +61,6 @@
     </div>
   }
 
-  @if (vm.serverError() && vm.serverError() !== licenceMessage) {
-    @let serverMessage = vm.serverErrorMessage();
-    <p
-      class="error"
-      [attr.role]="vm.pendingCheckouts().length || checkoutValidationMessage ? null : 'alert'"
-    >
-      {{ serverMessage.key | transloco: serverMessage.params ?? vm.localizedError()?.params ?? {} }}
-    </p>
-  }
-
-  @if (vm.serverError() && vm.localizedError()?.correlationId; as reference) {
-    <p class="error-reference">{{ 'apiErrors.supportReference' | transloco: { reference } }}</p>
-  }
-
   @if (vm.pendingCheckouts().length > 0) {
     <section class="pending-checkouts" role="status" aria-labelledby="pending-checkouts-title">
       <h2 id="pending-checkouts-title" class="pending-checkouts__title">
@@ -426,7 +412,31 @@
           (saleDiscountTypeChanged)="onSaleDiscountTypeChange($event)"
           (saleDiscountValueChanged)="onSaleDiscountValueChange($event)"
           (submitRequested)="onPaymentSubmitRequested()"
-        />
+        >
+          @if (vm.serverError() && vm.serverError() !== licenceMessage) {
+            @let serverMessage = vm.serverErrorMessage();
+            <div
+              checkoutServerError
+              class="error checkout-error-summary"
+              data-checkout-server-error
+              [attr.role]="
+                vm.pendingCheckouts().length || checkoutValidationMessage ? null : 'alert'
+              "
+            >
+              <p>
+                {{
+                  serverMessage.key
+                    | transloco: serverMessage.params ?? vm.localizedError()?.params ?? {}
+                }}
+              </p>
+              @if (vm.localizedError()?.correlationId; as reference) {
+                <p class="error-reference">
+                  {{ 'apiErrors.supportReference' | transloco: { reference } }}
+                </p>
+              }
+            </div>
+          }
+        </app-cart-checkout-summary>
       </section>
 
       @if (vm.offlinePermitEndedAt()) {

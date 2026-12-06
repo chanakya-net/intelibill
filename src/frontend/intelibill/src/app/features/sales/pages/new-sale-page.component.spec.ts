@@ -64,4 +64,22 @@ describe('checkout keyboard feedback', () => {
     fixture.detectChanges();
     expect(document.activeElement).toBe(input);
   });
+
+  it('renders checkout server errors inside the checkout summary directly above Record Sale', () => {
+    const { deps } = setupNewSalePageTestBed();
+    const fixture = TestBed.createComponent(NewSalePageComponent);
+    deps.salesFacade.errorMessage.set('errors.invoice.hsnRequired');
+    fixture.detectChanges();
+
+    const summaryHost = fixture.nativeElement.querySelector('app-cart-checkout-summary') as HTMLElement;
+    const serverError = summaryHost.querySelector('[data-checkout-server-error]') as HTMLElement | null;
+    const recordBtn = summaryHost.querySelector('.record-sale-btn') as HTMLElement | null;
+
+    expect(serverError).toBeTruthy();
+    expect(serverError?.textContent).toContain('errors.invoice.hsnRequired');
+    expect(recordBtn).toBeTruthy();
+    expect(
+      serverError!.compareDocumentPosition(recordBtn!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 });

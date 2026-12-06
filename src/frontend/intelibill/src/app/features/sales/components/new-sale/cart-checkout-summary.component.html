@@ -145,6 +145,8 @@
     <span class="summary-total__amount ib-num">{{ totalAmount | localeMoney }}</span>
   </div>
 
+  <ng-content select="[checkoutServerError]" />
+
   <div class="record-sale-action">
     <button
       type="button"
