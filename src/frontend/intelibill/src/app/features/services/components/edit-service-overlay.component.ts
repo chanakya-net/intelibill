@@ -126,6 +126,7 @@ export class EditServiceOverlayComponent implements OnInit {
       suggestion,
       this.form.controls.hsnCode,
       this.form.controls.taxRatePercent,
+      this.form.controls.supplyClass,
     );
   }
 
@@ -179,6 +180,7 @@ export class EditServiceOverlayComponent implements OnInit {
         only,
         this.form.controls.hsnCode,
         this.form.controls.taxRatePercent,
+        this.form.controls.supplyClass,
       );
     }
   }

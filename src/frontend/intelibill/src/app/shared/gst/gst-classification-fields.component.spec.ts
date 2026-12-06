@@ -149,4 +149,17 @@ describe('GstClassificationFieldsComponent', () => {
     host.form.controls.hsnCode.setValue('847130');
     expect(host.form.valid).toBe(true);
   });
+
+  it('renders supply class after HSN and tax rate fields', () => {
+    const { fixture } = setup();
+    const controls = Array.from(
+      fixture.nativeElement.querySelectorAll('input, select') as NodeListOf<HTMLElement>,
+    ).map((el) => el.id);
+
+    expect(controls).toEqual([
+      'test-item-hsn',
+      'test-item-tax',
+      'test-item-supply-class',
+    ]);
+  });
 });

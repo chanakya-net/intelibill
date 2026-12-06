@@ -1,31 +1,4 @@
 <ng-container [formGroup]="formGroup()">
-  <div class="ib-field ib-form-grid__wide">
-    <label [for]="idPrefix() + '-supply-class'">{{ 'gst.supplyClass.label' | transloco }}</label>
-    <select
-      [id]="idPrefix() + '-supply-class'"
-      class="ib-select"
-      formControlName="supplyClass"
-      [attr.aria-invalid]="showSupplyClassRequiredError() ? 'true' : null"
-      [attr.aria-describedby]="
-        showSupplyClassRequiredError()
-          ? idPrefix() + '-supply-class-error'
-          : idPrefix() + '-supply-class-hint'
-      "
-    >
-      @for (option of supplyClassOptions; track option.value) {
-        <option [value]="option.value">{{ option.labelKey | transloco }}</option>
-      }
-    </select>
-    <small [id]="idPrefix() + '-supply-class-hint'" class="ib-field__hint">
-      {{ 'gst.supplyClass.hint' | transloco }}
-    </small>
-    @if (showSupplyClassRequiredError()) {
-      <small [id]="idPrefix() + '-supply-class-error'" class="field-error ib-field__error">
-        {{ 'errors.invoice.supplyClassRequired' | transloco }}
-      </small>
-    }
-  </div>
-
   <div class="ib-field">
     <label [for]="idPrefix() + '-hsn'">{{ hsnLabelKey() | transloco }}</label>
     <input
@@ -90,6 +63,33 @@
         } @else {
           {{ taxRateRangeErrorKey() | transloco }}
         }
+      </small>
+    }
+  </div>
+
+  <div class="ib-field ib-form-grid__wide">
+    <label [for]="idPrefix() + '-supply-class'">{{ 'gst.supplyClass.label' | transloco }}</label>
+    <select
+      [id]="idPrefix() + '-supply-class'"
+      class="ib-select"
+      formControlName="supplyClass"
+      [attr.aria-invalid]="showSupplyClassRequiredError() ? 'true' : null"
+      [attr.aria-describedby]="
+        showSupplyClassRequiredError()
+          ? idPrefix() + '-supply-class-error'
+          : idPrefix() + '-supply-class-hint'
+      "
+    >
+      @for (option of supplyClassOptions; track option.value) {
+        <option [value]="option.value">{{ option.labelKey | transloco }}</option>
+      }
+    </select>
+    <small [id]="idPrefix() + '-supply-class-hint'" class="ib-field__hint">
+      {{ 'gst.supplyClass.hint' | transloco }}
+    </small>
+    @if (showSupplyClassRequiredError()) {
+      <small [id]="idPrefix() + '-supply-class-error'" class="field-error ib-field__error">
+        {{ 'errors.invoice.supplyClassRequired' | transloco }}
       </small>
     }
   </div>

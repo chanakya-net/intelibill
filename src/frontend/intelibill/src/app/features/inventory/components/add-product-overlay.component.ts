@@ -175,6 +175,7 @@ export class AddProductOverlayComponent implements OnInit {
       suggestion,
       this.form.controls.hsnCode,
       this.form.controls.defaultTaxRatePercent,
+      this.form.controls.supplyClass,
     );
   }
 
@@ -289,6 +290,7 @@ export class AddProductOverlayComponent implements OnInit {
         only,
         this.form.controls.hsnCode,
         this.form.controls.defaultTaxRatePercent,
+        this.form.controls.supplyClass,
       );
     }
   }
