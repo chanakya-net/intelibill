@@ -196,7 +196,7 @@ Review 1 and 2.
 |---|---|
 | R-TLY-1 | **Approved (Review 1).** Accounts-only vouchers first; stock-item and batch invoice mode deferred to Step 13+. |
 | R-TLY-2 | **Approved.** TV-1 posts a fully paid walk-in cash sale with `Cash` as `PARTYLEDGERNAME` and `ISPARTYLEDGER = Yes`, omitting Sundry Debtor and bill-wise allocation. |
-| R-TLY-3 | **Built for Review 1 (Sales, Credit Note, Journal); Review 2 pending for Purchase/Debit Note/Receipt/Payment/Contra.** `Journal` is emitted for TV-9 (`SC-` receipt cancellation) and TV-8 (void reversal). Because TallyPrime blocks Cash/Bank ledgers in Journals by default, the TallyPrime company must enable **F12 → Allow Cash Accounts in Journals = Yes** before importing TV-9 (verify in TallyPrime Edu QA, along with `Agst Ref` behavior on TV-8). |
+| R-TLY-3 | **Built and verified in TallyPrime Edit Log 7.2 for Review 1 (Sales, Credit Note, Journal); Review 2 pending for Purchase/Debit Note/Receipt/Payment/Contra.** `Journal` is emitted for TV-9 (`SC-` receipt cancellation) and TV-8 (void reversal). Because TallyPrime blocks Cash/Bank ledgers in Journals by default, the TallyPrime company must enable **F12 → Allow Cash Accounts in Journals = Yes** before importing TV-9. |
 | R-TLY-4 | **Built (Review 1 ledgers).** Sales (`Sales Accounts`), Cash (`Cash-in-Hand`), UPI/Card (`Bank Accounts`), Customer Receivable / named customers (`Sundry Debtors`), Output CGST/SGST/UTGST/IGST per rate (`Duties & Taxes`), Credit Note Liability / Customer Refunds Clearing (`Current Liabilities`), Sales Return Adjustments (`Indirect Expenses`). |
 | R-TLY-5 | **Built.** `New Ref` on debtor credit sales and `Agst Ref` on debtor returns/cancellations, for Sundry Debtors ledgers only (`ISBILLWISEON = Yes`). |
 

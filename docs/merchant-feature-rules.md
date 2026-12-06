@@ -174,13 +174,14 @@ Rules and operating facts:
   `STATICVARIABLES` is omitted so TallyPrime imports into whichever company is currently open.
 - **Vouchers produced:** `Sales` for invoices, `Credit Note` for returns with a non-zero financial adjustment, and
   `Journal` for return void reversals and `SC-` sale cancellations. Every voucher is validated by
-  `AccountingVoucherValidator`; any invalid or unbalanced voucher refuses the whole export.
+  `AccountingVoucherValidator`; any invalid or unbalanced voucher refuses the whole export. In TallyPrime, enable the
+  **Credit Note** voucher type if hidden, and enable **F12 → Allow Cash Accounts in Journals = Yes** when importing
+  cash-refund `SC-` cancellations.
 - **Signs, party and bill-wise allocations:** debits carry `ISDEEMEDPOSITIVE = Yes` with negative `AMOUNT`; credits
   carry `ISDEEMEDPOSITIVE = No` with positive `AMOUNT`. The party line appears first (`ISPARTYLEDGER = Yes`). Sundry
   Debtors ledgers have `ISBILLWISEON = Yes` and emit `BILLALLOCATIONS.LIST` (`New Ref` on sales, `Agst Ref` on
   returns, void reversals and cancellations).
 - **`REMOTEID`:** each voucher carries a stable lower-case UUID `REMOTEID` derived from its source entity — sale
   `{SaleId:D}`, return credit note `{SaleReturnId:D}`, return void reversal `{SaleReturnId:D}-void`, and sale
-  cancellation `{CancellationId:D}` — with `ACTION="Create"`. Re-import behaviour on repeated `REMOTEID` and
-  TallyPrime company toggles (enabling Credit Note vouchers if hidden, and **F12 → Allow Cash Accounts in Journals =
-  Yes** for cash-refund `SC-` cancellations) require verification in TallyPrime Edu before live shop use.
+  cancellation `{CancellationId:D}` — with `ACTION="Create"`. Re-importing an overlapping period is not deduplicated
+  automatically; operators should export non-overlapping date ranges.
