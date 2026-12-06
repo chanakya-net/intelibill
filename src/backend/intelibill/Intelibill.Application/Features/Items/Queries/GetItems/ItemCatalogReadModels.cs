@@ -1,3 +1,4 @@
+using Intelibill.Application.Common.Gst;
 using Intelibill.Domain.Enums;
 
 namespace Intelibill.Application.Features.Items.Queries.GetItems;
@@ -14,12 +15,15 @@ public sealed record ItemCatalogFilter(
     string? Search,
     string? Status,
     int PageNumber,
-    int PageSize);
+    int PageSize,
+    GstCatalogueGap? GstGap = null,
+    int? MinimumHsnDigits = null);
 
 public sealed record ItemCatalogResultReadModel(
     IReadOnlyList<ItemCatalogReadModel> Items,
     int TotalCount,
-    ItemCatalogSummaryReadModel Summary);
+    ItemCatalogSummaryReadModel Summary,
+    GstGapCounts? GstGaps = null);
 
 public sealed record ItemCatalogReadModel(
     Guid Id,

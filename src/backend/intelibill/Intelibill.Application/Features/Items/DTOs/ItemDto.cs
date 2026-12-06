@@ -1,3 +1,4 @@
+using Intelibill.Application.Common.Gst;
 using Intelibill.Domain.Enums;
 
 namespace Intelibill.Application.Features.Items.DTOs;
@@ -26,7 +27,8 @@ public sealed record ItemCatalogResultDto(
     int TotalCount,
     int PageNumber,
     int PageSize,
-    ItemCatalogSummaryDto Summary);
+    ItemCatalogSummaryDto Summary,
+    GstGapCounts? GstGaps = null);
 
 public sealed record ItemCatalogSummaryDto(
     int TotalItems,

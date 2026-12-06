@@ -3,6 +3,7 @@ using Intelibill.Application.Common.Security;
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Api.Extensions;
+using Intelibill.Application.Common.Gst;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Features.Items.Commands.AddItem;
@@ -77,13 +78,14 @@ public sealed class ItemsController : AuthenticatedControllerBase
         [FromQuery] string? status,
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] GstCatalogueGap? gstGap = null,
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
         if (auth is not null) return auth;
 
         var result = await Bus.InvokeAsync<ErrorOr<ItemCatalogResultDto>>(
-            new GetItemsQuery(UserId!.Value, ActiveShopId!.Value, search, status, pageNumber, pageSize),
+            new GetItemsQuery(UserId!.Value, ActiveShopId!.Value, search, status, pageNumber, pageSize, gstGap),
             cancellationToken);
 
         return result.ToActionResult(Ok);

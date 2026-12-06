@@ -3,6 +3,7 @@ using System.Security.Claims;
 using ErrorOr;
 using Intelibill.Api.Controllers;
 using Intelibill.Application.Common.Errors;
+using Intelibill.Application.Common.Gst;
 using Intelibill.Application.Features.Services.Commands.ActivateService;
 using Intelibill.Application.Features.Services.Commands.AddService;
 using Intelibill.Application.Features.Services.Commands.DeactivateService;
@@ -45,24 +46,28 @@ public class ServicesControllerTests
             new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
             new Claim("active_shop_id", shopId.ToString()));
 
-        var services = new List<ServiceDto>
-        {
-            new(Guid.NewGuid(), "SRV-000001", "Consulting", null, 120m, null, 18m, false, true),
-        };
+        var catalog = new ServiceCatalogResultDto(
+            [new(Guid.NewGuid(), "SRV-000001", "Consulting", null, 120m, null, 18m, false, true)],
+            new GstGapCounts(1, 0, 0));
 
-        _bus.InvokeAsync<ErrorOr<IReadOnlyList<ServiceDto>>>(Arg.Any<object>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<ErrorOr<IReadOnlyList<ServiceDto>>>(services));
+        _bus.InvokeAsync<ErrorOr<ServiceCatalogResultDto>>(Arg.Any<object>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<ErrorOr<ServiceCatalogResultDto>>(catalog));
 
-        var result = await _controller.GetServices(includeInactive: true, search: null, cancellationToken: CancellationToken.None);
+        var result = await _controller.GetServices(
+            includeInactive: true,
+            search: null,
+            gstGap: GstCatalogueGap.MissingHsn,
+            cancellationToken: CancellationToken.None);
 
         var ok = Assert.IsType<OkObjectResult>(result);
-        Assert.Equal(services, ok.Value);
+        Assert.Equal(catalog, ok.Value);
 
-        await _bus.Received(1).InvokeAsync<ErrorOr<IReadOnlyList<ServiceDto>>>(
+        await _bus.Received(1).InvokeAsync<ErrorOr<ServiceCatalogResultDto>>(
             Arg.Is<GetServicesQuery>(q =>
                 q.UserId == userId &&
                 q.ActiveShopId == shopId &&
-                q.IncludeInactive == true),
+                q.IncludeInactive == true &&
+                q.GstGap == GstCatalogueGap.MissingHsn),
             Arg.Any<CancellationToken>());
     }
 

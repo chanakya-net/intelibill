@@ -1,9 +1,11 @@
+using Intelibill.Application.Common.Gst;
+using Intelibill.Application.Features.Items.Queries.GetItems;
+using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
 using Intelibill.Domain.ValueObjects;
 using Intelibill.Infrastructure.Data;
-using Intelibill.Application.Features.Items.Queries.GetItems;
 using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Infrastructure.Repositories;
@@ -38,12 +40,18 @@ internal sealed class ItemRepository(ApplicationDbContext context)
             .OrderBy(i => i.Name)
             .AsAsyncEnumerable();
 
-    public async Task<IReadOnlyList<Item>> GetByBarcodesAsync(Guid shopId, IReadOnlyList<string> barcodes, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<Item>> GetByBarcodesAsync(
+        Guid shopId,
+        IReadOnlyList<string> barcodes,
+        CancellationToken cancellationToken = default) =>
         await DbSet
             .Where(i => i.ShopId == shopId && barcodes.Contains(i.Barcode))
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<Item>> GetByIdsAsync(Guid shopId, IReadOnlyList<Guid> itemIds, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<Item>> GetByIdsAsync(
+        Guid shopId,
+        IReadOnlyList<Guid> itemIds,
+        CancellationToken cancellationToken = default) =>
         await DbSet
             .Where(i => i.ShopId == shopId && itemIds.Contains(i.Id))
             .ToListAsync(cancellationToken);
@@ -58,101 +66,31 @@ internal sealed class ItemRepository(ApplicationDbContext context)
         return hasMovements ? new ItemStockHistory(true) : ItemStockHistory.None;
     }
 
-	    public async Task<ItemCatalogResultReadModel> GetCatalogAsync(
-	        ItemCatalogFilter filter,
-	        CancellationToken cancellationToken = default)
-	    {
-	        var normalizedSearch = filter.Search?.Trim();
-	        var normalizedStatus = filter.Status?.Trim().ToLowerInvariant();
+    public async Task<ItemCatalogResultReadModel> GetCatalogAsync(
+        ItemCatalogFilter filter,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedSearch = filter.Search?.Trim();
+        var normalizedStatus = filter.Status?.Trim().ToLowerInvariant();
 
-	        IQueryable<Item> shopItems = _context.Items
-	            .AsNoTracking()
-	            .Where(i => i.ShopId == filter.ShopId);
+        var shopItems = _context.Items
+            .AsNoTracking()
+            .Where(i => i.ShopId == filter.ShopId);
 
-	        var searchedItems = ApplySearchFilter(shopItems, normalizedSearch);
-	        var filteredItems = ApplyStatusFilter(searchedItems, normalizedStatus);
+        var searchedItems = ApplySearchFilter(shopItems, normalizedSearch);
+        var statusFiltered = ApplyStatusFilter(searchedItems, normalizedStatus);
+        var filteredItems = ApplyGstGapFilter(statusFiltered, filter.GstGap, filter.MinimumHsnDigits);
 
-	        var totalCount = await filteredItems.CountAsync(cancellationToken);
+        var totalCount = await filteredItems.CountAsync(cancellationToken);
+        var (summary, gstGaps) = await LoadSummaryAndGapsAsync(shopItems, filter.MinimumHsnDigits, cancellationToken);
 
-	        var summaryRows = await shopItems
-	            .Select(item => new CatalogRow(
-	                item.Id,
-	                item.Name,
-	                item.Barcode,
-	                item.Description,
-                item.Uom,
-                item.IsActive,
-                CurrentStock: _context.Inventory
-                    .Where(inv => inv.ShopId == item.ShopId && inv.ItemId == item.Id)
-                    .Select(inv => (decimal?)inv.Quantity)
-                    .FirstOrDefault() ?? 0m,
-                ReorderLevel: _context.Inventory
-                    .Where(inv => inv.ShopId == item.ShopId && inv.ItemId == item.Id)
-                    .Select(inv => (decimal?)inv.ReorderLevel)
-                    .FirstOrDefault() ?? 0m,
-                UnitPrice: _context.InventoryBatches
-                    .Where(batch => batch.ShopId == item.ShopId && batch.ItemId == item.Id && !batch.IsVoided)
-                    .OrderByDescending(batch => batch.CreatedAt)
-                    .ThenByDescending(batch => batch.Id)
-                    .Select(batch => (decimal?)batch.SalesPrice)
-                    .FirstOrDefault(),
-                StockValueAtSalesPrice: _context.InventoryBatches
-                    .Where(batch => batch.ShopId == item.ShopId && batch.ItemId == item.Id && !batch.IsVoided)
-                    .Select(batch => (decimal?)(batch.Quantity * batch.SalesPrice))
-                    .Sum() ?? 0m,
-                item.HsnCode,
-                item.DefaultTaxRatePercent,
-                item.DefaultTaxIncluded,
-                item.UnitCode,
-                item.QuantityScale,
-                item.SupplyClass))
-            .ToListAsync(cancellationToken);
-
-        var summary = new ItemCatalogSummaryReadModel(
-            TotalItems: summaryRows.Count,
-            ActiveItems: summaryRows.Count(r => r.IsActive),
-            InactiveItems: summaryRows.Count(r => !r.IsActive),
-            RunningLowStockCount: summaryRows.Count(r => r.IsActive && r.CurrentStock > 0m && r.CurrentStock <= r.ReorderLevel),
-            CriticalStockCount: summaryRows.Count(r => r.IsActive && r.CurrentStock <= 0m),
-            TotalStockValueAtSalesPrice: summaryRows.Sum(r => r.StockValueAtSalesPrice));
-
-        var pageRows = await filteredItems
-            .OrderBy(item => item.Name)
-            .ThenBy(item => item.Barcode)
-            .ThenBy(item => item.Id)
-            .Skip((filter.PageNumber - 1) * filter.PageSize)
-            .Take(filter.PageSize)
-            .Select(item => new CatalogRow(
-                item.Id,
-                item.Name,
-                item.Barcode,
-                item.Description,
-                item.Uom,
-                item.IsActive,
-                CurrentStock: _context.Inventory
-                    .Where(inv => inv.ShopId == item.ShopId && inv.ItemId == item.Id)
-                    .Select(inv => (decimal?)inv.Quantity)
-                    .FirstOrDefault() ?? 0m,
-                ReorderLevel: _context.Inventory
-                    .Where(inv => inv.ShopId == item.ShopId && inv.ItemId == item.Id)
-                    .Select(inv => (decimal?)inv.ReorderLevel)
-                    .FirstOrDefault() ?? 0m,
-                UnitPrice: _context.InventoryBatches
-                    .Where(batch => batch.ShopId == item.ShopId && batch.ItemId == item.Id && !batch.IsVoided)
-                    .OrderByDescending(batch => batch.CreatedAt)
-                    .ThenByDescending(batch => batch.Id)
-                    .Select(batch => (decimal?)batch.SalesPrice)
-                    .FirstOrDefault(),
-                StockValueAtSalesPrice: _context.InventoryBatches
-                    .Where(batch => batch.ShopId == item.ShopId && batch.ItemId == item.Id && !batch.IsVoided)
-                    .Select(batch => (decimal?)(batch.Quantity * batch.SalesPrice))
-                    .Sum() ?? 0m,
-                item.HsnCode,
-                item.DefaultTaxRatePercent,
-                item.DefaultTaxIncluded,
-                item.UnitCode,
-                item.QuantityScale,
-                item.SupplyClass))
+        var pageRows = await ProjectCatalogRows(
+                filteredItems
+                    .OrderBy(item => item.Name)
+                    .ThenBy(item => item.Barcode)
+                    .ThenBy(item => item.Id)
+                    .Skip((filter.PageNumber - 1) * filter.PageSize)
+                    .Take(filter.PageSize))
             .ToListAsync(cancellationToken);
 
         var catalog = pageRows
@@ -176,8 +114,93 @@ internal sealed class ItemRepository(ApplicationDbContext context)
                 item.SupplyClass))
             .ToList();
 
-        return new ItemCatalogResultReadModel(catalog, totalCount, summary);
+        return new ItemCatalogResultReadModel(catalog, totalCount, summary, gstGaps);
     }
+
+    private async Task<(ItemCatalogSummaryReadModel Summary, GstGapCounts GstGaps)> LoadSummaryAndGapsAsync(
+        IQueryable<Item> shopItems,
+        int? minimumHsnDigits,
+        CancellationToken cancellationToken)
+    {
+        var rows = await shopItems
+            .Select(item => new SummaryRow(
+                item.IsActive,
+                CurrentStock: _context.Inventory
+                    .Where(inv => inv.ShopId == item.ShopId && inv.ItemId == item.Id)
+                    .Select(inv => (decimal?)inv.Quantity)
+                    .FirstOrDefault() ?? 0m,
+                ReorderLevel: _context.Inventory
+                    .Where(inv => inv.ShopId == item.ShopId && inv.ItemId == item.Id)
+                    .Select(inv => (decimal?)inv.ReorderLevel)
+                    .FirstOrDefault() ?? 0m,
+                StockValueAtSalesPrice: _context.InventoryBatches
+                    .Where(batch => batch.ShopId == item.ShopId && batch.ItemId == item.Id && !batch.IsVoided)
+                    .Select(batch => (decimal?)(batch.Quantity * batch.SalesPrice))
+                    .Sum() ?? 0m,
+                item.HsnCode,
+                item.SupplyClass,
+                HasZeroRateBatch: _context.InventoryBatches
+                    .Any(batch => batch.ShopId == item.ShopId
+                        && batch.ItemId == item.Id
+                        && !batch.IsVoided
+                        && batch.TaxRatePercent == 0m)))
+            .ToListAsync(cancellationToken);
+
+        var summary = new ItemCatalogSummaryReadModel(
+            TotalItems: rows.Count,
+            ActiveItems: rows.Count(r => r.IsActive),
+            InactiveItems: rows.Count(r => !r.IsActive),
+            RunningLowStockCount: rows.Count(r => r.IsActive && r.CurrentStock > 0m && r.CurrentStock <= r.ReorderLevel),
+            CriticalStockCount: rows.Count(r => r.IsActive && r.CurrentStock <= 0m),
+            TotalStockValueAtSalesPrice: rows.Sum(r => r.StockValueAtSalesPrice));
+
+        if (minimumHsnDigits is not { } minDigits)
+            return (summary, GstGapCounts.Zero);
+
+        var gstGaps = new GstGapCounts(
+            MissingHsn: rows.Count(r => r.IsActive && r.SupplyClass != GstSupplyClass.NonGst && HsnCode.Normalize(r.HsnCode) is null),
+            ShortHsn: rows.Count(r =>
+                r.IsActive
+                && r.SupplyClass != GstSupplyClass.NonGst
+                && HsnCode.Normalize(r.HsnCode) is { } code
+                && !HsnCode.HasAtLeastDigits(code, minDigits)),
+            ClassRequired: rows.Count(r => r.IsActive && r.SupplyClass == GstSupplyClass.Taxable && r.HasZeroRateBatch));
+
+        return (summary, gstGaps);
+    }
+
+    private IQueryable<CatalogRow> ProjectCatalogRows(IQueryable<Item> query) =>
+        query.Select(item => new CatalogRow(
+            item.Id,
+            item.Name,
+            item.Barcode,
+            item.Description,
+            item.Uom,
+            item.IsActive,
+            CurrentStock: _context.Inventory
+                .Where(inv => inv.ShopId == item.ShopId && inv.ItemId == item.Id)
+                .Select(inv => (decimal?)inv.Quantity)
+                .FirstOrDefault() ?? 0m,
+            ReorderLevel: _context.Inventory
+                .Where(inv => inv.ShopId == item.ShopId && inv.ItemId == item.Id)
+                .Select(inv => (decimal?)inv.ReorderLevel)
+                .FirstOrDefault() ?? 0m,
+            UnitPrice: _context.InventoryBatches
+                .Where(batch => batch.ShopId == item.ShopId && batch.ItemId == item.Id && !batch.IsVoided)
+                .OrderByDescending(batch => batch.CreatedAt)
+                .ThenByDescending(batch => batch.Id)
+                .Select(batch => (decimal?)batch.SalesPrice)
+                .FirstOrDefault(),
+            StockValueAtSalesPrice: _context.InventoryBatches
+                .Where(batch => batch.ShopId == item.ShopId && batch.ItemId == item.Id && !batch.IsVoided)
+                .Select(batch => (decimal?)(batch.Quantity * batch.SalesPrice))
+                .Sum() ?? 0m,
+            item.HsnCode,
+            item.DefaultTaxRatePercent,
+            item.DefaultTaxIncluded,
+            item.UnitCode,
+            item.QuantityScale,
+            item.SupplyClass));
 
     private static IQueryable<Item> ApplySearchFilter(IQueryable<Item> query, string? search)
     {
@@ -194,6 +217,44 @@ internal sealed class ItemRepository(ApplicationDbContext context)
             || (i.HsnCode != null && EF.Functions.ILike(i.HsnCode, pattern)));
     }
 
+    private IQueryable<Item> ApplyGstGapFilter(
+        IQueryable<Item> query,
+        GstCatalogueGap? gstGap,
+        int? minimumHsnDigits)
+    {
+        if (gstGap is null)
+            return query;
+
+        if (minimumHsnDigits is not { } minDigits)
+            return query.Where(_ => false);
+
+        return gstGap.Value switch
+        {
+            GstCatalogueGap.MissingHsn => query.Where(i =>
+                i.IsActive
+                && i.SupplyClass != GstSupplyClass.NonGst
+                && (i.HsnCode == null || i.HsnCode.Trim() == string.Empty)),
+            GstCatalogueGap.ShortHsn => query.Where(i =>
+                i.IsActive
+                && i.SupplyClass != GstSupplyClass.NonGst
+                && i.HsnCode != null
+                && i.HsnCode.Trim() != string.Empty
+                && (i.HsnCode.Trim().Length < minDigits
+                    || (i.HsnCode.Trim().Length != 4
+                        && i.HsnCode.Trim().Length != 6
+                        && i.HsnCode.Trim().Length != 8))),
+            GstCatalogueGap.ClassRequired => query.Where(i =>
+                i.IsActive
+                && i.SupplyClass == GstSupplyClass.Taxable
+                && _context.InventoryBatches.Any(b =>
+                    b.ShopId == i.ShopId
+                    && b.ItemId == i.Id
+                    && !b.IsVoided
+                    && b.TaxRatePercent == 0m)),
+            _ => query.Where(_ => false),
+        };
+    }
+
     private IQueryable<Item> ApplyStatusFilter(IQueryable<Item> query, string? status)
     {
         if (string.IsNullOrWhiteSpace(status) || status == "all")
@@ -205,44 +266,34 @@ internal sealed class ItemRepository(ApplicationDbContext context)
             "inactive" => query.Where(i => !i.IsActive),
             "instock" => query.Where(i =>
                 i.IsActive
-                && (
-                    (_context.Inventory
+                && ((_context.Inventory
                         .Where(inv => inv.ShopId == i.ShopId && inv.ItemId == i.Id)
                         .Select(inv => (decimal?)inv.Quantity)
                         .FirstOrDefault() ?? 0m)
-                    >
-                    (_context.Inventory
+                    > (_context.Inventory
                         .Where(inv => inv.ShopId == i.ShopId && inv.ItemId == i.Id)
                         .Select(inv => (decimal?)inv.ReorderLevel)
-                        .FirstOrDefault() ?? 0m)
-                )),
+                        .FirstOrDefault() ?? 0m))),
             "runninglow" or "reorder" => query.Where(i =>
                 i.IsActive
-                && (
-                    (_context.Inventory
-                        .Where(inv => inv.ShopId == i.ShopId && inv.ItemId == i.Id)
-                        .Select(inv => (decimal?)inv.Quantity)
-                        .FirstOrDefault() ?? 0m) > 0m
-                )
-                && (
-                    (_context.Inventory
+                && (_context.Inventory
+                    .Where(inv => inv.ShopId == i.ShopId && inv.ItemId == i.Id)
+                    .Select(inv => (decimal?)inv.Quantity)
+                    .FirstOrDefault() ?? 0m) > 0m
+                && ((_context.Inventory
                         .Where(inv => inv.ShopId == i.ShopId && inv.ItemId == i.Id)
                         .Select(inv => (decimal?)inv.Quantity)
                         .FirstOrDefault() ?? 0m)
-                    <=
-                    (_context.Inventory
+                    <= (_context.Inventory
                         .Where(inv => inv.ShopId == i.ShopId && inv.ItemId == i.Id)
                         .Select(inv => (decimal?)inv.ReorderLevel)
-                        .FirstOrDefault() ?? 0m)
-                )),
+                        .FirstOrDefault() ?? 0m))),
             "critical" or "outofstock" => query.Where(i =>
                 i.IsActive
-                && (
-                    (_context.Inventory
-                        .Where(inv => inv.ShopId == i.ShopId && inv.ItemId == i.Id)
-                        .Select(inv => (decimal?)inv.Quantity)
-                        .FirstOrDefault() ?? 0m) <= 0m
-                )),
+                && (_context.Inventory
+                    .Where(inv => inv.ShopId == i.ShopId && inv.ItemId == i.Id)
+                    .Select(inv => (decimal?)inv.Quantity)
+                    .FirstOrDefault() ?? 0m) <= 0m),
             _ => query.Where(_ => false),
         };
     }
@@ -260,6 +311,15 @@ internal sealed class ItemRepository(ApplicationDbContext context)
 
         return "inStock";
     }
+
+    private sealed record SummaryRow(
+        bool IsActive,
+        decimal CurrentStock,
+        decimal ReorderLevel,
+        decimal StockValueAtSalesPrice,
+        string? HsnCode,
+        GstSupplyClass SupplyClass,
+        bool HasZeroRateBatch);
 
     private sealed record CatalogRow(
         Guid Id,

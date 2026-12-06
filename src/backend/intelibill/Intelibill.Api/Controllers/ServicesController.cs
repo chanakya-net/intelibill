@@ -3,6 +3,7 @@ using Intelibill.Application.Common.Security;
 using ErrorOr;
 using Intelibill.Api.Extensions;
 using Intelibill.Application.Common.Errors;
+using Intelibill.Application.Common.Gst;
 using Intelibill.Application.Features.Services.Commands.ActivateService;
 using Intelibill.Application.Features.Services.Commands.AddService;
 using Intelibill.Application.Features.Services.Commands.DeactivateService;
@@ -31,13 +32,14 @@ public sealed class ServicesController : AuthenticatedControllerBase
     public async Task<IActionResult> GetServices(
         [FromQuery] bool includeInactive = true,
         [FromQuery] string? search = null,
+        [FromQuery] GstCatalogueGap? gstGap = null,
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
         if (auth is not null) return auth;
 
-        var result = await Bus.InvokeAsync<ErrorOr<IReadOnlyList<ServiceDto>>>(
-            new GetServicesQuery(UserId!.Value, ActiveShopId!.Value, includeInactive, search),
+        var result = await Bus.InvokeAsync<ErrorOr<ServiceCatalogResultDto>>(
+            new GetServicesQuery(UserId!.Value, ActiveShopId!.Value, includeInactive, search, gstGap),
             cancellationToken);
 
         return result.ToActionResult(Ok);
