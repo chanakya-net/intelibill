@@ -1,5 +1,6 @@
 using FluentValidation.TestHelper;
 using Intelibill.Application.Features.Items.Commands.AddItem;
+using Intelibill.Domain.Enums;
 
 namespace Intelibill.Application.Unit.Tests.Features.Items.Commands.AddItem;
 
@@ -104,6 +105,15 @@ public class AddItemCommandValidatorTests
         var result = _validator.TestValidate(CreateValidCommand() with { Uom = "Bundle", QuantityScale = 2 });
 
         result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void Validate_WhenSupplyClassInvalid_ReturnsSupplyClassInvalid()
+    {
+        var result = _validator.TestValidate(CreateValidCommand() with { SupplyClass = (GstSupplyClass)99 });
+
+        result.ShouldHaveValidationErrorFor(x => x.SupplyClass)
+            .WithErrorCode("Item.SupplyClassInvalid");
     }
 
     private static AddItemCommand CreateValidCommand() =>

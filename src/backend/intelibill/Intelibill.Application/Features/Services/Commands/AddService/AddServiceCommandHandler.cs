@@ -54,7 +54,8 @@ public sealed class AddServiceCommandHandler(
             command.TaxRatePercent,
             command.TaxIncluded,
             command.IsActive,
-            command.ActorUserId);
+            command.ActorUserId,
+            command.SupplyClass);
 
         await serviceRepository.AddAsync(service, cancellationToken);
 
@@ -67,6 +68,7 @@ public sealed class AddServiceCommandHandler(
             service.HsnCode,
             service.TaxRatePercent,
             service.TaxIncluded,
-            service.IsActive);
+            service.IsActive,
+            service.SupplyClass);
     }
 }

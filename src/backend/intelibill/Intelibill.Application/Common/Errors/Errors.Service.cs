@@ -21,6 +21,9 @@ public static partial class Errors
         public static Error HsnCodeInvalid =>
             Error.Validation("Service.HsnCodeInvalid", "HSN or SAC code must be 4, 6 or 8 digits.");
 
+        public static Error SupplyClassInvalid =>
+            Error.Validation("Service.SupplyClassInvalid", "Choose a valid GST supply class.");
+
         public static Error NameAlreadyExists =>
             Error.Conflict("Service.NameAlreadyExists", "A service with this name already exists in the active shop.");
 

@@ -27,5 +27,10 @@ internal sealed class AddServiceCommandValidator : AbstractValidator<AddServiceC
 
         RuleFor(x => x.TaxRatePercent)
             .InclusiveBetween(0m, 100m).WithErrorCode(Errors.Service.TaxRateInvalid.Code);
+
+        RuleFor(x => x.SupplyClass)
+            .IsInEnum()
+            .WithErrorCode(Errors.Service.SupplyClassInvalid.Code)
+            .WithMessage(Errors.Service.SupplyClassInvalid.Description);
     }
 }

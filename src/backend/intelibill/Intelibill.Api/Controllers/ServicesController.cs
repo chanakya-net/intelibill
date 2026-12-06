@@ -9,6 +9,7 @@ using Intelibill.Application.Features.Services.Commands.DeactivateService;
 using Intelibill.Application.Features.Services.Commands.UpdateService;
 using Intelibill.Application.Features.Services.DTOs;
 using Intelibill.Application.Features.Services.Queries.GetServices;
+using Intelibill.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
@@ -63,7 +64,8 @@ public sealed class ServicesController : AuthenticatedControllerBase
                 request.HsnCode,
                 request.TaxRatePercent,
                 request.TaxIncluded,
-                request.IsActive),
+                request.IsActive,
+                request.SupplyClass),
             cancellationToken);
 
         return result.ToActionResult(service => CreatedAtAction(nameof(GetServices), service));
@@ -87,7 +89,9 @@ public sealed class ServicesController : AuthenticatedControllerBase
                 request.Price,
                 request.HsnCode,
                 request.TaxRatePercent,
-                request.TaxIncluded, SessionClaims.TryRead(User)),
+                request.TaxIncluded,
+                SessionClaims.TryRead(User),
+                request.SupplyClass),
             cancellationToken);
 
         if (result.IsError)
@@ -140,7 +144,8 @@ public sealed record AddServiceRequest(
     string? HsnCode,
     decimal TaxRatePercent,
     bool TaxIncluded,
-    bool IsActive);
+    bool IsActive,
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable);
 
 public sealed record UpdateServiceRequest(
     string Name,
@@ -148,4 +153,5 @@ public sealed record UpdateServiceRequest(
     decimal Price,
     string? HsnCode,
     decimal TaxRatePercent,
-    bool TaxIncluded);
+    bool TaxIncluded,
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable);

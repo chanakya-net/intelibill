@@ -1,3 +1,4 @@
+using Intelibill.Domain.Enums;
 using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Application.Features.Sales.DTOs;
@@ -32,7 +33,8 @@ public sealed record SellableDto(
     decimal? QuarantinedQuantity = null,
     decimal? AvailableQuantity = null,
     uint? Version = null,
-    SellabilityDecision? Sellability = null)
+    SellabilityDecision? Sellability = null,
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable)
 {
     public static SellableDto FromInventoryBatch(
         Guid inventoryBatchId,
@@ -47,7 +49,9 @@ public sealed record SellableDto(
         bool purchaseTaxIncluded,
         DateOnly? expiryDate,
         string? uom = null,
-        int? quantityScale = null) =>
+        int? quantityScale = null,
+        string? hsnCode = null,
+        GstSupplyClass supplyClass = GstSupplyClass.Taxable) =>
         new(
             SellableKind.Goods,
             InventoryBatchId: inventoryBatchId,
@@ -61,8 +65,10 @@ public sealed record SellableDto(
             TaxIncluded: taxIncluded,
             PurchaseTaxIncluded: purchaseTaxIncluded,
             ExpiryDate: expiryDate,
+            HsnCode: hsnCode,
             Uom: uom,
-            QuantityScale: quantityScale);
+            QuantityScale: quantityScale,
+            SupplyClass: supplyClass);
 
     public static SellableDto FromService(
         Guid serviceId,
@@ -72,7 +78,8 @@ public sealed record SellableDto(
         decimal price,
         string? hsnCode,
         decimal taxRatePercent,
-        bool taxIncluded) =>
+        bool taxIncluded,
+        GstSupplyClass supplyClass = GstSupplyClass.Taxable) =>
         new(
             SellableKind.Service,
             ServiceId: serviceId,
@@ -82,5 +89,6 @@ public sealed record SellableDto(
             Price: price,
             HsnCode: hsnCode,
             TaxRatePercent: taxRatePercent,
-            TaxIncluded: taxIncluded);
+            TaxIncluded: taxIncluded,
+            SupplyClass: supplyClass);
 }

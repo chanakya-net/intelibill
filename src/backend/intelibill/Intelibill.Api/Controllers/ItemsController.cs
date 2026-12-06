@@ -13,6 +13,7 @@ using Intelibill.Application.Features.Items.Barcodes.PrintBarcodeLabels;
 using Intelibill.Application.Features.Items.DTOs;
 using Intelibill.Application.Features.Items.Queries.GetItems;
 using Intelibill.Application.Features.Items.Queries.GetProductDetails;
+using Intelibill.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
@@ -134,7 +135,8 @@ public sealed class ItemsController : AuthenticatedControllerBase
                 request.IsActive,
                 request.HsnCode,
                 request.DefaultTaxRatePercent,
-                request.QuantityScale),
+                request.QuantityScale,
+                request.SupplyClass),
             cancellationToken);
 
         return result.ToActionResult(Ok);
@@ -198,7 +200,8 @@ public sealed class ItemsController : AuthenticatedControllerBase
                 request.DefaultTaxRatePercent,
                 SessionClaims.TryRead(User),
                 request.IsActive,
-                request.QuantityScale),
+                request.QuantityScale,
+                request.SupplyClass),
             cancellationToken);
 
         if (result.IsError)
@@ -216,7 +219,8 @@ public sealed record AddItemRequest(
     bool IsActive,
     string? HsnCode,
     decimal DefaultTaxRatePercent,
-    int? QuantityScale = null);
+    int? QuantityScale = null,
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable);
 
 public sealed record UpdateItemRequest(
     string Name,
@@ -226,4 +230,5 @@ public sealed record UpdateItemRequest(
     string? HsnCode,
     decimal DefaultTaxRatePercent,
     bool? IsActive,
-    int? QuantityScale = null);
+    int? QuantityScale = null,
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable);

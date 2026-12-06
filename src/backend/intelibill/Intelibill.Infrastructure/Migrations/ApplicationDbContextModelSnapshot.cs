@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206134318_ShopGstFilingProfile";
+    public override string LastMigrationId => "20261206143122_GstSupplyClass";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2031,6 +2031,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("shop_id");
 
+                b.Property<int>("SupplyClass")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("supply_class");
+
                 b.Property<string>("UnitCode")
                     .HasMaxLength(8)
                     .HasColumnType("character varying(8)")
@@ -2073,6 +2079,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("items", t =>
                     {
                         t.HasCheckConstraint("ck_items_quantity_scale", "quantity_scale BETWEEN 0 AND 3");
+
+                        t.HasCheckConstraint("ck_items_supply_class", "supply_class BETWEEN 1 AND 4");
                     });
             });
 
@@ -5587,6 +5595,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("shop_id");
 
+                b.Property<int>("SupplyClass")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("supply_class");
+
                 b.Property<bool>("TaxIncluded")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("boolean")
@@ -5622,7 +5636,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("ix_services_shop_id_name");
 
-                b.ToTable("services");
+                b.ToTable("services", t =>
+                    {
+                        t.HasCheckConstraint("ck_services_supply_class", "supply_class BETWEEN 1 AND 4");
+                    });
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.ServiceCodeSequence", b =>

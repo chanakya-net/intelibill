@@ -1,3 +1,5 @@
+using Intelibill.Domain.Enums;
+
 namespace Intelibill.Application.Features.Services.DTOs;
 
 public sealed record ServiceDto(
@@ -9,4 +11,5 @@ public sealed record ServiceDto(
     string? HsnCode,
     decimal TaxRatePercent,
     bool TaxIncluded,
-    bool IsActive);
+    bool IsActive,
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable);

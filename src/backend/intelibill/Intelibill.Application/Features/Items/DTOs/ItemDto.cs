@@ -1,3 +1,5 @@
+using Intelibill.Domain.Enums;
+
 namespace Intelibill.Application.Features.Items.DTOs;
 
 public sealed record ItemDto(
@@ -16,7 +18,8 @@ public sealed record ItemDto(
     decimal DefaultTaxRatePercent,
     bool DefaultTaxIncluded,
     string? UnitCode,
-    int QuantityScale);
+    int QuantityScale,
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable);
 
 public sealed record ItemCatalogResultDto(
     IReadOnlyList<ItemDto> Items,

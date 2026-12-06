@@ -1,5 +1,6 @@
 using FluentValidation.TestHelper;
 using Intelibill.Application.Features.Items.Commands.UpdateItem;
+using Intelibill.Domain.Enums;
 
 namespace Intelibill.Application.Unit.Tests.Features.Items.Commands.UpdateItem;
 
@@ -209,6 +210,15 @@ public class UpdateItemCommandValidatorTests
         var result = _validator.TestValidate(CreateValidCommand() with { Uom = "kg", QuantityScale = 0 });
 
         Assert.Contains(result.Errors, e => e.ErrorCode == "Item.QuantityScaleMismatch");
+    }
+
+    [Fact]
+    public void Validate_WhenSupplyClassInvalid_ReturnsSupplyClassInvalid()
+    {
+        var result = _validator.TestValidate(CreateValidCommand() with { SupplyClass = (GstSupplyClass)0 });
+
+        result.ShouldHaveValidationErrorFor(x => x.SupplyClass)
+            .WithErrorCode("Item.SupplyClassInvalid");
     }
 
     [Fact]

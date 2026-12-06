@@ -91,7 +91,8 @@ public sealed class UpdateItemCommandHandler(
             command.ActorUserId,
             command.HsnCode,
             command.DefaultTaxRatePercent,
-            defaultTaxIncluded: false);
+            defaultTaxIncluded: false,
+            supplyClass: command.SupplyClass);
 
         itemRepository.Update(item);
         await unitOfWork.SaveChangesAsync(cancellationToken);

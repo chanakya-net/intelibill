@@ -1,5 +1,6 @@
 using FluentValidation.TestHelper;
 using Intelibill.Application.Features.Services.Commands.UpdateService;
+using Intelibill.Domain.Enums;
 
 namespace Intelibill.Application.Unit.Tests.Features.Services.Commands.UpdateService;
 
@@ -72,6 +73,15 @@ public class UpdateServiceCommandValidatorTests
         var result = _validator.TestValidate(command);
 
         result.ShouldHaveValidationErrorFor(x => x.TaxRatePercent);
+    }
+
+    [Fact]
+    public void Validate_WhenSupplyClassInvalid_ReturnsSupplyClassInvalid()
+    {
+        var result = _validator.TestValidate(CreateValidCommand() with { SupplyClass = (GstSupplyClass)0 });
+
+        result.ShouldHaveValidationErrorFor(x => x.SupplyClass)
+            .WithErrorCode("Service.SupplyClassInvalid");
     }
 
     private static UpdateServiceCommand CreateValidCommand() =>

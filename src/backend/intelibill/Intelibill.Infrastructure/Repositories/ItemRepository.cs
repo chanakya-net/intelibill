@@ -1,4 +1,5 @@
 using Intelibill.Domain.Entities;
+using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
 using Intelibill.Domain.ValueObjects;
 using Intelibill.Infrastructure.Data;
@@ -103,7 +104,8 @@ internal sealed class ItemRepository(ApplicationDbContext context)
                 item.DefaultTaxRatePercent,
                 item.DefaultTaxIncluded,
                 item.UnitCode,
-                item.QuantityScale))
+                item.QuantityScale,
+                item.SupplyClass))
             .ToListAsync(cancellationToken);
 
         var summary = new ItemCatalogSummaryReadModel(
@@ -149,7 +151,8 @@ internal sealed class ItemRepository(ApplicationDbContext context)
                 item.DefaultTaxRatePercent,
                 item.DefaultTaxIncluded,
                 item.UnitCode,
-                item.QuantityScale))
+                item.QuantityScale,
+                item.SupplyClass))
             .ToListAsync(cancellationToken);
 
         var catalog = pageRows
@@ -169,7 +172,8 @@ internal sealed class ItemRepository(ApplicationDbContext context)
                 item.DefaultTaxRatePercent,
                 item.DefaultTaxIncluded,
                 item.UnitCode,
-                item.QuantityScale))
+                item.QuantityScale,
+                item.SupplyClass))
             .ToList();
 
         return new ItemCatalogResultReadModel(catalog, totalCount, summary);
@@ -272,5 +276,6 @@ internal sealed class ItemRepository(ApplicationDbContext context)
         decimal DefaultTaxRatePercent,
         bool DefaultTaxIncluded,
         string? UnitCode,
-        int QuantityScale);
+        int QuantityScale,
+        GstSupplyClass SupplyClass);
 }

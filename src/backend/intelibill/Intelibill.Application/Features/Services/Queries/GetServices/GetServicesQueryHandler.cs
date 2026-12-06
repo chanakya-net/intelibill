@@ -40,6 +40,7 @@ public sealed class GetServicesQueryHandler(
             s.HsnCode,
             s.TaxRatePercent,
             s.TaxIncluded,
-            s.IsActive)).ToList();
+            s.IsActive,
+            s.SupplyClass)).ToList();
     }
 }

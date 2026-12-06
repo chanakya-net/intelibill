@@ -1,4 +1,5 @@
 using Intelibill.Domain.Entities;
+using Intelibill.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -9,7 +10,10 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
     public void Configure(EntityTypeBuilder<Item> builder)
     {
         builder.ToTable("items", t =>
-            t.HasCheckConstraint("ck_items_quantity_scale", "quantity_scale BETWEEN 0 AND 3"));
+        {
+            t.HasCheckConstraint("ck_items_quantity_scale", "quantity_scale BETWEEN 0 AND 3");
+            t.HasCheckConstraint("ck_items_supply_class", "supply_class BETWEEN 1 AND 4");
+        });
 
         builder.HasKey(i => i.Id);
 
@@ -50,6 +54,11 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         builder.Property(i => i.DefaultTaxIncluded)
             .IsRequired()
             .HasDefaultValue(false);
+
+        builder.Property(i => i.SupplyClass)
+            .IsRequired()
+            .HasDefaultValue(GstSupplyClass.Taxable)
+            .HasSentinel((GstSupplyClass)0);
 
         builder.Property(i => i.UnitCode)
             .HasMaxLength(8);

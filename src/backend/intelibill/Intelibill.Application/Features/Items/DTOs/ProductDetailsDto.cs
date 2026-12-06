@@ -1,3 +1,5 @@
+using Intelibill.Domain.Enums;
+
 namespace Intelibill.Application.Features.Items.DTOs;
 
 /// <param name="PurchaseTaxIncluded">Whether <c>CostPrice</c> includes tax; null when there is no previous batch.</param>
@@ -13,4 +15,5 @@ public sealed record ProductDetailsDto(
     bool? TaxIncluded,
     decimal? TaxRatePercent,
     string? HsnCode,
-    bool? PurchaseTaxIncluded = null);
+    bool? PurchaseTaxIncluded = null,
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable);

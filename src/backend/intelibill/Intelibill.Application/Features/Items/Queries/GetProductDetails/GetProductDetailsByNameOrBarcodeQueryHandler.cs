@@ -127,7 +127,9 @@ public sealed class GetProductDetailsByNameOrBarcodeQueryHandler(
                 null,
                 item.DefaultTaxIncluded,
                 item.DefaultTaxRatePercent,
-                item.HsnCode);
+                item.HsnCode,
+                PurchaseTaxIncluded: null,
+                SupplyClass: item.SupplyClass);
         }
 
         var latestBatch = batches[0];
@@ -164,6 +166,7 @@ public sealed class GetProductDetailsByNameOrBarcodeQueryHandler(
             taxIncluded,
             taxRatePercent,
             item.HsnCode,
-            latestBatch.PurchaseTaxIncluded);
+            latestBatch.PurchaseTaxIncluded,
+            item.SupplyClass);
     }
 }

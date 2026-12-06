@@ -56,7 +56,8 @@ public sealed class AddItemCommandHandler(
             command.HsnCode,
             command.DefaultTaxRatePercent,
             defaultTaxIncluded: false,
-            quantityScale: command.QuantityScale);
+            quantityScale: command.QuantityScale,
+            supplyClass: command.SupplyClass);
 
         await itemRepository.AddAsync(item, cancellationToken);
 
@@ -76,6 +77,7 @@ public sealed class AddItemCommandHandler(
             item.DefaultTaxRatePercent,
             item.DefaultTaxIncluded,
             item.UnitCode,
-            item.QuantityScale);
+            item.QuantityScale,
+            item.SupplyClass);
     }
 }

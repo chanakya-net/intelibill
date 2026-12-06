@@ -44,7 +44,8 @@ public sealed record OfflineSellableBatchDto(
     DateTimeOffset? ExpiryCapturedAt = null,
     DateTimeOffset? ExpiryEvidenceExpiresAt = null,
     uint? BatchVersion = null,
-    DateOnly? ManufacturingDate = null);
+    DateOnly? ManufacturingDate = null,
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable);
 
 /// <summary>
 /// A customer the device can bill offline. GSTIN, state and address are the buyer particulars an
@@ -145,7 +146,8 @@ public sealed record OfflineSellableServiceDto(
     decimal Price,
     decimal TaxRatePercent,
     bool TaxIncluded,
-    string? HsnCode);
+    string? HsnCode,
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable);
 
 public sealed record OfflineSalesSnapshotServiceRecord(OfflineSellableServiceDto Service) : IOfflineSalesSnapshotStreamRecord
 {

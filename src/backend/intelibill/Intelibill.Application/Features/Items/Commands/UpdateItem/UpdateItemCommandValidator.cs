@@ -45,5 +45,10 @@ public sealed class UpdateItemCommandValidator : AbstractValidator<UpdateItemCom
 
         RuleFor(x => x.DefaultTaxRatePercent)
             .InclusiveBetween(0m, 100m);
+
+        RuleFor(x => x.SupplyClass)
+            .IsInEnum()
+            .WithErrorCode(Errors.Item.SupplyClassInvalid.Code)
+            .WithMessage(Errors.Item.SupplyClassInvalid.Description);
     }
 }

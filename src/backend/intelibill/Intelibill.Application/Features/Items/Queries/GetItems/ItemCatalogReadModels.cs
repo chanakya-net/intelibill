@@ -1,3 +1,5 @@
+using Intelibill.Domain.Enums;
+
 namespace Intelibill.Application.Features.Items.Queries.GetItems;
 
 public interface IItemCatalogRepository
@@ -35,7 +37,8 @@ public sealed record ItemCatalogReadModel(
     decimal DefaultTaxRatePercent,
     bool DefaultTaxIncluded,
     string? UnitCode,
-    int QuantityScale);
+    int QuantityScale,
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable);
 
 public sealed record ItemCatalogSummaryReadModel(
     int TotalItems,
