@@ -372,7 +372,7 @@
       "descriptionMaxLength": "Description must be 320 characters or fewer.",
       "priceMin": "Price must be zero or greater.",
       "taxRateRange": "Tax rate must be between 0 and 100.",
-      "hsnSacPattern": "Enter a valid 4 to 8 digit HSN/SAC code."
+      "hsnSacPattern": "Enter a valid 4, 6 or 8 digit HSN/SAC code."
     }
   },
   "bankAccounts": {
@@ -1471,7 +1471,9 @@
       "sellerGstinInvalid": "The shop's GSTIN is not valid. Ask the shop owner to correct it in shop settings.",
       "seriesRegisteredToAnotherShop": "Another shop with the same GSTIN already uses this invoice series. Choose a different series code in shop settings.",
       "seriesRegistrationChanged": "The shop's GSTIN changed after this invoice series started. Choose a new series code in shop settings.",
-      "seriesExhausted": "This invoice series has no numbers left for this financial year. Choose a new series code in shop settings."
+      "seriesExhausted": "This invoice series has no numbers left for this financial year. Choose a new series code in shop settings.",
+      "supplyClassRequired": "A 0% GST item or service must be classified as Nil-rated, Exempt, or Non-GST before billing.",
+      "supplyClassRateMismatch": "A Nil-rated, Exempt, or Non-GST item or service must have a 0% tax rate."
     },
     "gstFilingProfile": {
       "regularRegimeRequired": "Only a shop registered as a regular GST taxpayer declares a filing profile.",
@@ -1489,6 +1491,16 @@
       "registrationDateInFuture": "The GST registration date cannot be in the future.",
       "registrationDateInvalid": "The GST registration date cannot be before 1 July 2017.",
       "registrationDateNotApplicable": "A shop that is not registered under GST has no registration date."
+    },
+    "sale": {
+      "hsnCodeMismatch": "An item's HSN or SAC code changed. Your catalogue has been refreshed — review the cart and try again."
+    },
+    "item": {
+      "supplyClassInvalid": "Choose a valid GST supply class.",
+      "hsnCodeInvalid": "HSN or SAC code must be 4, 6 or 8 digits."
+    },
+    "service": {
+      "supplyClassInvalid": "Choose a valid GST supply class."
     }
   },
   "sales": {
@@ -4735,6 +4747,27 @@
         "viewSubscription": "Done · View subscription",
         "chooseAnotherPlan": "Choose a different plan"
       }
+    }
+  },
+  "gst": {
+    "supplyClass": {
+      "label": "GST supply class",
+      "hint": "Taxable items carry a GST rate. Choose Nil-rated, Exempt, or Non-GST when no GST applies.",
+      "taxable": "Taxable",
+      "nilRated": "Nil-rated (0% GST)",
+      "exempt": "Exempt",
+      "nonGst": "Non-GST"
+    },
+    "hsn": {
+      "requiredForRegular": "HSN or SAC code is required for a regular GST shop.",
+      "minimumDigits": "Enter at least {{digits}} digits (4, 6, or 8 digits)."
+    },
+    "gaps": {
+      "title": "GST catalogue check",
+      "missingHsn": "Missing HSN",
+      "shortHsn": "Short HSN",
+      "classRequired": "0% needs class",
+      "none": "No GST gaps found"
     }
   }
 }

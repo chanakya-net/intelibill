@@ -97,23 +97,15 @@
           </small>
         </div>
 
-        <div class="ib-field">
-          <label for="edit-product-hsn">{{ 'hsn.hsnCode' | transloco }}</label>
-          <input id="edit-product-hsn" type="text" class="ib-input" formControlName="hsnCode" />
-        </div>
-
-        <div class="ib-field">
-          <label for="edit-product-tax">{{ 'inventory.taxRatePercent' | transloco }}</label>
-          <input
-            id="edit-product-tax"
-            type="number"
-            class="ib-input ib-num"
-            min="0"
-            max="100"
-            step="0.01"
-            formControlName="defaultTaxRatePercent"
-          />
-        </div>
+        <app-gst-classification-fields
+          [formGroup]="form"
+          idPrefix="edit-product"
+          taxRateControlName="defaultTaxRatePercent"
+          hsnLabelKey="hsn.hsnCode"
+          taxRateLabelKey="inventory.taxRatePercent"
+          [isRegularShop]="gstContext.isRegularShop()"
+          [minHsnDigits]="gstContext.minHsnDigits()"
+        />
       </div>
 
       <div class="stock-display">

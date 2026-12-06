@@ -85,6 +85,14 @@
         </div>
       </div>
 
+      @if (gstContext.isRegularShop()) {
+        <app-gst-gap-chips
+          [counts]="gstGaps()"
+          [activeGap]="gstGapFilter()"
+          (gapChange)="onGstGapChange($event)"
+        />
+      }
+
       @if (isLoading()) {
         <div class="loading-state" aria-busy="true">
           @for (i of [1, 2, 3, 4]; track i) {

@@ -1,6 +1,10 @@
 import { createEntityAdapter, EntityState } from '@ngrx/entity';
 import { createFeature, createReducer, on } from '@ngrx/store';
 
+import {
+  EMPTY_GST_GAP_COUNTS,
+  type GstGapCounts,
+} from '../../../shared/gst/gst-supply-class';
 import type {
   InventoryCatalogQuery,
   InventoryCatalogSummary,
@@ -26,6 +30,7 @@ export interface InventoryState extends EntityState<Item> {
   readonly pageNumber: number;
   readonly pageSize: number;
   readonly summary: InventoryCatalogSummary | null;
+  readonly gstGaps: GstGapCounts;
   readonly latestQuery: InventoryCatalogQuery;
 }
 
@@ -41,6 +46,7 @@ const initialState: InventoryState = inventoryAdapter.getInitialState({
   pageNumber: 1,
   pageSize: 20,
   summary: null,
+  gstGaps: EMPTY_GST_GAP_COUNTS,
   latestQuery: {
     search: '',
     status: 'all',
@@ -60,7 +66,7 @@ export const inventoryReducer = createReducer(
   })),
   on(
     InventoryActions.loadItemsSucceeded,
-    (state, { items, totalCount, pageNumber, pageSize, summary }) =>
+    (state, { items, totalCount, pageNumber, pageSize, summary, gstGaps }) =>
       inventoryAdapter.setAll([...items], {
         ...state,
         loadingItems: false,
@@ -70,6 +76,7 @@ export const inventoryReducer = createReducer(
         pageNumber,
         pageSize,
         summary,
+        gstGaps: gstGaps ?? EMPTY_GST_GAP_COUNTS,
       }),
   ),
   on(InventoryActions.loadItemsFailed, (state, { errorMessage }) => ({

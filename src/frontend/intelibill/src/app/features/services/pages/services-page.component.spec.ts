@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import type { Service } from '../services/service.models';
 import { ServiceService } from '../services/service.service';
 import { ServicesPageComponent } from './services-page.component';
@@ -39,8 +40,11 @@ describe('ServicesPageComponent', () => {
     },
   ]);
 
+  const gstGapsSignal = signal({ missingHsn: 0, shortHsn: 0, classRequired: 0 });
+  const isRegularShopSignal = signal(false);
+
   const serviceService = {
-    getServices: vi.fn(() => of(servicesSignal())),
+    getServices: vi.fn(() => of({ services: servicesSignal(), gstGaps: gstGapsSignal() })),
     activateService: vi.fn(() => of(void 0)),
     deactivateService: vi.fn(() => of(void 0)),
   };
@@ -51,10 +55,14 @@ describe('ServicesPageComponent', () => {
   } as ShopPermissionsService;
 
   beforeEach(() => {
-    serviceService.getServices.mockReset().mockImplementation(() => of(servicesSignal()));
+    serviceService.getServices.mockReset().mockImplementation(() =>
+      of({ services: servicesSignal(), gstGaps: gstGapsSignal() }),
+    );
     serviceService.activateService.mockReset().mockReturnValue(of(void 0));
     serviceService.deactivateService.mockReset().mockReturnValue(of(void 0));
     roleSignal.set('Manager');
+    gstGapsSignal.set({ missingHsn: 0, shortHsn: 0, classRequired: 0 });
+    isRegularShopSignal.set(false);
     servicesSignal.set([
       {
         serviceId: 'srv-1',
@@ -92,6 +100,10 @@ describe('ServicesPageComponent', () => {
       providers: [
         { provide: ServiceService, useValue: serviceService },
         { provide: ShopPermissionsService, useValue: permissionsService },
+        {
+          provide: ShopGstCatalogueContextService,
+          useValue: { isRegularShop: isRegularShopSignal, minHsnDigits: signal(4) },
+        },
       ],
     });
   });
@@ -168,6 +180,26 @@ describe('ServicesPageComponent', () => {
 
     roleSignal.set('Staff');
     expect(component.canManageServices()).toBe(false);
+    fixture.destroy();
+  });
+
+  it('shows GST gap chips for a regular shop and reloads with gstGap filter', () => {
+    isRegularShopSignal.set(true);
+    gstGapsSignal.set({ missingHsn: 1, shortHsn: 0, classRequired: 2 });
+
+    const fixture = TestBed.createComponent(ServicesPageComponent);
+    fixture.detectChanges();
+    serviceService.getServices.mockClear();
+
+    const chips = fixture.nativeElement.querySelectorAll('app-gst-gap-chips button') as NodeListOf<HTMLButtonElement>;
+    expect(chips).toHaveLength(3);
+    chips[0].click();
+
+    expect(serviceService.getServices).toHaveBeenCalledWith({
+      search: '',
+      includeInactive: true,
+      gstGap: 'MissingHsn',
+    });
     fixture.destroy();
   });
 });

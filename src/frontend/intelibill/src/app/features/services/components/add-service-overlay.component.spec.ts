@@ -59,6 +59,7 @@ describe('AddServiceOverlayComponent', () => {
       description: '',
       price: 0,
       taxIncluded: true,
+      supplyClass: 'Taxable',
       taxRatePercent: 0,
       hsnCode: '',
     });
@@ -104,6 +105,7 @@ describe('AddServiceOverlayComponent', () => {
       description: 'On-site install',
       price: 250,
       hsnCode: '9987',
+      supplyClass: 'Taxable',
       taxRatePercent: 18,
       taxIncluded: true,
       isActive: true,

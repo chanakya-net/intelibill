@@ -20,6 +20,7 @@ import {
 
 import { isScopeChangeError } from '../../../core/context/scoped-request';
 import { ShopContextService } from '../../../core/context/shop-context.service';
+import { ProductCatalogSyncService } from '../../../core/services/product-catalog-sync.service';
 import {
   CheckoutIntentService,
   classifyCheckoutSendFailure,
@@ -40,6 +41,7 @@ export class SalesEffects {
   private readonly saleLicence = inject(SaleLicenceGateService);
   private readonly checkoutIntents = inject(CheckoutIntentService);
   private readonly shopContext = inject(ShopContextService);
+  private readonly catalogSync = inject(ProductCatalogSyncService, { optional: true });
 
   loadSales$ = createEffect(() =>
     this.actions$.pipe(
@@ -179,13 +181,16 @@ export class SalesEffects {
         if (!intentId) {
           return this.saleService.recordSale(payload).pipe(
             map((sale) => SalesActions.recordSaleSucceeded({ sale })),
-            catchError((error) =>
-              of(
+            catchError((error) => {
+              if (problemCode((error as { error?: unknown } | null)?.error) === 'Sale.HsnCodeMismatch') {
+                this.catalogSync?.refresh();
+              }
+              return of(
                 SalesActions.recordSaleFailed({
                   ...this.feedback(error, 'errors.sales.recordFailed'),
                 }),
-              ),
-            ),
+              );
+            }),
           );
         }
         return from(this.sendIntent(intentId));
@@ -228,6 +233,9 @@ export class SalesEffects {
       return SalesActions.recordSaleSucceeded({ sale, intentId });
     } catch (error) {
       const code = problemCode((error as { error?: unknown } | null)?.error);
+      if (code === 'Sale.HsnCodeMismatch') {
+        this.catalogSync?.refresh();
+      }
       this.saleLicence.reportRefusal(error, scope);
       if (classifyCheckoutSendFailure(error) === 'rejected') {
         await this.checkoutIntents.reject(intentId, code ?? 'unknown').catch(() => null);

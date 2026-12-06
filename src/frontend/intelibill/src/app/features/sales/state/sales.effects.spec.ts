@@ -11,6 +11,7 @@ import { CheckoutIntentService } from '../services/checkout-intent.service';
 import { StaleScopeError } from '../../../core/context/scoped-request';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { AppReloadService } from '../../../core/services/app-reload.service';
+import { ProductCatalogSyncService } from '../../../core/services/product-catalog-sync.service';
 import { SaleService } from '../services/sale.service';
 import type {
   ProfitLossReportQueryParams,
@@ -103,8 +104,11 @@ describe('SalesEffects', () => {
     saleDiscount: null,
   };
 
+  const catalogSync = { refresh: vi.fn() };
+
   beforeEach(() => {
     actions$ = new Subject<Action>();
+    catalogSync.refresh.mockReset();
     for (const mock of Object.values(checkoutIntents)) mock.mockReset();
     checkoutIntents.claimForSend.mockResolvedValue({
       ...intentOwner,
@@ -127,6 +131,7 @@ describe('SalesEffects', () => {
         SalesEffects,
         { provide: SaleService, useValue: saleService },
         { provide: CheckoutIntentService, useValue: checkoutIntents },
+        { provide: ProductCatalogSyncService, useValue: catalogSync },
         { provide: AppReloadService, useValue: { restartAtAppRoot: vi.fn() } },
         {
           provide: Actions,
@@ -526,6 +531,22 @@ describe('SalesEffects', () => {
     await expect(output).resolves.toEqual(
       SalesActions.recordSaleFailed({ errorMessage: 'sales.newSale.quantityPrecisionExceeded' }),
     );
+  });
+
+  it('refreshes the catalogue and explains Sale.HsnCodeMismatch', async () => {
+    saleService.recordSale.mockReturnValue(
+      throwError(() => ({
+        error: { code: 'Sale.HsnCodeMismatch', title: 'Sale.HsnCodeMismatch' },
+      })),
+    );
+
+    const output = firstValueFrom(effects.recordSale$.pipe(take(1)));
+    actions$.next(SalesActions.recordSaleRequested({ payload: intentPayload }));
+
+    await expect(output).resolves.toEqual(
+      SalesActions.recordSaleFailed({ errorMessage: 'errors.sale.hsnCodeMismatch' }),
+    );
+    expect(catalogSync.refresh).toHaveBeenCalledTimes(1);
   });
 
   it('dispatches loadProfitLossReportSucceeded on success', async () => {

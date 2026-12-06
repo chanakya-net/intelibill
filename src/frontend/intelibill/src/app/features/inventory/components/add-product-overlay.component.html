@@ -120,44 +120,31 @@
           </small>
         </div>
 
-        <div class="ib-field">
-          <label for="add-product-hsn">{{ 'hsn.hsnCode' | transloco }}</label>
-          <input
-            #hsnInput
-            id="add-product-hsn"
-            type="text"
-            class="ib-input"
-            formControlName="hsnCode"
-            role="combobox"
-            aria-autocomplete="list"
-            [attr.aria-expanded]="hsnPopup.isOpen()"
-            [attr.aria-controls]="hsnPopup.isOpen() ? hsnPopup.listId : null"
-            [attr.aria-activedescendant]="hsnPopup.isOpen() ? hsnPopup.optionId(hsnPopup.activeIndex()) : null"
-            (focus)="hsnFocused.set(true)"
-            (blur)="hsnFocused.set(false)"
-            (keydown)="hsnPopup.onKeydown($event)"
-          />
+        <app-gst-classification-fields
+          #gstFields
+          [formGroup]="form"
+          idPrefix="add-product"
+          taxRateControlName="defaultTaxRatePercent"
+          hsnLabelKey="hsn.hsnCode"
+          taxRateLabelKey="inventory.taxRatePercent"
+          [isRegularShop]="gstContext.isRegularShop()"
+          [minHsnDigits]="gstContext.minHsnDigits()"
+          [hsnComboboxRole]="true"
+          [hsnAriaExpanded]="hsnPopup.isOpen()"
+          [hsnAriaControls]="hsnPopup.isOpen() ? hsnPopup.listId : null"
+          [hsnAriaActiveDescendant]="hsnPopup.isOpen() ? hsnPopup.optionId(hsnPopup.activeIndex()) : null"
+          (hsnFocusChange)="hsnFocused.set($event)"
+          (hsnKeydown)="hsnPopup.onKeydown($event)"
+        >
           <app-hsn-suggestion-popup
+            gstHsnPopup
             #hsnPopup
             focusTarget="anchor"
-            [anchor]="hsnInput"
+            [anchor]="gstFields.hsnInputEl()?.nativeElement ?? null"
             [suggestions]="hsnFocused() ? hsnLookup.choices() : []"
             (selected)="onHsnSuggestionPicked($event)"
           />
-        </div>
-
-        <div class="ib-field">
-          <label for="add-product-tax">{{ 'inventory.taxRatePercent' | transloco }}</label>
-          <input
-            id="add-product-tax"
-            type="number"
-            class="ib-input ib-num"
-            min="0"
-            max="100"
-            step="0.01"
-            formControlName="defaultTaxRatePercent"
-          />
-        </div>
+        </app-gst-classification-fields>
       </div>
 
       <div class="ib-dialog-split__rail-footer">

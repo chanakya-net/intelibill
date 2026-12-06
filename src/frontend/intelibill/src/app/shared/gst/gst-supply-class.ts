@@ -58,3 +58,10 @@ export function normalizeSupplyClass(value: unknown): GstSupplyClass {
   }
   return 'Taxable';
 }
+
+export function parseGstCatalogueGap(value: string | null | undefined): GstCatalogueGap | null {
+  if (value === 'MissingHsn' || value === 'ShortHsn' || value === 'ClassRequired') {
+    return value;
+  }
+  return null;
+}

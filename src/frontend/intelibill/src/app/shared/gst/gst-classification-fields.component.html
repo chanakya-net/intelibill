@@ -1,0 +1,96 @@
+<ng-container [formGroup]="formGroup()">
+  <div class="ib-field ib-form-grid__wide">
+    <label [for]="idPrefix() + '-supply-class'">{{ 'gst.supplyClass.label' | transloco }}</label>
+    <select
+      [id]="idPrefix() + '-supply-class'"
+      class="ib-select"
+      formControlName="supplyClass"
+      [attr.aria-invalid]="showSupplyClassRequiredError() ? 'true' : null"
+      [attr.aria-describedby]="
+        showSupplyClassRequiredError()
+          ? idPrefix() + '-supply-class-error'
+          : idPrefix() + '-supply-class-hint'
+      "
+    >
+      @for (option of supplyClassOptions; track option.value) {
+        <option [value]="option.value">{{ option.labelKey | transloco }}</option>
+      }
+    </select>
+    <small [id]="idPrefix() + '-supply-class-hint'" class="ib-field__hint">
+      {{ 'gst.supplyClass.hint' | transloco }}
+    </small>
+    @if (showSupplyClassRequiredError()) {
+      <small [id]="idPrefix() + '-supply-class-error'" class="field-error ib-field__error">
+        {{ 'errors.invoice.supplyClassRequired' | transloco }}
+      </small>
+    }
+  </div>
+
+  <div class="ib-field">
+    <label [for]="idPrefix() + '-hsn'">{{ hsnLabelKey() | transloco }}</label>
+    <input
+      #hsnInput
+      [id]="idPrefix() + '-hsn'"
+      type="text"
+      class="ib-input"
+      formControlName="hsnCode"
+      [attr.role]="hsnComboboxRole() ? 'combobox' : null"
+      [attr.aria-autocomplete]="hsnComboboxRole() ? 'list' : null"
+      [attr.aria-expanded]="hsnComboboxRole() ? hsnAriaExpanded() : null"
+      [attr.aria-controls]="hsnComboboxRole() ? hsnAriaControls() : null"
+      [attr.aria-activedescendant]="hsnComboboxRole() ? hsnAriaActiveDescendant() : null"
+      [attr.aria-invalid]="hsnHasError() ? 'true' : null"
+      [attr.aria-describedby]="
+        hsnHasError()
+          ? idPrefix() + '-hsn-error'
+          : showHsnMinDigitsHint()
+            ? idPrefix() + '-hsn-hint'
+            : null
+      "
+      (focus)="hsnFocusChange.emit(true)"
+      (blur)="hsnFocusChange.emit(false)"
+      (keydown)="hsnKeydown.emit($event)"
+    />
+    @if (showHsnMinDigitsHint()) {
+      <small [id]="idPrefix() + '-hsn-hint'" class="ib-field__hint">
+        {{ 'gst.hsn.minimumDigits' | transloco: { digits: minHsnDigits() } }}
+      </small>
+    }
+    @if (hsnControl()?.invalid && hsnControl()?.touched) {
+      <small [id]="idPrefix() + '-hsn-error'" class="field-error ib-field__error">
+        {{ hsnPatternErrorKey() | transloco }}
+      </small>
+    } @else if (showHsnRequiredError()) {
+      <small [id]="idPrefix() + '-hsn-error'" class="field-error ib-field__error">
+        {{ 'gst.hsn.requiredForRegular' | transloco }}
+      </small>
+    }
+    <ng-content select="[gstHsnPopup]" />
+  </div>
+
+  <div class="ib-field">
+    <label [for]="idPrefix() + '-tax'">{{ taxRateLabelKey() | transloco }}</label>
+    <input
+      [id]="idPrefix() + '-tax'"
+      type="number"
+      class="ib-input ib-num"
+      min="0"
+      max="100"
+      step="0.01"
+      [formControlName]="taxRateControlName()"
+      [attr.aria-invalid]="taxRateControl()?.invalid && taxRateControl()?.touched ? 'true' : null"
+      [attr.aria-describedby]="
+        taxRateControl()?.invalid && taxRateControl()?.touched ? idPrefix() + '-tax-error' : null
+      "
+    />
+    @if (taxRateControl()?.invalid && taxRateControl()?.touched) {
+      <small [id]="idPrefix() + '-tax-error'" class="field-error ib-field__error">
+        @if (taxRateControl()?.errors?.['required']) {
+          {{ 'common.required' | transloco }}
+        } @else {
+          {{ taxRateRangeErrorKey() | transloco }}
+        }
+      </small>
+    }
+  </div>
+</ng-container>

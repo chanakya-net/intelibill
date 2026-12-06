@@ -21,33 +21,41 @@ describe('ServiceService', () => {
     TestBed.resetTestingModule();
   });
 
-  it('loads services with search and inactive filters', () => {
+  it('loads services with search, inactive, and gstGap filters', () => {
     const { service, http } = setup();
 
-    service.getServices({ search: 'tea', includeInactive: false }).subscribe((services) => {
-      expect(services).toHaveLength(1);
-      expect(services[0].code).toBe('SRV-0001');
-    });
+    service
+      .getServices({ search: 'tea', includeInactive: false, gstGap: 'MissingHsn' })
+      .subscribe((catalog) => {
+        expect(catalog.services).toHaveLength(1);
+        expect(catalog.services[0].code).toBe('SRV-0001');
+        expect(catalog.gstGaps).toEqual({ missingHsn: 1, shortHsn: 0, classRequired: 0 });
+      });
 
     const request = http.expectOne(
       (req) => req.url === SERVICE_ENDPOINTS.list && req.params.get('search') === 'tea',
     );
     expect(request.request.method).toBe('GET');
     expect(request.request.params.get('includeInactive')).toBe('false');
+    expect(request.request.params.get('gstGap')).toBe('MissingHsn');
 
-    request.flush([
-      {
-        serviceId: 'service-1',
-        code: 'SRV-0001',
-        name: 'Installation',
-        description: null,
-        price: 250,
-        hsnCode: '9987',
-        taxRatePercent: 18,
-        taxIncluded: true,
-        isActive: true,
-      },
-    ]);
+    request.flush({
+      services: [
+        {
+          serviceId: 'service-1',
+          code: 'SRV-0001',
+          name: 'Installation',
+          description: null,
+          price: 250,
+          hsnCode: '9987',
+          supplyClass: 'Taxable',
+          taxRatePercent: 18,
+          taxIncluded: true,
+          isActive: true,
+        },
+      ],
+      gstGaps: { missingHsn: 1, shortHsn: 0, classRequired: 0 },
+    });
 
     http.verify();
   });

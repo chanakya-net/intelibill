@@ -43,6 +43,10 @@ export const selectInventorySummary = createSelector(
   selectInventoryState,
   (state) => state.summary,
 );
+export const selectInventoryGstGaps = createSelector(
+  selectInventoryState,
+  (state) => state.gstGaps,
+);
 export const selectInventoryLatestQuery = createSelector(
   selectInventoryState,
   (state) => state.latestQuery,

@@ -1,0 +1,33 @@
+.gst-gap-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.9rem;
+  border-bottom: 1px solid var(--ib-border);
+}
+
+.gst-gap-bar__title {
+  color: var(--ib-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.gst-gap-bar__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.gst-gap-bar__count {
+  padding: 0.05rem 0.4rem;
+  border-radius: var(--ib-radius-pill);
+  background: var(--ib-surface-2);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.gst-gap-bar__empty {
+  color: var(--ib-muted);
+  font-size: 0.8rem;
+}

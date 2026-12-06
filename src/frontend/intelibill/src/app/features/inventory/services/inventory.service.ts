@@ -50,11 +50,14 @@ export class InventoryService {
   private readonly http = inject(HttpClient);
 
   getItems(query: InventoryCatalogQuery): Observable<InventoryCatalogResponse> {
-    const params = new HttpParams()
+    let params = new HttpParams()
       .set('search', query.search)
       .set('status', query.status)
       .set('pageNumber', query.pageNumber)
       .set('pageSize', query.pageSize);
+    if (query.gstGap) {
+      params = params.set('gstGap', query.gstGap);
+    }
 
     return this.http.get<InventoryCatalogResponse>(ITEM_ENDPOINTS.list, { params });
   }

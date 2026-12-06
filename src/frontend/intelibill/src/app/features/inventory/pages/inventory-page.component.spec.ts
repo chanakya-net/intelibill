@@ -15,6 +15,7 @@ import type { Item } from '../services/inventory.models';
 import { InventoryActions } from '../state/inventory.actions';
 import {
   selectInventoryErrorMessage,
+  selectInventoryGstGaps,
   selectInventoryItems,
   selectInventoryLastAddedItem,
   selectInventoryLastMutationSucceeded,
@@ -26,6 +27,7 @@ import {
   selectInventorySummary,
 } from '../state/inventory.selectors';
 import { InventoryPageComponent } from './inventory-page.component';
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 
 describe('InventoryPageComponent', () => {
   const ownerSession = {
@@ -81,6 +83,8 @@ describe('InventoryPageComponent', () => {
     criticalStockCount: 0,
     totalStockValueAtSalesPrice: 450,
   });
+  const gstGapsSignal = signal({ missingHsn: 0, shortHsn: 0, classRequired: 0 });
+  const isRegularShopSignal = signal(false);
 
   const store = {
     dispatch: vi.fn(),
@@ -123,6 +127,10 @@ describe('InventoryPageComponent', () => {
 
       if (selector === selectInventorySummary) {
         return summarySignal;
+      }
+
+      if (selector === selectInventoryGstGaps) {
+        return gstGapsSignal;
       }
 
       return signal(null);
@@ -188,6 +196,8 @@ describe('InventoryPageComponent', () => {
     lastMutationTypeSignal.set(null);
     lastMutationSucceededSignal.set(false);
     lastAddedItemSignal.set(null);
+    gstGapsSignal.set({ missingHsn: 0, shortHsn: 0, classRequired: 0 });
+    isRegularShopSignal.set(false);
     sessionSignal.set(ownerSession);
 
     TestBed.configureTestingModule({
@@ -197,6 +207,10 @@ describe('InventoryPageComponent', () => {
         { provide: AuthService, useValue: authService },
         { provide: InventoryService, useValue: inventoryService },
         { provide: BlobDownloadService, useValue: blobDownloadService },
+        {
+          provide: ShopGstCatalogueContextService,
+          useValue: { isRegularShop: isRegularShopSignal, minHsnDigits: signal(4) },
+        },
       ],
     });
   });
@@ -492,5 +506,30 @@ describe('InventoryPageComponent', () => {
     const call = confirmSpy.mock.calls[0][0];
     expect(call.message).toBe('en.inventory.printBarcode.prompt.message');
     expect(call.title).toBe('en.inventory.printBarcode.prompt.header');
+  });
+
+  it('shows GST gap chips for a regular shop and dispatches gstGap filter', () => {
+    isRegularShopSignal.set(true);
+    gstGapsSignal.set({ missingHsn: 2, shortHsn: 1, classRequired: 3 });
+
+    const fixture = TestBed.createComponent(InventoryPageComponent);
+    fixture.detectChanges();
+    store.dispatch.mockClear();
+
+    const chips = fixture.nativeElement.querySelectorAll('app-gst-gap-chips button') as NodeListOf<HTMLButtonElement>;
+    expect(chips).toHaveLength(3);
+    chips[2].click();
+
+    expect(store.dispatch).toHaveBeenCalledWith(
+      InventoryActions.loadItemsRequested({
+        query: {
+          search: '',
+          status: 'all',
+          pageNumber: 1,
+          pageSize: 20,
+          gstGap: 'ClassRequired',
+        },
+      }),
+    );
   });
 });
