@@ -28,7 +28,7 @@ Boundaries:
 |---|---|
 | Web server | Serves the built files and proxies `/api` and `/hubs` to the merchant API on the page's origin. |
 | Shell | Signed-in layout, navigation and the routes of every feature. |
-| Features | One area each (sales, stock, purchasing, parties, tills, reports, shops, billing): routes, state, pages. |
+| Features | One area each (sales, stock, purchasing, parties, tills, reports, shops, billing): routes, state, pages. The shop settings operations tab hosts till sessions, TallyPrime export company settings, and expiry policy. |
 | Session and shop context | Sign-in, renewal and the tab's current user and shop. |
 | Browser storage | Drafts, pending writes and the offline sales data. |
 | Service worker | Offline copy of the app's own files. |

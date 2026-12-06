@@ -155,3 +155,32 @@ read; no file is ever truncated.
 - Directory search is a case-insensitive literal substring: `%`, `_` and backslash are plain characters.
 - `GET /api/customers` and `GET /api/suppliers` still return whole unbounded arrays. New callers use
   `/directory` and the by-id routes.
+
+## Tally export
+
+`GET /api/exports/sales?format=tallyXml` returns a `.zip` package (`application/zip`) containing two UTF-8 XML
+documents with `tallyprime/1` format markers and accounting version `v2`:
+
+1. `1-masters.xml` (`REPORTNAME = All Masters`) — every ledger master referenced by the period's vouchers (`LEDGER`
+   with `NAME.LIST`, `PARENT` and `ISBILLWISEON`). Import first in TallyPrime (**Import → Masters**).
+2. `2-vouchers.xml` (`REPORTNAME = Vouchers`) — double-entry accounting vouchers (`VOUCHER` with
+   `ALLLEDGERENTRIES.LIST`). Import second (**Import → Transactions**).
+
+Rules and operating facts:
+
+- **Target company:** `GET/PUT /api/shops/{shopId}/tally-settings` stores the optional TallyPrime company name per
+  shop (at most 100 characters, no control characters). Owners update it (`BasicShopSetup`); Owners and Managers read
+  it (`History`). When configured, both XML files emit `STATICVARIABLES/SVCURRENTCOMPANY`; when blank,
+  `STATICVARIABLES` is omitted so TallyPrime imports into whichever company is currently open.
+- **Vouchers produced:** `Sales` for invoices, `Credit Note` for returns with a non-zero financial adjustment, and
+  `Journal` for return void reversals and `SC-` sale cancellations. Every voucher is validated by
+  `AccountingVoucherValidator`; any invalid or unbalanced voucher refuses the whole export.
+- **Signs, party and bill-wise allocations:** debits carry `ISDEEMEDPOSITIVE = Yes` with negative `AMOUNT`; credits
+  carry `ISDEEMEDPOSITIVE = No` with positive `AMOUNT`. The party line appears first (`ISPARTYLEDGER = Yes`). Sundry
+  Debtors ledgers have `ISBILLWISEON = Yes` and emit `BILLALLOCATIONS.LIST` (`New Ref` on sales, `Agst Ref` on
+  returns, void reversals and cancellations).
+- **`REMOTEID`:** each voucher carries a stable lower-case UUID `REMOTEID` derived from its source entity — sale
+  `{SaleId:D}`, return credit note `{SaleReturnId:D}`, return void reversal `{SaleReturnId:D}-void`, and sale
+  cancellation `{CancellationId:D}` — with `ACTION="Create"`. Re-import behaviour on repeated `REMOTEID` and
+  TallyPrime company toggles (enabling Credit Note vouchers if hidden, and **F12 → Allow Cash Accounts in Journals =
+  Yes** for cash-refund `SC-` cancellations) require verification in TallyPrime Edu before live shop use.

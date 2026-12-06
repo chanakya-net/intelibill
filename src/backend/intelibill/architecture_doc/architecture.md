@@ -98,7 +98,11 @@ API enforces what it receives.
   tax-inclusive taxed lines; `PreTaxAmountBeforeDiscount + Round(PreTaxAmountBeforeDiscount * TaxRatePercent / 100)`
   otherwise), so it includes the tax that discounts remove (`TotalBeforeDiscount - TotalAmount` equals the
   tax-inclusive discount) and matches the undiscounted invoice total across online and offline arithmetic.
-- **Exports**: an accounting export is refused whole if any voucher does not balance.
+- **Exports**: an accounting export is refused whole if any voucher does not balance. Tally sales exports run
+  through `TallyVoucherBuilder` → `AccountingVoucherValidator` → `TallyLedgerBuilder` / `TallyVoucherXmlWriter` /
+  `TallyEnvelopeWriter` → `TallyExportPackage`, emitting a deterministic zip (`1-masters.xml`, `2-vouchers.xml`) with
+  entity-derived `REMOTEID`s (`{SaleId:D}`, `{SaleReturnId:D}`, `{SaleReturnId:D}-void`, `{CancellationId:D}`) and
+  optional `SVCURRENTCOMPANY` from tenant-isolated `shop_tally_settings`.
 
 ## Persistence
 

@@ -7,6 +7,10 @@ and the Android app.
 Design, invariants and functional areas: [architecture_doc/architecture.md](architecture_doc/architecture.md).
 Implementation patterns: [architecture_doc/patterns.md](architecture_doc/patterns.md).
 
+Shop TallyPrime settings live at `GET/PUT /api/shops/{shopId}/tally-settings` (Owner updates, Owner/Manager reads).
+`GET /api/exports/sales?format=tallyXml` returns a `.zip` package (`application/zip`) containing `1-masters.xml` and
+`2-vouchers.xml`.
+
 ## Build, run, test
 
 Run from the repository root.
