@@ -31,6 +31,16 @@ public static class ProrationPolicy
         return new(total, remaining, difference, difference > 0 ? Charge(difference, remaining, total) : 0);
     }
 
+    /// <summary>Credit the purchased gross less the rounded value consumed within the actual paid interval.</summary>
+    public static long? UnusedCredit(long gross, DateTimeOffset start, DateTimeOffset end, DateTimeOffset at)
+    {
+        if (gross <= 0 || !Coherent(new(0, gross, start, end, at)))
+            return null;
+        var total = (end - start).Ticks / TimeSpan.TicksPerSecond;
+        var remaining = (end - at).Ticks / TimeSpan.TicksPerSecond;
+        return gross - Charge(gross, total - remaining, total);
+    }
+
     /// <summary>One half-up rounding: add a paisa when twice the remainder reaches the divisor.</summary>
     public static long Charge(long difference, long remaining, long total)
     {

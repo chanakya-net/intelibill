@@ -24,6 +24,9 @@ public sealed partial class CheckoutQuoteTests
         var create = input.GetProperty("create").Deserialize<CreateCheckoutQuoteV1>()!;
         var accept = input.GetProperty("accept").Deserialize<AcceptCheckoutQuoteV1>()!;
         var evaluation = input.GetProperty("evaluation");
+        var switched = input.GetProperty("planSwitchExample").Deserialize<CheckoutQuoteV1>(CheckoutJson)!;
+        Assert.True(CheckoutPlanSwitchV1.MatchesQuote(switched));
+        Assert.Equal(switched.SnapshotHash, CheckoutOrdersV1.SnapshotHash(switched));
         Assert.True(create.IsValid());
         Assert.True(accept.IsValid());
         Assert.Equal(CheckoutOrdersV1.Policy, input.GetProperty("policy").GetString());

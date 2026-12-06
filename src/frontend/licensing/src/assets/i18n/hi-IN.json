@@ -368,6 +368,7 @@
       "Manual": "मैन्युअल रसीद"
     },
     "orderKind": {
+      "PlanSwitch": "प्लान बदलाव",
       "Purchase": "पहली खरीद",
       "Renewal": "नवीनीकरण",
       "CapacityIncrease": "क्षमता वृद्धि"

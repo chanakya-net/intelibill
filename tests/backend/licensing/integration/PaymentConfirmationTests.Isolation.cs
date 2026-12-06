@@ -22,7 +22,16 @@ public sealed partial class PaymentConfirmationTests
         await MutateAsync(fixture, purchase);
         Assert.Equal(original, await purchase.Payer.Client.GetByteArrayAsync(document));
         Assert.Equal(list.GetRawText(), (await purchase.Payer.Client.GetFromJsonAsync<JsonElement>(path)).GetRawText());
-        foreach (var sql in new[] { "UPDATE public.payment_confirmations SET facts = '{}'::jsonb", "DELETE FROM public.payment_confirmations", "TRUNCATE public.payment_confirmations" })
+        var referenced = await Assert.ThrowsAsync<PostgresException>(() =>
+            LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, "TRUNCATE public.payment_confirmations"));
+        Assert.Equal(PostgresErrorCodes.FeatureNotSupported, referenced.SqlState);
+        // Including the referencing table reaches the immutability triggers past PostgreSQL's foreign-key check.
+        foreach (var sql in new[]
+        {
+            "UPDATE public.payment_confirmations SET facts = '{}'::jsonb",
+            "DELETE FROM public.payment_confirmations",
+            "TRUNCATE public.payment_confirmations, public.plan_switch_credit_allocations",
+        })
         {
             var refused = await Assert.ThrowsAsync<PostgresException>(() => LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, sql));
             Assert.Equal("55000", refused.SqlState);

@@ -124,6 +124,9 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
     private Task<CheckoutRenewalSource?> ReadTermAsync(Guid account, Guid term, CancellationToken ct) =>
         db.Database.SqlQuery<CheckoutRenewalSource>($"""
             SELECT t.starts_at AS starts_at, t.ends_at AS ends_at, coalesce(i.capacity,t.capacity) AS capacity,
+                   coalesce(i.plan_version,f.plan_version_id) AS plan_version_id,
+                   coalesce(i.members,f.member_allowance) AS member_allowance,
+                   coalesce(i.gross,f.price_paise) AS price_paise, false AS switch_available, f.development_fixture,
                    rd.new_access_ends_at AS refund_access_ends_at, coalesce(rd.term_revision,0) AS refund_revision,
                    f.basis AS basis, f.billing_period AS period, f.anchor_local AS anchor_local,
                    f.period_ordinal AS ordinal, f.calendar_version AS calendar_version,
@@ -154,8 +157,8 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
                                            OR EXISTS (SELECT FROM public.manual_payment_receipts r
                                                WHERE r.account_id = q.account_id AND r.order_id = q.order_id)))))) AS blocks_restored_access
             FROM public.subscription_coverage_terms t
-            LEFT JOIN LATERAL (SELECT capacity,target_revision FROM public.capacity_increases WHERE account_id=t.account_id
-                AND term_id=t.term_id AND state='Applied' ORDER BY target_revision DESC LIMIT 1) i ON true
+            LEFT JOIN LATERAL (SELECT capacity,target_revision,plan_version,members,gross FROM public.capacity_increases
+                WHERE account_id=t.account_id AND term_id=t.term_id AND state='Applied' ORDER BY target_revision DESC LIMIT 1) i ON true
             LEFT JOIN LATERAL (SELECT new_access_ends_at, term_revision FROM public.applied_refund_decisions
                 WHERE account_id=t.account_id AND term_id=t.term_id AND term_revision IS NOT NULL
                 ORDER BY term_revision DESC LIMIT 1) rd ON true
@@ -172,6 +175,8 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
         Guid replay, CancellationToken ct)
     {
         if (!CheckoutOrderEvidence.IsComplete(q, source))
+            return false;
+        if (q.PlanSwitch is not null && source.Prior is { CapacityRevision: > 0 } && !await IncreaseFixturesMatchAsync(q, ct))
             return false;
         // Children first, header last: the deferred key on (account_id, order_id, replay_id) ties every shop row to
         // the header written with the same delegation use, which only this transaction consumed.

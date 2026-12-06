@@ -31,7 +31,7 @@ public static class AgreementBasis
         var rows = new[] { coverage?.Term }.Concat(coverage?.Grants ?? []).Concat(coverage?.PaidPredecessors ?? [])
             .OfType<TermFactsRow>();
         var instants = rows.SelectMany(row => new DateTimeOffset?[] { row.StartsAt, row.EndsAt, row.PaidFrom, row.HandoffEndsAt,
-                row.Trial?.ExtendedEndsAt, row.RefundBoundary?.PaidThrough, row.RefundBoundary?.AccessEndsAt })
+                row.Trial?.ExtendedEndsAt, row.PlanSwitchAt, row.RefundBoundary?.PaidThrough, row.RefundBoundary?.AccessEndsAt })
             .Concat([coverage?.ConvertedPaidStartsAt, now?.PaidThrough, now?.GraceEndsAt, now?.AccessEndsAt, now?.NextDeadline])
             .OfType<DateTimeOffset>();
         return [.. instants.Where(instant => instant > at).Distinct().Order()];

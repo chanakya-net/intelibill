@@ -50,7 +50,19 @@ internal static class PaymentFulfilmentEvidenceReader
                 c.starts_at AS term_starts_at, c.ends_at AS term_ends_at,
                 (SELECT count(*)::int FROM public.payment_fulfilment_shops l
                     WHERE l.account_id = f.account_id AND l.order_id = f.order_id) AS linked_shops,
-                v.captured_at
+                v.captured_at, f.plan_switch_at, q.created_at AS order_created_at,
+                (q.snapshot->'planSwitch'->>'newPricePaise')::bigint AS order_new_price_paise,
+                (q.snapshot->'planSwitch'->>'creditPaise')::bigint AS order_credit_paise,
+                (q.snapshot->'planSwitch'->>'priorPricePaise')::bigint AS order_prior_price_paise,
+                (q.snapshot->'planSwitch'->>'priorStartsAt')::timestamptz AS order_prior_starts_at,
+                (q.snapshot->'planSwitch'->>'priorEndsAt')::timestamptz AS order_prior_ends_at,
+                (q.snapshot->>'membersPerShop')::int AS order_members_per_shop,
+                CASE WHEN f.plan_switch_at IS NOT NULL THEN EXISTS (
+                    SELECT er.shop_id, er.affiliation_request_id
+                    FROM public.term_effective_roster(f.account_id, f.predecessor_term_id, NULL) er
+                    EXCEPT SELECT l.shop_id, l.affiliation_request_id FROM public.payment_fulfilment_shops l
+                        WHERE l.account_id=f.account_id AND l.order_id=f.order_id
+                ) ELSE false END AS missing_prior_shop
             FROM public.payment_fulfilments f
             JOIN public.checkout_orders q ON q.account_id = f.account_id AND q.order_id = f.order_id
             JOIN public.subscription_term_facts t ON t.account_id = f.account_id AND t.term_id = f.term_id
@@ -112,7 +124,10 @@ internal static class PaymentFulfilmentEvidenceReader
     private static Task<PredecessorTermFacts?> ReadPredecessorAsync(LicensingDbContext db, Guid account, Guid term,
         CancellationToken ct) => db.Database.SqlQuery<PredecessorTermFacts>($"""
             SELECT pf.basis, pf.time_zone, pf.billing_period AS period, pf.calendar_version, pf.anchor_local,
-                pf.period_ordinal AS ordinal, pc.ends_at, pc.capacity, pc.mode,
+                pf.period_ordinal AS ordinal, pc.starts_at, pc.ends_at, pc.capacity, pc.mode,
+                coalesce((SELECT i.gross FROM public.capacity_increases i WHERE i.account_id = pc.account_id
+                    AND i.term_id = pc.term_id AND i.state = 'Applied'
+                    ORDER BY i.target_revision DESC LIMIT 1), pf.price_paise) AS price_paise,
                 (SELECT d.new_access_ends_at FROM public.applied_refund_decisions d WHERE d.account_id = pc.account_id
                     AND d.term_id = pc.term_id AND d.term_revision IS NOT NULL
                     ORDER BY d.term_revision DESC LIMIT 1) AS refund_access_ends_at,

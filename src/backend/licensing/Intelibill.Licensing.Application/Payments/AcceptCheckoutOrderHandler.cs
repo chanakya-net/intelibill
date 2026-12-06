@@ -22,9 +22,7 @@ public sealed class AcceptCheckoutOrderHandler(IBillingDelegationAccess access, 
             if (retained is null)
                 return CheckoutOrderErrors.Missing;
             var quote = retained.Quote;
-            if (quote.Increase is not null && !await store.IsIncreaseOwnerAsync(account, order, proof.ActorId, token))
-                return BillingDelegationErrors.Denied;
-            if (quote.Reduction is not null && !await store.IsReductionOwnerAsync(account, order, proof.ActorId, token))
+            if (!await store.MayAccessQuoteAsync(quote, proof.ActorId, token))
                 return BillingDelegationErrors.Denied;
             if (replay is not null)
                 return quote;
@@ -32,13 +30,13 @@ public sealed class AcceptCheckoutOrderHandler(IBillingDelegationAccess access, 
                 return CheckoutOrderErrors.Accepted;
             if (!MatchesReview(quote, request))
                 return CheckoutOrderErrors.Changed;
-            if (Now() >= quote.ExpiresAt)
+            var now = BillingAccountRules.StorageInstant(clock.GetUtcNow());
+            if (now >= quote.ExpiresAt)
                 return CheckoutOrderErrors.Expired;
 
-            if (!await CheckoutRenewalPolicy.SourceIsCurrentAsync(store, quote, Now(), token))
+            if (!await CheckoutRenewalPolicy.SourceIsCurrentAsync(store, quote, now, token))
                 return CheckoutOrderErrors.Changed;
-            var now = Now();
-            if (now >= quote.ExpiresAt || !CheckoutRenewalPolicy.WindowOpen(quote, now))
+            if (!CheckoutRenewalPolicy.WindowOpen(quote, now))
                 return CheckoutOrderErrors.Expired;
             if (now < quote.CreatedAt)
                 return CheckoutOrderErrors.Changed;
@@ -47,8 +45,6 @@ public sealed class AcceptCheckoutOrderHandler(IBillingDelegationAccess access, 
             return await store.AcceptAsync(quote, acceptance, proof.ActorId, proof.RequestId, proof.ReplayId, hash, token) == 1
                 ? quote with { Acceptance = acceptance } : BillingDelegationErrors.Denied;
         }, ct);
-
-    private DateTimeOffset Now() => BillingAccountRules.StorageInstant(clock.GetUtcNow());
 
     private static bool MatchesReview(CheckoutQuoteV1 quote, AcceptCheckoutQuoteV1 request) =>
         quote.Revision == request.ExpectedRevision && quote.SnapshotHash == request.SnapshotHash &&

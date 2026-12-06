@@ -4,7 +4,7 @@ import { CheckoutDrafts, type AcceptDraft, type CreateDraft } from './checkout-d
 import { isUuid, shopSetHash, type CheckoutScope, type CheckoutShop, type CreateQuote, type Quote } from './checkout.models';
 import { CheckoutService } from './checkout.service';
 
-export type Failure = 'unavailable' | 'storage' | 'unknown' | 'invalid' | 'changed' | 'expired' | 'denied';
+export type Failure = 'unavailable' | 'storage' | 'unknown' | 'invalid' | 'changed' | 'expired' | 'denied' | 'creditCoversPrice';
 export type Invocation = { readonly scope: CheckoutScope; readonly current: () => boolean };
 
 @Injectable()
@@ -99,7 +99,7 @@ export class CheckoutReview {
     } catch (error) {
       if (error instanceof DraftError) throw error;
       const failure = checkoutFailure(error);
-      if (failure === 'invalid' || failure === 'changed') {
+      if (failure === 'invalid' || failure === 'changed' || failure === 'creditCoversPrice') {
         await this.writeLocal(() => this.drafts.finishCreate(scope, draft.command.operationKey, null));
         if (current()) this.createDraft.set(null);
       }
@@ -209,6 +209,7 @@ export function checkoutFailure(error: unknown): Failure | null {
   if (!(error instanceof HttpErrorResponse)) return null;
   if (error.status === 401 || error.status === 403) return 'denied';
   switch (error.error?.code) {
+    case 'Billing.CheckoutCreditCoversPrice': return 'creditCoversPrice';
     case 'Billing.CheckoutExpired': return 'expired';
     case 'Billing.CheckoutSourceChanged': return 'changed';
     case 'Billing.CheckoutInvalid': return 'invalid';

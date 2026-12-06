@@ -109,6 +109,10 @@
           <p role="status" class="billing-banner billing-banner--info" data-testid="reduction-pending">
             {{ 'billing.checkout.payment.reductionPending' | transloco }}
           </p>
+        } @else if (quote().startRule === 'PlanSwitch') {
+          <p role="status" class="billing-banner billing-banner--info" data-testid="plan-switch-pending">
+            {{ 'billing.checkout.payment.switchPending' | transloco }}
+          </p>
         } @else {
           <p role="status" class="billing-banner billing-banner--info" data-testid="capacity-pending">
             {{ 'billing.checkout.payment.capacityPending' | transloco }}

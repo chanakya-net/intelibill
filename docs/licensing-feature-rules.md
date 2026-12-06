@@ -186,6 +186,14 @@ Contract: `complimentary-grant-v1.json`. Policy `complimentary-access/1`.
 
 - A billing Owner or Manager requests a quote from a published plan and the account's applied affiliations. A
   quote is a frozen tax-inclusive INR amount and lasts 15 minutes.
+- A switch from an active paid package starts a fresh calendar month or year when the verified payment is fulfilled.
+  Checkout credits the unused portion of the current package against the new full price. It calculates consumed value
+  from elapsed seconds in the actual paid interval, rounds once to paise, and subtracts that value from the prior
+  package price. For example, after 10 days of a 30-day ₹300 term, the credit is ₹200.
+- When the credit covers the entire selected price, the current term continues and the customer can renew later.
+  A switch carries the whole roster. Increasing shop capacity or the member allowance requires the billing Owner.
+  Reductions use the scheduled reduction flow. Renewing a newer version of the same plan on the same period
+  preserves the existing renewal boundary when the existing capacity can be retained.
 - Acceptance must match the quote's revision, snapshot hash, terms version and refund policy version. It happens
   once (`Billing.CheckoutAlreadyAccepted`), creates no payment attempt and grants nothing.
 - A renewal is accepted or started only before paid-through plus seven days, whatever the quote lifetime.
@@ -207,6 +215,8 @@ Contract: `complimentary-grant-v1.json`. Policy `complimentary-access/1`.
   is held for review. A replay never issues another; a failed or unverified capture gets none.
 - Readers: a billing Owner or Manager, and provider administrators with the Billing capability only; 25 rows a
   page. The document is plain text, served `no-store`, and is not a tax invoice or GST document.
+- Using a receipt's value as plan-switch credit reduces the amount available to refund against that receipt.
+  For example, applying ₹200 of a ₹300 receipt leaves at most ₹100 refundable.
 - A refund request (Owner or Manager) names a confirmation, an amount within its unrefunded balance and a reason.
   It approves nothing, moves no money and changes no access.
 - Approval needs the Billing capability and MFA under five minutes old. It reserves the amount and records one

@@ -241,7 +241,7 @@ There is no global store. State is held in:
 | `payments` | Manual payments, confirmations, payment routing, funds review, refund intake | `accounts/{id}/orders/{order}/manual-payments`, `payment-confirmations`, `payment-routing`, `accounts/{id}/payment-reviews`, `refund-requests` |
 | `refunds` | Refund approval | `accounts/{id}/refund-requests/{request}` |
 | `attention` | Finance and access/delivery attention queues linking existing workflows | `attention/finance`, `attention/access` |
-| `reports` | Billing money report (verified receipts, confirmed/pending refunds, unpaid orders, forecast; settlement unavailable) | `reports/money` |
+| `reports` | Billing money report (verified receipts, confirmed/pending refunds, unpaid orders including net plan-switch charges, forecast; settlement unavailable) | `reports/money` |
 | `documents` | Billing document upload and supersede (SHA-256 digest via `crypto.subtle`) | `accounts/{id}/orders/{order}/billing-documents` |
 | `catalogue` | Plan drafts, trial policy, publication, retirement, history | `plans`, `trial-policy/draft`, `catalogue/*` |
 

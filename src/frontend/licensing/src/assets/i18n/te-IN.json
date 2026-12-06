@@ -368,6 +368,7 @@
       "Manual": "మాన్యువల్ రసీదు"
     },
     "orderKind": {
+      "PlanSwitch": "ప్లాన్ మార్పు",
       "Purchase": "మొదటి కొనుగోలు",
       "Renewal": "పునరుద్ధరణ",
       "CapacityIncrease": "సామర్థ్యం పెంపు"

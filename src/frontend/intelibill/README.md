@@ -14,6 +14,10 @@ transactions or source records. The right pane fits as many rows as its height a
 Open **Session details** for cash totals, counts and review actions. Use the
 [table layout pattern](architecture_doc/patterns.md#tables-and-record-lists) for new records screens.
 
+When changing an active paid plan or its billing period, checkout shows the full new price, the credit for unused
+paid time and the balance due. A full month or year starts when the switch takes effect. If the credit covers
+the new price, the current term continues and the merchant can renew later.
+
 On invoice, credit-note and purchase-order print previews, **Close** returns to the previous merchant screen
 or closes the separate print tab.
 

@@ -16,9 +16,7 @@ public sealed class ReadCheckoutOrdersHandler(IBillingDelegationAccess access, I
             if (operation == "accept" && acceptance?.ActorId != proof.ActorId)
                 return CheckoutOrderErrors.Missing;
             var retained = await store.FindAsync(account, acceptance?.OrderId ?? id, operation == "create", token);
-            if (retained?.Quote.Increase is not null && !await store.IsIncreaseOwnerAsync(account, retained.Quote.OrderId, proof.ActorId, token))
-                return BillingDelegationErrors.Denied;
-            if (retained?.Quote.Reduction is not null && !await store.IsReductionOwnerAsync(account, retained.Quote.OrderId, proof.ActorId, token))
+            if (retained is not null && !await store.MayAccessQuoteAsync(retained.Quote, proof.ActorId, token))
                 return BillingDelegationErrors.Denied;
             return retained is not null && (operation != "create" || retained.ActorId == proof.ActorId)
                 ? retained.Quote : CheckoutOrderErrors.Missing;
@@ -33,10 +31,9 @@ public sealed class ReadCheckoutOrdersHandler(IBillingDelegationAccess access, I
             if (order is { } id)
             {
                 var retained = await store.FindAsync(account, id, false, token);
-                if (retained is null) return CheckoutOrderErrors.Missing;
-                if (retained.Quote.Increase is not null && !await store.IsIncreaseOwnerAsync(account, id, proof.ActorId, token))
-                    return BillingDelegationErrors.Denied;
-                if (retained.Quote.Reduction is not null && !await store.IsReductionOwnerAsync(account, id, proof.ActorId, token))
+                if (retained is null)
+                    return CheckoutOrderErrors.Missing;
+                if (!await store.MayAccessQuoteAsync(retained.Quote, proof.ActorId, token))
                     return BillingDelegationErrors.Denied;
             }
             return await store.PageAsync(account, order, after, token);

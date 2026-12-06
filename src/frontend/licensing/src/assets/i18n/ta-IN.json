@@ -368,6 +368,7 @@
       "Manual": "கைமுறை ரசீது"
     },
     "orderKind": {
+      "PlanSwitch": "திட்ட மாற்றம்",
       "Purchase": "முதல் கொள்முதல்",
       "Renewal": "புதுப்பிப்பு",
       "CapacityIncrease": "திறன் அதிகரிப்பு"

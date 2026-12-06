@@ -24,8 +24,12 @@ public sealed class CreateCheckoutOrderHandler(IBillingDelegationAccess access, 
             var hash = CheckoutOrdersV1.CreateHash(request);
             var prior = await store.FindAsync(account, request.OperationKey, byOperation: true, token);
             if (prior is not null)
-                return prior.ActorId == proof.ActorId && prior.RequestHash == hash
-                    ? new CheckoutQuoteCreation(prior.Quote, false) : BillingAccountErrors.PayloadMismatch;
+            {
+                if (prior.ActorId != proof.ActorId || prior.RequestHash != hash)
+                    return BillingAccountErrors.PayloadMismatch;
+                return await store.MayAccessQuoteAsync(prior.Quote, proof.ActorId, token)
+                    ? new CheckoutQuoteCreation(prior.Quote, false) : BillingDelegationErrors.Denied;
+            }
             if (request.ExpectedRevision != 1)
                 return CheckoutOrderErrors.Changed;
             if (approval.PublicFixtureFilter is not { } filter ||
@@ -38,8 +42,23 @@ public sealed class CreateCheckoutOrderHandler(IBillingDelegationAccess access, 
             if (source?.Prior is { ActiveReductionId: not null } priorTerm &&
                 (priorTerm.BlocksRestoredAccess || now < priorTerm.EndsAt + GracePolicy.EligiblePaidGrace))
                 return CheckoutOrderErrors.Changed;
-            if (source is null || BuildQuote(account, offer, request, source, now) is not { } quote)
+            if (source is null)
                 return CheckoutOrderErrors.Invalid;
+            if (request.TermId is { } term && await ChangesPaidPackageAsync(source.Prior, offer, request.Period, now,
+                    proof.ReplayId, filter, token))
+            {
+                if (source.Prior?.DevelopmentFixture != offer.DevelopmentFixture)
+                    return CheckoutOrderErrors.Invalid;
+                source = await store.BindPlanSwitchAsync(account, term, source, now, token);
+                if (source is null)
+                    return CheckoutOrderErrors.Invalid;
+            }
+            var result = BuildQuote(account, offer, request, source, now);
+            if (result.IsError)
+                return result.Errors;
+            var quote = result.Value;
+            if (!await store.MayAccessQuoteAsync(quote, proof.ActorId, token))
+                return BillingDelegationErrors.Denied;
             if (CheckoutRenewalPolicy.IsRenewal(quote) && await store.ReplacementAsync(account, request.TermId!.Value,
                     quote.Capacity, quote.MembersPerShop, quote.PreviewStartsAt, now, token) is { } replacement)
             {
@@ -55,7 +74,20 @@ public sealed class CreateCheckoutOrderHandler(IBillingDelegationAccess access, 
             return saved is null ? CheckoutOrderErrors.Changed : new CheckoutQuoteCreation(saved.Quote, true);
         }, ct);
 
-    private static CheckoutQuoteV1? BuildQuote(Guid account, PublishedPlanTermsV1 offer, CreateCheckoutQuoteV1 request,
+    private async Task<bool> ChangesPaidPackageAsync(CheckoutRenewalSource? prior, PublishedPlanTermsV1 offer,
+        string period, DateTimeOffset now, Guid replay, bool fixture, CancellationToken ct)
+    {
+        if (prior is null || now >= prior.EndsAt)
+            return false;
+        if (prior.Period != period || offer.IncludedShops > prior.Capacity)
+            return true;
+        if (prior.PlanVersionId is not { } version || version == offer.VersionId)
+            return false;
+        var original = await catalogue.ReadVersionAsync(replay, version, fixture, false, ct);
+        return original?.Terms.PlanId != offer.PlanId;
+    }
+
+    private static ErrorOr<CheckoutQuoteV1> BuildQuote(Guid account, PublishedPlanTermsV1 offer, CreateCheckoutQuoteV1 request,
         CheckoutSource source, DateTimeOffset now)
     {
         var monthly = request.Period == "Month";
@@ -68,19 +100,34 @@ public sealed class CreateCheckoutOrderHandler(IBillingDelegationAccess access, 
         if (price is not { } full || offer.Kind is not ("single-shop" or "multi-shop") ||
             (source.Prior is not null && request.ExtraShops != 0) || named > full.Capacity ||
             source.Shops.Any(s => s.AppliedAt > now || s.Name.Length is 0 or > CheckoutOrdersV1.MaxShopName))
-            return null;
-        if (Preview(request, source, full.Capacity, now) is not { Anchor: { } anchor, Ordinal: { } ordinal,
-                StartsAt: { } starts, EndsAt: { } ends } dates)
-            return null;
+            return CheckoutOrderErrors.Invalid;
+        var switchPlan = source.Prior?.SwitchAvailable == true;
+        CheckoutPlanSwitchV1? change = null;
+        if (switchPlan)
+        {
+            change = CheckoutPlanSwitchPolicy.Price(source, full.Capacity, offer.MembersPerShop, full.Amount, now);
+            if (change is null)
+                return CheckoutOrderErrors.Invalid;
+            if (change.CreditPaise >= full.Amount)
+                return CheckoutOrderErrors.CreditCoversPrice;
+        }
+        var period = monthly ? BillingPeriod.Month : BillingPeriod.Year;
+        var dates = switchPlan
+            ? RenewalPolicy.DetermineTerm(new(period, now, RoundFreshStartUp: true))
+            : Preview(request, source, full.Capacity, now);
+        if (dates is not { Anchor: { } anchor, Ordinal: { } ordinal,
+                StartsAt: { } starts, EndsAt: { } ends })
+            return CheckoutOrderErrors.Invalid;
 
         var quote = new CheckoutQuoteV1(account, Guid.NewGuid(), 1, offer.PlanId, offer.VersionId, offer.VersionNumber, offer.Name,
             request.Period, request.TermId, full.Capacity, offer.MembersPerShop, source.Shops.Length,
-            CheckoutOrdersV1.ShopHash(source.Shops.Select(s => s.ShopId)), source.Hash(), full.Amount, offer.Currency,
+            CheckoutOrdersV1.ShopHash(source.Shops.Select(s => s.ShopId)),
+            switchPlan ? source.PlanSwitchHash() : source.Hash(), full.Amount - (change?.CreditPaise ?? 0), offer.Currency,
             offer.PriceBasis, offer.CustomerTermsVersion, offer.RefundPolicyVersion, BillingCalendar.Zone, BillingCalendar.Version,
-            RenewalPolicy.Version, dates.Start.ToString(), starts, ends, dates.IncludedGraceDays,
+            RenewalPolicy.Version, switchPlan ? CheckoutPlanSwitchV1.Rule : dates.Start.ToString(), starts, ends, dates.IncludedGraceDays,
             anchor.LocalStart.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture),
             ordinal, now, now + CheckoutQuotePolicy.Lifetime, offer.DevelopmentFixture, string.Empty,
-            FreshStart: dates.Start == RenewalStart.PriorPaidThrough ? null : source.FreshStart());
+            FreshStart: switchPlan || dates.Start == RenewalStart.PriorPaidThrough ? null : source.FreshStart(), PlanSwitch: change);
         return quote with { SnapshotHash = CheckoutOrdersV1.SnapshotHash(quote) };
     }
 

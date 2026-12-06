@@ -68,6 +68,12 @@ Boundaries with the merchant API:
 - **References**: accounts, orders, payments and receipts get permanent readable references (ACC, ORD, PAY,
   MAN, RCT), allocated under uniqueness constraints and frozen at issuance with the labels they describe.
 
+A plan switch freezes both package prices, the old paid interval and the unused credit in the accepted quote.
+The payment and confirmation use the balance due. The successor records its full package value for future proration.
+Fulfilment binds the successor to its predecessor, records a single cutover instant for coverage under the account lock,
+and allocates credit against the funding receipts in the same transaction. The retained allocations reduce refundable balances.
+If verification arrives after the predecessor ends, verified funds go to review and the old coverage keeps its original end.
+
 ## Persistence
 
 - **Mappings**: the EF model covers identity, audit, billing account and catalogue tables. Most other stores

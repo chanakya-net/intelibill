@@ -23,6 +23,9 @@ Its callers are the merchant web app and the Android app (`/api/**` and `/hubs/*
 (`/internal/**`). It does not own billing: licensing decides plans, subscriptions and entitlements, and the merchant
 API enforces what it receives.
 
+For a paid plan switch, the checkout relay validates the frozen quote hash, prior paid interval, fresh start preview and
+positive charge after credit. Licensing owns the credit calculation and the decision to start the new subscription term.
+
 ## Layers
 
 | Project | Holds |

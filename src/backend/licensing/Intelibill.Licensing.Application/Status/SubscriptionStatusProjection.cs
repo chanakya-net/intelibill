@@ -54,8 +54,11 @@ public static class SubscriptionStatusProjection
             RenewedAtEnd: row.RenewedAtEnd,
             RefundBoundary: basis == SubscriptionBasis.Paid && row.RefundBoundary is { } decided
                 ? new RefundAccessBoundary(decided.PaidThrough, decided.AccessEndsAt) : null,
-            HandoffEndsAt: basis == SubscriptionBasis.Paid ? row.HandoffEndsAt : null);
+            HandoffEndsAt: basis == SubscriptionBasis.Paid ? PaidCoverageCutoff(row) : null);
     }
+
+    private static DateTimeOffset? PaidCoverageCutoff(TermFactsRow row) =>
+        row.PlanSwitchAt is { } cutover && (row.HandoffEndsAt is null || cutover < row.HandoffEndsAt) ? cutover : row.HandoffEndsAt;
 
     // A scheduled cancellation is an odd revision; a withdrawal is the next even one, recorded before the boundary.
     private static bool ValidRevision(ScheduledSubscriptionChange change) => change.WithdrawnAt is { } withdrawn

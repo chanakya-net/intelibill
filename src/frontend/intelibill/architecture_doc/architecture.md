@@ -71,6 +71,14 @@ Boundaries:
   [merchant architecture](../../../backend/intelibill/architecture_doc/architecture.md#offline-selling).
 - **One language at a time, every language complete.** Every user-visible text exists in all shipped locales.
 
+### Subscription checkout
+
+An active paid term can be selected for renewal or a change of plan or billing period. The merchant API determines
+the start rule. For a `PlanSwitch` quote the review takes the full new period price and unused-time credit from
+`planSwitch` and the balance due from `amountPaise`. Preview dates are estimates. The new full month or year starts
+at fulfilment. Selecting the same plan and period keeps the renewal rules. When unused credit covers the new price,
+the API refuses the switch and checkout clears the create draft so the merchant can keep using the existing term.
+
 ## Persistence
 
 The browser is a cache and a waiting room, never the record.

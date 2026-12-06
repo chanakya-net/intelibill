@@ -120,6 +120,8 @@ public sealed partial class FulfilPaidOrderHandler(IPaymentStore store, ICheckou
     {
         if (CheckoutRenewalPolicy.FreshTerm(quote, source, earliestCaptureAt, now) is not { } fresh)
             return new(null, [], now, "TermUnavailable");
+        if (CheckoutRenewalPolicy.IsPlanSwitch(quote) && !CheckoutRenewalPolicy.WindowOpen(quote, effectiveAt))
+            return new(null, [], now, "TermUnavailable");
         if (await orders.HasConflictingPaidCoverageAsync(quote.AccountId, ids, quote.TermId, fresh.Term.StartsAt, fresh.Term.EndsAt, ct))
             return new(null, [], now, "CoverageChanged");
         var evidence = await store.ReadRestorationEvidenceAsync(quote.AccountId, now, ct);
@@ -191,7 +193,7 @@ public sealed partial class FulfilPaidOrderHandler(IPaymentStore store, ICheckou
         Guid? manualReceipt, CancellationToken ct) =>
         store.FulfilAsync(new(quote.AccountId, quote.OrderId, attempt, manualReceipt, quote.AmountPaise, quote.Currency,
             decision.Term!, quote.PlanVersionId, quote.MembersPerShop, quote.DevelopmentFixture, decision.Shops, decision.At,
-            decision.Renewal, decision.Fresh, quote.Replacement), ct);
+            decision.Renewal, decision.Fresh, quote.Replacement, quote.PlanSwitch), ct);
 
     internal sealed record PaidOrderDecision(PaidTerm? Term, Guid[] Shops, DateTimeOffset At, string? ReviewReason,
         RenewalProvenance? Renewal = null, FreshPaymentTerm? Fresh = null, PaymentRestorationEvidence? Hold = null,

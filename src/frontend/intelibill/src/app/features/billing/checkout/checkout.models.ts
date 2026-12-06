@@ -50,7 +50,14 @@ export interface Quote {
   readonly previewStartsAt: string;
   readonly previewEndsAt: string;
   readonly expiresAt: string;
-  readonly startRule: 'Fulfilment' | 'PriorPaidThrough' | 'RestoredAccess' | 'CapacityIncrease';
+  readonly startRule: 'Fulfilment' | 'PriorPaidThrough' | 'RestoredAccess' | 'CapacityIncrease' | 'PlanSwitch';
+  readonly planSwitch?: {
+    readonly priorPricePaise: number;
+    readonly creditPaise: number;
+    readonly newPricePaise: number;
+    readonly priorStartsAt: string;
+    readonly priorEndsAt: string;
+  };
   readonly graceDaysIncluded: number;
   readonly freshStart?: { readonly policy: 'paid-fresh-start/1'; readonly trialShopCount: number; readonly trialSourceHash: string };
   readonly replacement?: { readonly replacementId: string; readonly outgoingShopId: string; readonly incomingShopId: string };

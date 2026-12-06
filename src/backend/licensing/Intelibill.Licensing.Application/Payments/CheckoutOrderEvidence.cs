@@ -19,6 +19,7 @@ public static class CheckoutOrderEvidence
         return NamesItsShops(quote, shops)
             && IsFinalPackage(quote)
             && CoversTermRoster(quote, source)
+            && (quote.PlanSwitch is null && quote.StartRule != CheckoutPlanSwitchV1.Rule || source.Matches(quote))
             && FreezesTrialSources(quote, source)
             && CarriesOneChange(quote, shops);
     }
