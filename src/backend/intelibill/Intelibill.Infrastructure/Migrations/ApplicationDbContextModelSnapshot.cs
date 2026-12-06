@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206105527_ShopTallySettings";
+    public override string LastMigrationId => "20261206134318_ShopGstFilingProfile";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -5717,6 +5717,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("gst_number");
 
+                b.Property<DateOnly?>("GstRegistrationDate")
+                    .HasColumnType("date")
+                    .HasColumnName("gst_registration_date");
+
                 b.Property<string>("InvoiceSeriesCode")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
@@ -5769,7 +5773,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_shops");
 
-                b.ToTable("shops");
+                b.ToTable("shops", t =>
+                    {
+                        t.HasCheckConstraint("ck_shops_gst_registration_date", "gst_registration_date IS NULL OR gst_registration_date >= DATE '2017-07-01'");
+                    });
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.ShopExpiryState", b =>
@@ -5801,6 +5808,84 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("shop_expiry_states", t =>
                     {
                         t.HasCheckConstraint("ck_shop_expiry_states_version", "catalog_version >= 1 AND default_policy_version >= 1 AND default_policy_version <= catalog_version");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.ShopGstFilingProfileRevision", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset>("DeclaredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("declared_at");
+
+                b.Property<Guid>("DeclaredByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("declared_by_user_id");
+
+                b.Property<DateOnly>("EffectiveFrom")
+                    .HasColumnType("date")
+                    .HasColumnName("effective_from");
+
+                b.Property<int>("FilingFrequency")
+                    .HasColumnType("integer")
+                    .HasColumnName("filing_frequency");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason");
+
+                b.Property<int>("Revision")
+                    .HasColumnType("integer")
+                    .HasColumnName("revision");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<int>("TurnoverBand")
+                    .HasColumnType("integer")
+                    .HasColumnName("turnover_band");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_shop_gst_filing_profile_revisions");
+
+                b.HasIndex("ShopId", "DeclaredByUserId")
+                    .HasDatabaseName("ix_shop_gst_filing_profile_revisions_shop_id_declared_by_user_");
+
+                b.HasIndex("ShopId", "EffectiveFrom")
+                    .HasDatabaseName("ix_shop_gst_filing_profile_revisions_shop_id_effective_from");
+
+                b.HasIndex("ShopId", "Revision")
+                    .IsUnique()
+                    .HasDatabaseName("ix_shop_gst_filing_profile_revisions_shop_id_revision");
+
+                b.ToTable("shop_gst_filing_profile_revisions", t =>
+                    {
+                        t.HasCheckConstraint("ck_shop_gst_filing_profile_revisions_band", "turnover_band IN (1, 2)");
+
+                        t.HasCheckConstraint("ck_shop_gst_filing_profile_revisions_effective_from_month_start", "extract(day from effective_from) = 1");
+
+                        t.HasCheckConstraint("ck_shop_gst_filing_profile_revisions_frequency", "filing_frequency IN (1, 2)");
+
+                        t.HasCheckConstraint("ck_shop_gst_filing_profile_revisions_quarterly_band", "filing_frequency <> 2 OR turnover_band = 1");
+
+                        t.HasCheckConstraint("ck_shop_gst_filing_profile_revisions_reason", "length(btrim(reason)) BETWEEN 1 AND 500");
+
+                        t.HasCheckConstraint("ck_shop_gst_filing_profile_revisions_revision", "revision > 0");
                     });
             });
 
@@ -8920,6 +9005,24 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_shop_expiry_states_shops_shop_id");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.ShopGstFilingProfileRevision", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Shop", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_shop_gst_filing_profile_revisions_shops_shop_id");
+
+                b.HasOne("Intelibill.Domain.Entities.ShopMembership", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId", "DeclaredByUserId")
+                    .HasPrincipalKey("ShopId", "UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_shop_gst_filing_profile_revisions_shop_memberships_shop_id_");
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.ShopInvitation", b =>

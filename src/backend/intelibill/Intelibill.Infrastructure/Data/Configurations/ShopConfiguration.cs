@@ -10,7 +10,10 @@ internal sealed class ShopConfiguration : IEntityTypeConfiguration<Shop>
 {
     public void Configure(EntityTypeBuilder<Shop> builder)
     {
-        builder.ToTable("shops");
+        builder.ToTable("shops", table =>
+            table.HasCheckConstraint(
+                "ck_shops_gst_registration_date",
+                "gst_registration_date IS NULL OR gst_registration_date >= DATE '2017-07-01'"));
 
         builder.HasKey(s => s.Id);
 
