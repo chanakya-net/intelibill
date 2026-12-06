@@ -226,6 +226,7 @@ internal sealed class OfflineSalePoster(
         if (validation.IsError) return validation;
 
         AddLineVarianceIssues(request, validation.Value.Lines, lineByKey, warnCountBefore, warnings, pendingIssues);
+        SaleLineHsn.AddOfflineMismatchWarnings(validation.Value.Lines, warnings);
         return validation;
     }
 

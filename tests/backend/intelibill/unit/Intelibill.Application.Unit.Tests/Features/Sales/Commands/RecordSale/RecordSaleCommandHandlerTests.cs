@@ -1088,7 +1088,7 @@ public class RecordSaleCommandHandlerTests
         var shopId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
         var item1 = MakeItem(shopId, "BC-001", "Rice");
-        var item2 = MakeItem(shopId, "BC-002", "Dal");
+        var item2 = MakeItem(shopId, "BC-002", "Dal", hsnCode: "0713");
         var batch1 = MakeBatch(shopId, item1.Id, "B-01");
         var batch2 = MakeBatch(shopId, item2.Id, "B-02");
         var inv1 = MakeInventory(shopId, item1.Id);
@@ -1150,7 +1150,7 @@ public class RecordSaleCommandHandlerTests
         var actorId = Guid.NewGuid();
 
         var item1 = MakeItem(shopId, "BC-001", "Rice");
-        var item2 = MakeItem(shopId, "BC-002", "Dal");
+        var item2 = MakeItem(shopId, "BC-002", "Dal", hsnCode: "0713");
         var batch1 = MakeBatch(shopId, item1.Id, "B-01", quantity: 100m);
         var batch2 = MakeBatch(shopId, item2.Id, "B-02", quantity: 1m);
         var inv1 = MakeInventory(shopId, item1.Id);

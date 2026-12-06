@@ -40,6 +40,11 @@ public static partial class Errors
         public static Error InvalidHsnCode =>
             Error.Validation("Sale.InvalidHsnCode", "HSN or SAC code must be 4, 6 or 8 digits.");
 
+        public static Error HsnCodeMismatch =>
+            Error.Conflict(
+                "Sale.HsnCodeMismatch",
+                "A line's HSN or SAC code does not match its item or service. Refresh and try again.");
+
         public static Error ServiceNotFound =>
             Error.NotFound("Sale.ServiceNotFound", "Service was not found.");
 

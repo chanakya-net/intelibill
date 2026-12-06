@@ -118,8 +118,8 @@ public class SyncOfflineSalesCommandHandlerTests
             reservedAt ?? Now.AddDays(-1),
             expiresAt ?? Now.AddDays(6));
 
-    private static Item CreateItem(Guid shopId, string barcode = "BC-001", string name = "Rice") =>
-        Item.Create(shopId, name, "desc", "kg", barcode, true, Guid.NewGuid());
+    private static Item CreateItem(Guid shopId, string barcode = "BC-001", string name = "Rice", string? hsnCode = "1006") =>
+        Item.Create(shopId, name, "desc", "kg", barcode, true, Guid.NewGuid(), hsnCode: hsnCode);
 
     private static InventoryBatch CreateBatch(
         Guid shopId,

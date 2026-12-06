@@ -62,6 +62,6 @@ internal static class RecordSaleLineMapping
                 calculation.ConfiguredBatchRulePercentage,
                 (line.Command.ItemDiscount ?? new InstantDiscount(InstantDiscountType.None, 0m)).Type,
                 (line.Command.ItemDiscount ?? new InstantDiscount(InstantDiscountType.None, 0m)).Value,
-                line.Command.HsnCode);
+                SaleLineHsn.MasterOf(line));
         }).ToList();
 }
