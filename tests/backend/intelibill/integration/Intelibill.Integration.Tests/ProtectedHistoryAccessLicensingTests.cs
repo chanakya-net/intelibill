@@ -183,7 +183,7 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         {
             ("/api/exports/sales?format=xlsx", "PK"),
             ("/api/exports/sales?format=pdf", "%PDF"),
-            ("/api/exports/sales?format=tallyXml", "<"),
+            ("/api/exports/sales?format=tallyXml", "PK"),
             ("/api/exports/profit-loss", "PK"),
         })
         {
