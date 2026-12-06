@@ -20,8 +20,8 @@ Status: **Review 1 completed via owner-authorized AI statutory & technical revie
 | 2 | Regular, place of supply Tamil Nadu (33) | ₹100 @ 18% | Tax invoice | IGST 18% ₹18 | ₹118 |
 | 3 | Regular seller in Chandigarh (04) | ₹100 @ 18% | Tax invoice | CGST 9% ₹9 + UTGST 9% ₹9 | ₹118 |
 | 4 | Regular, odd paisa | ₹0.28 @ 18%, tax ₹0.05 | Tax invoice | CGST ₹0.03 + SGST ₹0.02 | ₹0.33 |
-| 5 | Regular, mixed, unregistered buyer (Rule 46A) | ₹100 @ 18% + ₹50 @ 0% | Invoice-cum-bill of supply | CGST ₹9 + SGST ₹9 on ₹100; ₹50 exempt | ₹168 |
-| 6 | Regular, all exempt | ₹50 @ 0% | Bill of supply | None | ₹50 |
+| 5 | Regular, mixed, unregistered buyer (Rule 46A) | ₹100 Taxable @ 18% (HSN 8471) + ₹50 Exempt @ 0% (HSN 1006) | Invoice-cum-bill of supply | CGST ₹9 + SGST ₹9 on ₹100; ₹50 exempt | ₹168 |
+| 6 | Regular, all exempt | ₹50 Exempt @ 0% (HSN 1006) | Bill of supply | None | ₹50 |
 | 7 | Regular, registered buyer (GSTIN 29…) | ₹100 @ 18%, HSN 8471 | Tax invoice with buyer name, address, GSTIN, state | CGST + SGST | ₹118 |
 | 8 | Regular, registered buyer in Tamil Nadu, counter sale | ₹100 @ 18% | Tax invoice | CGST + SGST (place of supply is the counter) | ₹118 |
 | 9 | Composition | ₹80 @ 0% | Bill of supply + "composition taxable person, not eligible to collect tax on supplies" | None | ₹80 |
@@ -43,7 +43,10 @@ seller's. A stated place of supply is used as given.
 | Composition interstate supply | `Invoice.CompositionInterstateUnsupported` |
 | Place of supply outside the domestic codes (96 export, 97 other territory) | `Invoice.PlaceOfSupplyInvalid` |
 | Registered buyer without name or address; unregistered buyer without name, address and state at ₹50,000 taxable or more | `Invoice.BuyerDetailsRequired` |
-| B2B line without a 4/6/8-digit HSN (below threshold), any line without 6/8 digits (exempt registration) | `Invoice.HsnRequired` |
+| Regular line (except `NonGst`) without a 4/6/8-digit HSN/SAC (AATO ≤ ₹5 Cr or undeclared) or 6/8-digit HSN/SAC (AATO > ₹5 Cr or e-invoice exempt) | `Invoice.HsnRequired` |
+| Regular 0% line left as `Taxable` instead of `NilRated`, `Exempt`, or `NonGst` | `Invoice.SupplyClassRequired` |
+| Regular `NilRated`, `Exempt`, or `NonGst` line carrying a positive tax rate | `Invoice.SupplyClassRateMismatch` |
+| Online sale line whose client-supplied HSN/SAC differs from the item/service master | `Sale.HsnCodeMismatch` |
 | Line or sale amounts that do not add up | `Invoice.AmountsDoNotReconcile` |
 | Taxable and exempt items together for a registered buyer (Rule 46A is for unregistered recipients only) | `Invoice.MixedSupplyToRegisteredBuyer` |
 | Goods and services together whose places of supply differ (services for an out-of-state buyer), none stated | `Invoice.PlaceOfSupplyRequired` |
@@ -73,22 +76,22 @@ Review 1 (built).
 
 ### Supply classification
 
-Review 1.
+Review 1 (built).
 
 | Rule | Proposed treatment for review |
 |---|---|
-| R-CLS-1 | Classify goods and services as Taxable, Nil-rated, Exempt or Non-GST. Obtain a verified retail example for each class. |
-| R-CLS-2 | From the version that adds supply classes, every line records its class when the invoice is issued. Invoices issued by earlier versions show every 0% line of a regular seller as exempt, whether it was nil-rated, exempt or non-GST. For each such line the draft shows the invoice and item, and the owner chooses Nil-rated, Exempt or Non-GST before the filing-ready export. The choice is stored as a reporting decision and the issued invoice stays unchanged. If no invoices predate supply classes, nothing needs choosing. |
+| R-CLS-1 | **Built.** Goods (`Item`) and services (`Service`) carry `GstSupplyClass` (`Taxable`, `NilRated`, `Exempt`, `NonGst`; default `Taxable`). Non-taxable classes require a 0% tax rate; Regular shops cannot bill a 0% line as `Taxable`. Catalogue endpoints expose `gstGap` (`MissingHsn`, `ShortHsn`, `ClassRequired`) and `GstGapCounts` for Regular shops. |
+| R-CLS-2 | **Built (capture).** From snapshot `version: 3`, every `InvoiceDocumentLine` records `SupplyClass` and `SaleItemId` at issue, and `InvoiceSellerProfile` freezes `TurnoverBand`. Older `version: 1`/`2` snapshots (and null-class 0% Regular lines) continue to deserialize cleanly and flag `InvoiceDocumentLines.NeedsClassReview(...)` for the GSTR-1 return-draft reporting choice in Step 08 without mutating issued invoices. |
 | R-CLS-3 | Confirm table 8’s nil, exempt and non-GST columns across interstate/intrastate and registered/unregistered recipients. |
 | R-CLS-4 | Confirm table allocation for mixed supplies on a permitted invoice-cum-bill of supply. Preserve the existing registered-buyer refusal. |
 
 ### HSN, SAC and units
 
-Review 1.
+Review 1 (HSN/SAC format & AATO length rules built).
 
 | Rule | Proposed treatment for review |
 |---|---|
-| R-HSN-1 | **Approved (stricter product rule).** Require HSN (goods) or SAC (services) on every taxable line issued by a regular seller, including walk-in B2C sales. Statutory baseline: 4 digits mandatory for B2B at AATO ≤ ₹5 Cr (optional on B2C); 6 digits for all supplies at AATO > ₹5 Cr (Notification 78/2020-CT; GSTN Table 12 Phase-3 advisory effective May 2025). Intelibill enforces the AATO digit count on B2C too so Table 12 `hsn_b2c` stays complete. |
+| R-HSN-1 | **Built (stricter product rule).** HSN/SAC values must be 4, 6, or 8 digits everywhere (`HsnCode`). Every Regular-shop line except `NonGst` (both B2B and B2C) requires an HSN/SAC of at least 4 digits (`UpToFiveCrore` or undeclared) or 6 digits (`AboveFiveCrore` or `EInvoiceStatus.Exempt`). Online sales default line HSN from the item/service master and refuse mismatches (`Sale.HsnCodeMismatch`); offline sync keeps the device-printed HSN and records a warning if the master changed. |
 | R-HSN-2 | **Approved.** Table 12 is split into `hsn_b2b` and `hsn_b2c` (effective May 2025), grouped by HSN/SAC, rate and UQC. Note for Step 08: portal Table 12 JSON rows also carry `val` (total value) and `desc` (master description); align against the vendored GSTN schema. |
 | R-HSN-3 | **Approved.** Goods map to standard GSTN UQCs (custom whole → `NOS`, custom fractional → `OTH`); services use SAC (`99*`) with UQC `NA` and `qty = 0`. |
 

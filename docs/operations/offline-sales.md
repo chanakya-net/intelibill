@@ -71,6 +71,9 @@ Cases are in the reconciliation console (`/sales/offline-reconciliation`).
 - An invoice issued in a month that is now closed waits until an Owner reopens the month.
 - An invoice whose GST document the tax profile refuses posts without one and opens an informational case
   ([GST matrix](../gst-invoice-capability-matrix.md)).
+- Device-printed HSN/SAC codes are preserved as issued on the synced document. If the item master's HSN/SAC
+  changed after the snapshot was downloaded, the invoice still posts with the printed code and records the
+  warning `HSN on device differs from item master` (no blocking review case).
 - Give support the device ID, the client sale ID and the invoice number.
 
 ## Recovery and retiring a device

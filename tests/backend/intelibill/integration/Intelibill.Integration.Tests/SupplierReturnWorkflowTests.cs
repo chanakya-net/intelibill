@@ -118,10 +118,13 @@ public sealed class SupplierReturnWorkflowTests : IAsyncLifetime, IDisposable
         var token=await CreateShopAsync(client,await RegisterAsync(client));
         client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",token);
         var supplier=await CreateSupplierAsync(client,token,"Return supplier");
-        var inbound=await client.PostAsJsonAsync("/api/inventory/inbound",new {itemName="Return item",barcode=$"SR-{Guid.NewGuid():N}",uom="pcs",batchNumber=$"B-{Guid.NewGuid():N}",quantity=10,totalPurchaseCost=cost,performedAt,expiryDate,mrp=150,salesPrice=120,supplierId=supplier});
+        var barcode = $"SR-{Guid.NewGuid():N}";
+        var inbound=await client.PostAsJsonAsync("/api/inventory/inbound",new {itemName="Return item",barcode,hsnCode="1006",uom="pcs",batchNumber=$"B-{Guid.NewGuid():N}",quantity=10,totalPurchaseCost=cost,performedAt,expiryDate,mrp=150,salesPrice=120,supplierId=supplier});
         inbound.EnsureSuccessStatusCode();
         var b=await inbound.Content.ReadFromJsonAsync<JsonElement>();
+        var itemId=b.GetProperty("itemId").GetGuid();
         var batch=b.GetProperty("inventoryBatchId").GetGuid();
+        (await client.PatchAsJsonAsync($"/api/items/{itemId}",new {name="Return item",barcode,description=(string?)null,uom="pcs",hsnCode="1006",defaultTaxRatePercent=0m,supplyClass="Exempt"})).EnsureSuccessStatusCode();
         using var scope=_factory.Services.CreateScope();
         var db=scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var receipt=await db.PurchaseReceiptValues.SingleAsync(x=>x.InventoryBatchId==batch);

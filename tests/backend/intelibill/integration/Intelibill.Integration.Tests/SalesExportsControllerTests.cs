@@ -96,6 +96,7 @@ public sealed class SalesExportsControllerTests(PostgreSqlTestFixture fixture) :
             itemName = "Test Item",
             barcode,
             itemDescription = (string?)null,
+            hsnCode = "1006",
             uom = "kg",
             batchNumber,
             quantity,

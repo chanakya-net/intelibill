@@ -64,9 +64,9 @@ public sealed class ProfitEconomicsTests(PostgreSqlTestFixture fixture) : IAsync
             name = "Supplier", contactPerson = "Contact", contactPhone = "+919876543211", address = "Market", city = "Bengaluru", state = "Karnataka", pin = "560002", isPreferred = true }));
         var supplierId = supplier.GetProperty("supplierId").GetGuid();
         var barcode = "ECON-" + Guid.NewGuid().ToString("N");
-        await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/items", new { name = "Goods", barcode, uom = "KG", quantityScale = 3, supplierId, isActive = true }));
+        await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/items", new { name = "Goods", barcode, hsnCode = "1006", uom = "KG", quantityScale = 3, supplierId, isActive = true }));
         var intake = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/inventory/inbound", new {
-            itemName = "Goods", barcode, uom = "KG", batchNumber = "ECON", quantity = 10m, totalPurchaseCost = 1000m,
+            itemName = "Goods", barcode, hsnCode = "1006", uom = "KG", batchNumber = "ECON", quantity = 10m, totalPurchaseCost = 1000m,
             salesPrice = 236m, mrp = 250m, taxRatePercent = 18m, taxIncluded = true, purchaseTaxIncluded = true, supplierId,
             referenceNumber = "Economic stock", performedAt = DateTimeOffset.UtcNow }));
         var batchId = intake.GetProperty("inventoryBatchId").GetGuid();

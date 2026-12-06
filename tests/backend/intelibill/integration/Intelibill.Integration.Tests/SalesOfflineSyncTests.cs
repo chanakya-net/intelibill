@@ -191,6 +191,7 @@ public sealed class SalesOfflineSyncTests(PostgreSqlTestFixture fixture) : Sales
                             barcode,
                             batchNumber = "B-001",
                             itemName = "Test Item",
+                            hsnCode = "1006",
                             quantity = 2m,
                             costPrice = 80m,
                             salesPrice = 100m,

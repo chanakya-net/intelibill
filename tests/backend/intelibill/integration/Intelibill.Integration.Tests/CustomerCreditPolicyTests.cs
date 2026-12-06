@@ -291,7 +291,7 @@ public sealed class CustomerCreditPolicyTests(PostgreSqlTestFixture fixture) : I
             itemName = "Credit Item",
             barcode,
             itemDescription = (string?)null,
-            hsnCode = (string?)null,
+            hsnCode = "1006",
             uom = "pcs",
             batchNumber = "B-001",
             quantity,
@@ -310,7 +310,20 @@ public sealed class CustomerCreditPolicyTests(PostgreSqlTestFixture fixture) : I
         });
         var content = await response.Content.ReadAsStringAsync();
         Assert.True(response.IsSuccessStatusCode, content);
-        var batchId = JsonSerializer.Deserialize<JsonElement>(content).GetProperty("inventoryBatchId").GetGuid();
+        var payload = JsonSerializer.Deserialize<JsonElement>(content);
+        var itemId = payload.GetProperty("itemId").GetGuid();
+        var batchId = payload.GetProperty("inventoryBatchId").GetGuid();
+        using var patch = await SendAsync(shop, HttpMethod.Patch, $"/api/items/{itemId}", new
+        {
+            name = "Credit Item",
+            barcode,
+            description = (string?)null,
+            uom = "pcs",
+            hsnCode = "1006",
+            defaultTaxRatePercent = 0m,
+            supplyClass = "Exempt",
+        });
+        patch.EnsureSuccessStatusCode();
         return new StockBatch(batchId, barcode, "B-001");
     }
 
@@ -350,6 +363,7 @@ public sealed class CustomerCreditPolicyTests(PostgreSqlTestFixture fixture) : I
             description = "Credit test service",
             price,
             hsnCode = "9987",
+            supplyClass = "Exempt",
             taxRatePercent = 0m,
             taxIncluded = false,
             isActive = true,

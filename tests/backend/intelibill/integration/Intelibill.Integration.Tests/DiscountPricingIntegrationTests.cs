@@ -1037,6 +1037,7 @@ public sealed class DiscountPricingIntegrationTests(PostgreSqlTestFixture fixtur
             itemName,
             barcode,
             itemDescription = (string?)null,
+            hsnCode = "1006",
             uom,
             batchNumber,
             quantity,
@@ -1054,7 +1055,26 @@ public sealed class DiscountPricingIntegrationTests(PostgreSqlTestFixture fixtur
         });
         var response = await client.SendAsync(request);
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<JsonElement>();
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        if (taxRatePercent == 0m)
+        {
+            var itemId = body.GetProperty("itemId").GetGuid();
+            using var patch = new HttpRequestMessage(HttpMethod.Patch, $"/api/items/{itemId}");
+            patch.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            patch.Content = JsonContent.Create(new
+            {
+                name = itemName,
+                barcode,
+                description = (string?)null,
+                uom,
+                hsnCode = "1006",
+                defaultTaxRatePercent = 0m,
+                supplyClass = "Exempt",
+            });
+            var patchResp = await client.SendAsync(patch);
+            patchResp.EnsureSuccessStatusCode();
+        }
+        return body;
     }
 
     private static async Task<Guid> CreateDiscountRuleAsync(HttpClient client, string token, object body)

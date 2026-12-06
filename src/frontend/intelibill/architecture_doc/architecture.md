@@ -66,8 +66,9 @@ Boundaries:
   floating point, and are never rounded without telling the user.
 - **Offline sales stay inside signed limits.** A device sells offline only for a shop enabled while online, under
   a valid permit from the merchant API and a fresh catalogue snapshot. It prices and documents a sale by the
-  server's own rules, pinned by shared contract files, and the person who issued an invoice is the one who submits
-  it. How the server posts them is in the
+  server's own rules (offline invoice snapshot `version: 3`, including `supplyClass` and AATO HSN length checks),
+  pinned by shared contract files (`tests/contracts/offline-invoice-document-v3.json`), and the person who issued
+  an invoice is the one who submits it. How the server posts them is in the
   [merchant architecture](../../../backend/intelibill/architecture_doc/architecture.md#offline-selling).
 - **One language at a time, every language complete.** Every user-visible text exists in all shipped locales.
 

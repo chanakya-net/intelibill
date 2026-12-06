@@ -574,7 +574,7 @@ public sealed class SaleReturnConcurrencyTests(PostgreSqlTestFixture fixture) : 
             itemName = "Return Item",
             barcode,
             itemDescription = (string?)null,
-            hsnCode = (string?)null,
+            hsnCode = "1006",
             uom = "pcs",
             batchNumber = "B-001",
             quantity = 10m,

@@ -449,7 +449,7 @@ public abstract class BusinessPostingPeriodTestBase(PostgreSqlTestFixture fixtur
             itemName,
             barcode,
             itemDescription = (string?)null,
-            hsnCode = (string?)null,
+            hsnCode = "1006",
             uom = "pcs",
             batchNumber = "B-001",
             quantity = 100m,

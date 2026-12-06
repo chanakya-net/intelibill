@@ -88,23 +88,30 @@ public abstract class SalesControllerTestBase(PostgreSqlTestFixture fixture) : I
     }
 
     private protected static async Task<JsonElement> AddInventoryAsync(
-        HttpClient client, string token, string barcode, string batchNumber, decimal quantity)
+        HttpClient client,
+        string token,
+        string barcode,
+        string batchNumber,
+        decimal quantity,
+        string? hsnCode = "1006",
+        decimal taxRatePercent = 18m,
+        string itemName = "Test Item")
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/inventory/inbound");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Content = JsonContent.Create(new
         {
-            itemName = "Test Item",
+            itemName,
             barcode,
             itemDescription = (string?)null,
-            hsnCode = (string?)null,
+            hsnCode,
             uom = "kg",
             batchNumber,
             quantity,
             totalPurchaseCost = 80m * quantity,
             mrp = 120m,
             salesPrice = 100m,
-            taxRatePercent = 18m,
+            taxRatePercent,
             taxIncluded = false,
             purchaseTaxIncluded = false,
             expiryDate = (DateOnly?)null,
@@ -301,6 +308,7 @@ public abstract class SalesControllerTestBase(PostgreSqlTestFixture fixture) : I
                             barcode,
                             batchNumber = "B-001",
                             itemName = "Test Item",
+                            hsnCode = "1006",
                             quantity = 1m,
                             costPrice = 80m,
                             salesPrice = 100m,

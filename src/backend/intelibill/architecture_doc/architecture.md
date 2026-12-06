@@ -70,7 +70,11 @@ API enforces what it receives.
 - **Idempotency**: a command that moves money or stock carries a client key. The key's record, the change and the
   response commit together; a resend returns the original response. Keys belong to the shop, not the person.
 - **Recorded facts**: what has been issued or posted is never edited. A void, return, reversal or correction is a
-  new fact, dated when it is made, so a closed period never changes.
+  new fact, dated when it is made, so a closed period never changes. Issued invoice snapshots use `version: 3`
+  (`IssuedInvoiceSnapshot.CurrentVersion = 3`), recording `SupplyClass` and `SaleItemId` on each line and freezing
+  the active `TurnoverBand` in `InvoiceSellerProfile` (and on offline `InvoiceLease` reservations). Online sales
+  always resolve line HSN/SAC from the item or service master and refuse client mismatches (`Sale.HsnCodeMismatch`);
+  offline sync preserves the device-printed HSN/SAC and emits a warning when it differs from the master.
 - **Business time**: there is one clock, read once per operation. A posting stores its business date when written,
   and every dated write checks that its month is open.
 - **Outbound calls**: no transaction is held across a network call; outbound messages go through outboxes.

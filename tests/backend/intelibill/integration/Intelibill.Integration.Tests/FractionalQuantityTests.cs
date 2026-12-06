@@ -206,7 +206,7 @@ public sealed class FractionalQuantityTests(PostgreSqlTestFixture fixture) : IAs
             itemName = $"Item {uom}",
             barcode,
             itemDescription = (string?)null,
-            hsnCode = (string?)null,
+            hsnCode = "1006",
             uom,
             batchNumber = $"B-{uom}",
             quantity,
