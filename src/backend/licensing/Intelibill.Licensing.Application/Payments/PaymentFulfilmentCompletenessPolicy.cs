@@ -123,7 +123,7 @@ public static class PaymentFulfilmentCompletenessPolicy
             f.TermCalendarVersion != prior.CalendarVersion)
             return false;
         if (e.Fresh?.Kind == CheckoutPlanSwitchV1.Rule)
-            return SwitchesQuotedPeriod(f, prior);
+            return SwitchesQuotedPeriod(f, prior, e.SwitchFundingPaise);
         if (f.TermPeriod != prior.Period)
             return false;
         if (e.Fresh?.Kind != RestoredAccess)
@@ -132,13 +132,14 @@ public static class PaymentFulfilmentCompletenessPolicy
         return f.TermOrdinal == 0 && f.TermStartsAt >= boundary && f.PaymentEffectiveAt >= boundary && f.GraceDaysIncluded == 0;
     }
 
-    private static bool SwitchesQuotedPeriod(FulfilledPaymentFacts f, PredecessorTermFacts prior)
+    private static bool SwitchesQuotedPeriod(FulfilledPaymentFacts f, PredecessorTermFacts prior, long? funded)
     {
         if (prior.PricePaise is not { } price || f.OrderPriorPricePaise != price
             || f.OrderPriorStartsAt != prior.StartsAt || f.OrderPriorEndsAt != prior.EndsAt || f.FulfilledAt >= prior.EndsAt
-            || f.TermStartsAt < prior.StartsAt || f.GraceDaysIncluded != 0 || prior.RefundAccessEndsAt is not null)
+            || f.FulfilledAt >= f.OrderExpiresAt || f.TermStartsAt < prior.StartsAt
+            || f.GraceDaysIncluded != 0 || prior.RefundAccessEndsAt is not null)
             return false;
-        var credit = ProrationPolicy.UnusedCredit(price, prior.StartsAt, prior.EndsAt, f.OrderCreatedAt);
+        var credit = ProrationPolicy.FundedUnusedCredit(price, funded, prior.StartsAt, prior.EndsAt, f.OrderCreatedAt);
         return credit is not null && f.OrderCreditPaise == credit;
     }
 

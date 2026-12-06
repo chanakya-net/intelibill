@@ -92,24 +92,28 @@ public sealed class CreateCheckoutOrderHandler(IBillingDelegationAccess access, 
     {
         var monthly = request.Period == "Month";
         var named = source.Shops.Length;
+        var switchPlan = source.Prior?.SwitchFundingPaise is not null;
         var chargedCapacity = source.Prior?.Capacity ?? named;
+        if (switchPlan && !offer.ExtraShopsOffered)
+            chargedCapacity = offer.IncludedShops;
         var extras = source.Prior is null ? request.ExtraShops : Math.Max(0, chargedCapacity - offer.IncludedShops);
         var price = CheckoutQuotePolicy.Price(offer.IncludedShops, extras, chargedCapacity,
             monthly ? offer.MonthlyPricePaise : offer.AnnualPricePaise,
             offer.ExtraShopsOffered ? monthly ? offer.ExtraShopMonthlyPricePaise : offer.ExtraShopAnnualPricePaise : null);
         if (price is not { } full || offer.Kind is not ("single-shop" or "multi-shop") ||
-            (source.Prior is not null && request.ExtraShops != 0) || named > full.Capacity ||
+            (source.Prior is not null && request.ExtraShops != 0) || (!switchPlan && named > full.Capacity) ||
             source.Shops.Any(s => s.AppliedAt > now || s.Name.Length is 0 or > CheckoutOrdersV1.MaxShopName))
             return CheckoutOrderErrors.Invalid;
-        var switchPlan = source.Prior?.SwitchAvailable == true;
         CheckoutPlanSwitchV1? change = null;
         if (switchPlan)
         {
-            change = CheckoutPlanSwitchPolicy.Price(source, full.Capacity, offer.MembersPerShop, full.Amount, now);
+            change = CheckoutPlanSwitchPolicy.Price(source, full.Amount, now);
             if (change is null)
                 return CheckoutOrderErrors.Invalid;
             if (change.CreditPaise >= full.Amount)
                 return CheckoutOrderErrors.CreditCoversPrice;
+            if (!CheckoutPlanSwitchPolicy.CarriesPackage(source, full.Capacity, offer.MembersPerShop))
+                return CheckoutOrderErrors.Invalid;
         }
         var period = monthly ? BillingPeriod.Month : BillingPeriod.Year;
         var dates = switchPlan

@@ -141,7 +141,7 @@ public static class CheckoutRenewalPolicy
         if (IsPlanSwitch(quote))
         {
             if (quote.Acceptance is not { } accepted || effectiveAt > now || effectiveAt < accepted.AcceptedAt
-                || prior is null || now >= prior.EndsAt || !WindowOpen(quote, effectiveAt) || !source.Matches(quote))
+                || !WindowOpen(quote, effectiveAt) || !WindowOpen(quote, now) || !source.Matches(quote))
                 return null;
             return SwitchFromFulfilment(quote, now);
         }

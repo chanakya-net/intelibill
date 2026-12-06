@@ -78,6 +78,7 @@ the start rule. For a `PlanSwitch` quote the review takes the full new period pr
 `planSwitch` and the balance due from `amountPaise`. Preview dates are estimates. The new full month or year starts
 at fulfilment. Selecting the same plan and period keeps the renewal rules. When unused credit covers the new price,
 the API refuses the switch and checkout clears the create draft so the merchant can keep using the existing term.
+The switch review also explains how billing handles payments verified after quote expiry.
 
 ## Persistence
 

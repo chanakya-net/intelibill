@@ -24,6 +24,9 @@ public sealed partial class CoverageTransferApprovalTests
 
         var named = s.Destination with { Shops = [s.North] };
         s.F.Hosts.Fixture.Clock.Now = merchantIdentityClock;
+        using var switchSource = await SubscriptionRenewalFixture.TryRenewalQuoteAsync(s.Source, s.Term, "Year");
+        Assert.Equal(HttpStatusCode.BadRequest, switchSource.StatusCode);
+        Assert.Equal(CheckoutOrdersV1.Invalid, await CodeAsync(switchSource));
         var path = CheckoutQuoteTests.OrdersPath(named.Account);
         var quote = new CreateCheckoutQuoteV1(Guid.NewGuid(), named.Plan, "Month", [s.North.ShopId], 0, 1);
         using var overlap = await named.Payer.Client.PostAsJsonAsync(path, quote);

@@ -33,7 +33,14 @@ internal static class PaymentFulfilmentEvidenceReader
             """).SingleAsync(ct);
         var reduction = await ReadAppliedReductionAsync(db, account, order, fulfilment, ct);
         var prior = fulfilment.PredecessorTermId is { } term ? await ReadPredecessorAsync(db, account, term, ct) : null;
-        return new(fulfilment, payment, fresh, hold, conversions, prior, reduction);
+        long? funded = null;
+        if (fulfilment.PredecessorTermId is { } predecessor && fulfilment.OrderCreditPaise is { } credit)
+        {
+            var funding = await PlanSwitchFunding.ReadAsync(db, account, predecessor, order, ct);
+            if (funding?.HasRecordedAllocations(credit) == true)
+                funded = funding.AmountPaise;
+        }
+        return new(fulfilment, payment, fresh, hold, conversions, prior, reduction, funded);
     }
 
     private static Task<FulfilledPaymentFacts?> ReadFulfilmentAsync(LicensingDbContext db, Guid account, Guid order,
@@ -50,7 +57,7 @@ internal static class PaymentFulfilmentEvidenceReader
                 c.starts_at AS term_starts_at, c.ends_at AS term_ends_at,
                 (SELECT count(*)::int FROM public.payment_fulfilment_shops l
                     WHERE l.account_id = f.account_id AND l.order_id = f.order_id) AS linked_shops,
-                v.captured_at, f.plan_switch_at, q.created_at AS order_created_at,
+                v.captured_at, f.plan_switch_at, q.created_at AS order_created_at, q.expires_at AS order_expires_at,
                 (q.snapshot->'planSwitch'->>'newPricePaise')::bigint AS order_new_price_paise,
                 (q.snapshot->'planSwitch'->>'creditPaise')::bigint AS order_credit_paise,
                 (q.snapshot->'planSwitch'->>'priorPricePaise')::bigint AS order_prior_price_paise,

@@ -134,8 +134,10 @@ public sealed partial class SubscriptionPlanSwitchTests(
         Assert.Equal(April11.AddYears(1), paid.GetProperty("termEndsAt").GetDateTimeOffset());
     }
 
-    [Fact]
-    public async Task FundsVerifiedAfterTheOldTermEndsAreRetainedForReview()
+    [Theory]
+    [InlineData(15)]
+    [InlineData(28800)]
+    public async Task VerificationAfterTheCreditWindowRetainsFundsForReview(int minutesAfterQuote)
     {
         await using var fixture = await StartAsync(database, April1);
         var (package, prior) = await BuySingleAndPublishUpgradeAsync(fixture);
@@ -144,7 +146,7 @@ public sealed partial class SubscriptionPlanSwitchTests(
         var attempt = await StartPaymentAsync(package, quote);
         await SimulatorPurchaseFixture.CaptureAsync(package.Payer.Client, quote, attempt);
 
-        fixture.At(April1.AddMonths(1));
+        fixture.At(April11.AddMinutes(minutesAfterQuote));
         var status = await SimulatorPurchaseFixture.VerifyAsync(package.Payer.Client, quote, attempt);
         SimulatorPurchaseFixture.AssertStatus(status, "Verified", "NeedsReview", "NotApplicable");
         Assert.Equal(1L, await fixture.CountAsync("verified_payments", $"order_id = '{quote.OrderId:D}'"));

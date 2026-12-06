@@ -24,6 +24,7 @@ A change must pass the integration tests for the area it touches. A change to sh
 delegation code must pass the whole suite.
 
 An active paid plan switch quotes the selected monthly or annual price less the unused value of the old term.
+Credit is capped at the amount funded by the original purchase, paid capacity increases and any credit carried into the term.
 Successful payment starts the selected calendar period. The checkout screen shows the full price, credit and balance due.
 
 ## Runtime configuration

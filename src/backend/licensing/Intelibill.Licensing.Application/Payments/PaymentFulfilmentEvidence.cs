@@ -50,6 +50,7 @@ public sealed record FulfilledPaymentFacts(
     DateTimeOffset? OrderPriorStartsAt,
     DateTimeOffset? OrderPriorEndsAt,
     DateTimeOffset OrderCreatedAt,
+    DateTimeOffset OrderExpiresAt,
     int? OrderMembersPerShop,
     bool MissingPriorShop);
 
@@ -104,4 +105,5 @@ public sealed record PaymentFulfilmentEvidence(
     RestorationHoldFacts? Hold,
     int TrialConversionsAtStart,
     PredecessorTermFacts? Predecessor,
-    AppliedReductionFacts? Reduction);
+    AppliedReductionFacts? Reduction,
+    long? SwitchFundingPaise = null);

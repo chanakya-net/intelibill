@@ -40,7 +40,8 @@ public sealed class CheckoutPlanSwitchEvidenceTests
         Assert.False((source with { Prior = prior with { DevelopmentFixture = false } }).Matches(quote));
         Assert.True(CheckoutOrderEvidence.IsComplete(quote, source));
         Assert.False((source with { RosterComplete = false }).Matches(quote));
-        Assert.False((source with { Prior = prior with { SwitchAvailable = false } }).Matches(quote));
+        Assert.False((source with { Prior = prior with { SwitchFundingPaise = null } }).Matches(quote));
+        Assert.False((source with { Prior = prior with { SwitchFundingPaise = 25000 } }).Matches(quote));
         Assert.False((source with { Prior = prior with { CancellationRevision = 1 } }).Matches(quote));
         Assert.False((source with { Prior = prior with { ActiveReductionId = Guid.NewGuid() } }).Matches(quote));
         Assert.False((source with { Prior = prior with { RefundAccessEndsAt = April.AddDays(12) } }).Matches(quote));
@@ -71,7 +72,7 @@ public sealed class CheckoutPlanSwitchEvidenceTests
 
     private static CheckoutSource Source() => new([new(Shop, "Shop", Guid.NewGuid(), Term, April, April.AddMonths(1))],
         new(April, April.AddMonths(1), 1, "Paid", "Month", BillingCalendar.LocalStart(April), 0, BillingCalendar.Version,
-            GracePolicy.Version, 0, PlanVersionId: Guid.NewGuid(), MemberAllowance: 5, PricePaise: 30000, SwitchAvailable: true,
+            GracePolicy.Version, 0, PlanVersionId: Guid.NewGuid(), MemberAllowance: 5, PricePaise: 30000, SwitchFundingPaise: 30000,
             DevelopmentFixture: true));
 
     private static CheckoutQuoteV1 Quote(CheckoutSource source)

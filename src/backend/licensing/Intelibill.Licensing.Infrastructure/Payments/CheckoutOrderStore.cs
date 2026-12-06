@@ -126,7 +126,7 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
             SELECT t.starts_at AS starts_at, t.ends_at AS ends_at, coalesce(i.capacity,t.capacity) AS capacity,
                    coalesce(i.plan_version,f.plan_version_id) AS plan_version_id,
                    coalesce(i.members,f.member_allowance) AS member_allowance,
-                   coalesce(i.gross,f.price_paise) AS price_paise, false AS switch_available, f.development_fixture,
+                   coalesce(i.gross,f.price_paise) AS price_paise, null::bigint AS switch_funding_paise, f.development_fixture,
                    rd.new_access_ends_at AS refund_access_ends_at, coalesce(rd.term_revision,0) AS refund_revision,
                    f.basis AS basis, f.billing_period AS period, f.anchor_local AS anchor_local,
                    f.period_ordinal AS ordinal, f.calendar_version AS calendar_version,

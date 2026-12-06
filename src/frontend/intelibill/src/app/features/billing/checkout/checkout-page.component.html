@@ -47,14 +47,14 @@
           <dd data-testid="checkout-quote-period">
             {{ (review.period === 'Year' ? 'billing.plans.annual' : 'billing.plans.monthly') | transloco }}
           </dd>
-          @if (review.planSwitch; as pricing) {
+          @if (review.switchRupees; as pricing) {
             <dt>{{ 'billing.checkout.switchFullPrice' | transloco }}</dt>
-            <dd class="ib-num" data-testid="checkout-full-price">{{ pricing.newPricePaise / 100 | localeMoney }}</dd>
+            <dd class="ib-num" data-testid="checkout-full-price">{{ pricing.full | localeMoney }}</dd>
             <dt>{{ 'billing.checkout.switchCredit' | transloco }}</dt>
-            <dd class="ib-num" data-testid="checkout-unused-credit">{{ (0 - pricing.creditPaise) / 100 | localeMoney }}</dd>
+            <dd class="ib-num" data-testid="checkout-unused-credit">{{ pricing.credit | localeMoney }}</dd>
           }
           <dt>{{ 'billing.checkout.total' | transloco }}</dt>
-          <dd class="checkout-total ib-num" data-testid="checkout-total">{{ review.amountPaise / 100 | localeMoney }}</dd>
+          <dd class="checkout-total ib-num" data-testid="checkout-total">{{ review.totalRupees | localeMoney }}</dd>
           <dt>{{ 'billing.checkout.capacity' | transloco }}</dt>
           <dd class="ib-num" data-testid="checkout-capacity">{{ review.capacity }}</dd>
           <dt>{{ 'billing.checkout.members' | transloco }}</dt>

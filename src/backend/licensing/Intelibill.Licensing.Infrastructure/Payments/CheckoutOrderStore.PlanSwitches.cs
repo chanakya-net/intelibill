@@ -9,41 +9,23 @@ internal sealed partial class CheckoutOrderStore
     public async Task<CheckoutSource?> BindPlanSwitchAsync(Guid account, Guid term, CheckoutSource source, DateTimeOffset at,
         CancellationToken ct)
     {
-        if (source.Prior is not { PlanVersionId: not null } prior || !await SwitchFundingAvailableAsync(account, term, at, ct))
+        if (source.Prior is not { PlanVersionId: not null } prior || !await SwitchChangesClearAsync(account, term, at, ct))
             return null;
-        return source with { Prior = prior with { SwitchAvailable = true } };
+        var funding = await PlanSwitchFunding.ReadAsync(db, account, term, null, ct);
+        return funding is null ? null : source with { Prior = prior with { SwitchFundingPaise = funding.AmountPaise } };
     }
 
-    // A receipt that already has a refund request cannot contribute its value to another purchase.
-    private Task<bool> SwitchFundingAvailableAsync(Guid account, Guid term, DateTimeOffset at, CancellationToken ct) =>
+    private Task<bool> SwitchChangesClearAsync(Guid account, Guid term, DateTimeOffset at, CancellationToken ct) =>
         db.Database.SqlQuery<bool>($"""
-            WITH paid AS (
-                SELECT order_id, attempt_id, manual_receipt_id FROM public.payment_fulfilments
-                WHERE account_id = {account} AND term_id = {term}
-            ), funding AS (
-                SELECT * FROM paid
-                UNION ALL
-                SELECT order_id, attempt_id, receipt_id FROM public.capacity_increases
-                WHERE account_id = {account} AND term_id = {term} AND state = 'Applied'
-            )
-            SELECT EXISTS (SELECT FROM paid)
-                AND NOT EXISTS (SELECT FROM funding f
-                    WHERE NOT EXISTS (SELECT FROM public.verified_payments v WHERE v.account_id = {account}
-                        AND v.order_id = f.order_id AND v.attempt_id = f.attempt_id AND v.currency = 'INR' AND v.amount_paise > 0)
-                    AND NOT EXISTS (SELECT FROM public.manual_payment_receipts m WHERE m.account_id = {account}
-                        AND m.order_id = f.order_id AND m.receipt_id = f.manual_receipt_id AND m.currency = 'INR' AND m.amount_paise > 0))
-                AND NOT EXISTS (SELECT FROM funding f WHERE NOT EXISTS (SELECT FROM public.payment_confirmations c
-                    WHERE c.account_id = {account} AND c.order_id = f.order_id
-                        AND c.attempt_id IS NOT DISTINCT FROM f.attempt_id
-                        AND c.manual_receipt_id IS NOT DISTINCT FROM f.manual_receipt_id))
-                AND NOT EXISTS (SELECT FROM public.refund_requests r JOIN funding f USING (order_id) WHERE r.account_id = {account})
-                AND NOT EXISTS (SELECT FROM public.coverage_replacements WHERE account_id = {account} AND term_id = {term}
+            SELECT NOT EXISTS (SELECT FROM public.coverage_replacements WHERE account_id = {account} AND term_id = {term}
                     AND state IN ('AwaitingConsent','Scheduled') AND expires_at > {at})
                 AND NOT EXISTS (SELECT FROM public.coverage_replacement_exceptions WHERE account_id = {account} AND term_id = {term}
                     AND (state IN ('Preparing','Consuming','Aborting')
                         OR (state IN ('AwaitingConsents','ReadyForReview') AND expires_at > {at})))
                 AND NOT EXISTS (SELECT FROM public.coverage_slot_assignments WHERE account_id = {account} AND term_id = {term}
                     AND state = 'AwaitingConsent' AND expires_at > {at})
+                AND NOT EXISTS (SELECT FROM public.coverage_transfer_bindings b
+                    WHERE b.source_account_id = {account} AND b.source_term_id = {term} AND b.paid_through_at > {at})
                 AND NOT EXISTS (SELECT FROM public.coverage_transfer_proposals p
                     WHERE p.source_account_id = {account} AND p.source_term_id = {term} AND p.state = 'Open'
                         AND (p.expires_at > {at} OR EXISTS (SELECT FROM public.coverage_transfer_approvals a

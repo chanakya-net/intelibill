@@ -34,6 +34,24 @@ public sealed partial class SubscriptionPlanSwitchTests
         Assert.Equal(25000L, renewal.AmountPaise);
     }
 
+    [Theory]
+    [InlineData(1, 5)]
+    [InlineData(3, 1)]
+    public async Task LowerCapacityPlanCoveredByCreditExplainsWhyExistingTermContinues(int shops, int members)
+    {
+        await using var fixture = await StartAsync(database, April1);
+        var package = await fixture.PackageAsync(2);
+        var (_, term) = await PurchaseAsync(package, "Month");
+        await DrainAsync(fixture);
+        fixture.At(April11);
+        var plan = await CapacityReductionTests.PublishReductionPlanAsync(
+            fixture, shops == 1 ? "single-shop" : "multi-shop", "Smaller", shops, members, 7000L);
+        using var refused = await TryRenewalQuoteAsync(package with { Plan = plan }, term, "Month");
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal(CheckoutOrdersV1.CreditCoversPrice, await CatalogueAdminFixture.CodeAsync(refused));
+        Assert.Equal(1L, await fixture.CountAsync("checkout_orders"));
+    }
+
     [Fact]
     public async Task PriorRefundRequestPreservesTheFrozenQuoteButPreventsNewCreditOrAcceptance()
     {

@@ -189,8 +189,10 @@ Contract: `complimentary-grant-v1.json`. Policy `complimentary-access/1`.
 - A switch from an active paid package starts a fresh calendar month or year when the verified payment is fulfilled.
   Checkout credits the unused portion of the current package against the new full price. It calculates consumed value
   from elapsed seconds in the actual paid interval, rounds once to paise, and subtracts that value from the prior
-  package price. For example, after 10 days of a 30-day ₹300 term, the credit is ₹200.
+  package price, up to the value funded by receipts and previously applied credit. For example, after 10 days of a 30-day ₹300 term, the credit is ₹200.
 - When the credit covers the entire selected price, the current term continues and the customer can renew later.
+  The old term continues to supply access until cutover. Payments verified after the quote expires go to billing review.
+  A term funding a transferred shop retains that value through the transfer’s paid-through date.
   A switch carries the whole roster. Increasing shop capacity or the member allowance requires the billing Owner.
   Reductions use the scheduled reduction flow. Renewing a newer version of the same plan on the same period
   preserves the existing renewal boundary when the existing capacity can be retained.

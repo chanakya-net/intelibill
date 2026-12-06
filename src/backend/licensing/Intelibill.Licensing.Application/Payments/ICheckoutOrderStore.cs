@@ -15,7 +15,7 @@ public sealed record CheckoutRenewalSource(DateTimeOffset StartsAt, DateTimeOffs
     string Period, DateTime AnchorLocal, int Ordinal, string CalendarVersion, string AccessPolicyVersion, int CancellationRevision,
     string Mode = "Grouped", bool Renewed = false, long CapacityRevision = 0, Guid? ActiveReductionId = null,
     bool BlocksRestoredAccess = false, DateTimeOffset? RefundAccessEndsAt = null, long RefundRevision = 0,
-    Guid? PlanVersionId = null, int MemberAllowance = 0, long? PricePaise = null, bool SwitchAvailable = false,
+    Guid? PlanVersionId = null, int MemberAllowance = 0, long? PricePaise = null, long? SwitchFundingPaise = null,
     bool DevelopmentFixture = false);
 
 public sealed record CheckoutTrialSource(Guid ShopId, Guid TermId, int Revision, DateTimeOffset EndsAt);
@@ -45,7 +45,7 @@ public sealed record CheckoutSource(CheckoutSourceShop[] Shops, CheckoutRenewalS
             ?? []));
 
     public string PlanSwitchHash() => CheckoutOrdersV1.Digest(CheckoutOrdersV1.Policy, "plan-switch-source", Hash(),
-        Prior?.PlanVersionId, Prior?.MemberAllowance, Prior?.PricePaise, Prior?.DevelopmentFixture);
+        Prior?.PlanVersionId, Prior?.MemberAllowance, Prior?.PricePaise, Prior?.DevelopmentFixture, Prior?.SwitchFundingPaise);
 
     public bool Matches(CheckoutQuoteV1 quote) => quote.StartRule == CheckoutPlanSwitchV1.Rule || quote.PlanSwitch is not null
         ? CheckoutPlanSwitchPolicy.Matches(quote, this)

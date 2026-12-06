@@ -3777,7 +3777,7 @@
         "CapacityIncrease": "The increase keeps your existing paid-through date.",
         "PriorPaidThrough": "The term extends from the previous paid-through date.",
         "RestoredAccess": "The term starts when access is restored. These dates are a preview.",
-        "PlanSwitch": "Your current term ends and a full billing period begins when the plan switch takes effect. The dates shown are estimates."
+        "PlanSwitch": "Your current term ends and a full billing period begins when the plan switch takes effect. The dates shown are estimates. Payments verified after this quote expires go to billing review."
       },
       "errors": {
         "unavailable": "The quote details could not be loaded.",
