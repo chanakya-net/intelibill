@@ -1,4 +1,5 @@
 using BarcodeAPI.Api.Contracts;
+using BarcodeAPI.Api.Logging;
 using BarcodeAPI.Domain.Entities;
 using BarcodeAPI.Domain.Interfaces.Clients;
 using BarcodeAPI.Domain.Interfaces.Repositories;
@@ -33,7 +34,8 @@ public sealed class ProductsController(
             return Ok(ToDto(product));
         }
 
-        logger.LogInformation("Local miss for barcode {Barcode}; attempting Open Food Facts fallback.", normalizedBarcode);
+        var loggedBarcode = LogText.SingleLine(normalizedBarcode);
+        logger.LogInformation("Local miss for barcode {Barcode}; attempting Open Food Facts fallback.", loggedBarcode);
 
         Product? externalProduct;
         try
@@ -42,13 +44,13 @@ public sealed class ProductsController(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Open Food Facts lookup failed for barcode {Barcode}.", normalizedBarcode);
+            logger.LogWarning(ex, "Open Food Facts lookup failed for barcode {Barcode}.", loggedBarcode);
             return NotFound(new { barcode, error = "Product not found." });
         }
 
         if (externalProduct is null)
         {
-            logger.LogInformation("Open Food Facts returned no usable product for barcode {Barcode}.", normalizedBarcode);
+            logger.LogInformation("Open Food Facts returned no usable product for barcode {Barcode}.", loggedBarcode);
             return NotFound(new { barcode, error = "Product not found." });
         }
 
@@ -59,23 +61,28 @@ public sealed class ProductsController(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Failed to persist Open Food Facts product for barcode {Barcode}; checking for concurrent save.", normalizedBarcode);
+            logger.LogWarning(
+                ex,
+                "Failed to persist Open Food Facts product for barcode {Barcode}; checking for concurrent save.",
+                loggedBarcode);
 
             try
             {
                 var persisted = await repository.GetByBarcodeAsync(normalizedBarcode, ct);
                 if (persisted is not null)
                 {
-                    logger.LogInformation("Concurrent save resolved for barcode {Barcode}; returning persisted product.", normalizedBarcode);
+                    logger.LogInformation(
+                        "Concurrent save resolved for barcode {Barcode}; returning persisted product.",
+                        loggedBarcode);
                     return Ok(ToDto(persisted));
                 }
             }
             catch (Exception lookupEx)
             {
-                logger.LogWarning(lookupEx, "Failed to re-read barcode {Barcode} after save failure.", normalizedBarcode);
+                logger.LogWarning(lookupEx, "Failed to re-read barcode {Barcode} after save failure.", loggedBarcode);
             }
 
-            logger.LogWarning("Returning synthetic product for barcode {Barcode} after save failure.", normalizedBarcode);
+            logger.LogWarning("Returning synthetic product for barcode {Barcode} after save failure.", loggedBarcode);
             return Ok(ToDto(externalProduct));
         }
     }

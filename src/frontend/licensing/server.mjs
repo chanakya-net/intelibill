@@ -15,7 +15,7 @@ import { stat } from 'node:fs/promises';
 import http from 'node:http';
 import https from 'node:https';
 import { extname, join, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, urlToHttpOptions } from 'node:url';
 
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -76,7 +76,9 @@ function confine(root, pathname) {
     return null;
   }
   const file = resolve(root, `.${decoded}`);
-  return file === root || file.startsWith(root + sep) ? file : null;
+  if (file === root) return root;
+  if (!file.startsWith(root + sep)) return null;
+  return file;
 }
 
 async function isFile(path) {
@@ -120,17 +122,17 @@ async function serveStatic(root, request, response, pathname) {
   createReadStream(target).pipe(response);
 }
 
-function forward(target, request, response, host) {
+function forward(upstreamOrigin, targetPath, request, response, host) {
   const headers = Object.fromEntries(
     Object.entries(request.headers).filter(([name]) => !HOP_BY_HOP.has(name.toLowerCase())),
   );
   if (host) headers.host = host;
   headers['x-forwarded-proto'] = 'http';
   headers['x-forwarded-for'] = request.socket.remoteAddress ?? '';
-  const client = target.protocol === 'https:' ? https : http;
+  const client = upstreamOrigin.protocol === 'https:' ? https : http;
+  // Scheme, host and port come only from the configured origin; the request supplies just the checked path.
   const upstream = client.request(
-    target,
-    { method: request.method, headers, timeout: PROXY_TIMEOUT_MS },
+    { ...urlToHttpOptions(upstreamOrigin), path: targetPath, method: request.method, headers, timeout: PROXY_TIMEOUT_MS },
     (answer) => {
       const forwarded = Object.fromEntries(
         Object.entries(answer.headers).filter(([name]) => !HOP_BY_HOP.has(name) && name !== 'cache-control'),
@@ -151,11 +153,12 @@ function forward(target, request, response, host) {
   request.pipe(upstream);
 }
 
-function adminTarget(rawPath, requestUrl, apiOrigin) {
+// The path and query to forward to the API, or null when the request is not an admin API call.
+function adminTargetPath(rawPath, requestUrl, apiOrigin) {
   if (!ADMIN_API.test(rawPath) || /\\|%2e|%2f|%5c/i.test(rawPath)) return null;
   if (rawPath.split('/').some((part) => part === '.' || part === '..')) return null;
   const target = new URL(requestUrl, apiOrigin);
-  return target.origin === apiOrigin.origin && ADMIN_API.test(target.pathname) ? target : null;
+  return target.origin === apiOrigin.origin && ADMIN_API.test(target.pathname) ? `${target.pathname}${target.search}` : null;
 }
 
 export function createAdminServer({ root, apiOrigin, publicOrigin }) {
@@ -174,9 +177,9 @@ export function createAdminServer({ root, apiOrigin, publicOrigin }) {
       return;
     }
     if (RESERVED.test(rawPath)) {
-      const target = adminTarget(rawPath, request.url, upstream);
-      if (target && acceptsHost(request)) {
-        forward(target, request, response, upstreamHost(request));
+      const targetPath = adminTargetPath(rawPath, request.url, upstream);
+      if (targetPath && acceptsHost(request)) {
+        forward(upstream, targetPath, request, response, upstreamHost(request));
       } else {
         plain(response, 404);
       }

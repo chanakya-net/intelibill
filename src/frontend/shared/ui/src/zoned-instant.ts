@@ -43,10 +43,19 @@ function exactFraction(value: string, precision: ZonedInstantPrecision, options:
   numberingSystem: string | undefined): string {
   if (precision !== 'exact') return '';
   const raw = sourceFraction.exec(value)?.[1] ?? '';
-  const digits = options.trimFraction ? raw.replace(/0+$/, '') : raw;
+  const digits = options.trimFraction ? withoutTrailingZeros(raw) : raw;
   if (!digits) return '';
   const numerals = new Intl.NumberFormat(options.locale, { numberingSystem, useGrouping: false });
   return `.${[...digits].map(digit => numerals.format(Number(digit))).join('')}`;
+}
+
+// A linear scan: the regular expression /0+$/ backtracks quadratically on a long run of zeros that is not trailing.
+function withoutTrailingZeros(digits: string): string {
+  let end = digits.length;
+  while (end > 0 && digits[end - 1] === '0') {
+    end--;
+  }
+  return digits.slice(0, end);
 }
 
 /**
