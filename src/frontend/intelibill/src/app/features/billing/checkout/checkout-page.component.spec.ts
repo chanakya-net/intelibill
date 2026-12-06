@@ -1,36 +1,27 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { TranslocoTestingModule } from '@jsverse/transloco';
-import { BehaviorSubject } from 'rxjs';
+import { convertToParamMap } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../../public/assets/i18n/en-IN.json';
 import { API_BASE_URL } from '../../../core/auth/auth.constants';
-import { ShopContextService } from '../../../core/context/shop-context.service';
-import { LocalizationService } from '../../../core/i18n/localization.service';
-import { stubMemoryStorage } from '../billing.test-utils';
 import { CheckoutDrafts } from './checkout-drafts';
-import { CheckoutPageComponent } from './checkout-page.component';
 import { shopSetHash, type AcceptQuote, type Quote } from './checkout.models';
 import { CheckoutService } from './checkout.service';
+import {
+  cleanupCheckoutPage, id, order, ordersPath, path, pathFor, render, reviewTime, scope, setupCheckoutPage, shopPage, shops,
+  type CheckoutPageSetup,
+} from './checkout-page.test-utils';
 
-const id = (value: number) => '00000000-0000-4000-8000-00000000000' + value;
-const owner = { userId: id(1), shopId: id(2) };
-const scope = { ...owner, account: id(3) };
-const order = id(4);
-const ordersPath = (account: string) => `${API_BASE_URL}/billing/accounts/${account}/orders`;
-const pathFor = (account: string, orderId: string) => `${ordersPath(account)}/${orderId}`;
-const path = pathFor(scope.account, order);
-const shops = [
-  { shopId: id(5), name: 'Market Road', termId: null },
-  { shopId: id(6), name: 'Station Road', termId: null },
-];
-const reviewTime = '2026-11-16T12:00:00Z';
-const shopPage = (items: typeof shops, nextCursor: string | null = null) => ({
-  accountId: scope.account, orderId: order, items, nextCursor,
+let http: CheckoutPageSetup['http'];
+let params: CheckoutPageSetup['params'];
+let query: CheckoutPageSetup['query'];
+let quote: Quote;
+
+beforeEach(async () => {
+  ({ http, params, query, quote } = await setupCheckoutPage());
 });
+
+afterEach(cleanupCheckoutPage);
+
 const acceptPath = path + '/accept';
 const notStarted = () => ({
   schemaVersion: 1, accountId: scope.account, orderId: order, attemptId: null, payment: 'NotStarted',
@@ -38,67 +29,6 @@ const notStarted = () => ({
   verifiedAt: null, termId: null, termStartsAt: null, termEndsAt: null, shopsTotal: 2, shopsApplied: 0,
   canStart: false, launch: null,
 });
-
-let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
-let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
-let quote: Quote;
-let http: HttpTestingController;
-
-beforeEach(async () => {
-  stubMemoryStorage();
-  vi.stubGlobal('navigator', { locks: { request: async (_: string, run: () => unknown) => run() } });
-  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-  vi.setSystemTime(new Date(reviewTime));
-  params = new BehaviorSubject(convertToParamMap({ accountId: scope.account }));
-  query = new BehaviorSubject(convertToParamMap({ order }));
-  quote = {
-    accountId: scope.account, orderId: order, reference: 'ORD-8M7P-K9V2', revision: 1, schemaVersion: 1,
-    planVersionId: id(7), planName: 'Multi-shop', planVersion: 2, period: 'Month',
-    termId: null, amountPaise: 27005, currency: 'INR', priceBasis: 'TaxInclusiveFinal',
-    capacity: 3, membersPerShop: 8, shopCount: shops.length, shopHash: await shopSetHash(shops.map(shop => shop.shopId)),
-    snapshotHash: 'a'.repeat(64), customerTermsVersion: 'terms/3', refundPolicyVersion: 'refund/2',
-    billingTimeZone: 'Asia/Kolkata', previewStartsAt: reviewTime, previewEndsAt: '2026-12-16T12:00:00Z',
-    expiresAt: '2026-11-16T12:15:00Z', startRule: 'Fulfilment', graceDaysIncluded: 0, developmentFixture: false,
-    acceptance: null,
-  };
-  TestBed.configureTestingModule({
-    imports: [TranslocoTestingModule.forRoot({
-      langs: { 'en-IN': en }, translocoConfig: { availableLangs: ['en-IN'], defaultLang: 'en-IN' }, preloadLangs: true,
-    })],
-    providers: [
-      provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
-      { provide: ActivatedRoute, useValue: { paramMap: params, queryParamMap: query } },
-      { provide: ShopContextService, useValue: { scope: signal(owner) } },
-      { provide: LocalizationService, useValue: { currentLanguage: signal('en-IN') } },
-    ],
-  });
-  http = TestBed.inject(HttpTestingController);
-});
-
-afterEach(() => {
-  try {
-    http?.verify();
-  } finally {
-    TestBed.resetTestingModule();
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-  }
-});
-
-function render() {
-  const fixture = TestBed.createComponent(CheckoutPageComponent);
-  fixture.detectChanges();
-  const root = fixture.nativeElement as HTMLElement;
-  return {
-    fixture,
-    element: (id: string) => root.querySelector<HTMLElement>(`[data-testid="checkout-${id}"]`),
-    covered: () => Array.from(root.querySelectorAll('[data-testid="checkout-covered-shop"] span'), item => item.textContent),
-    consent: () => root.querySelector<HTMLInputElement>('input[type="checkbox"]')!,
-    button: (label: string) => Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === label),
-    alert: () => root.querySelector('[role="alert"]')?.textContent,
-    update: async () => { await fixture.whenStable(); fixture.detectChanges(); },
-  };
-}
 
 async function load(page: ReturnType<typeof render>) {
   http.expectOne(path).flush(quote);
@@ -137,6 +67,8 @@ describe('CheckoutPageComponent', () => {
     await load(page);
     const first = http.expectOne(path + '/shops');
     expect(page.element('total')?.textContent).toBe('₹270.05');
+    expect(page.element('unused-credit')).toBeNull();
+    expect(page.element('full-price')).toBeNull();
     expect(page.element('quote-period')?.textContent?.trim()).toBe(en.billing.plans.monthly);
     expect(page.element('reference')?.textContent?.trim()).toBe('ORD-8M7P-K9V2');
     expect(page.element('capacity')?.textContent).toBe('3');
