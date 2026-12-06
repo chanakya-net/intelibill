@@ -32,6 +32,7 @@ public sealed class Shop : BaseEntity
     public EInvoiceStatus EInvoiceStatus { get; private set; }
     public DateTimeOffset? EInvoiceAttestedAt { get; private set; }
     public Guid? EInvoiceAttestedByUserId { get; private set; }
+    public DateOnly? GstRegistrationDate { get; private set; }
 
     /// <summary>
     /// Who owns the shop's invoice series: the registration's GSTIN, or the shop itself when it has
@@ -46,6 +47,7 @@ public sealed class Shop : BaseEntity
     public IReadOnlyList<ShopMembership> Memberships => _memberships.AsReadOnly();
 
     public const int MaxLegalNameLength = 200;
+    public static readonly DateOnly EarliestGstRegistrationDate = new(2017, 7, 1);
 
     private Shop() { }
 
@@ -173,6 +175,38 @@ public sealed class Shop : BaseEntity
         GstNumber = gstin;
         InvoiceSeriesCode = seriesCode;
         EInvoiceStatus = attestation;
+        if (taxRegime == TaxRegime.Unregistered)
+        {
+            GstRegistrationDate = null;
+        }
+
+        return Result.Success;
+    }
+
+    public ErrorOr<Success> DeclareGstRegistrationDate(DateOnly? date, DateOnly today)
+    {
+        if (date is null)
+        {
+            GstRegistrationDate = null;
+            return Result.Success;
+        }
+
+        if (TaxRegime is not (TaxRegime.Regular or TaxRegime.Composition))
+        {
+            return Errors.GstFilingProfile.RegistrationDateNotApplicable;
+        }
+
+        if (date.Value < EarliestGstRegistrationDate)
+        {
+            return Errors.GstFilingProfile.RegistrationDateInvalid;
+        }
+
+        if (date.Value > today)
+        {
+            return Errors.GstFilingProfile.RegistrationDateInFuture;
+        }
+
+        GstRegistrationDate = date;
         return Result.Success;
     }
 
