@@ -18,7 +18,9 @@ public sealed partial class SubscriptionPlanSwitchTests
         var quote = await AcceptAsync(package, await RenewalQuoteAsync(package, prior, "Month"));
         using var billing = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
         var report = await MoneyReportingTests.ReadReportAsync(billing, MoneyReportingTests.Window(April1, April11.AddDays(1)));
-        var order = Assert.Single(MoneyReportingTests.Items(report, "Order"), item => item.GetProperty("orderId").GetGuid() == quote.OrderId);
+        var order = Assert.Single(
+            MoneyReportingTests.Items(report, "Order"),
+            item => item.GetProperty("orderId").GetGuid() == quote.OrderId);
         Assert.Equal("PlanSwitch", order.GetProperty("orderKind").GetString());
         SimulatorPurchaseFixture.AssertStatus(await PayAsync(package, quote), "Verified", "Fulfilled", "Applying");
 
