@@ -32,6 +32,27 @@ const COMMON_CODES: Readonly<Record<string, string>> = {
   'TallySettings.CompanyNameTooLong': 'apiErrors.tallyCompanyNameTooLong',
   'TallySettings.CompanyNameInvalid': 'apiErrors.tallyCompanyNameInvalid',
   'TallySettings.VersionConflict': 'apiErrors.tallyVersionConflict',
+  'GstFilingProfile.RegularRegimeRequired': 'errors.gstFilingProfile.regularRegimeRequired',
+  'GstFilingProfile.FrequencyRequired': 'errors.gstFilingProfile.frequencyRequired',
+  'GstFilingProfile.TurnoverBandRequired': 'errors.gstFilingProfile.turnoverBandRequired',
+  'GstFilingProfile.EffectiveFromNotMonthStart':
+    'errors.gstFilingProfile.effectiveFromNotMonthStart',
+  'GstFilingProfile.QuarterlyRequiresSmallTurnover':
+    'errors.gstFilingProfile.quarterlyRequiresSmallTurnover',
+  'GstFilingProfile.FrequencyChangeNotAtQuarterStart':
+    'errors.gstFilingProfile.frequencyChangeNotAtQuarterStart',
+  'GstFilingProfile.TurnoverBandChangeNotAtYearStart':
+    'errors.gstFilingProfile.turnoverBandChangeNotAtYearStart',
+  'GstFilingProfile.EffectiveFromBeforeRegistration':
+    'errors.gstFilingProfile.effectiveFromBeforeRegistration',
+  'GstFilingProfile.EffectiveFromTooFarAhead': 'errors.gstFilingProfile.effectiveFromTooFarAhead',
+  'GstFilingProfile.ReasonRequired': 'errors.gstFilingProfile.reasonRequired',
+  'GstFilingProfile.Unchanged': 'errors.gstFilingProfile.unchanged',
+  'GstFilingProfile.RevisionConflict': 'errors.gstFilingProfile.revisionConflict',
+  'GstFilingProfile.RegistrationDateInFuture': 'errors.gstFilingProfile.registrationDateInFuture',
+  'GstFilingProfile.RegistrationDateInvalid': 'errors.gstFilingProfile.registrationDateInvalid',
+  'GstFilingProfile.RegistrationDateNotApplicable':
+    'errors.gstFilingProfile.registrationDateNotApplicable',
 };
 
 const SAFE_REFERENCE = /^[A-Za-z0-9._:-]{1,128}$/;

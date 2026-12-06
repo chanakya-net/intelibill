@@ -38,6 +38,8 @@ export const SHOP_ENDPOINTS = {
   taxProfile: (shopId: string) => `${API_BASE_URL}/shops/${shopId}/tax-profile`,
   tallySettings: (shopId: string) =>
     `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/tally-settings`,
+  gstFilingProfile: (shopId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/gst-filing-profile`,
   addBankAccount: (_: string) => `${API_BASE_URL}/bank-accounts`,
 } as const;
 

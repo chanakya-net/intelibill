@@ -1287,6 +1287,36 @@
         "saveFailed": "Could not save Tally settings.",
         "ownerOnly": "Only the shop owner can change Tally settings.",
         "switchShop": "Switch to this shop to view or update Tally settings."
+      },
+      "gstFiling": {
+        "title": "GST filing profile",
+        "description": "Declare your GSTR-1 filing frequency and preceding-year aggregate turnover band with effective dates.",
+        "inForce": "In force today",
+        "none": "No GST filing profile declared yet. Declare one before preparing GST returns.",
+        "history": "Declaration history",
+        "revision": "Revision",
+        "effectiveFrom": "Effective from",
+        "frequency": "Filing frequency",
+        "frequencyMonthly": "Monthly",
+        "frequencyQuarterly": "Quarterly (QRMP)",
+        "turnoverBand": "Previous FY aggregate turnover",
+        "bandUpToFiveCrore": "Up to ₹5 crore",
+        "bandAboveFiveCrore": "Above ₹5 crore",
+        "registrationDate": "GST registration date",
+        "reason": "Reason for change",
+        "confirm": "I confirm this GST filing profile matches our GST portal registration and declaration.",
+        "save": "Declare filing profile",
+        "saving": "Declaring...",
+        "saved": "GST filing profile declared.",
+        "loading": "Loading GST filing profile...",
+        "loadFailed": "Could not load GST filing profile.",
+        "saveFailed": "Could not declare GST filing profile.",
+        "ownerOnly": "Only the shop owner can declare or change the GST filing profile.",
+        "switchShop": "Switch to this shop to view or declare its GST filing profile.",
+        "quarterlyNeedsSmallTurnover": "Quarterly filing (QRMP) is only available for turnover up to ₹5 crore.",
+        "quarterStartHint": "Quarterly (QRMP) normally starts on 1 April, 1 July, 1 October, or 1 January (except a new registration's first month).",
+        "declaredBy": "Declared by",
+        "declaredAt": "Declared at"
       }
     },
     "offline": {
@@ -1442,6 +1472,23 @@
       "seriesRegisteredToAnotherShop": "Another shop with the same GSTIN already uses this invoice series. Choose a different series code in shop settings.",
       "seriesRegistrationChanged": "The shop's GSTIN changed after this invoice series started. Choose a new series code in shop settings.",
       "seriesExhausted": "This invoice series has no numbers left for this financial year. Choose a new series code in shop settings."
+    },
+    "gstFilingProfile": {
+      "regularRegimeRequired": "Only a shop registered as a regular GST taxpayer declares a filing profile.",
+      "frequencyRequired": "Choose how often the shop files GSTR-1: monthly or quarterly (QRMP).",
+      "turnoverBandRequired": "Choose the shop's aggregate turnover band for the previous financial year.",
+      "effectiveFromNotMonthStart": "A filing profile starts on the first day of a month.",
+      "quarterlyRequiresSmallTurnover": "Quarterly filing (QRMP) is only available up to ₹5 crore aggregate turnover.",
+      "frequencyChangeNotAtQuarterStart": "A change between monthly and quarterly filing starts on the first day of a quarter.",
+      "turnoverBandChangeNotAtYearStart": "A new turnover band starts on 1 April, the start of a financial year.",
+      "effectiveFromBeforeRegistration": "A filing profile cannot start before the GST registration date.",
+      "effectiveFromTooFarAhead": "A filing profile can start at most twelve months ahead.",
+      "reasonRequired": "Give a reason of up to 500 characters for this change.",
+      "unchanged": "This profile is already in force from that month.",
+      "revisionConflict": "The filing profile changed since you opened it. Reload and try again.",
+      "registrationDateInFuture": "The GST registration date cannot be in the future.",
+      "registrationDateInvalid": "The GST registration date cannot be before 1 July 2017.",
+      "registrationDateNotApplicable": "A shop that is not registered under GST has no registration date."
     }
   },
   "sales": {

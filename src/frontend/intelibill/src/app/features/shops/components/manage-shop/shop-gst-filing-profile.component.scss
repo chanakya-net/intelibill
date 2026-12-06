@@ -1,0 +1,64 @@
+.gst-filing-profile {
+  display: grid;
+  gap: 1rem;
+}
+
+.gst-filing-profile__summary {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface-2);
+}
+
+.gst-filing-profile__subheading {
+  margin: 0 0 0.5rem;
+  color: var(--ib-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.gst-filing-profile__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.gst-filing-profile__facts dt {
+  color: var(--ib-muted);
+  font-size: 0.75rem;
+}
+
+.gst-filing-profile__facts dd {
+  margin: 0.15rem 0 0;
+  color: var(--ib-ink);
+  font-weight: 500;
+}
+
+.gst-filing-profile__form {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.gst-filing-profile__label {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: var(--ib-ink-2);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.gst-filing-profile__date-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+}
+
+.gst-filing-profile__confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  color: var(--ib-ink);
+  font-size: 0.85rem;
+  cursor: pointer;
+}

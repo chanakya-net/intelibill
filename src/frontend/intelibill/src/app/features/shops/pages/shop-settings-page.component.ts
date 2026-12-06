@@ -35,6 +35,7 @@ import {
   patchManageShopFormFromDetails,
 } from '../components/manage-shop/manage-shop-form.helper';
 import { ShopBasicInfoFormComponent } from '../components/manage-shop/shop-basic-info-form.component';
+import { ShopGstFilingProfileComponent } from '../components/manage-shop/shop-gst-filing-profile.component';
 import { ShopLogoUploadComponent } from '../components/manage-shop/shop-logo-upload.component';
 import { ShopMembersTableComponent } from '../components/manage-shop/shop-members-table.component';
 import { ShopOfflineDeviceSettingsComponent } from '../components/manage-shop/shop-offline-device-settings.component';
@@ -71,6 +72,7 @@ import {
     BankAccountFormComponent,
     ExpiryPolicyFormComponent,
     ShopBasicInfoFormComponent,
+    ShopGstFilingProfileComponent,
     ShopLogoUploadComponent,
     ShopMembersTableComponent,
     ShopOfflineDeviceSettingsComponent,
