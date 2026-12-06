@@ -851,5 +851,32 @@ describe('SalesEffects', () => {
         'intent-2',
       ]);
     });
+
+    it('preserves affectedItems on localizedError when checkout fails on specific lines', async () => {
+      saleService.recordSale.mockReturnValue(
+        throwError(() => ({
+          status: 400,
+          error: {
+            title: 'Invoice.HsnRequired',
+            affectedItems: [{ lineNumber: 2, itemName: 'Sample No HSN', barcode: 'IB-000003' }],
+          },
+        })),
+      );
+
+      const output = firstValueFrom(effects.recordSale$.pipe(take(1)));
+      actions$.next(SalesActions.recordSaleRequested({ payload: intentPayload }));
+
+      await expect(output).resolves.toEqual(
+        SalesActions.recordSaleFailed({
+          errorMessage: 'errors.invoice.hsnRequired',
+          localizedError: {
+            messageKey: 'errors.invoice.hsnRequired',
+            params: {},
+            fieldErrors: [],
+            affectedItems: [{ lineNumber: 2, itemName: 'Sample No HSN', barcode: 'IB-000003' }],
+          },
+        }),
+      );
+    });
   });
 });

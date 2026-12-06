@@ -93,4 +93,21 @@ describe('ApiErrorMessageService', () => {
     resolve(problem);
     expect(JSON.stringify(problem)).toBe(before);
   });
+
+  it('extracts valid affectedItems and drops malformed entries', () => {
+    const resolved = resolve({
+      error: {
+        title: 'Invoice.HsnRequired',
+        affectedItems: [
+          { lineNumber: 2, itemName: ' Sample No HSN ', barcode: ' IB-000003 ' },
+          { lineNumber: 0, itemName: 'Invalid Line', barcode: 'X' },
+          { lineNumber: 4, itemName: '', barcode: 'Y' },
+          'bad',
+        ],
+      },
+    });
+    expect(resolved.affectedItems).toEqual([
+      { lineNumber: 2, itemName: 'Sample No HSN', barcode: 'IB-000003' },
+    ]);
+  });
 });

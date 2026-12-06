@@ -280,7 +280,9 @@ export class SalesEffects {
     const localizedError = sourceErrorKey ? { ...resolvedError, messageKey: sourceErrorKey } : resolvedError;
     return {
       errorMessage: localizedError.messageKey,
-      ...(localizedError.correlationId || localizedError.fieldErrors.length
+      ...(localizedError.correlationId ||
+      localizedError.fieldErrors.length ||
+      localizedError.affectedItems?.length
         ? { localizedError }
         : {}),
     };

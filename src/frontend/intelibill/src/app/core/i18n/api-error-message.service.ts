@@ -6,10 +6,17 @@ export interface LocalizedFieldError {
   readonly params: Readonly<Record<string, string | number>>;
 }
 
+export interface AffectedSaleItem {
+  readonly lineNumber: number;
+  readonly itemName: string;
+  readonly barcode: string;
+}
+
 export interface LocalizedError {
   readonly messageKey: string;
   readonly params: Readonly<Record<string, string | number>>;
   readonly fieldErrors: readonly LocalizedFieldError[];
+  readonly affectedItems?: readonly AffectedSaleItem[];
   readonly correlationId?: string;
 }
 
@@ -92,6 +99,7 @@ export class ApiErrorMessageService {
         context.fallbackKey);
 
     const fieldErrors = this.fields(body?.['errors'], context);
+    const affectedItems = this.affectedItems(body?.['affectedItems']);
     const reference =
       body?.['traceId'] ??
       body?.['correlationId'] ??
@@ -104,6 +112,7 @@ export class ApiErrorMessageService {
       messageKey,
       params: {},
       fieldErrors,
+      ...(affectedItems.length > 0 ? { affectedItems } : {}),
       ...(correlationId ? { correlationId } : {}),
     };
   }
@@ -130,5 +139,30 @@ export class ApiErrorMessageService {
       result.push({ field, messageKey: 'apiErrors.invalidField', params: {} });
     }
     return result;
+  }
+
+  private affectedItems(value: unknown): AffectedSaleItem[] {
+    if (!Array.isArray(value)) return [];
+    const items: AffectedSaleItem[] = [];
+    for (const entry of value) {
+      const obj = record(entry);
+      const lineNumber = obj?.['lineNumber'];
+      const itemName = obj?.['itemName'];
+      const barcode = obj?.['barcode'];
+      if (
+        typeof lineNumber === 'number' &&
+        Number.isInteger(lineNumber) &&
+        lineNumber > 0 &&
+        typeof itemName === 'string' &&
+        itemName.trim().length > 0
+      ) {
+        items.push({
+          lineNumber,
+          itemName: itemName.trim(),
+          barcode: typeof barcode === 'string' ? barcode.trim() : '',
+        });
+      }
+    }
+    return items;
   }
 }

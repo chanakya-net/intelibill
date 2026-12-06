@@ -82,4 +82,52 @@ describe('checkout keyboard feedback', () => {
       serverError!.compareDocumentPosition(recordBtn!) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
+
+  it('lists offending cart lines, caps at five, highlights rows, and scrolls on click', async () => {
+    vi.useFakeTimers();
+    const { deps } = setupNewSalePageTestBed();
+    const fixture = TestBed.createComponent(NewSalePageComponent);
+    fixture.detectChanges();
+    const vm = fixture.componentInstance.vm;
+    vm.searchInput.set('oreo');
+    await vm.onBarcodeSearch();
+    await vi.advanceTimersByTimeAsync(300);
+    fixture.detectChanges();
+
+    const firstLine = vm.cart()[0];
+    deps.salesFacade.errorMessage.set('errors.invoice.hsnRequired');
+    deps.salesFacade.localizedError?.set({
+      messageKey: 'errors.invoice.hsnRequired',
+      params: {},
+      fieldErrors: [],
+      affectedItems: [
+        { lineNumber: 1, itemName: firstLine.itemName, barcode: firstLine.barcode },
+        { lineNumber: 2, itemName: 'Item 2', barcode: 'BC-2' },
+        { lineNumber: 3, itemName: 'Item 3', barcode: 'BC-3' },
+        { lineNumber: 4, itemName: 'Item 4', barcode: 'BC-4' },
+        { lineNumber: 5, itemName: 'Item 5', barcode: 'BC-5' },
+        { lineNumber: 6, itemName: 'Item 6', barcode: 'BC-6' },
+      ],
+    });
+    fixture.detectChanges();
+
+    const itemLinks = fixture.nativeElement.querySelectorAll(
+      '[data-checkout-error-items] .checkout-error-item-link',
+    ) as NodeListOf<HTMLButtonElement>;
+    expect(itemLinks).toHaveLength(5);
+    expect(fixture.nativeElement.querySelector('.checkout-error-items-more')?.textContent).toContain(
+      'sales.newSale.affectedItemsMore',
+    );
+
+    const offendingRow = fixture.nativeElement.querySelector(
+      `tr[data-cart-line-key="${firstLine.clientLineKey}"]`,
+    ) as HTMLTableRowElement;
+    expect(offendingRow.classList.contains('cart-row--error')).toBe(true);
+
+    const scrollSpy = vi.fn();
+    offendingRow.scrollIntoView = scrollSpy;
+    itemLinks[0].click();
+    expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+    expect(vm.highlightedRowKeys().has(firstLine.clientLineKey)).toBe(true);
+  });
 });

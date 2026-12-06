@@ -62,7 +62,11 @@ public class SaleLineHsnTests
             item,
             batch,
             false);
-        Assert.Equal(Errors.Sale.HsnCodeMismatch.Code, SaleLineHsn.CheckClientAgrees([mismatched]).FirstError.Code);
+        var mismatchResult = SaleLineHsn.CheckClientAgrees([matching, mismatched]);
+        Assert.Equal(Errors.Sale.HsnCodeMismatch.Code, mismatchResult.FirstError.Code);
+        var affected = Assert.IsAssignableFrom<IReadOnlyList<AffectedSaleLine>>(
+            mismatchResult.FirstError.Metadata?[ErrorLineMetadata.Key]);
+        Assert.Equal([new AffectedSaleLine(2, "Laptop", "BC-1")], affected);
     }
 
     [Fact]

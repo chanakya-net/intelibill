@@ -40,7 +40,11 @@
                         line: lineNumber(item),
                         cart: cartInstance,
                       };
-              <tr [class.highlight-row]="highlightedRowKeys.has(item.clientLineKey)">
+              <tr
+                [attr.data-cart-line-key]="item.clientLineKey"
+                [class.highlight-row]="highlightedRowKeys.has(item.clientLineKey)"
+                [class.cart-row--error]="errorRowKeys.has(item.clientLineKey)"
+              >
                 <td class="cart-item-cell">
                   <div class="cart-item-header">
                     <div class="cart-item-copy">
@@ -353,7 +357,11 @@
                         line: lineNumber(item),
                         cart: cartInstance,
                       };
-              <tr [class.highlight-row]="highlightedRowKeys.has(item.clientLineKey)">
+              <tr
+                [attr.data-cart-line-key]="item.clientLineKey"
+                [class.highlight-row]="highlightedRowKeys.has(item.clientLineKey)"
+                [class.cart-row--error]="errorRowKeys.has(item.clientLineKey)"
+              >
                 <td class="cart-item-cell">
                   <div class="cart-item-header">
                     <div class="cart-item-copy">

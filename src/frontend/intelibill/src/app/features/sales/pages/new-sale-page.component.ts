@@ -25,6 +25,7 @@ import {
   LucideRefreshCw,
 } from '@lucide/angular';
 
+import { AffectedSaleItem } from '../../../core/i18n/api-error-message.service';
 import { BarcodeDetection } from '../../../core/services/barcode-detector.service';
 import { OfflineSalesSnapshotIndexedDbService } from '../../../core/storage/offline-sales-snapshot-indexeddb.service';
 import { BarcodeScannerDialogComponent } from '../../../shared/components/barcode-scanner-dialog.component';
@@ -286,6 +287,15 @@ export class NewSalePageComponent implements OnInit, OnDestroy {
     this.vm.onCreditNoteCustomerMismatchConfirmedChange(confirmed);
   }
   onCreditNoteCustomerMismatchCancelled(): void { this.vm.onCreditNoteCustomerMismatchCancelled(); }
+
+  onJumpToCartLine(item: AffectedSaleItem): void {
+    const key = this.vm.resolveAffectedLineKey(item);
+    if (!key) return;
+    const rows = this.element.nativeElement.querySelectorAll<HTMLElement>('[data-cart-line-key]');
+    const target = Array.from(rows).find((row) => row.dataset['cartLineKey'] === key);
+    target?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    this.vm.flashCartRow(key);
+  }
 
   onPaymentSubmitRequested(): void {
     this.validationRequested.set(true);

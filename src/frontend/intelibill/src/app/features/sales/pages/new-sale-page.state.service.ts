@@ -3,7 +3,10 @@ import { ShopContextService } from '../../../core/context/shop-context.service';
 import { Customer, CustomerService } from '../../customers/services/customer.service';
 import { RemotePartySearch } from '../../../shared/models/remote-party-search';
 import { customerOptionLabel } from '../../../shared/models/party-directory.models';
-import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
+import type {
+  AffectedSaleItem,
+  LocalizedError,
+} from '../../../core/i18n/api-error-message.service';
 import { signal as errorSignal } from '@angular/core';
 import { shopBusinessDate } from '../../expiry/services/expiry-policy-evaluator';
 import { computed, DestroyRef, inject, Injectable, Injector, signal } from '@angular/core';
@@ -259,6 +262,19 @@ export abstract class NewSalePageStateService {
   readonly serverError = this.salesFacade.errorMessage;
   readonly localizedError =
     this.salesFacade.localizedError ?? errorSignal<LocalizedError | undefined>(undefined);
+  readonly serverErrorItems = computed<readonly AffectedSaleItem[]>(
+    () => this.localizedError()?.affectedItems ?? [],
+  );
+  readonly serverErrorRowKeys = computed<ReadonlySet<string>>(() => {
+    const keys = new Set<string>();
+    for (const item of this.serverErrorItems()) {
+      const key = this.resolveAffectedLineKey(item);
+      if (key) {
+        keys.add(key);
+      }
+    }
+    return keys;
+  });
   readonly lastMutationSucceeded = this.salesFacade.lastMutationSucceeded;
   readonly lastMutationType = this.salesFacade.lastMutationType;
   readonly lastRecordedSale = this.salesFacade.lastRecordedSale;
@@ -558,6 +574,32 @@ export abstract class NewSalePageStateService {
 
   protected readFacadeValue<T>(value: T | (() => T)): T {
     return typeof value === 'function' ? (value as () => T)() : value;
+  }
+
+  resolveAffectedLineKey(affected: AffectedSaleItem): string | null {
+    const allLines = [...this.cart(), ...this.serviceCart()];
+    const codeOf = (line: CartItem | ServiceCartLine): string =>
+      'barcode' in line ? line.barcode : line.serviceCode;
+    const atIndex = allLines[affected.lineNumber - 1];
+    if (atIndex && (!affected.barcode || codeOf(atIndex) === affected.barcode)) {
+      return atIndex.clientLineKey;
+    }
+    const byCode = affected.barcode
+      ? allLines.find((line) => codeOf(line) === affected.barcode)
+      : undefined;
+    return byCode?.clientLineKey ?? null;
+  }
+
+  flashCartRow(clientLineKey: string): void {
+    this.highlightedRowKeys.set(new Set([clientLineKey]));
+    setTimeout(() => {
+      this.highlightedRowKeys.update((keys) => {
+        if (!keys.has(clientLineKey)) return keys;
+        const next = new Set(keys);
+        next.delete(clientLineKey);
+        return next;
+      });
+    }, 1500);
   }
 
   onApplyVerifiedCreditNote(): void {}

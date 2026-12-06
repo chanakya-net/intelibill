@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Application.Common.Errors;
 using Errors = Intelibill.Application.Common.Errors.Errors;
 using Intelibill.Domain.Common;
 
@@ -14,15 +15,20 @@ public static class SaleLineHsn
 
     public static ErrorOr<Success> CheckClientAgrees(IReadOnlyList<ValidatedSaleLine> lines)
     {
-        foreach (var line in lines)
+        var mismatched = new List<AffectedSaleLine>();
+        for (var i = 0; i < lines.Count; i++)
         {
+            var line = lines[i];
             var clientHsn = HsnCode.Normalize(line.Command.HsnCode);
             if (clientHsn is null)
                 continue;
 
             if (!string.Equals(clientHsn, MasterOf(line), StringComparison.Ordinal))
-                return Errors.Sale.HsnCodeMismatch;
+                mismatched.Add(new AffectedSaleLine(i + 1, line.Command.ItemName, line.Command.Barcode));
         }
+
+        if (mismatched.Count > 0)
+            return Errors.Sale.HsnCodeMismatch.WithAffectedLines(mismatched);
 
         return Result.Success;
     }

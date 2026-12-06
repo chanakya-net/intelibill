@@ -197,6 +197,33 @@
   a { display: inline-block; min-height: 1.5rem; font-weight: 600; color: inherit; text-decoration: underline; }
 }
 
+.checkout-error-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checkout-error-item-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.1rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.checkout-error-item-code { font-size: 0.78rem; font-weight: 400; opacity: 0.85; }
+.checkout-error-items-more { font-size: 0.78rem; opacity: 0.9; }
+
 :host ::ng-deep .highlight-row { animation: highlightFade 1.5s ease-out forwards; }
 
 @keyframes highlightFade {

@@ -86,6 +86,7 @@ export class CartTableComponent {
   @Input() serviceCartItems: ServiceCartLine[] = [];
   @Input() showGroupedSections = false;
   @Input() highlightedRowKeys: Set<string> = new Set();
+  @Input() errorRowKeys: ReadonlySet<string> = new Set();
   @Input() checkoutPreview: SalePreviewDto | null = null;
   @Input() saleDiscountType = 0 as 0 | 1 | 2;
   @Input() saleDiscountError = '';

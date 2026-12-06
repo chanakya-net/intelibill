@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Application.Common.Errors;
 using Errors = Intelibill.Application.Common.Errors.Errors;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
@@ -122,7 +123,7 @@ public static class InvoiceDocumentBuilder
         {
             case TaxRegime.Composition:
                 if (collectsTax)
-                    return Errors.Invoice.CompositionCannotCollectTax;
+                    return Errors.Invoice.CompositionCannotCollectTax.WithAffectedLines(TaxedLinesOf(lines));
                 if (isInterstate)
                     return Errors.Invoice.CompositionInterstateUnsupported;
                 documentType = InvoiceDocumentType.BillOfSupply;
@@ -131,7 +132,7 @@ public static class InvoiceDocumentBuilder
 
             case TaxRegime.Unregistered:
                 if (collectsTax)
-                    return Errors.Invoice.UnregisteredCannotCollectTax;
+                    return Errors.Invoice.UnregisteredCannotCollectTax.WithAffectedLines(TaxedLinesOf(lines));
                 documentType = InvoiceDocumentType.Receipt;
                 declarations.Add(InvoiceDeclaration.NotRegisteredUnderGst);
                 break;
@@ -159,6 +160,19 @@ public static class InvoiceDocumentBuilder
         }
 
         return new DocumentClassification(documentType, declarations);
+    }
+
+    private static List<AffectedSaleLine> TaxedLinesOf(IReadOnlyList<SaleItem> lines)
+    {
+        var taxed = new List<AffectedSaleLine>();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var line = lines[i];
+            if (line.TaxAmount != 0m || line.TaxRatePercent != 0m)
+                taxed.Add(new AffectedSaleLine(i + 1, line.LineName, line.LineCode));
+        }
+
+        return taxed;
     }
 
     private static List<InvoiceDocumentLine> BuildDocumentLines(

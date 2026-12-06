@@ -1660,6 +1660,7 @@
       "invalidPhone": "वैध फोन नंबर प्रविष्ट करा.",
       "paymentSection": "देयक",
       "validationSummary": "विक्री नोंदवण्यापूर्वी चिन्हांकित फील्ड तपासा.",
+      "affectedItemsMore": "+{{count}} अधिक आयटम",
       "paymentMethod": "देयक पद्धत",
       "selectPayment": "देयक पद्धत निवडा",
       "tax": "कर",

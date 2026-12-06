@@ -1660,6 +1660,7 @@
       "invalidPhone": "বৈধ ফোন নম্বর লিখুন।",
       "paymentSection": "পেমেন্ট",
       "validationSummary": "বিক্রয় নথিভুক্ত করার আগে চিহ্নিত ঘরগুলি যাচাই করুন।",
+      "affectedItemsMore": "+{{count}} আরও আইটেম",
       "paymentMethod": "পেমেন্ট পদ্ধতি",
       "selectPayment": "পেমেন্ট পদ্ধতি নির্বাচন করুন",
       "tax": "কর",

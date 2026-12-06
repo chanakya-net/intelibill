@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Application.Common.Errors;
 using Errors = Intelibill.Application.Common.Errors.Errors;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
@@ -33,14 +34,20 @@ public static class InvoiceRegularParticulars
 
         // Every Regular line except NonGst requires a valid HSN/SAC meeting the turnover band's minimum digits.
         var minimumDigits = HsnDigitRule.MinimumDigits(profile.TurnoverBand, profile.EInvoiceStatus);
-        foreach (var line in sale.Items)
+        var missingHsn = new List<AffectedSaleLine>();
+        var items = sale.Items.ToList();
+        for (var i = 0; i < items.Count; i++)
         {
+            var line = items[i];
             if (InvoiceSupplyClassRules.ResolveFor(line, supplyClasses) == GstSupplyClass.NonGst)
                 continue;
 
             if (!HsnCode.HasAtLeastDigits(line.HsnCode, minimumDigits))
-                return Errors.Invoice.HsnRequired;
+                missingHsn.Add(new AffectedSaleLine(i + 1, line.LineName, line.LineCode));
         }
+
+        if (missingHsn.Count > 0)
+            return Errors.Invoice.HsnRequired.WithAffectedLines(missingHsn);
 
         return Result.Success;
     }

@@ -3,6 +3,14 @@
   tbody td {
     vertical-align: top;
   }
+
+  tbody tr.cart-row--error td {
+    background: var(--ib-danger-bg);
+  }
+
+  tbody tr.cart-row--error td:first-child {
+    box-shadow: inset 3px 0 0 var(--ib-danger);
+  }
 }
 
 .cart-table tfoot {

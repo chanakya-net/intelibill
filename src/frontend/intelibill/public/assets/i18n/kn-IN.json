@@ -1660,6 +1660,7 @@
       "invalidPhone": "ಮಾನ್ಯ ಫೋನ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.",
       "paymentSection": "ಪಾವತಿ",
       "validationSummary": "ಮಾರಾಟ ದಾಖಲಿಸುವ ಮೊದಲು ಗುರುತಿಸಲಾದ ಕ್ಷೇತ್ರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.",
+      "affectedItemsMore": "+{{count}} ಇನ್ನೂ ಐಟಂಗಳು",
       "paymentMethod": "ಪಾವತಿ ವಿಧಾನ",
       "selectPayment": "ಪಾವತಿ ವಿಧಾನ ಆಯ್ಕೆ ಮಾಡಿ",
       "tax": "ತೆರಿಗೆ",

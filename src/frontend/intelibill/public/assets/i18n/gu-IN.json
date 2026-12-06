@@ -1660,6 +1660,7 @@
       "invalidPhone": "માન્ય ફોન નંબર દાખલ કરો.",
       "paymentSection": "ચુકવણી",
       "validationSummary": "વેચાણ નોંધતા પહેલાં ચિહ્નિત ક્ષેત્રો તપાસો.",
+      "affectedItemsMore": "+{{count}} વધુ આઇટમ્સ",
       "paymentMethod": "ચુકવણી પદ્ધતિ",
       "selectPayment": "ચુકવણી પદ્ધતિ પસંદ કરો",
       "tax": "કર",
