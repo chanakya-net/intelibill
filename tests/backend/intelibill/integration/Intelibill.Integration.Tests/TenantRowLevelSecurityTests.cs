@@ -310,4 +310,69 @@ public sealed class TenantRowLevelSecurityTests(PostgreSqlTestFixture fixture) :
                 "select company_name from shop_tally_settings where shop_id = @shop",
                 ("shop", victimShop)));
     }
+
+    [Fact]
+    public async Task ShopGstFilingProfileRevisions_ForeignShopAccessDenied()
+    {
+        using var client = CreateClient();
+        var (victimShop, victimToken) = await CreateShopWithTokenAsync(client, "gst-victim");
+        var (attackerShop, _) = await CreateShopWithTokenAsync(client, "gst-attacker");
+
+        using var taxProfileRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{victimShop}/tax-profile");
+        taxProfileRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", victimToken);
+        taxProfileRequest.Content = JsonContent.Create(new
+        {
+            legalName = "Victim Shop Pvt Ltd",
+            stateCode = "29",
+            taxRegime = "Regular",
+            gstNumber = "29AAPFU0939F1ZR",
+            invoiceSeriesCode = "A",
+            eInvoiceStatus = "BelowThreshold",
+        });
+        var taxSaved = await client.SendAsync(taxProfileRequest);
+        taxSaved.EnsureSuccessStatusCode();
+
+        var firstOfMonth = new DateOnly(BusinessDates.Today.Year, BusinessDates.Today.Month, 1);
+        using var declareRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{victimShop}/gst-filing-profile");
+        declareRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", victimToken);
+        declareRequest.Content = JsonContent.Create(new
+        {
+            effectiveFrom = firstOfMonth,
+            filingFrequency = "Monthly",
+            turnoverBand = "UpToFiveCrore",
+            registrationDate = (string?)null,
+            expectedRevision = 0,
+            reason = "Victim initial profile",
+        });
+        var declared = await client.SendAsync(declareRequest);
+        declared.EnsureSuccessStatusCode();
+
+        await using var attacker = await OpenScopedAsync(attackerShop);
+
+        await using var select = new NpgsqlCommand(
+            "select count(*) from shop_gst_filing_profile_revisions where shop_id = @shop",
+            attacker);
+        select.Parameters.AddWithValue("shop", victimShop);
+        Assert.Equal(0L, (long)(await select.ExecuteScalarAsync())!);
+
+        await using var insert = new NpgsqlCommand(
+            """
+            insert into shop_gst_filing_profile_revisions
+                (id, shop_id, revision, effective_from, filing_frequency, turnover_band, declared_by_user_id, declared_at, reason, created_at)
+            values (@id, @shop, 2, @eff, 1, 1, @user, now(), 'Injected', now())
+            """,
+            attacker);
+        insert.Parameters.AddWithValue("id", Guid.NewGuid());
+        insert.Parameters.AddWithValue("shop", victimShop);
+        insert.Parameters.AddWithValue("eff", firstOfMonth);
+        insert.Parameters.AddWithValue("user", Guid.NewGuid());
+        var error = await Assert.ThrowsAsync<PostgresException>(() => insert.ExecuteNonQueryAsync());
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
+
+        Assert.Equal(
+            1L,
+            await ReadAsOwnerAsync<long>(
+                "select count(*) from shop_gst_filing_profile_revisions where shop_id = @shop",
+                ("shop", victimShop)));
+    }
 }

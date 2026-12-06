@@ -104,6 +104,8 @@ handler	Intelibill.Application.Features.Shops.Commands.SetDefaultShop.SetDefault
 handler	Intelibill.Application.Features.Shops.Commands.SwitchActiveShop.SwitchActiveShopCommandHandler.HandleAsync	Authentication	M01	-
 handler	Intelibill.Application.Features.Shops.Commands.UpdateShop.UpdateShopCommandHandler.HandleAsync	BasicShopSetup	M02	-
 handler	Intelibill.Application.Features.Shops.Commands.UpdateShopBankDetails.UpdateShopBankDetailsCommandHandler.HandleAsync	OperationalCapacity	M04	-
+handler	Intelibill.Application.Features.Shops.GstFilingProfile.DeclareGstFilingProfileCommandHandler.HandleAsync	BasicShopSetup	M02	-
+handler	Intelibill.Application.Features.Shops.GstFilingProfile.GetGstFilingProfileQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Shops.Queries.GetMyShops.GetMyShopsQueryHandler.HandleAsync	Authentication	M01	-
 handler	Intelibill.Application.Features.Shops.Queries.GetShopDetails.GetShopDetailsQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Shops.Setup.GetShopSetupPreferencesQueryHandler.HandleAsync	History	M05	-
@@ -262,6 +264,7 @@ route	GET api/sales/{saleId:guid}	History	M05	protected/request
 route	GET api/services	History	M05	protected/request
 route	GET api/shops/me	Authentication	M01	protected/request
 route	GET api/shops/{shopId:guid}	History	M05	protected/request
+route	GET api/shops/{shopId:guid}/gst-filing-profile	History	M05	protected/request
 route	GET api/shops/{shopId:guid}/invitations	History	M05	protected/request
 route	GET api/shops/{shopId:guid}/setup	History	M05	protected/request
 route	GET api/shops/{shopId:guid}/setup/preferences	History	M05	protected/request
@@ -424,6 +427,7 @@ route	PUT api/inventory/batches/{batchId:guid}/prices	OperationalCapacity	M04	pr
 route	PUT api/purchase-orders/{purchaseOrderId:guid}	NewTrading	M03	protected/request
 route	PUT api/shops/{shopId:guid}	BasicShopSetup	M02	protected/source
 route	PUT api/shops/{shopId:guid}/bank-details	OperationalCapacity	M04	protected/source
+route	PUT api/shops/{shopId:guid}/gst-filing-profile	BasicShopSetup	M02	protected/source
 route	PUT api/shops/{shopId:guid}/setup/preferences	BasicShopSetup	M02	protected/source
 route	PUT api/shops/{shopId:guid}/tally-settings	BasicShopSetup	M02	protected/source
 route	PUT api/shops/{shopId:guid}/tax-profile	BasicShopSetup	M02	protected/source
