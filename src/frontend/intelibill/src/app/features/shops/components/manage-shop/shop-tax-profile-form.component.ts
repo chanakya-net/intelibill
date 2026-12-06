@@ -104,7 +104,10 @@ export class ShopTaxProfileFormComponent implements OnInit, OnChanges {
   }
 
   isSeriesExpanded(): boolean {
-    return isInvoiceSeriesExpanded(this.form.controls.invoiceSeriesCode);
+    return isInvoiceSeriesExpanded(
+      this.form.controls.invoiceSeriesCode,
+      this.form.controls.creditNoteSeriesCode,
+    );
   }
 
   selectRegime(regime: DeclarableTaxRegime): void {

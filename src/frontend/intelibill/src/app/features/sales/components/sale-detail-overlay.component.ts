@@ -21,7 +21,11 @@ import { LucideBan, LucidePrinter, LucideUndo2 } from '@lucide/angular';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
-import { getPaymentMethodLabel, type SaleReturnDto } from '../services/sale.models';
+import {
+  getPaymentMethodLabel,
+  type GstCreditNoteStatus,
+  type SaleReturnDto,
+} from '../services/sale.models';
 import { SalesFacade } from '../state/sales.facade';
 import { openDetachedPrintWindow } from '../utils/print-window';
 import { SaleCancellationRecordComponent } from './sale-cancellation-record.component';
@@ -76,6 +80,10 @@ export class SaleDetailOverlayComponent {
   readonly cancellationSecurityRefused = signal(false);
   readonly showVoidReturn = signal(false);
   readonly selectedReturnToVoid = signal<SaleReturnDto | null>(null);
+  readonly gstCreditNoteStatusKeys: Readonly<Record<GstCreditNoteStatus, string>> = {
+    Issued: 'sales.gstCreditNote.status.issued',
+    Cancelled: 'sales.gstCreditNote.status.cancelled',
+  };
 
   readonly activeShopRole = computed(() => {
     const session = this.authService.session();
@@ -171,6 +179,15 @@ export class SaleDetailOverlayComponent {
     if (saleId) {
       openDetachedPrintWindow(`/sales/${saleId}/print?template=thermal`);
     }
+  }
+
+  printGstCreditNote(saleReturn: SaleReturnDto): void {
+    if (!saleReturn.gstCreditNote) {
+      return;
+    }
+    openDetachedPrintWindow(
+      `/sales/returns/${encodeURIComponent(saleReturn.saleReturnId)}/credit-note/print`,
+    );
   }
 
   onClose(): void {

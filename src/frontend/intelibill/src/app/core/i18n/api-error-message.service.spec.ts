@@ -110,4 +110,41 @@ describe('ApiErrorMessageService', () => {
       { lineNumber: 2, itemName: 'Sample No HSN', barcode: 'IB-000003' },
     ]);
   });
+
+  it.each([
+    ['GstLedger.PeriodInvalid', 'apiErrors.gstLedgerPeriodInvalid'],
+    ['GstLedger.BackfillConflict', 'apiErrors.gstLedgerBackfillConflict'],
+    ['GstCreditNote.TimeLimitExpired', 'apiErrors.gstCreditNoteTimeLimitExpired'],
+    ['GstCreditNote.OriginalPeriodClosed', 'apiErrors.gstCreditNoteOriginalPeriodClosed'],
+    ['GstCreditNote.NotFound', 'apiErrors.gstCreditNoteNotFound'],
+    ['Sale.CreditNoteAlreadyIssued', 'apiErrors.saleCreditNoteAlreadyIssued'],
+    ['Sale.CreditNoteDoesNotMatchReturn', 'apiErrors.saleCreditNoteDoesNotMatchReturn'],
+    ['Invoice.SeriesNatureConflict', 'apiErrors.invoiceSeriesNatureConflict'],
+    ['TaxProfile.CreditNoteSeriesCodeInvalid', 'apiErrors.taxProfileCreditNoteSeriesInvalid'],
+    ['TaxProfile.SeriesCodesMustDiffer', 'apiErrors.taxProfileSeriesCodesMustDiffer'],
+    ['GstReturn.OwnerRequired', 'apiErrors.gstReturnOwnerRequired'],
+    ['GstReturn.OwnerOrManagerRequired', 'apiErrors.gstReturnOwnerOrManagerRequired'],
+    ['GstReturn.PeriodInvalid', 'apiErrors.gstReturnPeriodInvalid'],
+    ['GstReturn.ReturnTypeInvalid', 'apiErrors.gstReturnReturnTypeInvalid'],
+    ['GstReturn.NotApplicable', 'apiErrors.gstReturnNotApplicable'],
+    ['GstReturn.FiguresUnavailable', 'apiErrors.gstReturnFiguresUnavailable'],
+    ['GstReturn.Busy', 'apiErrors.gstReturnBusy'],
+    ['GstReturn.DocumentInFiledReturn', 'apiErrors.gstReturnDocumentInFiledReturn'],
+    ['GstReturn.PostingMonthFiled', 'apiErrors.gstReturnPostingMonthFiled'],
+    ['GstReturn.OperationKeyRequired', 'apiErrors.gstReturnOperationKeyRequired'],
+    ['GstReturn.AlreadyFiled', 'apiErrors.gstReturnAlreadyFiled'],
+    ['GstReturn.PeriodNotEnded', 'apiErrors.gstReturnPeriodNotEnded'],
+    ['GstReturn.NotPrepared', 'apiErrors.gstReturnNotPrepared'],
+    ['GstReturn.FiguresChanged', 'apiErrors.gstReturnFiguresChanged'],
+    ['GstReturn.ArnInvalid', 'apiErrors.gstReturnArnInvalid'],
+    ['GstReturn.FiledOnInvalid', 'apiErrors.gstReturnFiledOnInvalid'],
+    ['GstReturn.Gstr1BlockingIssues', 'apiErrors.gstReturnGstr1BlockingIssues'],
+    ['GstReturn.PeriodTooLong', 'apiErrors.gstReturnPeriodTooLong'],
+    ['GstReturn.NotRegularTaxpayer', 'apiErrors.gstReturnNotRegularTaxpayer'],
+    ['Export.ReadLimitExceeded', 'apiErrors.exportReadLimitExceeded'],
+    ['Export.RowLimitExceeded', 'apiErrors.exportRowLimitExceeded'],
+    ['Export.UnsupportedFormat', 'apiErrors.exportUnsupportedFormat'],
+  ])('maps GST error code %s to %s', (code, expectedKey) => {
+    expect(resolve({ error: { code } }).messageKey).toBe(expectedKey);
+  });
 });

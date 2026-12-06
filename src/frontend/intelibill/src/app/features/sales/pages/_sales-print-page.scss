@@ -1,0 +1,97 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  background: var(--ib-bg);
+  color: var(--ib-ink);
+}
+
+.cn-print-page {
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.cn-print-controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 auto 16px;
+  max-width: 210mm;
+}
+
+.cn-print-state,
+.cn-print-reference,
+.cn-print-sheet {
+  margin: 0 auto;
+  max-width: 210mm;
+}
+
+.cn-print-state {
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  padding: 20px 24px;
+}
+
+.cn-print-state--error {
+  border-color: var(--ib-danger-border);
+  background: var(--ib-danger-bg);
+  color: var(--ib-danger-fg);
+}
+
+.cn-print-reference {
+  margin-top: 8px;
+  color: var(--ib-muted);
+  font-size: 0.85rem;
+}
+
+.cn-print-sheet {
+  box-sizing: border-box;
+  width: min(100%, 210mm);
+  min-height: 297mm;
+  padding: 18mm;
+  background: #ffffff;
+  color: #161514;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-sm);
+  box-shadow: var(--ib-shadow-md);
+}
+
+@media print {
+  :host {
+    min-height: auto;
+    background: #ffffff;
+    color: #000000;
+  }
+
+  .cn-print-page {
+    min-height: auto;
+    padding: 0;
+    background: #ffffff;
+  }
+
+  .cn-print-controls,
+  .cn-print-reference {
+    display: none;
+  }
+
+  .cn-print-state,
+  .cn-print-sheet {
+    max-width: none;
+    border: none;
+    border-radius: 0;
+  }
+
+  .cn-print-sheet {
+    width: 100%;
+    min-height: auto;
+    padding: 0;
+    box-shadow: none;
+  }
+}
+
+@media screen and (max-width: 600px) {
+  .cn-print-sheet {
+    padding: 16px;
+  }
+}

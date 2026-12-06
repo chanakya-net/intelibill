@@ -20,6 +20,7 @@ export type TaxRegimeSelection = DeclarableTaxRegime | '';
 export type EInvoiceStatusSelection = AttestedEInvoiceStatus | '';
 
 export const DEFAULT_INVOICE_SERIES_CODE = 'A';
+export const DEFAULT_CREDIT_NOTE_SERIES_CODE = 'CN';
 export const LEGAL_NAME_MAX_LENGTH = 200;
 const INVOICE_SERIES_CODE_PATTERN = /^[A-Z0-9]{1,4}$/i;
 
@@ -130,6 +131,7 @@ export interface TaxProfileFormValue {
   readonly taxRegime: TaxRegimeSelection;
   readonly eInvoiceStatus: EInvoiceStatusSelection;
   readonly invoiceSeriesCode: string;
+  readonly creditNoteSeriesCode?: string;
 }
 
 /** Control definitions for `FormBuilder.nonNullable.group`; pair them with {@link taxRegistrationValidator}. */
@@ -141,6 +143,10 @@ export function createTaxProfileControls() {
     eInvoiceStatus: ['' as EInvoiceStatusSelection],
     invoiceSeriesCode: [
       DEFAULT_INVOICE_SERIES_CODE,
+      [Validators.maxLength(4), Validators.pattern(INVOICE_SERIES_CODE_PATTERN)],
+    ],
+    creditNoteSeriesCode: [
+      DEFAULT_CREDIT_NOTE_SERIES_CODE,
       [Validators.maxLength(4), Validators.pattern(INVOICE_SERIES_CODE_PATTERN)],
     ],
   };
@@ -156,13 +162,14 @@ export function taxProfileFormValue(profile: ShopTaxProfileDto | undefined): Tax
     taxRegime: regime && regime !== 'NotDeclared' ? regime : '',
     eInvoiceStatus: eInvoice && eInvoice !== 'NotAttested' ? eInvoice : '',
     invoiceSeriesCode: profile?.invoiceSeriesCode || DEFAULT_INVOICE_SERIES_CODE,
+    creditNoteSeriesCode: profile?.creditNoteSeriesCode || DEFAULT_CREDIT_NOTE_SERIES_CODE,
   };
 }
 
 /**
- * The rules that tie the regime to the GSTIN and e-invoicing answer: a regular or composition shop needs a GSTIN from
- * the chosen state, a shop not registered under GST must not have one, and a regular shop must say whether
- * e-invoicing applies. The GSTIN's own shape and check digit are checked on its control.
+ * The rules that tie the regime to the GSTIN, e-invoicing answer and series codes: a regular or composition shop
+ * needs a GSTIN from the chosen state, an unregistered shop must not have one, a regular shop must say whether
+ * e-invoicing applies, and the invoice and credit note series codes must differ.
  */
 export function taxRegistrationValidator(): ValidatorFn {
   const stateMatch = InputValidators.gstinMatchesState('gstNumber', 'stateCode');
@@ -170,29 +177,54 @@ export function taxRegistrationValidator(): ValidatorFn {
     const regime = group.get('taxRegime')?.value as TaxRegimeSelection;
     const gstin = String(group.get('gstNumber')?.value ?? '').trim();
     const eInvoice = group.get('eInvoiceStatus')?.value as EInvoiceStatusSelection;
+    const invoiceSeries = normalizedSeriesOrDefault(
+      group.get('invoiceSeriesCode')?.value,
+      DEFAULT_INVOICE_SERIES_CODE,
+    );
+    const creditNoteSeries = normalizedSeriesOrDefault(
+      group.get('creditNoteSeriesCode')?.value,
+      DEFAULT_CREDIT_NOTE_SERIES_CODE,
+    );
+
+    const errors: ValidationErrors = {};
+    if (invoiceSeries === creditNoteSeries) {
+      errors['seriesCodesMustDiffer'] = true;
+    }
 
     if (regime === 'Unregistered') {
-      return gstin ? { gstinNotAllowed: true } : null;
+      if (gstin) {
+        errors['gstinNotAllowed'] = true;
+      }
+      return Object.keys(errors).length ? errors : null;
     }
-    if (regime !== 'Regular' && regime !== 'Composition') return null;
 
-    const errors: ValidationErrors = {
-      ...(gstin ? stateMatch(group) : { gstinRequired: true }),
-      ...(regime === 'Regular' && !eInvoice ? { eInvoiceStatusRequired: true } : {}),
-    };
+    if (regime === 'Regular' || regime === 'Composition') {
+      Object.assign(errors, gstin ? stateMatch(group) : { gstinRequired: true });
+      if (regime === 'Regular' && !eInvoice) {
+        errors['eInvoiceStatusRequired'] = true;
+      }
+    }
+
     return Object.keys(errors).length ? errors : null;
   };
+}
+
+function normalizedSeriesOrDefault(raw: unknown, fallback: string): string {
+  const trimmed = String(raw ?? '').trim().toUpperCase();
+  return trimmed.length > 0 ? trimmed : fallback;
 }
 
 export function toCreateShopTaxProfileRequest(value: TaxProfileFormValue): CreateShopTaxProfileRequest {
   const legalName = value.legalName.trim();
   const seriesCode = value.invoiceSeriesCode.trim().toUpperCase();
+  const creditNoteSeriesCode = (value.creditNoteSeriesCode ?? '').trim().toUpperCase();
   const regime = value.taxRegime as DeclarableTaxRegime;
   return {
     legalName: legalName.length > 0 ? legalName : null,
     stateCode: value.stateCode,
     taxRegime: regime,
     invoiceSeriesCode: seriesCode.length > 0 ? seriesCode : null,
+    creditNoteSeriesCode: creditNoteSeriesCode.length > 0 ? creditNoteSeriesCode : null,
     eInvoiceStatus: regime === 'Regular' && value.eInvoiceStatus ? value.eInvoiceStatus : null,
   };
 }
@@ -211,9 +243,20 @@ export function shouldShowGstinField(form: AbstractControl): boolean {
   return form.hasError('gstinNotAllowed') || gst.length > 0;
 }
 
-export function isInvoiceSeriesExpanded(seriesControl: AbstractControl): boolean {
+export function isInvoiceSeriesExpanded(
+  seriesControl: AbstractControl,
+  creditNoteSeriesControl?: AbstractControl | null,
+): boolean {
   const code = String(seriesControl.value ?? '').trim().toUpperCase();
-  return seriesControl.invalid || (code.length > 0 && code !== DEFAULT_INVOICE_SERIES_CODE);
+  const invoiceChanged = seriesControl.invalid || (code.length > 0 && code !== DEFAULT_INVOICE_SERIES_CODE);
+  if (!creditNoteSeriesControl) {
+    return invoiceChanged;
+  }
+  const cnCode = String(creditNoteSeriesControl.value ?? '').trim().toUpperCase();
+  const creditNoteChanged =
+    creditNoteSeriesControl.invalid || (cnCode.length > 0 && cnCode !== DEFAULT_CREDIT_NOTE_SERIES_CODE);
+  const seriesConflict = creditNoteSeriesControl.parent?.hasError('seriesCodesMustDiffer') === true;
+  return invoiceChanged || creditNoteChanged || seriesConflict;
 }
 
 export function applyTaxRegimeChoice(form: AbstractControl, regime: DeclarableTaxRegime): void {

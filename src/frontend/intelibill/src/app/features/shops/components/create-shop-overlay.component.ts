@@ -145,7 +145,15 @@ export class CreateShopOverlayComponent implements OnInit {
 
   isTaxComplete(): boolean {
     const c = this.shopForm.controls;
-    return c.stateCode.valid && c.taxRegime.valid && c.gstNumber.valid && c.legalName.valid && c.invoiceSeriesCode.valid && !this.shopForm.errors;
+    return (
+      c.stateCode.valid &&
+      c.taxRegime.valid &&
+      c.gstNumber.valid &&
+      c.legalName.valid &&
+      c.invoiceSeriesCode.valid &&
+      c.creditNoteSeriesCode.valid &&
+      !this.shopForm.errors
+    );
   }
 
   selectStep(step: CreateShopStep): void {
@@ -190,7 +198,10 @@ export class CreateShopOverlayComponent implements OnInit {
   }
 
   isSeriesExpanded(): boolean {
-    return isInvoiceSeriesExpanded(this.shopForm.controls.invoiceSeriesCode);
+    return isInvoiceSeriesExpanded(
+      this.shopForm.controls.invoiceSeriesCode,
+      this.shopForm.controls.creditNoteSeriesCode,
+    );
   }
 
   ngOnInit(): void {

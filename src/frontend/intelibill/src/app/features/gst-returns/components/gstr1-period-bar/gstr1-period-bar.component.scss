@@ -1,0 +1,9 @@
+.gstr1-period-bar {
+  display: grid;
+  gap: var(--ib-space-3);
+}
+
+.gstr1-period-bar__type {
+  display: flex;
+  align-items: center;
+}

@@ -1,0 +1,98 @@
+<ib-dialog
+  [open]="open()"
+  [title]="'gstReturns.file.title' | transloco"
+  [subtitle]="
+    'gstReturns.file.subtitle'
+      | transloco: { returnType: returnTypeLabel(), period: periodLabel() }
+  "
+  [closeLabel]="'common.close' | transloco"
+  [busy]="submitting()"
+  size="sm"
+  (closed)="onClose()"
+>
+  <form class="gst-file-form" (ngSubmit)="onSubmit()">
+    @if (errorKey()) {
+      <ib-error-banner [message]="errorKey() | transloco" />
+    }
+
+    <div class="gst-file-form__hash">
+      <span class="gst-file-form__hash-label">{{ 'gstReturns.file.hashLabel' | transloco }}</span>
+      <code class="gst-file-form__hash-value ib-num">{{ hashPrefix() }}</code>
+    </div>
+
+    <div class="gst-file-form__field">
+      <label class="gst-file-form__label" for="gst-file-arn">
+        {{ 'gstReturns.file.arnLabel' | transloco }}
+      </label>
+      <input
+        id="gst-file-arn"
+        name="arn"
+        type="text"
+        class="ib-input ib-num"
+        maxlength="15"
+        autocomplete="off"
+        data-dialog-initial-focus
+        [ngModel]="arn()"
+        (ngModelChange)="onArnInput($event)"
+        [disabled]="submitting()"
+        [attr.aria-invalid]="showArnError() ? 'true' : null"
+      />
+      <p class="gst-file-form__hint">{{ 'gstReturns.file.arnHint' | transloco }}</p>
+      @if (showArnError()) {
+        <p class="gst-file-form__error" role="alert">
+          {{ 'apiErrors.gstReturnArnInvalid' | transloco }}
+        </p>
+      }
+    </div>
+
+    <div class="gst-file-form__field">
+      <label class="gst-file-form__label" for="gst-file-date">
+        {{ 'gstReturns.file.filedOnLabel' | transloco }}
+      </label>
+      <input
+        id="gst-file-date"
+        name="filedOn"
+        type="date"
+        class="ib-input ib-num"
+        [min]="periodEnd() ?? null"
+        [max]="todayIso"
+        [ngModel]="filedOn()"
+        (ngModelChange)="onFiledOnInput($event)"
+        [disabled]="submitting()"
+        [attr.aria-invalid]="showFiledOnError() ? 'true' : null"
+      />
+      @if (showFiledOnError()) {
+        <p class="gst-file-form__error" role="alert">
+          {{ 'apiErrors.gstReturnFiledOnInvalid' | transloco }}
+        </p>
+      }
+    </div>
+
+    <p class="gst-file-form__warning">
+      {{ 'gstReturns.file.permanentNotice' | transloco }}
+    </p>
+  </form>
+
+  <ng-container ibDialogFooter>
+    <button
+      type="button"
+      ibButton
+      variant="outline"
+      size="sm"
+      [disabled]="submitting()"
+      (click)="onClose()"
+    >
+      {{ 'gstReturns.file.cancel' | transloco }}
+    </button>
+    <button
+      type="button"
+      ibButton
+      variant="primary"
+      size="sm"
+      [disabled]="!canSubmit()"
+      (click)="onSubmit()"
+    >
+      {{ 'gstReturns.file.confirm' | transloco }}
+    </button>
+  </ng-container>
+</ib-dialog>

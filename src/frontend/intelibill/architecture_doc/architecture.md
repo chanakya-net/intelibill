@@ -28,7 +28,7 @@ Boundaries:
 |---|---|
 | Web server | Serves the built files and proxies `/api` and `/hubs` to the merchant API on the page's origin. |
 | Shell | Signed-in layout, navigation and the routes of every feature. |
-| Features | One area each (sales, stock, purchasing, parties, tills, reports, shops, billing): routes, state, pages. Shop settings hosts tax profile and GST filing profile declarations (for Regular GST shops) on the tax tab, and till sessions, TallyPrime export company settings, and expiry policy on the operations tab. |
+| Features | One area each (sales, stock, purchasing, parties, tills, reports, shops, billing, gst-returns): routes, state, pages. Shop settings hosts tax profile and GST filing profile declarations (for Regular GST shops) on the tax tab, and till sessions, TallyPrime export company settings, and expiry policy on the operations tab. The `gst-returns` feature (`reports/gst` and `reports/gst/gstr1`, NgRx slice `gstReturns`) serves owner/manager GST return period tracking, prepare/file transitions using idempotent operation keys (filed returns are terminal in phase 1), GSTR-1 / IFF section inspection, pre-export checklist (including legacy pre-v3 0% `NeedsClassReview` notices and owner outward-ledger backfill), and portal JSON / offline-tool Excel downloads. |
 | Session and shop context | Sign-in, renewal and the tab's current user and shop. |
 | Browser storage | Drafts, pending writes and the offline sales data. |
 | Service worker | Offline copy of the app's own files. |
@@ -39,7 +39,7 @@ Boundaries:
 |---|---|
 | Sign-in, enrolment, password reset, invitation acceptance | Public |
 | The app, inside the shell | Signed in; some areas also need a role or an enabled feature. |
-| Printouts of issued documents | Signed in. An offline invoice also opens without the API, for the device and person that issued it. |
+| Printouts of issued documents | Signed in. Standalone print routes render tax invoices (`sales/:saleId/print`), GST credit notes (`sales/returns/:saleReturnId/credit-note/print`), store credit vouchers (`sales/credit-notes/:code/print`), purchase orders and till close summaries outside the shell. An offline invoice also opens without the API, for the device and person that issued it. |
 
 ## Request pipeline
 
@@ -61,7 +61,10 @@ Boundaries:
   stored. A lost answer leaves it uncertain until the server confirms it; a retry repeats it exactly, and only the
   server can say it never happened.
 - **Documents print as issued.** A printout shows the document recorded when it was issued, never current shop or
-  customer details.
+  customer details. Statutory GST credit notes issued on sale returns print exclusively from their frozen snapshot at
+  `sales/returns/:saleReturnId/credit-note/print` (sharing seller/buyer and tax-summary components with the A4
+  invoice) and display a translated cancelled watermark when voided; customer store credit is labelled **store credit
+  voucher** across all nine locales to distinguish it from a GST credit note.
 - **Exact amounts.** Money and quantities that are compared, capped or issued are computed exactly, never in binary
   floating point, and are never rounded without telling the user.
 - **Offline sales stay inside signed limits.** A device sells offline only for a shop enabled while online, under

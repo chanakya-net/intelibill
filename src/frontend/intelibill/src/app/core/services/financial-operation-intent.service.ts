@@ -6,7 +6,11 @@ import { FINANCIAL_OPERATION_ENDPOINTS } from '../auth/auth.constants';
 import { scopedRequestContext } from '../context/scoped-request';
 
 /** Route slugs shared with `api/financial-operations/{type}/{key}`. */
-export type FinancialOperationType = 'customer-payment' | 'supplier-payment';
+export type FinancialOperationType =
+  | 'customer-payment'
+  | 'supplier-payment'
+  | 'gst-return-prepare'
+  | 'gst-return-file';
 
 export interface FinancialOperationScope {
   readonly userId: string;

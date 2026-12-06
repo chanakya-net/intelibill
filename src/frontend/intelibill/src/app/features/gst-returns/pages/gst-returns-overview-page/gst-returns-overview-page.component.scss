@@ -1,0 +1,24 @@
+.gst-overview-page__gstin {
+  margin: var(--ib-space-1) 0 0;
+  font-size: var(--ib-text-xs);
+  color: var(--ib-ink-muted);
+}
+
+.gst-overview-page__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ib-space-2);
+}
+
+.gst-overview-page__fy-label {
+  font-size: var(--ib-text-xs);
+  color: var(--ib-ink-muted);
+}
+
+.gst-overview-page__row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ib-space-2);
+}

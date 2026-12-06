@@ -47,6 +47,9 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   publicRoute('register', 'form'),
   publicRoute('reset-password', 'form'),
   printRoute('sales/:saleId/print', 'sale-invoice', () => ({ saleId: 'sale-001' })),
+  printRoute('sales/returns/:saleReturnId/credit-note/print', 'credit-note', () => ({
+    saleReturnId: 'return-001',
+  })),
   printRoute('sales/credit-notes/:code/print', 'credit-note', () => ({ code: 'credit-note-001' })),
   printRoute('inventory/purchase-orders/:purchaseOrderId/print', 'purchase-order', () => ({
     purchaseOrderId: 'purchase-order-001',
@@ -136,6 +139,8 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   shellRoute('dashboard', MANAGEMENT_ROLES),
   shellRoute('sales/new'),
   shellRoute('sales/profit-loss', MANAGEMENT_ROLES),
+  shellRoute('reports/gst', MANAGEMENT_ROLES),
+  shellRoute('reports/gst/gstr1', MANAGEMENT_ROLES),
   shellRoute('sales/credit-notes'),
   shellRoute('sales/offline-reconciliation'),
   shellRoute('sales'),

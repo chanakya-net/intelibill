@@ -35,6 +35,7 @@ export interface ShopTaxProfileDto {
   readonly stateCode: string | null;
   readonly taxRegime: ShopTaxRegime;
   readonly invoiceSeriesCode: string;
+  readonly creditNoteSeriesCode?: string;
   readonly eInvoiceStatus: EInvoiceStatus;
   readonly eInvoiceAttestedAt: string | null;
 }
@@ -46,6 +47,8 @@ export interface CreateShopTaxProfileRequest {
   readonly taxRegime: DeclarableTaxRegime;
   /** Null keeps the default series, A. */
   readonly invoiceSeriesCode: string | null;
+  /** Null keeps the default series, CN. */
+  readonly creditNoteSeriesCode?: string | null;
   /** Required for a Regular shop, null otherwise. */
   readonly eInvoiceStatus: AttestedEInvoiceStatus | null;
 }

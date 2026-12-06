@@ -203,3 +203,19 @@ export const SUPPLIER_RETURN_ENDPOINTS = {
   reversal: (id: string) => `${API_BASE_URL}/purchase-receipts/${id}/reversal`,
   groupReversal: (id: string) => `${API_BASE_URL}/purchase-order-receipts/${id}/reversal`,
 } as const;
+
+export const GST_RETURN_ENDPOINTS = {
+  periods: `${API_BASE_URL}/gst-returns/periods`,
+  detail: (returnType: string, period: string) =>
+    `${API_BASE_URL}/gst-returns/${encodeURIComponent(returnType)}/${encodeURIComponent(period)}`,
+  prepare: (returnType: string, period: string) =>
+    `${API_BASE_URL}/gst-returns/${encodeURIComponent(returnType)}/${encodeURIComponent(period)}/prepare`,
+  file: (returnType: string, period: string) =>
+    `${API_BASE_URL}/gst-returns/${encodeURIComponent(returnType)}/${encodeURIComponent(period)}/file`,
+  gstr1Summary: (returnType: string, period: string) =>
+    `${API_BASE_URL}/gst-returns/${encodeURIComponent(returnType)}/${encodeURIComponent(period)}/gstr1`,
+  gstr1Export: (returnType: string, period: string) =>
+    `${API_BASE_URL}/gst-returns/${encodeURIComponent(returnType)}/${encodeURIComponent(period)}/gstr1/export`,
+  outwardLedgerGaps: `${API_BASE_URL}/gst/outward-ledger/gaps`,
+  outwardLedgerBackfill: `${API_BASE_URL}/gst/outward-ledger/backfill`,
+} as const;

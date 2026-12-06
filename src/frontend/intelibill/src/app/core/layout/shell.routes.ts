@@ -22,6 +22,8 @@ import { BankAccountsEffects } from '../../features/bank-accounts/state/bank-acc
 import { bankAccountsFeature } from '../../features/bank-accounts/state/bank-accounts.reducer';
 import { PurchaseOrdersEffects } from '../../features/purchase-orders/state/purchase-orders.effects';
 import { purchaseOrdersFeature } from '../../features/purchase-orders/state/purchase-orders.reducer';
+import { GstReturnsEffects } from '../../features/gst-returns/state/gst-returns.effects';
+import { gstReturnsFeature } from '../../features/gst-returns/state/gst-returns.reducer';
 import { discountsGuard } from '../guards/discounts.guard';
 import { authGuard } from '../guards/auth.guard';
 import { dashboardGuard } from '../guards/dashboard.guard';
@@ -42,6 +44,7 @@ export const shellRoutes: Routes = [
       provideState(expensesFeature),
       provideState(bankAccountsFeature),
       provideState(purchaseOrdersFeature),
+      provideState(gstReturnsFeature),
       provideEffects(
         ShopsEffects,
         UsersEffects,
@@ -52,6 +55,7 @@ export const shellRoutes: Routes = [
         ExpensesEffects,
         BankAccountsEffects,
         PurchaseOrdersEffects,
+        GstReturnsEffects,
       ),
     ],
     children: [
@@ -125,6 +129,13 @@ export const shellRoutes: Routes = [
         loadComponent: () =>
           import('../../features/sales/pages/profit-loss-page/profit-loss-page.component').then(
             (m) => m.ProfitLossPageComponent,
+          ),
+      },
+      {
+        path: 'reports/gst',
+        loadChildren: () =>
+          import('../../features/gst-returns/gst-returns.routes').then(
+            (m) => m.gstReturnsRoutes,
           ),
       },
       {

@@ -1,0 +1,46 @@
+<section class="ib-panel gstr1-checklist" [attr.aria-label]="'gstReturns.gstr1.checklist.heading' | transloco">
+  <header class="gstr1-checklist__header">
+    <h2 class="gstr1-checklist__title">{{ 'gstReturns.gstr1.checklist.heading' | transloco }}</h2>
+    @if (showBackfillAction()) {
+      <button
+        type="button"
+        ibButton
+        variant="outline"
+        size="sm"
+        [disabled]="backfilling()"
+        (click)="onBackfill()"
+      >
+        {{ 'gstReturns.gstr1.actions.rebuildLedger' | transloco }}
+      </button>
+    }
+  </header>
+
+  @if (viewItems().length === 0) {
+    <p class="gstr1-checklist__clear">{{ 'gstReturns.gstr1.checklist.allClear' | transloco }}</p>
+  } @else {
+    <ul class="gstr1-checklist__list">
+      @for (item of viewItems(); track item.code) {
+        <li class="gstr1-checklist__item">
+          <div class="gstr1-checklist__item-head">
+            <ib-tag [tone]="item.severityTone">{{ item.severityKey | transloco }}</ib-tag>
+            <strong class="gstr1-checklist__item-title">{{ item.titleKey | transloco }}</strong>
+            @if (item.count > 0) {
+              <span class="gstr1-checklist__count ib-num">{{ item.count }}</span>
+            }
+          </div>
+          <p class="gstr1-checklist__detail">
+            {{ item.detailKey | transloco: { count: item.count } }}
+          </p>
+          @if (item.samplesText) {
+            <p class="gstr1-checklist__samples ib-num">{{ item.samplesText }}</p>
+          }
+          @if (item.routeLink && item.routeLabelKey) {
+            <a class="gstr1-checklist__link" [routerLink]="item.routeLink">
+              {{ item.routeLabelKey | transloco }}
+            </a>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

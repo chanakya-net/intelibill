@@ -164,6 +164,23 @@
   color: var(--ib-muted);
 }
 
+.return-gst-credit-note {
+  font-family: var(--ib-font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ib-primary-ink);
+}
+
+.return-gst-credit-note--cancelled {
+  color: var(--ib-danger-fg);
+}
+
+.return-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .saved-quarantine-fact {
   margin: 0.65rem;
   padding: 0.65rem 0.75rem;

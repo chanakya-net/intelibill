@@ -78,6 +78,15 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'sales/returns/:saleReturnId/credit-note/print',
+    data: { standaloneShopData: true },
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import(
+        './features/sales/pages/credit-note-document-print-page/credit-note-document-print-page.component'
+      ).then((m) => m.CreditNoteDocumentPrintPageComponent),
+  },
+  {
     path: 'sales/credit-notes/:code/print',
     data: { standaloneShopData: true },
     canActivate: [authGuard],

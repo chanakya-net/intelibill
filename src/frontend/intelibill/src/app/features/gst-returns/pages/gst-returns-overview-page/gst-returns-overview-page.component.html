@@ -1,0 +1,116 @@
+<section class="gst-overview-page ib-table-page">
+  <ib-page-header
+    [eyebrow]="'gstReturns.overview.eyebrow' | transloco"
+    [title]="'gstReturns.title' | transloco"
+    [subtitle]="'gstReturns.overview.subtitle' | transloco"
+  >
+    @if (overview()?.gstin) {
+      <p ibHeaderMeta class="gst-overview-page__gstin ib-num">
+        GSTIN: {{ overview()?.gstin }}
+      </p>
+    }
+    <div ibHeaderActions class="gst-overview-page__controls">
+      <label class="gst-overview-page__fy-label" for="gst-overview-fy">
+        {{ 'gstReturns.overview.fiscalYear' | transloco }}
+      </label>
+      <ib-select
+        triggerId="gst-overview-fy"
+        size="sm"
+        [options]="fiscalYearOptions()"
+        [value]="selectedFiscalYear()"
+        [disabled]="loading()"
+        [ariaLabel]="'gstReturns.overview.fiscalYear' | transloco"
+        (valueChange)="onFiscalYearChange($event)"
+      />
+      <button
+        type="button"
+        ibButton
+        variant="outline"
+        size="sm"
+        [disabled]="loading()"
+        (click)="onRefresh()"
+      >
+        <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+        <span>{{ 'gstReturns.overview.refresh' | transloco }}</span>
+      </button>
+    </div>
+  </ib-page-header>
+
+  @if (errorKey() && !fileDialogOpen()) {
+    <ib-error-banner
+      [message]="errorKey() | transloco"
+      [retryLabel]="'gstReturns.overview.retry' | transloco"
+      (retry)="onRefresh()"
+    />
+  }
+
+  <section class="ib-panel ib-table-fill">
+    @if (loading()) {
+      <app-page-skeleton variant="table" [rows]="6" [label]="'common.loading' | transloco" />
+    } @else if (isNotApplicable()) {
+      <ib-empty-state
+        [icon]="emptyIcon"
+        [title]="'gstReturns.overview.notApplicableTitle' | transloco"
+        [description]="'gstReturns.overview.notApplicableDescription' | transloco"
+      />
+    } @else {
+      <ib-data-table
+        [rows]="tableRows()"
+        [columns]="tableColumns()"
+        [trackBy]="trackPeriodRow"
+        [ariaLabel]="'gstReturns.title' | transloco"
+        [scrollLabel]="'gstReturns.title' | transloco"
+      >
+        <ib-empty-state
+          ibTableEmpty
+          [icon]="emptyIcon"
+          [title]="'gstReturns.overview.empty' | transloco"
+        />
+      </ib-data-table>
+    }
+  </section>
+
+  <ng-template #statusCell let-row>
+    <ib-tag [tone]="row.statusTone">{{ row.statusLabel }}</ib-tag>
+  </ng-template>
+
+  <ng-template #actionsCell let-row>
+    <div class="gst-overview-page__row-actions">
+      @if (row.canOpenGstr1) {
+        <a
+          ibButton
+          variant="outline"
+          size="sm"
+          [routerLink]="['/reports/gst/gstr1']"
+          [queryParams]="row.gstr1QueryParams"
+        >
+          {{ 'gstReturns.overview.openReturn' | transloco }}
+        </a>
+      }
+      @if (row.canMarkFiled) {
+        <button
+          type="button"
+          ibButton
+          variant="primary"
+          size="sm"
+          [disabled]="submitting()"
+          (click)="onOpenFileDialog(row)"
+        >
+          {{ 'gstReturns.gstr1.actions.markFiled' | transloco }}
+        </button>
+      }
+    </div>
+  </ng-template>
+
+  <app-gst-return-file-dialog
+    [open]="fileDialogOpen()"
+    [returnTypeLabel]="filingTarget()?.returnTypeLabel ?? ''"
+    [periodLabel]="filingTarget()?.periodLabel ?? ''"
+    [preparedHash]="filingTarget()?.preparedHash ?? null"
+    [periodEnd]="filingTarget()?.periodEnd ?? null"
+    [submitting]="submitting()"
+    [errorKey]="fileDialogOpen() ? errorKey() : ''"
+    (confirm)="onConfirmFile($event)"
+    (cancelled)="onCloseFileDialog()"
+  />
+</section>

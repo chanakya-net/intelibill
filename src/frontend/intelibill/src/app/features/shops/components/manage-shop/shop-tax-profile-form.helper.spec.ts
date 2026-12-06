@@ -19,6 +19,7 @@ describe('shop tax profile form helper', () => {
     const group = form();
 
     expect(group.controls.invoiceSeriesCode.value).toBe('A');
+    expect(group.controls.creditNoteSeriesCode.value).toBe('CN');
     expect(group.controls.stateCode.hasError('required')).toBe(true);
     expect(group.controls.taxRegime.hasError('required')).toBe(true);
   });
@@ -81,6 +82,7 @@ describe('shop tax profile form helper', () => {
         taxRegime: 'Regular',
         eInvoiceStatus: 'Exempt',
         invoiceSeriesCode: ' b2 ',
+        creditNoteSeriesCode: ' cn2 ',
       }),
     ).toEqual({
       legalName: 'Acme Traders LLP',
@@ -88,6 +90,7 @@ describe('shop tax profile form helper', () => {
       taxRegime: 'Regular',
       eInvoiceStatus: 'Exempt',
       invoiceSeriesCode: 'B2',
+      creditNoteSeriesCode: 'CN2',
     });
 
     expect(
@@ -97,7 +100,30 @@ describe('shop tax profile form helper', () => {
         taxRegime: 'Unregistered',
         eInvoiceStatus: 'Exempt',
         invoiceSeriesCode: '',
+        creditNoteSeriesCode: '',
       }),
-    ).toEqual({ legalName: null, stateCode: '07', taxRegime: 'Unregistered', eInvoiceStatus: null, invoiceSeriesCode: null });
+    ).toEqual({
+      legalName: null,
+      stateCode: '07',
+      taxRegime: 'Unregistered',
+      eInvoiceStatus: null,
+      invoiceSeriesCode: null,
+      creditNoteSeriesCode: null,
+    });
+  });
+
+  it('rejects equal invoice and credit note series codes case-insensitively', () => {
+    const group = form();
+    group.patchValue({
+      stateCode: '27',
+      taxRegime: 'Unregistered',
+      invoiceSeriesCode: 'cn',
+      creditNoteSeriesCode: 'CN',
+    });
+
+    expect(group.hasError('seriesCodesMustDiffer')).toBe(true);
+
+    group.controls.creditNoteSeriesCode.setValue('CR');
+    expect(group.valid).toBe(true);
   });
 });

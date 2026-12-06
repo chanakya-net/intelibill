@@ -1,6 +1,8 @@
 import type { GstSupplyClass, GstTurnoverBand } from '../../../shared/gst/gst-supply-class';
 import type { TillSourceFields } from '../../tills/services/till-source.service';
+import type { GstCreditNoteSummary } from './gst-credit-note.models';
 import type { SaleCancellationDto } from './sale-cancellation.models';
+export * from './gst-credit-note.models';
 // ─── Sellable DTOs (GET /api/sales/sellables) ───────────────────────────────
 
 export interface SellableGoodsDto {
@@ -401,6 +403,7 @@ export interface SaleReturnDto {
   readonly totalTaxableAmount?: number;
   readonly totalTaxAmount?: number;
   readonly creditNote?: SaleReturnCreditNoteSummaryDto | null;
+  readonly gstCreditNote?: GstCreditNoteSummary | null;
   readonly isVoided: boolean;
   readonly voidedAt: string | null;
   readonly voidReason: string | null;

@@ -1,0 +1,28 @@
+<div class="gstr1-period-bar">
+  @if (showTypeSelector()) {
+    <div class="gstr1-period-bar__type">
+      <ib-segmented-control
+        [options]="typeOptions()"
+        [value]="returnType()"
+        [ariaLabel]="'gstReturns.gstr1.returnTypeAria' | transloco"
+        (valueChange)="onTypeSelected($event)"
+      />
+    </div>
+  }
+
+  <ib-period-picker
+    [mode]="pickerMode()"
+    [value]="period()"
+    [min]="minPeriod()"
+    [max]="maxPeriod()"
+    [fiscalYear]="displayFiscalYear()"
+    [yearLabel]="yearLabel()"
+    [monthLabels]="monthLabels()"
+    [quarterLabels]="quarterLabels()"
+    [previousYearLabel]="'gstReturns.gstr1.previousFiscalYear' | transloco"
+    [nextYearLabel]="'gstReturns.gstr1.nextFiscalYear' | transloco"
+    [ariaLabel]="'gstReturns.gstr1.periodPickerAria' | transloco"
+    (valueChange)="onPeriodSelected($event)"
+    (yearChange)="onYearChange($event)"
+  />
+</div>

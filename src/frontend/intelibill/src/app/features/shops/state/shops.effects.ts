@@ -302,6 +302,8 @@ const TAX_PROFILE_ERROR_KEYS: Readonly<Record<string, string>> = {
   'Shop.EInvoiceAttestationRequired': 'errors.shops.eInvoiceAttestationRequired',
   'Shop.LegalNameTooLong': 'errors.shops.legalNameTooLong',
   'Shop.GstinManagedByTaxProfile': 'errors.shops.gstinManagedByTaxProfile',
+  'TaxProfile.CreditNoteSeriesCodeInvalid': 'apiErrors.taxProfileCreditNoteSeriesInvalid',
+  'TaxProfile.SeriesCodesMustDiffer': 'apiErrors.taxProfileSeriesCodesMustDiffer',
 };
 
 function getShopMutationErrorMessage(
@@ -310,9 +312,13 @@ function getShopMutationErrorMessage(
 ): string {
   const licence = setupLicenceError(error);
   if (licence) return licence;
+  const code = (error as { code?: string } | undefined)?.code ?? '';
   const title = error?.title ?? '';
 
   if (title === 'Shop.SelectExistingShop') return 'shopSetup.selectExistingShop';
+  if (TAX_PROFILE_ERROR_KEYS[code]) {
+    return TAX_PROFILE_ERROR_KEYS[code];
+  }
   if (TAX_PROFILE_ERROR_KEYS[title]) {
     return TAX_PROFILE_ERROR_KEYS[title];
   }

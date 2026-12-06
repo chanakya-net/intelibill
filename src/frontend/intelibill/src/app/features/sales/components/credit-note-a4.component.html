@@ -1,0 +1,138 @@
+<article class="invoice credit-note" [class.credit-note--cancelled]="isCancelled()">
+  @if (isCancelled()) {
+    <div class="credit-note__cancelled-mark" role="status">
+      <strong class="credit-note__cancelled-title">{{
+        'sales.gstCreditNote.cancelledMark' | transloco
+      }}</strong>
+      @if (voidReason(); as reason) {
+        <p class="credit-note__cancelled-reason">
+          {{ 'sales.invoice.voidReason' | transloco }}: {{ reason }}
+        </p>
+      }
+    </div>
+  }
+
+  <app-gst-document-parties
+    [seller]="document().seller"
+    [buyer]="document().buyer"
+    titleKey="sales.gstCreditNote.title"
+    numberLabelKey="sales.gstCreditNote.number"
+    [documentNumber]="document().number"
+    dateLabelKey="sales.gstCreditNote.date"
+    [businessDate]="document().businessDate"
+    [placeOfSupplyStateCode]="document().placeOfSupplyStateCode"
+    [placeOfSupplyStateName]="document().placeOfSupplyStateName"
+    [reverseCharge]="document().reverseCharge"
+  />
+
+  <section class="credit-note__original">
+    <div class="credit-note__original-grid">
+      <div class="credit-note__original-item">
+        <span class="credit-note__original-label">{{
+          'sales.gstCreditNote.originalInvoice' | transloco
+        }}</span>
+        <span class="credit-note__original-value">{{ document().original.number }}</span>
+      </div>
+      <div class="credit-note__original-item">
+        <span class="credit-note__original-label">{{
+          'sales.gstCreditNote.originalInvoiceDate' | transloco
+        }}</span>
+        <time class="credit-note__original-value" [attr.datetime]="document().original.businessDate">
+          {{ document().original.businessDate | localeBusinessDate }}
+        </time>
+      </div>
+      <div class="credit-note__original-item">
+        <span class="credit-note__original-label">{{
+          'sales.creditNotes.print.reason' | transloco
+        }}</span>
+        <span class="credit-note__original-value">{{ reasonKey() | transloco }}</span>
+      </div>
+      <div class="credit-note__original-item">
+        <span class="credit-note__original-label">{{
+          'sales.creditNotes.print.statusLabel' | transloco
+        }}</span>
+        <span class="credit-note__original-value">{{ statusKey() | transloco }}</span>
+      </div>
+    </div>
+  </section>
+
+  <div
+    class="invoice__items-scroll"
+    role="region"
+    tabindex="0"
+    [attr.aria-label]="'sales.history.items' | transloco"
+  >
+    <table class="invoice__items credit-note__items">
+      <thead class="invoice__items-header">
+        <tr>
+          <th class="credit-note__col-item">{{ 'inventory.name' | transloco }}</th>
+          <th class="credit-note__col-hsn">{{ 'services.hsnSac' | transloco }}</th>
+          <th class="credit-note__col-qty">{{ 'sales.detail.qty' | transloco }}</th>
+          <th class="credit-note__col-taxable">{{ 'sales.invoice.taxableValue' | transloco }}</th>
+          <th class="credit-note__col-tax">{{ 'sales.invoice.tax' | transloco }} %</th>
+          <th class="credit-note__col-tax-amt">{{ 'sales.detail.taxAmount' | transloco }}</th>
+          <th class="credit-note__col-total">{{ 'sales.detail.itemTotal' | transloco }}</th>
+        </tr>
+      </thead>
+      <tbody class="invoice__items-body">
+        @for (row of linesWithTax(); track row.line.lineNumber) {
+          <tr class="invoice__item-row">
+            <td class="credit-note__col-item">{{ row.line.description }}</td>
+            <td class="credit-note__col-hsn">{{ row.line.hsnOrSac }}</td>
+            <td class="credit-note__col-qty invoice__cell-right">
+              {{ row.line.quantity }} {{ row.line.uom }}
+            </td>
+            <td class="credit-note__col-taxable invoice__cell-right">
+              {{ row.line.taxableValue | localeMoney }}
+            </td>
+            <td class="credit-note__col-tax invoice__cell-right">{{ row.line.taxRatePercent }}%</td>
+            <td class="credit-note__col-tax-amt invoice__cell-right">
+              {{ row.taxAmount | localeMoney }}
+            </td>
+            <td class="credit-note__col-total invoice__cell-right">
+              {{ row.line.lineTotal | localeMoney }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <app-gst-document-tax-summary [components]="document().totals.components" />
+
+  <section class="invoice__totals">
+    <div class="invoice__totals-row">
+      <span class="invoice__totals-label">{{ 'sales.invoice.taxableValue' | transloco }}</span>
+      <span class="invoice__totals-value">
+        {{ document().totals.taxableValue | localeMoney }}
+      </span>
+    </div>
+    @if (document().totals.exemptValue > 0) {
+      <div class="invoice__totals-row">
+        <span class="invoice__totals-label">{{ 'sales.invoice.exemptValue' | transloco }}</span>
+        <span class="invoice__totals-value">
+          {{ document().totals.exemptValue | localeMoney }}
+        </span>
+      </div>
+    }
+    <div class="invoice__totals-row">
+      <span class="invoice__totals-label">{{ 'sales.invoice.totalTax' | transloco }}</span>
+      <span class="invoice__totals-value">
+        {{ document().totals.totalTax | localeMoney }}
+      </span>
+    </div>
+    <div class="invoice__totals-row invoice__totals-row--total">
+      <span class="invoice__totals-label">{{ 'sales.gstCreditNote.noteValue' | transloco }}</span>
+      <span class="invoice__totals-value">
+        {{ document().totals.noteValue | localeMoney }}
+      </span>
+    </div>
+  </section>
+
+  <footer class="invoice__signatory">
+    <p class="invoice__signatory-for">
+      {{ 'sales.invoice.signatoryFor' | transloco: { legalName: document().seller.legalName } }}
+    </p>
+    <p class="invoice__signatory-label">{{ 'sales.invoice.authorisedSignatory' | transloco }}</p>
+  </footer>
+</article>

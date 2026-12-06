@@ -12,6 +12,7 @@ import type {
   CreditNotesQueryParams,
   CreditNotesResultDto,
   CreditNoteVerifyResponseDto,
+  GstCreditNoteDocumentDto,
   InvoiceLeaseDto,
   OfflineSalesSyncRequest,
   OfflineSalesSyncResponseDto,
@@ -187,5 +188,11 @@ export class SaleService {
 
   getCreditNotePrintByCode(code: string): Observable<CreditNotePrintDto> {
     return this.http.get<CreditNotePrintDto>(SALE_ENDPOINTS.creditNotePrintByCode(code));
+  }
+
+  getSaleReturnCreditNote(saleReturnId: string): Observable<GstCreditNoteDocumentDto> {
+    return this.http.get<GstCreditNoteDocumentDto>(
+      `${SALE_ENDPOINTS.list}/returns/${encodeURIComponent(saleReturnId)}/credit-note`,
+    );
   }
 }

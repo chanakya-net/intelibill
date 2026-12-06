@@ -260,4 +260,22 @@ describe('ShellMenuService', () => {
     expect(storeGroup?.items.some((item) => item.id === 'subscription' && item.route === '/billing')).toBe(true);
     expect(hasLabel(service.mainMenuItems(), 'i18n:shell.subscription')).toBe(true);
   });
+
+  it('shows GST Returns entry to Owner and Manager, but hides it from Staff', () => {
+    const service = createService();
+
+    for (const role of ['Owner', 'Manager']) {
+      roleSignal.set(role);
+      const moneyGroup = service.navGroups().find((group) => group.id === 'money-accounts');
+      const gstNav = moneyGroup?.items.find((item) => item.id === 'gst-returns');
+      expect(gstNav?.label).toBe('i18n:nav.gstReturns');
+      expect(gstNav?.route).toBe('/reports/gst');
+      expect(hasLabel(service.mainMenuItems(), 'i18n:nav.gstReturns')).toBe(true);
+    }
+
+    roleSignal.set('Staff');
+    const moneyGroup = service.navGroups().find((group) => group.id === 'money-accounts');
+    expect(moneyGroup?.items.some((item) => item.id === 'gst-returns')).toBe(false);
+    expect(hasLabel(service.mainMenuItems(), 'i18n:nav.gstReturns')).toBe(false);
+  });
 });

@@ -714,7 +714,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
 
     expect(facade.recordSaleReturn).toHaveBeenCalledTimes(1);
     const text = document.querySelector('[role="dialog"]')?.textContent ?? '';
-    expect(text).toContain('Credit note created');
+    expect(text).toContain('Store credit voucher created');
     expect(text).toContain('CN-2026-0007');
 
     const printButton = document.querySelector(

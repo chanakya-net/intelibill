@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { billingRoutes } from '../../features/billing/billing.routes';
+import { gstReturnsRoutes } from '../../features/gst-returns/gst-returns.routes';
 import { shellRoutes } from './shell.routes';
 
 describe('shell routes', () => {
@@ -66,5 +67,18 @@ describe('shell routes', () => {
       expect(route?.loadComponent).toBeDefined();
       expect(route?.component).toBeUndefined();
     }
+  });
+
+  it('registers GST returns area lazily under reports/gst with overview and gstr1 children', () => {
+    const childRoutes = shellRoutes.find((route) => route.path === '')?.children ?? [];
+    const gstRoute = childRoutes.find((route) => route.path === 'reports/gst');
+
+    expect(gstRoute?.loadChildren).toBeDefined();
+    expect(gstRoute?.component).toBeUndefined();
+
+    const overview = gstReturnsRoutes.find((candidate) => candidate.path === '');
+    const gstr1 = gstReturnsRoutes.find((candidate) => candidate.path === 'gstr1');
+    expect(overview?.loadComponent).toBeDefined();
+    expect(gstr1?.loadComponent).toBeDefined();
   });
 });
