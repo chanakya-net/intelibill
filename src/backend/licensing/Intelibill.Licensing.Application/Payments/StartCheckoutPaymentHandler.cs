@@ -37,9 +37,7 @@ public sealed class StartCheckoutPaymentHandler(IBillingDelegationAccess access,
             return CheckoutPaymentErrors.Invalid;
         if (await orders.FindAsync(account, order, false, ct) is not { Quote: var quote })
             return CheckoutOrderErrors.Missing;
-        if (quote.Increase is not null && !await orders.IsIncreaseOwnerAsync(account, order, proof.ActorId, ct))
-            return BillingDelegationErrors.Denied;
-        if (quote.Reduction is not null && !await orders.IsReductionOwnerAsync(account, order, proof.ActorId, ct))
+        if (!await orders.MayAccessQuoteAsync(quote, proof.ActorId, ct))
             return BillingDelegationErrors.Denied;
         var hash = CheckoutPaymentsV1.StartHash(order, request);
         if (await store.FindAttemptAsync(account, request.OperationKey, true, ct) is { } prior)

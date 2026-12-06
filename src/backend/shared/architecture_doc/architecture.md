@@ -34,6 +34,10 @@ self-checks.
   rendering cannot leak them.
 - **Shop registration** (`ShopRegistrationV1`) carries only the shop's name, city, reference and
   revision, plus transport identities.
+- **Plan switches** carry an optional `CheckoutPlanSwitchV1` in the checkout snapshot. Its two gross prices, credit and prior paid interval
+  enter the snapshot hash only for a switch. The order amount is the new gross price less the frozen credit.
+  The source package and any funded capacity increases must match the target offer’s development-fixture status.
+
 - **Billing lookups** (`BillingLookupsV1`) put the parent account in the signed path and the session
   and query in the signed body.
 - **Billing change stamps** (`BillingChangeStampsV1`) are opaque equality tokens: clients reload their

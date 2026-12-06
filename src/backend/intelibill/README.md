@@ -7,6 +7,9 @@ and the Android app.
 Design, invariants and functional areas: [architecture_doc/architecture.md](architecture_doc/architecture.md).
 Implementation patterns: [architecture_doc/patterns.md](architecture_doc/patterns.md).
 
+The subscription checkout endpoints relay licensing quotes. A paid plan or billing-cycle switch shows the new package price,
+the credit for the current paid period and the amount due.
+
 ## Build, run, test
 
 Run from the repository root.

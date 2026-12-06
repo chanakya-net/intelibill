@@ -1,10 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { CheckoutDrafts, type AcceptDraft, type CreateDraft } from './checkout-drafts';
 import { isUuid, shopSetHash, type CheckoutScope, type CheckoutShop, type CreateQuote, type Quote } from './checkout.models';
 import { CheckoutService } from './checkout.service';
 
-export type Failure = 'unavailable' | 'storage' | 'unknown' | 'invalid' | 'changed' | 'expired' | 'denied';
+export type Failure = 'unavailable' | 'storage' | 'unknown' | 'invalid' | 'changed' | 'expired' | 'denied' | 'creditCoversPrice';
 export type Invocation = { readonly scope: CheckoutScope; readonly current: () => boolean };
 
 @Injectable()
@@ -12,14 +12,24 @@ export class CheckoutReview {
   private readonly api = inject(CheckoutService);
   private readonly drafts = inject(CheckoutDrafts);
 
-  readonly quote = signal<Quote | null>(null);
+  private readonly retained = signal<Quote | null>(null);
+  readonly quote = computed(() => {
+    const quote = this.retained();
+    if (!quote) return null;
+    const change = quote.planSwitch;
+    return {
+      ...quote,
+      totalRupees: quote.amountPaise / 100,
+      switchRupees: change ? { full: change.newPricePaise / 100, credit: (0 - change.creditPaise) / 100 } : null,
+    };
+  });
   readonly covered = signal<readonly CheckoutShop[] | null>(null);
   readonly createDraft = signal<CreateDraft | null>(null);
   readonly acceptDraft = signal<AcceptDraft | null>(null);
   readonly problem = signal<Failure | null>(null);
 
   reset() {
-    this.quote.set(null);
+    this.retained.set(null);
     this.covered.set(null);
     this.createDraft.set(null);
     this.acceptDraft.set(null);
@@ -99,7 +109,7 @@ export class CheckoutReview {
     } catch (error) {
       if (error instanceof DraftError) throw error;
       const failure = checkoutFailure(error);
-      if (failure === 'invalid' || failure === 'changed') {
+      if (failure === 'invalid' || failure === 'changed' || failure === 'creditCoversPrice') {
         await this.writeLocal(() => this.drafts.finishCreate(scope, draft.command.operationKey, null));
         if (current()) this.createDraft.set(null);
       }
@@ -184,7 +194,7 @@ export class CheckoutReview {
   private async show({ scope, current }: Invocation, quote: Quote) {
     if (!current()) return;
     if (quote.accountId !== scope.account || quote.schemaVersion !== 1) throw new Error('Invalid quote');
-    this.quote.set(quote);
+    this.retained.set(quote);
     this.covered.set(null);
     try {
       const shops = await this.api.shops(scope, quote, current);
@@ -209,6 +219,7 @@ export function checkoutFailure(error: unknown): Failure | null {
   if (!(error instanceof HttpErrorResponse)) return null;
   if (error.status === 401 || error.status === 403) return 'denied';
   switch (error.error?.code) {
+    case 'Billing.CheckoutCreditCoversPrice': return 'creditCoversPrice';
     case 'Billing.CheckoutExpired': return 'expired';
     case 'Billing.CheckoutSourceChanged': return 'changed';
     case 'Billing.CheckoutInvalid': return 'invalid';

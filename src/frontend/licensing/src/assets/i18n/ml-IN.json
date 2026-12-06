@@ -368,6 +368,7 @@
       "Manual": "മാനുവൽ രസീത്"
     },
     "orderKind": {
+      "PlanSwitch": "പ്ലാൻ മാറ്റം",
       "Purchase": "ആദ്യ വാങ്ങൽ",
       "Renewal": "പുതുക്കൽ",
       "CapacityIncrease": "ശേഷി വർദ്ധനവ്"

@@ -14,7 +14,9 @@ public sealed record CheckoutSourceShop(Guid ShopId, string Name, Guid RequestId
 public sealed record CheckoutRenewalSource(DateTimeOffset StartsAt, DateTimeOffset EndsAt, int Capacity, string Basis,
     string Period, DateTime AnchorLocal, int Ordinal, string CalendarVersion, string AccessPolicyVersion, int CancellationRevision,
     string Mode = "Grouped", bool Renewed = false, long CapacityRevision = 0, Guid? ActiveReductionId = null,
-    bool BlocksRestoredAccess = false, DateTimeOffset? RefundAccessEndsAt = null, long RefundRevision = 0);
+    bool BlocksRestoredAccess = false, DateTimeOffset? RefundAccessEndsAt = null, long RefundRevision = 0,
+    Guid? PlanVersionId = null, int MemberAllowance = 0, long? PricePaise = null, long? SwitchFundingPaise = null,
+    bool DevelopmentFixture = false);
 
 public sealed record CheckoutTrialSource(Guid ShopId, Guid TermId, int Revision, DateTimeOffset EndsAt);
 
@@ -42,8 +44,12 @@ public sealed record CheckoutSource(CheckoutSourceShop[] Shops, CheckoutRenewalS
             Trials?.Select(t => new object[] { t.ShopId, t.TermId, t.Revision, CheckoutOrdersV1.Instant(t.EndsAt) }).ToArray()
             ?? []));
 
-    public bool Matches(CheckoutQuoteV1 quote) => Hash() == quote.SourceHash &&
-        (quote.FreshStart is { } fresh ? fresh == FreshStart() : Trials is null or { Length: 0 });
+    public string PlanSwitchHash() => CheckoutOrdersV1.Digest(CheckoutOrdersV1.Policy, "plan-switch-source", Hash(),
+        Prior?.PlanVersionId, Prior?.MemberAllowance, Prior?.PricePaise, Prior?.DevelopmentFixture, Prior?.SwitchFundingPaise);
+
+    public bool Matches(CheckoutQuoteV1 quote) => quote.StartRule == CheckoutPlanSwitchV1.Rule || quote.PlanSwitch is not null
+        ? CheckoutPlanSwitchPolicy.Matches(quote, this)
+        : Hash() == quote.SourceHash && (quote.FreshStart is { } fresh ? fresh == FreshStart() : Trials is null or { Length: 0 });
 
     public string Hash()
     {
@@ -74,6 +80,8 @@ public interface ICheckoutOrderStore
     Task<CoverageReplacementOrderV1?> ReplacementAsync(Guid account, Guid term, int capacity, int allowance,
         DateTimeOffset boundary, DateTimeOffset now, CancellationToken ct);
     Task<bool> IncreaseStillCurrentAsync(CheckoutQuoteV1 quote, DateTimeOffset now, CancellationToken ct);
+    Task<CheckoutSource?> BindPlanSwitchAsync(Guid account, Guid term, CheckoutSource source, DateTimeOffset at, CancellationToken ct);
+    Task<bool> CanPurchasePlanSwitchAsync(CheckoutQuoteV1 quote, Guid actor, CancellationToken ct);
     Task<bool> IsIncreaseOwnerAsync(Guid account, Guid order, Guid actor, CancellationToken ct);
     Task<bool> ReductionOrderCurrentAsync(CheckoutQuoteV1 quote, DateTimeOffset now, CancellationToken ct);
     Task<bool> IsReductionOwnerAsync(Guid account, Guid order, Guid actor, CancellationToken ct);

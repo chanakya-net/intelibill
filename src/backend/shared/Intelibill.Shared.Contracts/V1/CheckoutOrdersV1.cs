@@ -25,6 +25,8 @@ public static class CheckoutOrdersV1
     public const int MaxShopName = SubscriptionCancellationsV1.MaximumShopNameLength;
     public const int MaxShopCity = 120;
     public const int MaxPageBytes = PageSize * (MaxShopName * 6 + MaxShopCity * 6 + 512) + 512;
+    public const string CreditCoversPrice = "Billing.CheckoutCreditCoversPrice";
+    public const string CreditCoversPriceMessage = "Your unused credit covers the new package price. Your current subscription continues.";
     public const string Invalid = "Billing.CheckoutInvalid";
     public const string SourceChanged = "Billing.CheckoutSourceChanged";
     public const string Expired = "Billing.CheckoutExpired";
@@ -55,6 +57,9 @@ public static class CheckoutOrdersV1
     public static string SnapshotHash(CheckoutQuoteV1 q)
     {
         var snapshot = BaseSnapshotHash(q);
+        if (q.PlanSwitch is { } plan)
+            return Digest(Policy, "plan-switch", snapshot, plan.PriorPricePaise, plan.CreditPaise, plan.NewPricePaise,
+                Instant(plan.PriorStartsAt), Instant(plan.PriorEndsAt));
         if (q.Increase is { } change)
             return Digest(Policy, "capacity-increase", snapshot, change.QuoteHash, change.PinHash, change.RoutingRevision, change.SourceRevision);
         if (q.Reduction is { } reduction)
@@ -122,7 +127,8 @@ public sealed record CheckoutQuoteV1(Guid AccountId, Guid OrderId, int Revision,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CheckoutFreshStartV1? FreshStart = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CapacityIncreaseOrderV1? Increase = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CapacityReductionOrderV1? Reduction = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CoverageReplacementOrderV1? Replacement = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CoverageReplacementOrderV1? Replacement = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CheckoutPlanSwitchV1? PlanSwitch = null)
 {
     [JsonRequired]
     public int SchemaVersion { get; init; } = 1;
@@ -133,6 +139,27 @@ public sealed record CheckoutQuoteV1(Guid AccountId, Guid OrderId, int Revision,
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CheckoutFreshStartV1(string Policy, int TrialShopCount, string TrialSourceHash);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record CheckoutPlanSwitchV1(
+    [property: JsonRequired] long PriorPricePaise,
+    [property: JsonRequired] long CreditPaise,
+    [property: JsonRequired] long NewPricePaise,
+    [property: JsonRequired] DateTimeOffset PriorStartsAt,
+    [property: JsonRequired] DateTimeOffset PriorEndsAt)
+{
+    public const string Rule = "PlanSwitch";
+
+    public static bool MatchesQuote(CheckoutQuoteV1 q) => q.PlanSwitch is not { } plan
+        ? q.StartRule != Rule
+        : q.StartRule == Rule && q.TermId is not null && q.Ordinal == 0 && q.GraceDaysIncluded == 0
+            && q.Increase is null && q.Reduction is null && q.Replacement is null && q.FreshStart is null
+            && plan.PriorPricePaise is > 0 and <= CheckoutOrdersV1.MaxPaise && plan.CreditPaise >= 0
+            && plan.CreditPaise <= plan.PriorPricePaise && plan.NewPricePaise is > 0 and <= CheckoutOrdersV1.MaxPaise
+            && plan.NewPricePaise > plan.CreditPaise && q.AmountPaise == plan.NewPricePaise - plan.CreditPaise
+            && EntitlementSnapshotsV1.IsInstant(plan.PriorStartsAt) && EntitlementSnapshotsV1.IsInstant(plan.PriorEndsAt)
+            && plan.PriorStartsAt <= q.CreatedAt && q.CreatedAt < plan.PriorEndsAt;
+}
 
 public sealed record CheckoutAcceptanceV1(Guid OperationKey, int QuoteRevision, string SnapshotHash, DateTimeOffset AcceptedAt);
 public sealed record CheckoutShopV1(Guid ShopId, string Name, Guid? TermId, string? City = null, string? ShopReference = null,

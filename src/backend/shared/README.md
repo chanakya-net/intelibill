@@ -7,6 +7,8 @@ logging, tracing and outbox delivery. They are not deployable and have no soluti
 
 Design, key types, invariants and consumer wiring: [architecture_doc/architecture.md](architecture_doc/architecture.md).
 
+Checkout quotes carry the frozen old price, unused credit and new full price when a customer switches a paid plan or billing cycle.
+
 ## Layout
 
 | Path | Purpose |

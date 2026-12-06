@@ -34,6 +34,8 @@ internal sealed partial class PaymentStore
         if (f.Fresh is not null)
             await RecordFreshStartAsync(f, ct);
         await SavePaidTermAsync(f, ct);
+        if (f.PlanSwitch is { } plan && !await RecordSwitchCreditsAsync(f, plan.CreditPaise, ct))
+            return PaymentFulfilmentErrors.EvidenceIncomplete;
         if (f.Fresh?.Kind == "TrialConversion" && !await RecordTrialConversionsAsync(f, ct))
             return PaymentFulfilmentErrors.TrialChanged;
         var replacement = f.Replacement is { } change ? await ApplyReplacementAsync(f, change.ReplacementId, ct) : null;
@@ -68,22 +70,24 @@ internal sealed partial class PaymentStore
         var term = f.Term;
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_fulfilments (account_id, order_id, attempt_id, manual_receipt_id, term_id, policy_version,
-                fulfilled_at, predecessor_term_id, payment_effective_at, grace_days_included, renewal_policy_version)
+                fulfilled_at, predecessor_term_id, payment_effective_at, grace_days_included, renewal_policy_version, plan_switch_at)
             VALUES ({f.AccountId}, {f.OrderId}, {f.Attempt?.AttemptId}, {f.ManualReceiptId}, {term.TermId},
                 {PaymentFulfilmentPolicy.Version}, {f.At}, {f.Renewal?.PredecessorTermId}, {f.Renewal?.PaymentEffectiveAt},
-                {f.Renewal?.GraceDaysIncluded}, {(f.Renewal is null ? null : RenewalPolicy.Version)})
+                {f.Renewal?.GraceDaysIncluded}, {(f.Renewal is null ? null : RenewalPolicy.Version)},
+                {(f.PlanSwitch is null ? null : (DateTimeOffset?)term.StartsAt)})
             """, ct);
         await ReferenceInsert.RunAsync(db, "subscription_coverage_terms", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_coverage_terms (term_id, account_id, mode, capacity, starts_at, ends_at)
             VALUES ({term.TermId}, {f.AccountId}, {term.Mode}, {term.Capacity}, {term.StartsAt}, {term.EndsAt})
             """, ct), ct);
+        var anchor = term.AnchorLocal.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_term_facts (term_id, account_id, basis, billing_period, anchor_local, time_zone,
                 period_ordinal, calendar_version, access_policy_version, member_allowance, price_paise, currency,
                 plan_version_id, source_reference, development_fixture, recorded_at)
-            VALUES ({term.TermId}, {f.AccountId}, 'Paid', {term.Period}, {term.AnchorLocal.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)}::timestamp,
+            VALUES ({term.TermId}, {f.AccountId}, 'Paid', {term.Period}, {anchor}::timestamp,
                 {BillingCalendar.Zone}, {term.Ordinal}, {BillingCalendar.Version}, {GracePolicy.Version}, {f.MemberAllowance},
-                {f.AmountPaise}, {f.Currency}, {f.PlanVersionId}, {PaymentFulfilmentPolicy.Version},
+                {f.PlanSwitch?.NewPricePaise ?? f.AmountPaise}, {f.Currency}, {f.PlanVersionId}, {PaymentFulfilmentPolicy.Version},
                 {f.DevelopmentFixture}, {f.At})
             """, ct);
     }

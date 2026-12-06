@@ -91,7 +91,9 @@ internal sealed partial class MerchantBillingClient
         CheckoutOrdersV1.IsHash(q.ShopHash) && CheckoutOrdersV1.IsHash(q.SourceHash) &&
         q.AmountPaise is > 0 and <= CheckoutOrdersV1.MaxPaise && q.Currency == "INR" && q.PriceBasis == "TaxInclusiveFinal" &&
         q.CustomerTermsVersion is { Length: > 0 and <= 80 } && q.RefundPolicyVersion is { Length: > 0 and <= 80 } &&
-        ((q.Increase is not null) == (q.StartRule == CapacityIncreaseOrderV1.Rule)) && ValidReductionOrder(q) && HasCheckoutDates(q) && ValidFreshStart(q) && q.SnapshotHash == CheckoutOrdersV1.SnapshotHash(q) &&
+        ((q.Increase is not null) == (q.StartRule == CapacityIncreaseOrderV1.Rule))
+        && ValidReductionOrder(q) && HasCheckoutDates(q) && ValidFreshStart(q) && CheckoutPlanSwitchV1.MatchesQuote(q)
+        && q.SnapshotHash == CheckoutOrdersV1.SnapshotHash(q) &&
         (q.Acceptance is null || q.Acceptance is { } a && a.OperationKey != Guid.Empty && a.QuoteRevision == q.Revision &&
             a.SnapshotHash == q.SnapshotHash && EntitlementSnapshotsV1.IsInstant(a.AcceptedAt) &&
             a.AcceptedAt >= q.CreatedAt && a.AcceptedAt < q.ExpiresAt);
@@ -116,6 +118,7 @@ internal sealed partial class MerchantBillingClient
         (q.StartRule switch
         {
             "Fulfilment" => q.TermId is null && q.Ordinal == 0 && q.GraceDaysIncluded == 0,
+            CheckoutPlanSwitchV1.Rule => q.PreviewStartsAt >= q.CreatedAt && q.PreviewStartsAt - q.CreatedAt < TimeSpan.FromSeconds(1),
             "RestoredAccess" => q.TermId is not null && q.Ordinal == 0 && q.GraceDaysIncluded == 0,
             CapacityIncreaseOrderV1.Rule => q.TermId is not null && q.FreshStart is null && q.Ordinal >= 0 &&
                 q.Increase is { RoutingRevision: >= 0, SourceRevision: >= 0 and < long.MaxValue } change && CheckoutOrdersV1.IsHash(change.QuoteHash) &&
@@ -145,6 +148,8 @@ internal sealed partial class MerchantBillingClient
 
     private Error MapCheckoutFailure(HttpStatusCode status, string? code) => (status, code) switch
     {
+        (HttpStatusCode.BadRequest, CheckoutOrdersV1.CreditCoversPrice) =>
+            Error.Validation(code, CheckoutOrdersV1.CreditCoversPriceMessage),
         (HttpStatusCode.BadRequest, CheckoutOrdersV1.Invalid) => Error.Validation(code, "Choose a supported full-payment package and confirm its terms."),
         (HttpStatusCode.NotFound, CheckoutOrdersV1.NotFound) => Error.NotFound(code, "The quote was not found."),
         (HttpStatusCode.Conflict, CheckoutOrdersV1.SourceChanged) => Error.Conflict(code, "The quote revision or covered shops changed."),
