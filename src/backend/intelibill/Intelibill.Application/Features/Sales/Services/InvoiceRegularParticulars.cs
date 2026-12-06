@@ -1,5 +1,6 @@
 using ErrorOr;
 using Errors = Intelibill.Application.Common.Errors.Errors;
+using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.ValueObjects;
@@ -32,12 +33,9 @@ public static class InvoiceRegularParticulars
         // HSN digits (Notification 78/2020): turnover above the e-invoice threshold (an exempt
         // registration) needs six digits on every line; at or below it, four on B2B invoices.
         var minimumDigits = eInvoiceStatus == EInvoiceStatus.Exempt ? 6 : buyer.IsRegistered && isInvoice ? 4 : 0;
-        if (minimumDigits > 0 && sale.Items.Any(line => !HasHsnDigits(line.HsnCode, minimumDigits)))
+        if (minimumDigits > 0 && sale.Items.Any(line => !HsnCode.HasAtLeastDigits(line.HsnCode, minimumDigits)))
             return Errors.Invoice.HsnRequired;
 
         return Result.Success;
     }
-
-    private static bool HasHsnDigits(string? code, int minimumDigits) =>
-        code is { Length: 4 or 6 or 8 } && code.Length >= minimumDigits && code.All(char.IsAsciiDigit);
 }

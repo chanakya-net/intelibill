@@ -1,5 +1,6 @@
 using FluentValidation;
-using Intelibill.Application.Common.Errors;
+using Errors = Intelibill.Application.Common.Errors.Errors;
+using Intelibill.Domain.Common;
 
 namespace Intelibill.Application.Features.Services.Commands.UpdateService;
 
@@ -19,17 +20,11 @@ internal sealed class UpdateServiceCommandValidator : AbstractValidator<UpdateSe
 
         RuleFor(x => x.HsnCode)
             .MaximumLength(20)
-            .Must(value => value is null || IsValidHsnCode(value))
+            .Must(value => value is null || HsnCode.IsDigitsBetween(value, 4, 8))
             .WithErrorCode(Errors.Service.HsnCodeInvalid.Code)
             .When(x => !string.IsNullOrWhiteSpace(x.HsnCode));
 
         RuleFor(x => x.TaxRatePercent)
             .InclusiveBetween(0m, 100m).WithErrorCode(Errors.Service.TaxRateInvalid.Code);
-    }
-
-    private static bool IsValidHsnCode(string value)
-    {
-        var normalized = value.Trim();
-        return normalized.Length is >= 4 and <= 8 && normalized.All(char.IsDigit);
     }
 }

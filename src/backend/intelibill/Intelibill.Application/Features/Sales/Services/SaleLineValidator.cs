@@ -96,7 +96,7 @@ internal sealed class SaleLineValidator(
             return Errors.Sale.InvalidTaxRatePercent;
         }
 
-        if (!string.IsNullOrWhiteSpace(cmd.HsnCode) && !IsValidHsnCode(cmd.HsnCode))
+        if (!string.IsNullOrWhiteSpace(cmd.HsnCode) && !Domain.Common.HsnCode.IsDigitsBetween(cmd.HsnCode, 4, 8))
         {
             return Errors.Sale.InvalidHsnCode;
         }
@@ -217,7 +217,7 @@ internal sealed class SaleLineValidator(
         if (!IsValidTaxRatePercent(cmdItem.TaxRatePercent))
             return Errors.Sale.InvalidTaxRatePercent;
 
-        if (!string.IsNullOrWhiteSpace(cmdItem.HsnCode) && !IsValidHsnCode(cmdItem.HsnCode))
+        if (!string.IsNullOrWhiteSpace(cmdItem.HsnCode) && !Domain.Common.HsnCode.IsDigitsBetween(cmdItem.HsnCode, 4, 8))
             return Errors.Sale.InvalidHsnCode;
 
         if (!item.IsActive)
@@ -253,12 +253,6 @@ internal sealed class SaleLineValidator(
             warnings.Add($"Item name mismatch for barcode '{cmdItem.Barcode}': provided '{cmdItem.ItemName}', found '{item.Name}'.");
 
         return new ValidatedSaleLine(cmdItem, SaleLineType.Goods, item, batch, inventory, null, hasMismatch);
-    }
-
-    internal static bool IsValidHsnCode(string value)
-    {
-        var normalized = value.Trim();
-        return normalized.Length is >= 4 and <= 8 && normalized.All(char.IsDigit);
     }
 
     internal static bool IsValidTaxRatePercent(decimal value)

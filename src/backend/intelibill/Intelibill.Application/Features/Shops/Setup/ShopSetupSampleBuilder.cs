@@ -140,7 +140,7 @@ public sealed class ShopSetupSampleBuilder(
     {
         if (!SaleLineValidator.IsValidTaxRatePercent(request.TaxRatePercent))
             return Errors.Sale.InvalidTaxRatePercent;
-        if (!string.IsNullOrWhiteSpace(hsn) && !SaleLineValidator.IsValidHsnCode(hsn))
+        if (!string.IsNullOrWhiteSpace(hsn) && !Domain.Common.HsnCode.IsDigitsBetween(hsn, 4, 8))
             return Errors.Sale.InvalidHsnCode;
 
         var rules = await context.DiscountRules.Value;
