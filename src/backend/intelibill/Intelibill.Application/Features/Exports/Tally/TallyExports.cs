@@ -112,7 +112,7 @@ internal static class TallyExportRequestRules
 
         if (SalesExportRange.Validate(selection.From, selection.To) is { } invalidRange)
         {
-            return Errors.Export.InvalidDateRange(invalidRange);
+            return invalidRange;
         }
 
         if (!TryParse(selection.Scope, out TallyExportScope scope)

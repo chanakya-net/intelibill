@@ -149,7 +149,7 @@ public sealed class ExportSalesQueryHandler
         var startDate = query.StartDate ?? endDate.AddDays(-29);
         if (SalesExportRange.Validate(startDate, endDate) is { } rangeFailure)
         {
-            return Errors.Export.InvalidDateRange(rangeFailure);
+            return rangeFailure;
         }
 
         if (!SalesExportFormat.IsSupported(query.Format))

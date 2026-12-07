@@ -25,6 +25,7 @@ public class ExportSalesQueryValidatorTests
         var result = _validator.TestValidate(query);
 
         result.ShouldHaveValidationErrorFor(x => x.StartDate)
+            .WithErrorCode("Export.InvalidDateRange")
             .WithErrorMessage("Start date must be on or before end date.");
     }
 
@@ -37,6 +38,7 @@ public class ExportSalesQueryValidatorTests
         var result = _validator.TestValidate(query);
 
         result.ShouldHaveValidationErrorFor(x => x.StartDate)
+            .WithErrorCode("Export.DateRangeTooLong")
             .WithErrorMessage("Date range must not exceed 366 days.");
     }
 
