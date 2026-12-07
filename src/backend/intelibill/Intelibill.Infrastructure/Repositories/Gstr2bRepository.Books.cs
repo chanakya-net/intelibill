@@ -15,15 +15,15 @@ internal sealed partial class Gstr2bRepository
     public async Task<IReadOnlyList<Gstr2bBookCandidate>> ListBookCandidatesAsync(
         Gstr2bPeriodKey key, int limit, CancellationToken ct)
     {
-        var periodStart = await Gstr2bClaimQuery.GetFilingPeriodStartAsync(filingProfiles, key, ct);
-        return await EligibleBooks(key, periodStart).OrderBy(bill => bill.SupplierDocumentDate).ThenBy(bill => bill.Id)
+        var books = await EligibleBooksAsync(key, ct);
+        return await books.OrderBy(bill => bill.SupplierDocumentDate).ThenBy(bill => bill.Id)
             .Take(limit).Select(BookCandidate).ToListAsync(ct);
     }
 
     public async Task<Gstr2bBookCandidate?> GetBookAsync(Gstr2bPeriodKey key, Guid billId, CancellationToken ct)
     {
-        var periodStart = await Gstr2bClaimQuery.GetFilingPeriodStartAsync(filingProfiles, key, ct);
-        return await EligibleBooks(key, periodStart).Where(bill => bill.Id == billId).Select(BookCandidate).SingleOrDefaultAsync(ct);
+        var books = await EligibleBooksAsync(key, ct);
+        return await books.Where(bill => bill.Id == billId).Select(BookCandidate).SingleOrDefaultAsync(ct);
     }
 
     public async Task<IReadOnlyList<Gstr2bBookCandidate>> ListBooksByIdsAsync(
@@ -32,12 +32,18 @@ internal sealed partial class Gstr2bRepository
             ? []
             : await ScopedBooks(key).Where(bill => billIds.Contains(bill.Id)).Select(BookCandidate).ToListAsync(ct);
 
-    private IQueryable<SupplierBill> EligibleBooks(Gstr2bPeriodKey key, DateOnly filingPeriodStart)
+    private async Task<IQueryable<SupplierBill>> EligibleBooksAsync(Gstr2bPeriodKey key, CancellationToken ct)
     {
+        var filingPeriodStart = await Gstr2bClaimQuery.GetFilingPeriodStartAsync(filingProfiles, key, ct);
         var quarterEnd = Gstr2bClaimQuery.UsesCombinedQuarterStatement(key, filingPeriodStart);
         var earlierBillIds = Gstr2bClaimQuery.EarlierClaimedBillIds(
             context, key, filingPeriodStart, includeCurrentPeriod: !quarterEnd, forMatching: true);
-        return ScopedBooks(key).Where(bill => bill.Status == SupplierBillStatus.Recorded && !earlierBillIds.Contains(bill.Id));
+        var claimedBillIds = await Gstr2bClaimQuery.ClaimedInEarlierReturnsAsync(context, key, filingPeriodStart, ct);
+        var amendedRefs = await Gstr2bClaimQuery.AmendedDocumentRefsAsync(context, key, ct);
+        return ScopedBooks(key).Where(bill => bill.Status == SupplierBillStatus.Recorded
+            && !earlierBillIds.Contains(bill.Id)
+            && (!claimedBillIds.Contains(bill.Id)
+                || amendedRefs.Contains(bill.SupplierGstin + "|" + bill.SupplierDocumentNumberKey)));
     }
 
     private IQueryable<SupplierBill> ScopedBooks(Gstr2bPeriodKey key)

@@ -189,7 +189,7 @@ Review 1.
 |---|---|
 | R-DOC-1 | **Built.** Reportable outward natures in phase 1: Tax Invoices and Bills of Supply (Table 13 `doc_num: 1` "Invoices for outward supply", one row per distinct series) and Credit Notes (`doc_num: 5`). Unregistered-seller commercial receipts (`R-CN-9`) are excluded. |
 | R-DOC-2 | **Built.** Table 13 reports series, nature, `from`, `to`, `totnum`, `cancel`, `net_issue` per period owning the issued/cancelled documents. |
-| R-DOC-3 | **Built.** Expired offline invoice leases report the contiguous leased range with unused numbers counted as `cancel` (e.g., `200 / 163 / 37`) so no sequence gap or reuse occurs (CGST Rule 46). |
+| R-DOC-3 | **Built.** A series row covers only numbers the period accounts for: documents issued in it, plus the unused tail of offline leases that expired in it, counted as `cancel` (e.g., `200 / 163 / 37` when the 37 used numbers sync that month), so no number is reused or reported twice (CGST Rule 46). Other numbers inside the row's span may be in use elsewhere (an open lease, another month), so they raise the `NumberingGaps` warning and are never counted as `cancel`. |
 | R-DOC-4 | **Built.** Snapshot-less GST sales (`SnapshotlessSales`) and unprojected GST sales (`UnprojectedSales`) surface as blocking GSTR-1 checklist items and refuse `prepare` (`GstReturn.Gstr1BlockingIssues`) until resolved; draft summary and export remain accessible and identify affected sales. |
 | R-DOC-5 | **Built.** Cancelled credit notes are excluded from value tables and counted as `cancel` in their own credit-note series (`doc_num: 5`). |
 

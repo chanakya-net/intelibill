@@ -82,6 +82,8 @@ public sealed class Gstr1GoldenFixtureTests
             if (kind == "OfflineRange")
             {
                 expiredLeases.Add(ParseOfflineRange(doc));
+                rows.AddRange(SyncedOfflineInvoices(doc, periodStart, periodEnd)
+                    .SelectMany(invoice => ParseDocumentRows(invoice, sellerGstin, sellerState, returnMonth)));
                 continue;
             }
 
@@ -146,6 +148,29 @@ public sealed class Gstr1GoldenFixtureTests
         var usedCount = doc.GetProperty("used").GetArrayLength();
         var fyStart = 2000 + int.Parse(from.Split('/')[1][..2], CultureInfo.InvariantCulture);
         return new Gstr1ExpiredLeaseFact(series, prefix, fyStart, padding, start, end, usedCount);
+    }
+
+    // Numbers a device used reach the period as ordinary invoices once its sync completes in that period.
+    private static IEnumerable<JsonElement> SyncedOfflineInvoices(JsonElement range, DateOnly periodStart, DateOnly periodEnd)
+    {
+        var syncedOn = range.GetProperty("syncCompletedOn").GetString()!;
+        var syncDate = DateOnly.ParseExact(syncedOn, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (syncDate < periodStart || syncDate > periodEnd)
+        {
+            return [];
+        }
+
+        var series = range.GetProperty("series").GetString()!;
+        return range.GetProperty("used").EnumerateArray().Select(number => JsonElement.Parse(
+            $$"""
+            {
+              "kind": "Invoice", "type": "TaxInvoice", "number": "{{number.GetString()}}", "series": "{{series}}",
+              "date": "{{syncedOn}}", "placeOfSupply": "29", "gross": "118.00",
+              "buyer": { "registrationType": "Unregistered", "stateCode": "29", "gstin": null },
+              "lines": [{ "hsn": "8471", "uqc": "NOS", "quantity": "1", "taxable": "100.00", "ratePercent": "18",
+                "supplyClass": "Taxable", "cgst": "9.00", "sgst": "9.00", "utgst": "0.00", "igst": "0.00", "cess": "0.00" }]
+            }
+            """));
     }
 
     private static List<Gstr1OutwardRow> ParseDocumentRows(

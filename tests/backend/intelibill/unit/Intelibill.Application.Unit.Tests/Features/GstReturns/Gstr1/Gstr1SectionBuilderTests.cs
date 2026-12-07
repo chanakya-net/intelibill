@@ -104,9 +104,61 @@ public sealed class Gstr1SectionBuilderTests
         Assert.Equal(3, cnDoc.NetIssuedCount);
 
         var leaseDoc = Assert.Single(report.Docs, d => d.Series == "OF");
-        Assert.Equal(50, leaseDoc.TotalCount);
+        Assert.Equal("OF/2627/000013", leaseDoc.From);
+        Assert.Equal(38, leaseDoc.TotalCount);
         Assert.Equal(38, leaseDoc.CancelledCount);
-        Assert.Equal(12, leaseDoc.NetIssuedCount);
+        Assert.Equal(0, leaseDoc.NetIssuedCount);
+    }
+
+    [Fact]
+    public void Assemble_SeriesSharedWithAnOpenLease_ReportsUnexplainedNumbersAsGapsNotCancelled()
+    {
+        var rows = Invoices("A/2627/", 101, 110).Concat(Invoices("A/2627/", 301, 320)).ToArray();
+
+        var report = Gstr1ReportAssembler.Assemble(new Gstr1SourceInput(
+            MonthKey(11), GstFilingFrequency.Monthly, new DateOnly(2026, 12, 5), 4, rows, [], EmptyFacts()));
+
+        var series = Assert.Single(report.Docs);
+        Assert.Equal("A/2627/000101", series.From);
+        Assert.Equal("A/2627/000320", series.To);
+        Assert.Equal(30, series.TotalCount);
+        Assert.Equal(0, series.CancelledCount);
+        Assert.Equal(30, series.NetIssuedCount);
+        var gaps = Assert.Single(report.Checklist, c => c.Code == Gstr1ChecklistCodes.NumberingGaps);
+        Assert.Equal(Gstr1ChecklistSeverity.Warning, gaps.Severity);
+    }
+
+    [Fact]
+    public void Assemble_LeaseExpiringThisMonth_CountsOnlyItsUnusedTailAsCancelled()
+    {
+        var rows = Invoices("A/2627/", 111, 140, returnPeriod: 202612).ToArray();
+        Gstr1ExpiredLeaseFact[] leases = [new("A", "A/2627/", 2026, 6, 101, 300, 40)];
+
+        var report = Gstr1ReportAssembler.Assemble(new Gstr1SourceInput(
+            MonthKey(12), GstFilingFrequency.Monthly, new DateOnly(2027, 1, 5), 4, rows, leases, EmptyFacts()));
+
+        var series = Assert.Single(report.Docs);
+        Assert.Equal("A/2627/000111", series.From);
+        Assert.Equal("A/2627/000300", series.To);
+        Assert.Equal(190, series.TotalCount);
+        Assert.Equal(160, series.CancelledCount);
+        Assert.Equal(30, series.NetIssuedCount);
+        Assert.DoesNotContain(report.Checklist, c => c.Code == Gstr1ChecklistCodes.NumberingGaps);
+    }
+
+    private static GstReturnPeriodKey MonthKey(int month)
+    {
+        var start = new DateOnly(2026, month, 1);
+        return new GstReturnPeriodKey(
+            Guid.NewGuid(), SellerGstin, GstReturnType.Gstr1, GstPeriodKind.Month, start, start.AddMonths(1).AddDays(-1));
+    }
+
+    private static IEnumerable<Gstr1OutwardRow> Invoices(string prefix, int first, int last, int returnPeriod = 202611)
+    {
+        var date = new DateOnly(returnPeriod / 100, returnPeriod % 100, 3);
+        return Enumerable.Range(first, last - first + 1).Select(counter => MakeRow(
+            $"{prefix}{counter:D6}", date, null, "29", false, 1,
+            GstSupplyClass.Taxable, "8471", "NOS", 1m, 18m, 100m, 0m, 9m, 9m, 118m, returnPeriod: returnPeriod));
     }
 
     [Fact]

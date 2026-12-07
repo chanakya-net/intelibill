@@ -125,7 +125,10 @@ public static class Gstr1DocumentsSectionBuilder
         return (row, 0, null);
     }
 
-    private static (Gstr1DocumentSeries Row, int Gaps, string? GapSample) BuildNumericSeriesRow(
+    // A series row covers only numbers this period accounts for: documents issued in it and the unused tail of
+    // leases that expired in it. Any other number inside the span may still be in use elsewhere (an open offline
+    // lease, or a later month), so it is reported as a gap warning and never counted as cancelled.
+    private static (Gstr1DocumentSeries? Row, int Gaps, string? GapSample) BuildNumericSeriesRow(
         SeriesKey key,
         int docNum,
         string docType,
@@ -134,44 +137,19 @@ public static class Gstr1DocumentsSectionBuilder
     {
         var prefix = parsedDocs.Length > 0 ? parsedDocs[0].Parsed!.Prefix : leases[0].Prefix;
         var padding = parsedDocs.Length > 0 ? parsedDocs[0].Parsed!.Padding : leases[0].Padding;
-
-        var minCounter = int.MaxValue;
-        var maxCounter = int.MinValue;
-        var issuedCounters = new HashSet<int>();
-        var cancelledCounters = new HashSet<int>();
-
-        foreach (var item in parsedDocs)
+        var issuedCounters = parsedDocs.Select(item => item.Parsed!.Counter).ToHashSet();
+        var cancelledCounters = parsedDocs.Where(item => item.Doc.IsCancelled).Select(item => item.Parsed!.Counter).ToHashSet();
+        var unusedLeaseCounters = UnusedLeaseCounters(leases, issuedCounters);
+        var accounted = issuedCounters.Union(unusedLeaseCounters).ToArray();
+        if (accounted.Length == 0)
         {
-            var counter = item.Parsed!.Counter;
-            minCounter = Math.Min(minCounter, counter);
-            maxCounter = Math.Max(maxCounter, counter);
-            issuedCounters.Add(counter);
-            if (item.Doc.IsCancelled)
-            {
-                cancelledCounters.Add(counter);
-            }
+            return (null, 0, null);
         }
 
-        var leaseUnusedCount = 0;
-        var extraLeaseUsedCount = 0;
-        foreach (var lease in leases)
-        {
-            minCounter = Math.Min(minCounter, lease.RangeStart);
-            maxCounter = Math.Max(maxCounter, lease.RangeEnd);
-            var leaseSize = Math.Max(0, lease.RangeEnd - lease.RangeStart + 1);
-            var usedInRange = issuedCounters.Count(c => c >= lease.RangeStart && c <= lease.RangeEnd);
-            var effectiveUsed = Math.Max(lease.UsedCount, usedInRange);
-            extraLeaseUsedCount += Math.Max(0, effectiveUsed - usedInRange);
-            leaseUnusedCount += Math.Max(0, leaseSize - effectiveUsed);
-        }
-
-        var totalSpan = maxCounter - minCounter + 1;
-        var activeIssued = issuedCounters.Count - cancelledCounters.Count;
-        var knownAccounted = activeIssued + extraLeaseUsedCount + cancelledCounters.Count + leaseUnusedCount;
-        var gaps = Math.Max(0, totalSpan - knownAccounted);
-        var effectiveCancelled = Math.Min(totalSpan, cancelledCounters.Count + leaseUnusedCount + gaps);
-        var netIssued = Math.Max(0, totalSpan - effectiveCancelled);
-
+        var minCounter = accounted.Min();
+        var maxCounter = accounted.Max();
+        var gaps = maxCounter - minCounter + 1 - accounted.Length;
+        var cancelled = cancelledCounters.Count + unusedLeaseCounters.Count;
         var from = FormatNumber(prefix, minCounter, padding);
         var to = FormatNumber(prefix, maxCounter, padding);
         var gapSample = gaps > 0 ? $"{key.Series} ({from}..{to})" : null;
@@ -182,10 +160,28 @@ public static class Gstr1DocumentsSectionBuilder
             key.Series,
             from,
             to,
-            totalSpan,
-            effectiveCancelled,
-            netIssued);
+            accounted.Length,
+            cancelled,
+            accounted.Length - cancelled);
         return (row, gaps, gapSample);
+    }
+
+    // A device issues lease numbers in order, so the numbers past its used count were never issued.
+    private static HashSet<int> UnusedLeaseCounters(Gstr1ExpiredLeaseFact[] leases, HashSet<int> issuedCounters)
+    {
+        var unused = new HashSet<int>();
+        foreach (var lease in leases)
+        {
+            for (var counter = lease.RangeStart + Math.Max(0, lease.UsedCount); counter <= lease.RangeEnd; counter++)
+            {
+                if (!issuedCounters.Contains(counter))
+                {
+                    unused.Add(counter);
+                }
+            }
+        }
+
+        return unused;
     }
 
     private static ParsedNumber? TryParseNumber(string docNumber)

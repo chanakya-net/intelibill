@@ -33,6 +33,7 @@ internal sealed partial class Gstr3bSourceReader
                 .OrderBy(row => row.BillId).Select(row => new Gstr3bClaimDto(row.BillId, row.Claim)).ToArray());
     }
 
+    // A frozen return only gives way to returns that reserved before it; counting later ones would change its figures.
     private async Task<Dictionary<Guid, Gstr3bAmounts>> ReadReservedBillsAsync(GstReturnPeriodKey key, CancellationToken ct)
     {
         var type = (int)GstReturnType.Gstr3b;
@@ -49,6 +50,14 @@ internal sealed partial class Gstr3bSourceReader
             WHERE period.shop_id = {key.ShopId} AND period.gstin = {key.Gstin}
                 AND period.return_type = {type} AND period.period_start <> {key.PeriodStart}
                 AND period.status IN ({prepared}, {filed})
+                AND NOT EXISTS (
+                    SELECT 1 FROM public.gst_return_periods AS own
+                    WHERE own.shop_id = period.shop_id AND own.gstin = period.gstin
+                        AND own.return_type = period.return_type AND own.period_start = {key.PeriodStart}
+                        AND own.status IN ({prepared}, {filed})
+                        AND (COALESCE(own.prepared_at, own.filed_at) < COALESCE(period.prepared_at, period.filed_at)
+                            OR COALESCE(own.prepared_at, own.filed_at) = COALESCE(period.prepared_at, period.filed_at)
+                                AND own.period_start < period.period_start))
             GROUP BY credit."billId"
             """).ToListAsync(ct);
         return rows.ToDictionary(row => row.BillId, row => new Gstr3bAmounts(0, row.Igst, row.Cgst, row.Sgst, row.Cess));

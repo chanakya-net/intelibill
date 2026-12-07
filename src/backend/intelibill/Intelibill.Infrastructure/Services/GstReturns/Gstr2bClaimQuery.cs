@@ -1,4 +1,5 @@
 using Intelibill.Application.Features.Shops.GstFilingProfile;
+using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Policies;
@@ -97,6 +98,52 @@ internal static class Gstr2bClaimQuery
                    && eligibleBookLines.Any(line => line.SupplierBillId == evidence.SupplierBillId)
                select (Guid?)evidence.SupplierBillId;
     }
+
+    // A frozen GSTR-3B owns the credit it lists; only a supplier amendment can bring that bill back to matching.
+    internal static async Task<IReadOnlyList<Guid>> ClaimedInEarlierReturnsAsync(
+        ApplicationDbContext context,
+        Gstr2bPeriodKey key,
+        DateOnly filingPeriodStart,
+        CancellationToken ct)
+    {
+        var type = (int)GstReturnType.Gstr3b;
+        var prepared = (int)GstReturnStatus.Prepared;
+        var filed = (int)GstReturnStatus.Filed;
+        return await context.Database.SqlQuery<Guid>($"""
+            SELECT DISTINCT credit."billId" AS "Value"
+            FROM public.gst_return_periods AS period
+            CROSS JOIN LATERAL jsonb_to_recordset(COALESCE(
+                (CASE WHEN period.status = {filed} THEN period.filed_figures_json ELSE period.prepared_figures_json END)
+                -> 'claimedCredits', '[]'::jsonb)) AS credit("billId" uuid)
+            WHERE period.shop_id = {key.ShopId} AND period.gstin = {key.RecipientGstin}
+                AND period.return_type = {type} AND period.status IN ({prepared}, {filed})
+                AND period.period_end < {filingPeriodStart}
+            """).ToListAsync(ct);
+    }
+
+    internal static async Task<IReadOnlyList<string>> AmendedDocumentRefsAsync(
+        ApplicationDbContext context,
+        Gstr2bPeriodKey key,
+        CancellationToken ct)
+    {
+        var amendments = await (from line in context.Gstr2bLines.AsNoTracking()
+                                join import in context.Gstr2bImports.AsNoTracking() on line.ImportId equals import.Id
+                                where import.IsCurrent && import.ShopId == key.ShopId
+                                    && import.RecipientGstin == key.RecipientGstin
+                                    && import.ReturnPeriodValue == key.ReturnPeriod.Value
+                                    && (line.Section == Gstr2bSection.B2ba || line.Section == Gstr2bSection.Cdnra)
+                                    && line.SupplierGstin != null
+                                select new { line.SupplierGstin, line.DocumentNumber, line.OriginalDocumentNumber })
+            .ToListAsync(ct);
+        return amendments
+            .SelectMany(line => new[] { line.DocumentNumber, line.OriginalDocumentNumber ?? line.DocumentNumber }
+                .Select(number => DocumentRef(line.SupplierGstin!, SupplierDocumentNumber.Normalize(number))))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    internal static string DocumentRef(string supplierGstin, string documentNumberKey) =>
+        supplierGstin + "|" + documentNumberKey;
 }
 
 internal sealed class Gstr2bClaimEvidence
