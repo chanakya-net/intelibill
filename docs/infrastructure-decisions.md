@@ -54,7 +54,8 @@ synthetic data.
 - Rejected: a server per service, at about twice the database cost.
 - Accepted: point-in-time restore rewinds both databases, and CPU credits, IO, connections and restarts are
   shared. The grants in [the bootstrap script](../scripts/db/bootstrap-environment-databases.sql) are the only
-  boundary, so no workload principal is an administrator and `PUBLIC` cannot connect.
+  boundary. Runtime and migrator identities are restricted to their own database. A dedicated manual bootstrap
+  job holds a PostgreSQL Entra administrator identity to reconcile these grants after infrastructure approval.
 - Size: `B_Standard_B2s`, 32 GB, auto-grow off, 7-day backups, in `indiasouthcentral` while the apps are in
   `centralindia`. Resize only from measured CPU credits, connections and latency. `prevent_destroy` makes a
   region or name change a new server plus a data migration.

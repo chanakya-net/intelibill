@@ -52,12 +52,13 @@ jq -ecS '
   [.resource_changes[]? | select(.mode=="managed" and .change.actions!=["no-op"])] | sort_by(.address)
 ' "$plan_json" >"$work/changes.json"
 has_changes="$(jq -r 'length > 0' "$work/changes.json")"
-digest="$(sha256sum "$work/changes.json" | cut -d ' ' -f 1)"
+bash "$script_dir/dev-database-recovery.sh" "$plan_json" >"$work/databases.json"
+digest="$(cat "$work/changes.json" "$work/databases.json" | sha256sum | cut -d ' ' -f 1)"
 "$script_dir/guard-dev-egress-plan.sh" --plan-file "$plan" --resource-group "$group" --postgres-server "$postgres"
 
 if [[ "$mode" == plan ]]; then
   bash "$script_dir/guard-dev-live-settings.sh" "$work/changes.json" "$group"
-  printf 'has_changes=%s\ndigest=%s\n' "$has_changes" "$digest" >>"${GITHUB_OUTPUT:?}"
+  printf 'digest=%s\n' "$digest" >>"${GITHUB_OUTPUT:?}"
   {
     printf '## Dev infrastructure\n\n'
     if [[ "$has_changes" == true ]]; then
@@ -66,11 +67,13 @@ if [[ "$mode" == plan ]]; then
     else
       printf 'The Dev plan has no resource changes.\n'
     fi
+    jq -r '.[] | "- Recreate missing database `" + .name + "` (" + .charset + ", " + .collation + ")."' "$work/databases.json"
+    printf 'The approved job will reconcile Merchant and Licensing database access.\n'
   } >>"${GITHUB_STEP_SUMMARY:?}"
   exit 0
 fi
 
-if [[ "$has_changes" != true || "$digest" != "${REVIEWED_PLAN_DIGEST:?}" ]]; then
+if [[ "$digest" != "${REVIEWED_PLAN_DIGEST:?}" ]]; then
   printf 'The current plan differs from the reviewed plan. Start a new run for review.\n' >&2
   exit 1
 fi
@@ -78,6 +81,13 @@ jq -e 'all(.[]; .type != "azurerm_container_app_environment" or
   (.change.actions | all(. != "create" and . != "delete")))' "$work/changes.json" >/dev/null ||
   { printf 'Container Apps environment creation or replacement requires the manual Dev runbook.\n' >&2; exit 1; }
 bash "$script_dir/guard-dev-live-settings.sh" "$work/changes.json" "$group"
-tofu -chdir="$dev_root" apply -input=false -lock-timeout=60s "$plan" >"$work/apply.log" 2>&1 ||
-  { printf 'Dev apply failed. Inspect the recorded state using the Dev runbook.\n' >&2; exit 1; }
+# A deleted database keeps its ARM ID in the unrefreshed state. Restore only reviewed missing IDs.
+while IFS=$'\t' read -r name charset collation; do
+  az postgres flexible-server db create --resource-group "$group" --server-name "$postgres" \
+    --name "$name" --charset "$charset" --collation "$collation" --only-show-errors -o none
+done < <(jq -r '.[] | [.name, .charset, .collation] | @tsv' "$work/databases.json")
+if [[ "$has_changes" == true ]]; then
+  tofu -chdir="$dev_root" apply -input=false -lock-timeout=60s "$plan" >"$work/apply.log" 2>&1 ||
+    { printf 'Dev apply failed. Inspect the recorded state using the Dev runbook.\n' >&2; exit 1; }
+fi
 "$script_dir/check-container-app-egress.sh" --environment dev --resource-group "$group" --postgres-server "$postgres"

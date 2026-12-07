@@ -148,6 +148,16 @@ if [[ -z "${advertised_file}" ]]; then
         fail "Azure outbound-address lookup returned invalid JSON"
       mv "${work_dir}/advertised-next.json" "${advertised_file}"
     done
+    # On the first rollout the bootstrap job does not exist yet.
+    if [[ "$environment" == dev ]]; then
+      lookup_file="$work_dir/outbound-db-bootstrap.json"
+      run_azure_json "$lookup_file" containerapp job list --resource-group "$resource_group" \
+        --query "[?name=='intelibill-dev-db-bootstrap'].{ips:properties.outboundIpAddresses}" --output json
+      jq -es 'length == 1 and (.[0] | type == "array" and length <= 1 and all(.[]; .ips | type == "array"))' \
+        "$lookup_file" >/dev/null || fail "Invalid bootstrap job inventory"
+      jq --slurpfile jobs "$lookup_file" '.dev += ($jobs[0][0].ips // [])' "$advertised_file" >"$work_dir/advertised-next.json"
+      mv "$work_dir/advertised-next.json" "$advertised_file"
+    fi
   done
 fi
 

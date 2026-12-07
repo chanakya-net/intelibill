@@ -171,6 +171,15 @@ override_resource {
 }
 
 override_resource {
+  target = azurerm_container_app_job.database_bootstrap
+  values = {
+    identity = {
+      principal_id = "00000000-0000-0000-0000-000000000019"
+    }
+  }
+}
+
+override_resource {
   target = azurerm_container_app_job.licensing_migrate
   values = {
     id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.App/jobs/intelibill-dev-licensing-migrate"
@@ -1088,5 +1097,25 @@ run "plans_exact_dev_firewall_rules_from_known_inputs" {
       "container-apps-dev-192-0-2-12",
     ])
     error_message = "Dev must plan exact firewall rules for new and retained addresses."
+  }
+}
+
+run "database_bootstrap_uses_its_own_entra_administrator" {
+  command = plan
+
+  variables {
+    subscription_id = "00000000-0000-0000-0000-000000000001"
+  }
+
+  assert {
+    condition = (
+      azurerm_postgresql_flexible_server_active_directory_administrator.database_bootstrap.object_id ==
+      azurerm_container_app_job.database_bootstrap.identity[0].principal_id &&
+      azurerm_postgresql_flexible_server_active_directory_administrator.database_bootstrap.principal_type == "ServicePrincipal" &&
+      azurerm_container_app_job.database_bootstrap.container_app_environment_id == module.environment_infrastructure.environment_id &&
+      azurerm_container_app_job.database_bootstrap.identity[0].type == "SystemAssigned" &&
+      length(azurerm_container_app_job.database_bootstrap.manual_trigger_config) == 1
+    )
+    error_message = "Only the dedicated manual job should use the bootstrap PostgreSQL administrator."
   }
 }

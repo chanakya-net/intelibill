@@ -7,8 +7,8 @@ run-name: "${{ github.workflow }} · ${{ inputs.action }} · ${{ github.event.pu
     inputs:
       action:
         description: >-
-          apply-dev-infrastructure plans and applies Dev infrastructure; deploy-dev-apps deploys the
-          ticked apps from a Build run
+          apply-dev-infrastructure applies Dev infrastructure and bootstraps both databases.
+          deploy-dev-apps deploys the ticked apps from a Build run.
         required: true
         default: deploy-dev-apps
         type: choice

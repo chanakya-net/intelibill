@@ -16,7 +16,7 @@ counterpart. It owns:
 
 Boundaries:
 
-- Infrastructure changes only through a reviewed OpenTofu plan. Application images change only through a release.
+- Infrastructure changes through a reviewed Dev plan that includes missing database recovery. Application images change only through a release.
   Neither changes what the other owns.
 - Secret values never pass through the repository, the state or a workflow. The repository holds names and
   references.
@@ -62,6 +62,7 @@ HTTPS. The public apps do not route Razorpay webhooks.
 | Deploy | The `dev` environment | Update and start only the named apps and migration jobs. |
 | Runtime, one per service | The app | Use its own database without owning its tables; read its secrets; sign with its own keys. |
 | Migration, one per service | The migration job | Own its database's schema. |
+| Database bootstrap | Its manual Container Apps job | Entra administrator on the Dev PostgreSQL server. |
 | HSN finder | The app | Read its own secrets. No database. |
 
 ## Rules
@@ -94,6 +95,12 @@ HTTPS. The public apps do not route Razorpay webhooks.
 
 ## Database
 
+- Infra review compares the two database resources with the live Azure inventory because the general plan skips
+  provider refresh. The approval digest includes any missing tracked databases. Apply restores those ARM resources
+  using the recorded encoding and collation before applying the saved plan.
+- Every approved infrastructure run starts the dedicated database bootstrap job and waits for its execution.
+  Its system-assigned identity and the human operator are PostgreSQL Entra administrators. The application release
+  identity has no grant on this job. The job uses the version-controlled bootstrap SQL and the four principal IDs.
 - One server, one database per service. Entra sign-in only, no passwords, TLS required.
 - Each database admits its own runtime and migration identities and refuses the other service's.
 - The migrator owns the schema. The runtime role reads and writes data under row-level security, without owning

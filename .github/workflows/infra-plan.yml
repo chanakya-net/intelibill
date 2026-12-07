@@ -11,6 +11,7 @@ run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number && for
       - .tofu/envs/**
       - .tofu/modules/**
       - .tofu/scripts/**
+      - scripts/db/bootstrap-environment-databases.sql
 
 permissions:
   contents: read
