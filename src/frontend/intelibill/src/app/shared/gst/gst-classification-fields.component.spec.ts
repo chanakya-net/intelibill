@@ -73,6 +73,7 @@ describe('GstClassificationFieldsComponent', () => {
                   nilRated: 'Nil-rated (0% GST)',
                   exempt: 'Exempt',
                   nonGst: 'Non-GST',
+                  requiresZeroRate: 'Non-taxable supplies must have a 0% rate.',
                 },
                 hsn: {
                   requiredForRegular: 'HSN required for regular shop',
@@ -118,6 +119,21 @@ describe('GstClassificationFieldsComponent', () => {
     expect(host.form.hasError('supplyClassRequired')).toBe(true);
     const errorEl = fixture.nativeElement.querySelector('#test-item-supply-class-error');
     expect(errorEl?.textContent).toContain('Pick Nil-rated, Exempt, or Non-GST for 0%.');
+  });
+
+  it('refuses a GST rate on a non-taxable supply class and explains why', () => {
+    const { fixture, host } = setup();
+    host.form.controls.hsnCode.setValue('847130');
+    host.form.controls.supplyClass.setValue('Exempt');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#test-item-supply-class-rate-error')).toBeNull();
+
+    host.form.controls.defaultTaxRatePercent.setValue(18);
+    fixture.detectChanges();
+
+    expect(host.form.hasError('supplyClassRequiresZeroRate')).toBe(true);
+    const errorEl = fixture.nativeElement.querySelector('#test-item-supply-class-rate-error');
+    expect(errorEl?.textContent).toContain('Non-taxable supplies must have a 0% rate.');
   });
 
   it('requires HSN for regular shop except on NonGst and shows minimum-digits hint', () => {

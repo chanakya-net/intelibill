@@ -20,11 +20,12 @@ import {
 
 import { isScopeChangeError } from '../../../core/context/scoped-request';
 import { ShopContextService } from '../../../core/context/shop-context.service';
-import { ProductCatalogSyncService } from '../../../core/services/product-catalog-sync.service';
+import { sameOwner } from '../../../core/context/shop-scope';
 import {
   CheckoutIntentService,
   classifyCheckoutSendFailure,
 } from '../services/checkout-intent.service';
+import { SaleCartStateService } from '../services/sale-cart-state.service';
 import { SALE_LICENCE_ERROR_KEYS, SaleLicenceGateService } from '../services/sale-licence-gate.service';
 import { SaleService } from '../services/sale.service';
 import type { CheckoutIntent } from '../../../core/storage/checkout-intent-indexeddb.service';
@@ -41,7 +42,7 @@ export class SalesEffects {
   private readonly saleLicence = inject(SaleLicenceGateService);
   private readonly checkoutIntents = inject(CheckoutIntentService);
   private readonly shopContext = inject(ShopContextService);
-  private readonly catalogSync = inject(ProductCatalogSyncService, { optional: true });
+  private readonly cartState = inject(SaleCartStateService);
 
   loadSales$ = createEffect(() =>
     this.actions$.pipe(
@@ -182,14 +183,9 @@ export class SalesEffects {
           return this.saleService.recordSale(payload).pipe(
             map((sale) => SalesActions.recordSaleSucceeded({ sale })),
             catchError((error) => {
-              if (problemCode((error as { error?: unknown } | null)?.error) === 'Sale.HsnCodeMismatch') {
-                this.catalogSync?.refresh();
-              }
-              return of(
-                SalesActions.recordSaleFailed({
-                  ...this.feedback(error, 'errors.sales.recordFailed'),
-                }),
-              );
+              const failure = this.feedback(error, 'errors.sales.recordFailed');
+              this.resetMismatchedHsnCodes(error, failure.localizedError);
+              return of(SalesActions.recordSaleFailed(failure));
             }),
           );
         }
@@ -233,15 +229,17 @@ export class SalesEffects {
       return SalesActions.recordSaleSucceeded({ sale, intentId });
     } catch (error) {
       const code = problemCode((error as { error?: unknown } | null)?.error);
-      if (code === 'Sale.HsnCodeMismatch') {
-        this.catalogSync?.refresh();
-      }
       this.saleLicence.reportRefusal(error, scope);
       if (classifyCheckoutSendFailure(error) === 'rejected') {
         await this.checkoutIntents.reject(intentId, code ?? 'unknown').catch(() => null);
+        const failure = this.feedback(error, 'errors.sales.recordFailed');
+        // The cart in memory may by now belong to another user or shop, whose lines the refusal does not name.
+        if (sameOwner(this.cartState.owner(), intent)) {
+          this.resetMismatchedHsnCodes(error, failure.localizedError);
+        }
         return SalesActions.recordSaleFailed({
           intentId,
-          ...this.feedback(error, 'errors.sales.recordFailed'),
+          ...failure,
         });
       }
       // Includes an answer lost to a scope change: it may have committed in the intent's own shop.
@@ -254,6 +252,13 @@ export class SalesEffects {
       });
     }
   }
+  /** The server refuses a line whose HSN differs from the item master; a line that sends none takes the master's. */
+  private resetMismatchedHsnCodes(error: unknown, refusal: LocalizedError | undefined): void {
+    if (problemCode((error as { error?: unknown } | null)?.error) === 'Sale.HsnCodeMismatch') {
+      this.cartState.resetHsnCodes(refusal?.affectedItems ?? []);
+    }
+  }
+
   private feedback(
     error: unknown,
     fallbackKey: string,

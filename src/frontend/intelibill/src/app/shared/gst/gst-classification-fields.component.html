@@ -92,5 +92,10 @@
         {{ 'errors.invoice.supplyClassRequired' | transloco }}
       </small>
     }
+    @if (showSupplyClassRateError()) {
+      <small [id]="idPrefix() + '-supply-class-rate-error'" class="field-error ib-field__error" role="alert">
+        {{ 'gst.supplyClass.requiresZeroRate' | transloco }}
+      </small>
+    }
   </div>
 </ng-container>

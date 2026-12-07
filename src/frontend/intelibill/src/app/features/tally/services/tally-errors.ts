@@ -1,5 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
-
 export const TALLY_ERROR_KEYS: Readonly<Record<string, string>> = {
   'TallyExport.ProfileMissing': 'tally.errors.profileMissing',
   'TallyExport.ProfileInvalid': 'tally.errors.profileInvalid',
@@ -19,14 +17,3 @@ export const TALLY_ERROR_KEYS: Readonly<Record<string, string>> = {
   'Export.VoucherInvalid': 'tally.errors.voucherInvalid',
   'Export.VoucherUnbalanced': 'tally.errors.voucherInvalid',
 };
-
-export async function readTallyProblem(problem: unknown): Promise<unknown> {
-  if (!(problem instanceof HttpErrorResponse) || !(problem.error instanceof Blob)) return problem;
-  if (typeof problem.error.text !== 'function') return problem;
-  try {
-    const error: unknown = JSON.parse(await problem.error.text());
-    return { error, status: problem.status };
-  } catch {
-    return problem;
-  }
-}

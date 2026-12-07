@@ -10,7 +10,8 @@ import type {
   TallyBatch, TallyBatchRequest, TallyDownload, TallyGeneratedDownload, TallyMappingUpdate, TallyProfile,
   TallyProfileUpdate,
 } from '../models/tally.models';
-import { readTallyProblem, TALLY_ERROR_KEYS } from './tally-errors';
+import { readBlobProblem } from '../../../shared/utils/blob-problem.util';
+import { TALLY_ERROR_KEYS } from './tally-errors';
 import { TallyExportService } from './tally-export.service';
 import { TallyProfileService } from './tally-profile.service';
 
@@ -143,7 +144,7 @@ export class TallyWorkspaceService {
       const result = await firstValueFrom(request(owner).pipe(takeUntilDestroyed(this.destroy)));
       if (!this.destroy.destroyed && this.scope() === owner) apply(result);
     } catch (problem) {
-      const error = this.errorFor(await readTallyProblem(problem));
+      const error = this.errorFor(await readBlobProblem(problem));
       if (!this.destroy.destroyed && this.scope() === owner) this.operation.update(current => ({ ...current, error }));
     } finally {
       if (!this.destroy.destroyed && this.scope() === owner) this.operation.update(current => ({ ...current, busy: false }));

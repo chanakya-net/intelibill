@@ -32,6 +32,10 @@ export function gstClassificationValidator(
       errors['supplyClassRequired'] = true;
     }
 
+    if (supplyClass !== 'Taxable' && taxRate > 0) {
+      errors['supplyClassRequiresZeroRate'] = true;
+    }
+
     if (supplyClass !== 'NonGst' && hsnCode === null) {
       errors['hsnRequiredForRegular'] = true;
     }

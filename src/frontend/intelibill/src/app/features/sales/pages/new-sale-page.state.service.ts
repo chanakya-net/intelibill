@@ -22,6 +22,7 @@ import { QuantityMessage, tooPreciseMessage } from '../../../shared/quantity/qua
 import { TranslocoService } from '@jsverse/transloco';
 import { QUANTITY_SCALE_MAX } from '../../../shared/quantity/quantity-units';
 import { batchToGoodsSellable } from '../utils/sellable-goods.mapper';
+import { affectedLineKey } from '../utils/affected-sale-line';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { NetworkStatusService } from '../../../core/services/network-status.service';
@@ -577,17 +578,7 @@ export abstract class NewSalePageStateService {
   }
 
   resolveAffectedLineKey(affected: AffectedSaleItem): string | null {
-    const allLines = [...this.cart(), ...this.serviceCart()];
-    const codeOf = (line: CartItem | ServiceCartLine): string =>
-      'barcode' in line ? line.barcode : line.serviceCode;
-    const atIndex = allLines[affected.lineNumber - 1];
-    if (atIndex && (!affected.barcode || codeOf(atIndex) === affected.barcode)) {
-      return atIndex.clientLineKey;
-    }
-    const byCode = affected.barcode
-      ? allLines.find((line) => codeOf(line) === affected.barcode)
-      : undefined;
-    return byCode?.clientLineKey ?? null;
+    return affectedLineKey(this.cart(), this.serviceCart(), affected);
   }
 
   flashCartRow(clientLineKey: string): void {
@@ -725,7 +716,6 @@ export abstract class NewSalePageStateService {
     clientLineKey: string,
     value: number | null | undefined,
   ): void;
-  abstract onCartItemHsnCodeChange(clientLineKey: string, value: string | null | undefined): void;
   abstract onCartItemTaxRateChange(clientLineKey: string, value: number | null | undefined): void;
   abstract getLineDiscountLimits(clientLineKey: string): { maxFlat: number; maxPercent: number };
   abstract getSaleDiscountLimits(): { isEligible: boolean; maxFlat: number; maxPercent: number };

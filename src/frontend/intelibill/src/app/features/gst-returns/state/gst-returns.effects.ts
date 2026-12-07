@@ -2,9 +2,10 @@ import { Injectable, inject } from '@angular/core';
 import { IbToastService } from '@intelibill/ui';
 import { TranslocoService } from '@jsverse/transloco';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { catchError, exhaustMap, map, of, switchMap, tap } from 'rxjs';
+import { catchError, exhaustMap, from, map, of, switchMap, tap } from 'rxjs';
 
 import { ApiErrorMessageService } from '../../../core/i18n/api-error-message.service';
+import { readBlobProblem } from '../../../shared/utils/blob-problem.util';
 import { GstReturnsService } from '../services/gst-returns.service';
 import { Gstr1Service } from '../services/gstr1.service';
 import { GstReturnsActions } from './gst-returns.actions';
@@ -134,10 +135,12 @@ export class GstReturnsEffects {
             GstReturnsActions.downloadGstr1ExportSucceeded({ format, figuresHash }),
           ),
           catchError((error: unknown) =>
-            of(
-              GstReturnsActions.downloadGstr1ExportFailed({
-                errorKey: this.resolveErrorKey(error, 'gstReturns.gstr1.errors.downloadFailed'),
-              }),
+            from(readBlobProblem(error)).pipe(
+              map((problem) =>
+                GstReturnsActions.downloadGstr1ExportFailed({
+                  errorKey: this.resolveErrorKey(problem, 'gstReturns.gstr1.errors.downloadFailed'),
+                }),
+              ),
             ),
           ),
         ),

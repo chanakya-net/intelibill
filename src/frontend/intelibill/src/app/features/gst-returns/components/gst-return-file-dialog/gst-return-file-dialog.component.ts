@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 
-import { formatLocalIsoDate } from '../../../../shared/utils/date-time.util';
+import { formatLocalIsoDate, nextIsoDate } from '../../../../shared/utils/date-time.util';
 import { formatHashPrefix, isValidGstArn } from '../../services/gst-returns.models';
 
 export interface GstReturnFileConfirmPayload {
@@ -57,6 +57,12 @@ export class GstReturnFileDialogComponent {
     computation: () => false,
   });
 
+  /** The server accepts a filing date only after the period has ended. */
+  readonly earliestFiledOn = computed(() => {
+    const periodEnd = this.periodEnd();
+    return periodEnd ? nextIsoDate(periodEnd) : null;
+  });
+
   readonly normalizedArn = computed(() => this.arn().trim().toUpperCase());
   readonly arnValid = computed(() => isValidGstArn(this.normalizedArn()));
 
@@ -65,7 +71,7 @@ export class GstReturnFileDialogComponent {
     if (!ISO_DATE_PATTERN.test(value)) {
       return false;
     }
-    const minDate = this.periodEnd();
+    const minDate = this.earliestFiledOn();
     if (minDate && value < minDate) {
       return false;
     }

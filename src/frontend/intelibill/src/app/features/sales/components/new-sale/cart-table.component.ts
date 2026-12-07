@@ -111,7 +111,6 @@ export class CartTableComponent {
   @Output() quantityChanged = new EventEmitter<CartQuantityChangedEvent>();
   @Output() itemRemoved = new EventEmitter<string>();
   @Output() serviceUnitPriceChanged = new EventEmitter<CartLineNumberEvent>();
-  @Output() cartItemHsnCodeChange = new EventEmitter<CartLineTextEvent>();
   @Output() cartItemTaxRateChange = new EventEmitter<CartLineNumberEvent>();
   @Output() cartItemDiscountTypeChange = new EventEmitter<CartLineNumberEvent>();
   @Output() cartItemDiscountValueChange = new EventEmitter<CartLineTextEvent>();
@@ -167,10 +166,6 @@ export class CartTableComponent {
 
   remove(itemId: string): void {
     this.itemRemoved.emit(itemId);
-  }
-
-  emitHsnCode(itemId: string, value: string): void {
-    this.cartItemHsnCodeChange.emit({ itemId, value });
   }
 
   emitTaxRate(itemId: string, value: number | null): void {

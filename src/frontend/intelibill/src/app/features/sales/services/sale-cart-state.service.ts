@@ -2,11 +2,13 @@ import { Injectable, inject, signal } from '@angular/core';
 
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { ScopeOwner, sameOwner } from '../../../core/context/shop-scope';
+import type { AffectedSaleItem } from '../../../core/i18n/api-error-message.service';
 import { SalesCartDraftItem, SalesCartDraftServiceItem, SalesCartIndexedDbService } from '../../../core/storage/sales-cart-indexeddb.service';
 import { fitsQuantityScale, normalizeQuantity, quantityStep } from '../../../shared/quantity/quantity-input';
 import { QUANTITY_SCALE_MAX } from '../../../shared/quantity/quantity-units';
 import type { AvailableBatchDto } from '../../inventory/services/inventory.models';
 import type { SellableServiceDto, ServiceCartLine } from './sale.models';
+import { affectedLineKey } from '../utils/affected-sale-line';
 
 export interface CartItem extends SalesCartDraftItem {}
 
@@ -431,11 +433,6 @@ export class SaleCartStateService {
     this.updateItem(clientLineKey, (item) => ({ ...item, itemDiscountValue: value }));
   }
 
-  setItemHsnCode(clientLineKey: string, value: string | null | undefined): void {
-    const normalized = this.normalizeHsnCode(value);
-    this.updateItem(clientLineKey, (item) => ({ ...item, hsnCode: normalized }));
-  }
-
   setItemTaxRatePercent(clientLineKey: string, value: number): void {
     this.updateItem(clientLineKey, (item) => ({ ...item, taxRatePercent: value }));
   }
@@ -494,6 +491,26 @@ export class SaleCartStateService {
 
       return changed ? nextItems : items;
     });
+  }
+
+  /**
+   * Clears the HSN of the lines a Sale.HsnCodeMismatch refusal names. The server takes the item master's code for a
+   * line that sends none, so the next attempt cannot be refused for the same stale code.
+   */
+  resetHsnCodes(affected: readonly AffectedSaleItem[]): void {
+    const keys = new Set(
+      affected
+        .map((line) => affectedLineKey(this.cart(), this.serviceCart(), line))
+        .filter((key): key is string => key !== null),
+    );
+    if (keys.size === 0) {
+      return;
+    }
+
+    const cleared = <T extends { clientLineKey: string; hsnCode?: string | null }>(line: T): T =>
+      keys.has(line.clientLineKey) && line.hsnCode ? { ...line, hsnCode: null } : line;
+    this.cart.update((items) => items.map(cleared));
+    this.serviceCart.update((items) => items.map(cleared));
   }
 
   hasTax(item: CartItem): boolean {

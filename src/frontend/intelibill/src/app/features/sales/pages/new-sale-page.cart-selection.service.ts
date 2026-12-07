@@ -54,10 +54,6 @@ export abstract class NewSalePageCartSelectionService extends NewSalePageSearchC
     this.onRemoveCartItem(index);
   }
 
-  onCartTableHsnCodeChange(event: CartLineTextEvent): void {
-    this.onCartItemHsnCodeChange(event.itemId, event.value);
-  }
-
   onCartTableTaxRateChange(event: CartLineNumberEvent): void {
     this.onCartItemTaxRateChange(event.itemId, event.value);
   }

@@ -7,6 +7,7 @@ import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
 import { ApiErrorMessageService } from '../../../core/i18n/api-error-message.service';
 import { BlobDownloadService } from '../../../shared/utils/blob-download.service';
+import { readBlobProblem } from '../../../shared/utils/blob-problem.util';
 import { Gstr2bApi } from './gstr2b-api.service';
 import { GSTR2B_ERROR_CODES } from './gstr2b.errors';
 import type { CaseActionRequest, ExportKind, Query } from './gstr2b.models';
@@ -117,9 +118,11 @@ export class Gstr2bFacade {
       else this.refresh();
       return true;
     } catch (error: unknown) {
+      // A refused export answers with its problem body as a Blob.
+      const problem = await readBlobProblem(error);
       errorKey = error instanceof HttpErrorResponse && error.status === 413
         ? 'gstReturns.gstr2b.upload.tooLarge'
-        : this.errors.resolve(error, { fallbackKey: 'gstReturns.gstr2b.writeFailed', codeMap: GSTR2B_ERROR_CODES }).messageKey;
+        : this.errors.resolve(problem, { fallbackKey: 'gstReturns.gstr2b.writeFailed', codeMap: GSTR2B_ERROR_CODES }).messageKey;
       return false;
     } finally {
       mutation?.release();

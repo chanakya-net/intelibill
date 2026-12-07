@@ -17,6 +17,8 @@ export const INVOICE_ERROR_KEYS: Readonly<Record<string, string>> = {
   'Invoice.AmountsDoNotReconcile': 'errors.invoice.amountsDoNotReconcile',
   'Invoice.SellerGstinInvalid': 'errors.invoice.sellerGstinInvalid',
   'Invoice.SeriesRegisteredToAnotherShop': 'errors.invoice.seriesRegisteredToAnotherShop',
+  'Invoice.CreditNoteSeriesRegisteredToAnotherShop':
+    'errors.invoice.creditNoteSeriesRegisteredToAnotherShop',
   'Invoice.SeriesRegistrationChanged': 'errors.invoice.seriesRegistrationChanged',
   'Invoice.SeriesExhausted': 'errors.invoice.seriesExhausted',
 };

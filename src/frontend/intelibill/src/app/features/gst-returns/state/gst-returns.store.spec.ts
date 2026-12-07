@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { IbToastService } from '@intelibill/ui';
 import { TranslocoService } from '@jsverse/transloco';
@@ -138,6 +139,33 @@ describe('GST returns store (reducer, selectors, effects, facade)', () => {
     expect(state.periods.lastAction).toBe('filed');
   });
 
+  it('drops the shown GSTR-1 figures only when another period or return type is requested', () => {
+    const loaded = gstReturnsReducer(
+      initialGstReturnsState,
+      GstReturnsActions.loadGstr1SummarySucceeded({ summary: sampleSummary() }),
+    );
+
+    const reloaded = gstReturnsReducer(
+      loaded,
+      GstReturnsActions.loadGstr1SummaryRequested({ returnType: 'gstr1', period: '2026-10' }),
+    );
+    expect(reloaded.gstr1.summary).toEqual(sampleSummary());
+
+    const otherPeriod = gstReturnsReducer(
+      loaded,
+      GstReturnsActions.loadGstr1SummaryRequested({ returnType: 'gstr1', period: '2026-09' }),
+    );
+    expect(otherPeriod.gstr1.summary).toBeNull();
+    const failed = gstReturnsReducer(otherPeriod, GstReturnsActions.loadGstr1SummaryFailed({ errorKey: 'apiErrors.failed' }));
+    expect(failed.gstr1.summary).toBeNull();
+
+    const otherType = gstReturnsReducer(
+      loaded,
+      GstReturnsActions.loadGstr1SummaryRequested({ returnType: 'iff', period: '2026-10' }),
+    );
+    expect(otherType.gstr1.summary).toBeNull();
+  });
+
   describe('effects', () => {
     let actions$: Observable<Action>;
     let effects: GstReturnsEffects;
@@ -199,6 +227,21 @@ describe('GST returns store (reducer, selectors, effects, facade)', () => {
           format: 'json',
           figuresHash: SAMPLE_HASH,
         }),
+      );
+    });
+
+    it('reads the error code out of a refused export whose problem body arrives as a Blob', async () => {
+      const body = new Blob([JSON.stringify({ code: 'GstReturn.Gstr1BlockingIssues' })], { type: 'application/json' });
+      gstr1Service.exportReport.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 422, error: body })),
+      );
+      createEffectsSut(
+        of(GstReturnsActions.downloadGstr1ExportRequested({ returnType: 'gstr1', period: '2026-10', format: 'json' })),
+      );
+
+      const action = await firstValueFrom(effects.downloadGstr1Export$);
+      expect(action).toEqual(
+        GstReturnsActions.downloadGstr1ExportFailed({ errorKey: 'apiErrors.gstReturnGstr1BlockingIssues' }),
       );
     });
 

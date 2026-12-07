@@ -54,7 +54,7 @@
         name="filedOn"
         type="date"
         class="ib-input ib-num"
-        [min]="periodEnd() ?? null"
+        [min]="earliestFiledOn()"
         [max]="todayIso"
         [ngModel]="filedOn()"
         (ngModelChange)="onFiledOnInput($event)"

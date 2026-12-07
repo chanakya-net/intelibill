@@ -72,6 +72,19 @@ describe('GstReturnFileDialogComponent', () => {
     });
   });
 
+  it('accepts a filing date only after the period end, offering the next day as the earliest', () => {
+    const fixture = createSut({ periodEnd: '2020-10-31' });
+    const component = fixture.componentInstance;
+    const input = document.getElementById('gst-file-date') as HTMLInputElement | null;
+
+    expect(component.earliestFiledOn()).toBe('2020-11-01');
+    expect(input?.min).toBe('2020-11-01');
+    component.onFiledOnInput('2020-10-31');
+    expect(component.filedOnValid()).toBe(false);
+    component.onFiledOnInput('2020-11-01');
+    expect(component.filedOnValid()).toBe(true);
+  });
+
   it('rejects filed-on dates before periodEnd and emits cancelled on close', () => {
     const fixture = createSut({ periodEnd: '2020-10-31' });
     const component = fixture.componentInstance;

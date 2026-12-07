@@ -263,16 +263,22 @@ export const gstReturnsReducer = createReducer(
     },
   })),
 
-  on(GstReturnsActions.loadGstr1SummaryRequested, (state, { returnType, period }) => ({
-    ...state,
-    gstr1: {
-      ...state.gstr1,
-      returnType,
-      period,
-      loading: true,
-      errorKey: '',
-    },
-  })),
+  on(GstReturnsActions.loadGstr1SummaryRequested, (state, { returnType, period }) => {
+    // A reload of the same return keeps its figures on screen; another period's figures must never stand in
+    // for this one's, even when its load fails.
+    const sameReturn = state.gstr1.returnType === returnType && state.gstr1.period === period;
+    return {
+      ...state,
+      gstr1: {
+        ...state.gstr1,
+        returnType,
+        period,
+        summary: sameReturn ? state.gstr1.summary : null,
+        loading: true,
+        errorKey: '',
+      },
+    };
+  }),
   on(GstReturnsActions.loadGstr1SummarySucceeded, (state, { summary }) => ({
     ...state,
     gstr1: {

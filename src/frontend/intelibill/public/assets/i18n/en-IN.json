@@ -106,7 +106,7 @@
     "gstReturnNotPrepared": "Prepare the return before marking it filed.",
     "gstReturnFiguresChanged": "The figures changed since they were prepared. Download and prepare the return again.",
     "gstReturnArnInvalid": "Enter the 15-character ARN shown on the GST portal.",
-    "gstReturnFiledOnInvalid": "The filing date must be on or after the period end and not in the future.",
+    "gstReturnFiledOnInvalid": "The filing date must be after the period ends and not in the future.",
     "gstReturnGstr1BlockingIssues": "Resolve the blocking items in the GSTR-1 checklist before preparing the return.",
     "gstReturnPeriodTooLong": "A GSTR-1 covers at most one quarter.",
     "gstReturnNotRegularTaxpayer": "GSTR-1 applies only to a shop registered as a regular taxpayer.",
@@ -1596,6 +1596,7 @@
       "amountsDoNotReconcile": "The invoice amounts do not add up. Refresh the cart and try again.",
       "sellerGstinInvalid": "The shop's GSTIN is not valid. Ask the shop owner to correct it in shop settings.",
       "seriesRegisteredToAnotherShop": "Another shop with the same GSTIN already uses this invoice series. Choose a different series code in shop settings.",
+      "creditNoteSeriesRegisteredToAnotherShop": "Another shop with the same GSTIN already uses this credit note series this year. Choose a different credit note series code in shop settings.",
       "seriesRegistrationChanged": "The shop's GSTIN changed after this invoice series started. Choose a new series code in shop settings.",
       "seriesExhausted": "This invoice series has no numbers left for this financial year. Choose a new series code in shop settings.",
       "supplyClassRequired": "A 0% GST item or service must be classified as Nil-rated, Exempt, or Non-GST before billing.",
@@ -1610,6 +1611,8 @@
       "frequencyChangeNotAtQuarterStart": "A change between monthly and quarterly filing starts on the first day of a quarter.",
       "turnoverBandChangeNotAtYearStart": "A new turnover band starts on 1 April, the start of a financial year.",
       "effectiveFromBeforeRegistration": "A filing profile cannot start before the GST registration date.",
+      "effectiveFromBeforeGst": "A filing profile cannot start before 1 July 2017.",
+      "effectiveFromCoversLockedReturn": "A GST return for this period is already prepared or filed. Start the filing profile after it.",
       "effectiveFromTooFarAhead": "A filing profile can start at most twelve months ahead.",
       "reasonRequired": "Give a reason of up to 500 characters for this change.",
       "unchanged": "This profile is already in force from that month.",
@@ -1619,7 +1622,7 @@
       "registrationDateNotApplicable": "A shop that is not registered under GST has no registration date."
     },
     "sale": {
-      "hsnCodeMismatch": "An item's HSN or SAC code changed. Your catalogue has been refreshed — review the cart and try again."
+      "hsnCodeMismatch": "An item's HSN or SAC code no longer matches the product. The code on those lines has been reset to the product's current code — review the cart and try again."
     },
     "item": {
       "supplyClassInvalid": "Choose a valid GST supply class.",
@@ -2146,7 +2149,6 @@
       "removeLine": "Remove {{item}}",
       "servicePriceOf": "Price of {{item}}",
       "advancedLineEditOf": "Advanced editing for {{item}}",
-      "hsnCodeOf": "HSN code for {{item}}",
       "taxRatePercentOf": "Tax rate for {{item}}",
       "scanner": {
         "eyebrow": "New sale",
@@ -5090,7 +5092,8 @@
       "taxable": "Taxable",
       "nilRated": "Nil-rated (0% GST)",
       "exempt": "Exempt",
-      "nonGst": "Non-GST"
+      "nonGst": "Non-GST",
+      "requiresZeroRate": "Nil-rated, Exempt and Non-GST supplies must have a 0% GST rate. Choose Taxable to charge GST."
     },
     "hsn": {
       "requiredForRegular": "HSN or SAC code is required for a regular GST shop.",
@@ -5719,6 +5722,7 @@
       "pending": "The saved bill operation is awaiting confirmation.",
       "storage": "Could not open saved bill operations on this device.",
       "totalMismatch": "The printed total differs from the calculated bill total.",
+      "placeOfSupplyMismatch": "A debit or credit note must use the place of supply of its original bill.",
       "writeFailed": "Could not save the supplier bill operation.",
       "duplicate": "This supplier document is already recorded for this financial year.",
       "lotsInvoiceOnly": "Receipt lots can be linked to invoices."

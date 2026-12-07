@@ -101,7 +101,7 @@ export class ShopSetupSamplePageComponent {
           if (!this.isCurrent(scope)) {
             return;
           }
-          if (sample.isSample === true && sample.document?.version === 2 && sample.document.number === '') {
+          if (sample.isSample === true && sample.document?.version === 3 && sample.document.number === '') {
             this.sample.set(sample);
           } else {
             this.failureKey.set('shopSetup.loadFailed');

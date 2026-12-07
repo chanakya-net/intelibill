@@ -6,8 +6,10 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { type AbstractControl, type FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { map, startWith, switchMap } from 'rxjs';
 
 import type { GstSupplyClass } from './gst-supply-class';
 
@@ -51,6 +53,19 @@ export class GstClassificationFieldsComponent {
 
   readonly hsnInputEl = viewChild<ElementRef<HTMLInputElement>>('hsnInput');
   readonly supplyClassOptions = SUPPLY_CLASS_OPTIONS;
+
+  /** Not gated on touch: only a programmatic fill or stored data can leave a rate on a class that carries none. */
+  readonly showSupplyClassRateError = toSignal(
+    toObservable(this.formGroup).pipe(
+      switchMap((form) =>
+        form.events.pipe(
+          startWith(null),
+          map(() => form.hasError('supplyClassRequiresZeroRate')),
+        ),
+      ),
+    ),
+    { initialValue: false },
+  );
 
   supplyClassControl(): AbstractControl | null {
     return this.formGroup().get('supplyClass');

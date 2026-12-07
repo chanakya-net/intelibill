@@ -7,6 +7,7 @@ import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
 import { ApiErrorMessageService } from '../../../core/i18n/api-error-message.service';
 import { BlobDownloadService } from '../../../shared/utils/blob-download.service';
+import { readBlobProblem } from '../../../shared/utils/blob-problem.util';
 import { Gstr3bApi } from './gstr3b-api.service';
 import type { Gstr3bAdjustmentInput, Gstr3bExportFormat, Gstr3bView } from './gstr3b.models';
 import { gstr3bActions, gstr3bFeature } from './gstr3b.state';
@@ -89,7 +90,7 @@ export class Gstr3bFacade {
       return true;
     } catch (error: unknown) {
       const fallback = format ? 'gstReturns.gstr3b.errors.download' : 'gstReturns.gstr3b.errors.write';
-      errorKey = this.resolveError(error, fallback);
+      errorKey = this.resolveError(await readBlobProblem(error), fallback);
       return false;
     } finally {
       mutation?.release();

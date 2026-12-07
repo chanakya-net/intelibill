@@ -93,7 +93,6 @@ class TestCartSubmitService extends NewSalePageCartSubmitService {
   }
   override onCartItemDiscountTypeChange(): void {}
   override onCartItemDiscountValueChange(): void {}
-  override onCartItemHsnCodeChange(): void {}
   override onCartItemTaxRateChange(): void {}
   override getLineDiscountLimits(): { maxFlat: number; maxPercent: number } {
     return { maxFlat: 0, maxPercent: 0 };

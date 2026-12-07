@@ -13,7 +13,9 @@ export function fillUntouchedFromHsnSuggestion(
   if (!hsnCode.dirty) {
     hsnCode.setValue(suggestion.hsnCode);
   }
-  if (!gstRate.dirty) {
+  // A non-taxable class the user chose keeps its rate at 0%, whatever rate the lookup found.
+  const userChoseNonTaxable = supplyClass?.dirty === true && supplyClass.value !== 'Taxable';
+  if (!gstRate.dirty && !userChoseNonTaxable) {
     if (suggestion.gstRate > 0 && supplyClass && !supplyClass.dirty && supplyClass.value !== 'Taxable') {
       supplyClass.setValue('Taxable');
     }

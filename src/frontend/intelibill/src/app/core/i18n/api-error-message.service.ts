@@ -52,6 +52,7 @@ const COMMON_CODES: Readonly<Record<string, string>> = {
   'Expense.GstDetailInvalid': 'expenseGst.detailsInvalid',
   'Expense.GstBillDuplicate': 'supplierBills.errors.duplicate',
   'SupplierBill.TotalMismatch': 'supplierBills.errors.totalMismatch',
+  'SupplierBill.PlaceOfSupplyMismatch': 'supplierBills.errors.placeOfSupplyMismatch',
   'SupplierBill.ListInvalid': 'apiErrors.invalidRequest',
   'SupplierBill.Forbidden': 'apiErrors.unauthorized',
   'SupplierBill.VoidForbidden': 'apiErrors.unauthorized',
@@ -90,6 +91,9 @@ const COMMON_CODES: Readonly<Record<string, string>> = {
   'GstFilingProfile.EffectiveFromBeforeRegistration':
     'errors.gstFilingProfile.effectiveFromBeforeRegistration',
   'GstFilingProfile.EffectiveFromTooFarAhead': 'errors.gstFilingProfile.effectiveFromTooFarAhead',
+  'GstFilingProfile.EffectiveFromBeforeGst': 'errors.gstFilingProfile.effectiveFromBeforeGst',
+  'GstFilingProfile.EffectiveFromCoversLockedReturn':
+    'errors.gstFilingProfile.effectiveFromCoversLockedReturn',
   'GstFilingProfile.ReasonRequired': 'errors.gstFilingProfile.reasonRequired',
   'GstFilingProfile.Unchanged': 'errors.gstFilingProfile.unchanged',
   'GstFilingProfile.RevisionConflict': 'errors.gstFilingProfile.revisionConflict',
@@ -99,10 +103,14 @@ const COMMON_CODES: Readonly<Record<string, string>> = {
     'errors.gstFilingProfile.registrationDateNotApplicable',
   'Invoice.SupplyClassRequired': 'errors.invoice.supplyClassRequired',
   'Invoice.SupplyClassRateMismatch': 'errors.invoice.supplyClassRateMismatch',
+  'Invoice.CreditNoteSeriesRegisteredToAnotherShop':
+    'errors.invoice.creditNoteSeriesRegisteredToAnotherShop',
   'Sale.HsnCodeMismatch': 'errors.sale.hsnCodeMismatch',
   'Item.SupplyClassInvalid': 'errors.item.supplyClassInvalid',
+  'Item.SupplyClassRateMismatch': 'errors.invoice.supplyClassRateMismatch',
   'Item.HsnCodeInvalid': 'errors.item.hsnCodeInvalid',
   'Service.SupplyClassInvalid': 'errors.service.supplyClassInvalid',
+  'Service.SupplyClassRateMismatch': 'errors.invoice.supplyClassRateMismatch',
   'GstLedger.PeriodInvalid': 'apiErrors.gstLedgerPeriodInvalid',
   'GstLedger.BackfillConflict': 'apiErrors.gstLedgerBackfillConflict',
   'GstCreditNote.TimeLimitExpired': 'apiErrors.gstCreditNoteTimeLimitExpired',

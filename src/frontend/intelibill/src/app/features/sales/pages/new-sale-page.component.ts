@@ -269,7 +269,6 @@ export class NewSalePageComponent implements OnInit, OnDestroy {
   onCartTableQuantityChanged(event: CartQuantityChangedEvent): void { this.vm.onCartTableQuantityChanged(event); }
   onCartTableItemRemoved(itemId: string): void { this.vm.onCartTableItemRemoved(itemId); }
   onCartTableServiceUnitPriceChanged(event: CartLineNumberEvent): void { this.vm.onCartTableServiceUnitPriceChanged(event); }
-  onCartTableHsnCodeChange(event: CartLineTextEvent): void { this.vm.onCartTableHsnCodeChange(event); }
   onCartTableTaxRateChange(event: CartLineNumberEvent): void { this.vm.onCartTableTaxRateChange(event); }
   onCartTableDiscountTypeChange(event: CartLineNumberEvent): void { this.vm.onCartTableDiscountTypeChange(event); }
   onCartTableDiscountValueChange(event: CartLineTextEvent): void { this.vm.onCartTableDiscountValueChange(event); }

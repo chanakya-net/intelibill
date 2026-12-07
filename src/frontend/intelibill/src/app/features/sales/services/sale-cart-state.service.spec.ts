@@ -79,20 +79,18 @@ describe('SaleCartStateService', () => {
     expect(service.cart()).toHaveLength(0);
   });
 
-  it('updates cart item discount, hsn, and tax overrides', () => {
+  it('updates cart item discount and tax overrides', () => {
     const service = setup();
     service.addBatchToCart(makeBatch(), 1);
     const [item] = service.cart();
 
     service.setItemDiscountType(item.clientLineKey, 1);
     service.setItemDiscountValue(item.clientLineKey, 12.5);
-    service.setItemHsnCode(item.clientLineKey, '1234');
     service.setItemTaxRatePercent(item.clientLineKey, 5);
 
     expect(service.cart()[0]).toMatchObject({
       itemDiscountType: 1,
       itemDiscountValue: 12.5,
-      hsnCode: '1234',
       taxRatePercent: 5,
     });
 
@@ -105,11 +103,10 @@ describe('SaleCartStateService', () => {
 
   it('applies preview revalidation adjustments and only patches missing hsn codes', () => {
     const service = setup();
-    service.addBatchToCart(makeBatch({ inventoryBatchId: 'batch-1' }), 1);
+    service.addBatchToCart(makeBatch({ inventoryBatchId: 'batch-1', hsnCode: '5678' }), 1);
     service.addBatchToCart(makeBatch({ inventoryBatchId: 'batch-2', batchNumber: 'B-2' }), 1);
     const [firstItem, secondItem] = service.cart();
 
-    service.setItemHsnCode(firstItem.clientLineKey, '5678');
     service.applyDiscountAdjustments([
       {
         clientLineKey: firstItem.clientLineKey,
@@ -490,6 +487,32 @@ describe('SaleCartStateService', () => {
       expect(service.setServiceQuantity(key, 3)).toBe('unchanged');
       expect(service.setServiceQuantity('missing', 3)).toBe('notFound');
     });
+  });
+
+  it('clears the HSN of the lines a mismatch refusal names, goods first and then services', () => {
+    const service = setup();
+    service.addBatchToCart(makeBatch({ inventoryBatchId: 'batch-1', hsnCode: '0902' }), 1);
+    service.addBatchToCart(makeBatch({ inventoryBatchId: 'batch-2', barcode: 'BC-2', hsnCode: '1006' }), 1);
+    service.addServiceToCart({
+      kind: 'Service',
+      serviceId: 'svc-1',
+      code: 'S1',
+      name: 'Repair',
+      description: null,
+      price: 100,
+      hsnCode: '998714',
+      taxRatePercent: 18,
+      taxIncluded: false,
+    });
+
+    service.resetHsnCodes([
+      { lineNumber: 2, itemName: 'Item', barcode: 'BC-2' },
+      { lineNumber: 3, itemName: 'Repair', barcode: 'S1' },
+      { lineNumber: 9, itemName: 'Gone', barcode: 'MISSING' },
+    ]);
+
+    expect(service.cart().map((line) => line.hsnCode)).toEqual(['0902', null]);
+    expect(service.serviceCart()[0].hsnCode).toBeNull();
   });
 
   it('calculates line totals for included and excluded tax prices', () => {
