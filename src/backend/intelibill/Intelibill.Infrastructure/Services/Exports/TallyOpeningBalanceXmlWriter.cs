@@ -83,7 +83,8 @@ internal static class TallyOpeningBalanceXmlWriter
         element.Add(
             new XElement("OPENINGBALANCE", TallyInventoryVoucherXmlWriter.Quantity(quantity, unit, scale)),
             new XElement("OPENINGRATE", TallyInventoryVoucherXmlWriter.Rate(rate, unit)),
-            new XElement("OPENINGVALUE", Money(value)));
+            // Tally writes a debit opening value negative, as its own XML exports do (-10000.00 for stock worth 10000).
+            new XElement("OPENINGVALUE", Money(-value)));
     }
 
     private static string Money(decimal value) => TallyInventoryVoucherXmlWriter.Money(value);

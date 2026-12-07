@@ -43,7 +43,8 @@ public sealed class TallyOpeningBalanceXmlWriterTests
         var unit = Assert.Single(xml.Descendants("UNIT"));
         Assert.Equal("Yes", unit.Element("ISSIMPLEUNIT")?.Value);
         Assert.Equal("3", unit.Element("DECIMALPLACES")?.Value);
-        Assert.Equal("100.49", stock.Element("OPENINGVALUE")?.Value);
+        Assert.Equal("-100.49", stock.Element("OPENINGVALUE")?.Value);
+        Assert.Equal("-100.49", stock.Element("BATCHALLOCATIONS.LIST")?.Element("OPENINGVALUE")?.Value);
         Assert.Equal("1.250 KGS", stock.Element("BATCHALLOCATIONS.LIST")?.Element("OPENINGBALANCE")?.Value);
     }
 }
