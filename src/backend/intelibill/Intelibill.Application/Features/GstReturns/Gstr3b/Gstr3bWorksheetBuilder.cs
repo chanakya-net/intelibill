@@ -59,7 +59,10 @@ public sealed class Gstr3bWorksheetBuilder(IOptions<Gstr3bOptions> options)
         var reclaim = Effective(Gstr3bRowCode.R4A5);
         var gross = TaxOnly(comparison.EligibleClaims + comparison.PermanentReversals + comparison.DeferredCredit) + reclaim;
         var permanent = TaxOnly(comparison.PermanentReversals) + Effective(Gstr3bRowCode.R4B1);
-        var temporary = TaxOnly(comparison.DeferredCredit) + Effective(Gstr3bRowCode.R4B2);
+        // Credit claimed in a filed return for a bill since voided is taken back in 4B(2) "Others". 4B(1) is limited
+        // to rules 38, 42 and 43 and section 17(5), and a cancelled document is none of those. The amount is not
+        // added to 4A(5), which already carried it in the earlier return, and it must not be reclaimed through 4D(1).
+        var temporary = TaxOnly(comparison.DeferredCredit) + Effective(Gstr3bRowCode.R4B2) + TaxOnly(source.VoidedClaimReversals);
         rows.Add(Row(Gstr3bRowCode.R4A1, default(Gstr3bAmounts), portal.ImportGoods));
         rows.Add(Row(Gstr3bRowCode.R4A2, default(Gstr3bAmounts)));
         rows.Add(Row(Gstr3bRowCode.R4A3, rcm.Claimed, portal.ReverseCharge));

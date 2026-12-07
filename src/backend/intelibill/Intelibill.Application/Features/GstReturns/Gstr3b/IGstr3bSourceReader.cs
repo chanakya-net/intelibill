@@ -15,7 +15,8 @@ public sealed record Gstr3bSources(
     IReadOnlyList<Gstr3bInward> Inward, Gstr3bOutwardComparison OutwardComparison,
     Gstr3bInwardComparison InwardComparison, Gstr3bCaseEvidence Cases,
     IReadOnlyList<Gstr3bAdjustment> Adjustments, int MissingDocuments, int MissingHsn, int NeedsClassReview = 0,
-    IReadOnlyList<Gstr3bRcmDocumentDto>? RcmDocuments = null, IReadOnlyDictionary<Guid, Gstr3bAmounts>? RcmClaimCaps = null);
+    IReadOnlyList<Gstr3bRcmDocumentDto>? RcmDocuments = null, IReadOnlyDictionary<Guid, Gstr3bAmounts>? RcmClaimCaps = null,
+    Gstr3bAmounts VoidedClaimReversals = default);
 
 public sealed record Gstr3bOutward(
     GstSupplyClass SupplyClass, bool Taxable, bool ReverseCharge, string PlaceOfSupply,

@@ -43,6 +43,7 @@ internal sealed partial class Gstr3bSourceReader(
         var books = await ReadOutwardAsync(outward, ct);
         var purchases = await ReadInwardAsync(inward, ct);
         var statement = await ReadInwardComparisonAsync(key, statementKey, ct);
+        var voidedClaims = await ReadVoidedClaimReversalsAsync(key, inward, ct);
         var rcmDocuments = await ReadRcmDocumentsAsync(key, end, ct);
         var cases = await ReadCaseEvidenceAsync(key, inward, statementKey, statement.Statement is not null, ct);
         IReadOnlyList<Gstr3bAdjustment> adjustments = period is null ? [] : await db.Gstr3bAdjustments.AsNoTracking()
@@ -54,7 +55,8 @@ internal sealed partial class Gstr3bSourceReader(
         var classReview = await outward.Where(line => line.NeedsClassReview)
             .Select(line => new { line.DocKind, line.DocNumber }).Distinct().CountAsync(ct);
         return new Gstr3bSources(period, clock.Today(timeZone), books, purchases, comparison.Source,
-            statement, cases, adjustments, comparison.MissingDocuments, comparison.MissingHsn, classReview, rcmDocuments, rcmCaps);
+            statement, cases, adjustments, comparison.MissingDocuments, comparison.MissingHsn, classReview, rcmDocuments, rcmCaps,
+            voidedClaims);
     }
 
     private IQueryable<GstReturnPeriod> Periods(GstReturnPeriodKey key) =>

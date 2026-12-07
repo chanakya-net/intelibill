@@ -323,6 +323,59 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
         Assert.Equal(9m, combined.InwardComparison.EligibleClaims.Cgst);
     }
 
+    [Fact]
+    public async Task BillVoidedAfterAFiledClaim_IsTakenBackOnceInTheVoidMonthsTable4B2()
+    {
+        using var shop = await OpenShopAsync();
+        var gstin = await ScalarAsync<string>("SELECT gst_number FROM shops WHERE id = @id", ("id", shop.ShopId));
+        var january = new Gstr2bPeriodKey(shop.ShopId, gstin, new GstReturnMonth(202601));
+        var januaryKey = new GstReturnPeriodKey(shop.ShopId, gstin, GstReturnType.Gstr3b, GstPeriodKind.Month,
+            new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));
+        var februaryKey = januaryKey with { PeriodStart = new DateOnly(2026, 2, 1), PeriodEnd = new DateOnly(2026, 2, 28) };
+        var marchKey = januaryKey with { PeriodStart = new DateOnly(2026, 3, 1), PeriodEnd = new DateOnly(2026, 3, 31) };
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var repository = scope.ServiceProvider.GetRequiredService<IGstr2bRepository>();
+        var worksheet = scope.ServiceProvider.GetRequiredService<IGstr3bSourceReader>();
+        var builder = scope.ServiceProvider.GetRequiredService<Gstr3bWorksheetBuilder>();
+        var ct = TestContext.Current.CancellationToken;
+        var actor = Guid.NewGuid();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await scope.ServiceProvider.GetRequiredService<ITenantWriteScope>().EnterAsync(shop.ShopId);
+        var bill = AddBill(db, january, AddSupplier(db, shop.ShopId), "INV-701", new DateOnly(2026, 1, 8), ItcEligibility.Eligible);
+        await AddMatchesAsync(repository, january, [new(bill, Gstr2bItcAvailability.Available)]);
+        await db.SaveChangesAsync(ct);
+        await FileAsync(db, new Gstr3bFiguresSource(worksheet, builder), januaryKey, actor, ct);
+
+        Assert.False(bill.Void("Supplier cancelled the invoice", actor, Now).IsError);
+        var originals = await db.GstInwardLines.Where(line => line.SupplierBillId == bill.Id).ToListAsync(ct);
+        db.GstInwardLines.AddRange(GstInwardLineProjector.ForReversal(
+            originals, new DateOnly(2026, 2, 10), new GstReturnMonth(202602), actor, Now));
+        await db.SaveChangesAsync(ct);
+
+        var february = await worksheet.ReadAsync(februaryKey, ct);
+        var march = await worksheet.ReadAsync(marchKey, ct);
+
+        Assert.Equal(new Gstr3bAmounts(0m, 0m, 9m, 9m, 0m), february.VoidedClaimReversals);
+        var reversal = Assert.Single(builder.Build(february).Rows, row => row.Code == "R4B2");
+        Assert.Equal(new Gstr3bAmounts(0m, 0m, 9m, 9m, 0m), reversal.Books);
+        Assert.Equal(default, march.VoidedClaimReversals);
+    }
+
+    private static async Task FileAsync(
+        ApplicationDbContext db, Gstr3bFiguresSource figures, GstReturnPeriodKey key, Guid actor, CancellationToken ct)
+    {
+        var snapshot = await figures.ComputeAsync(key, ct);
+        Assert.False(snapshot.IsError);
+        var period = GstReturnPeriod.Open(key.ShopId, key.Gstin, GstReturnType.Gstr3b, GstPeriodKind.Month, key.PeriodStart);
+        var today = new DateOnly(2026, 11, 18);
+        Assert.False(period.Prepare(snapshot.Value, actor, Now, today).IsError);
+        var filed = period.File(snapshot.Value, snapshot.Value.Hash, "AA291026123456A", key.PeriodEnd.AddDays(15), actor, Now, today);
+        Assert.False(filed.IsError);
+        db.GstReturnPeriods.Add(period);
+        await db.SaveChangesAsync(ct);
+    }
+
     private static Supplier AddSupplier(ApplicationDbContext db, Guid shopId)
     {
         var profile = SupplierGstProfile.Create(SupplierRegistrationType.Regular, TestTaxProfile.NewGstin(), "29", null, null);
