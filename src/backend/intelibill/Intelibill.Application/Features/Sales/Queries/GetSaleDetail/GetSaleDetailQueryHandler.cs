@@ -231,7 +231,14 @@ public sealed class GetSaleDetailQueryHandler(
                 .ToList(),
             r.RefundTender,
             r.RefundConfirmed,
-            r.VoidSettlementEvidence);
+            r.VoidSettlementEvidence,
+            r.CreditNoteDocument is { } creditNoteDocument && r.CreditNoteStatus is { } creditNoteStatus
+                ? new GstCreditNoteSummaryDto(
+                    creditNoteDocument.Number,
+                    creditNoteDocument.BusinessDate,
+                    creditNoteStatus,
+                    creditNoteDocument.Totals.NoteValue)
+                : null);
     }
 
     private static decimal GetReturnedQuantity(

@@ -51,14 +51,12 @@ describe('new-sale-page: full flow', () => {
     const firstLineKey = vm.cart()[0].clientLineKey;
     vm.onCartTableQuantityChanged({ itemId: firstLineKey, qty: 2 });
     vm.onCartTableLineDiscountEditorToggled(firstLineKey);
-    vm.onCartTableHsnCodeChange({ itemId: firstLineKey, value: '0902' });
     vm.onCartTableTaxRateChange({ itemId: firstLineKey, value: 12.5 });
     vm.onCartTableDiscountTypeChange({ itemId: firstLineKey, value: 1 });
     vm.onCartTableDiscountValueChange({ itemId: firstLineKey, value: '5.5' });
 
     expect(vm.openLineDiscountEditorByKey()[firstLineKey]).toBe(true);
     expect(vm.cart()[0].quantity).toBe(2);
-    expect(vm.cart()[0].hsnCode).toBe('0902');
     expect(vm.cart()[0].taxRatePercent).toBe(12.5);
     expect(vm.cart()[0].itemDiscountType).toBe(1);
     expect(vm.cart()[0].itemDiscountValue).toBe(5.5);

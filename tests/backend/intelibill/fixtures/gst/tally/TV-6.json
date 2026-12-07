@@ -1,0 +1,92 @@
+{
+  "id": "TV-6",
+  "fixtureVersion": 1,
+  "title": "Credit Note reducing receivable, Agst Ref.",
+  "review": 1,
+  "rules": [
+    "R-TLY-1",
+    "R-TLY-2",
+    "R-TLY-3",
+    "R-TLY-4",
+    "R-TLY-5"
+  ],
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "TV-6"
+  },
+  "statutoryAsOf": "2026-12-06",
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "kind": "Credit Note",
+      "id": "f0f57653-a61a-5c5b-b32c-c49134d1f152",
+      "number": "CN/2627/000001",
+      "date": "2026-11-16",
+      "reference": "A/2627/000002",
+      "referenceDate": "2026-11-03",
+      "originalSaleNumber": "A/2627/000002",
+      "returnedTaxable": "100.00",
+      "cgst": "9.00",
+      "sgst": "9.00",
+      "reducesReceivable": "118.00"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "tally": {
+      "xml": "TV-6.xml",
+      "vouchers": [
+        {
+          "type": "Credit Note",
+          "party": "Sample Retail Customer",
+          "sourceId": "f0f57653-a61a-5c5b-b32c-c49134d1f152",
+          "remoteId": "f0f57653-a61a-5c5b-b32c-c49134d1f152",
+          "number": "CN/2627/000001",
+          "date": "2026-11-16",
+          "reference": "A/2627/000002",
+          "referenceDate": "2026-11-03",
+          "entries": [
+            {
+              "ledger": "Sample Retail Customer",
+              "debit": "0.00",
+              "credit": "118.00",
+              "billAllocation": {
+                "type": "Agst Ref",
+                "name": "A/2627/000002",
+                "amount": "118.00"
+              }
+            },
+            {
+              "ledger": "Sales",
+              "debit": "100.00",
+              "credit": "0.00"
+            },
+            {
+              "ledger": "Output CGST 9%",
+              "debit": "9.00",
+              "credit": "0.00"
+            },
+            {
+              "ledger": "Output SGST 9%",
+              "debit": "9.00",
+              "credit": "0.00"
+            }
+          ],
+          "narration": null
+        }
+      ]
+    }
+  },
+  "sourceFacts": "Original on-account sale 118.00. Full return reduces receivable by 118.00."
+}

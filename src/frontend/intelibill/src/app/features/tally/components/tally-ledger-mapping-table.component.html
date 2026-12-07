@@ -1,0 +1,219 @@
+<section class="ib-panel tally-panel" aria-labelledby="tally-mapping-title">
+  <header class="tally-panel__header">
+    <div class="tally-section-heading">
+      <h2 class="ib-panel__title" id="tally-mapping-title">{{ 'tally.mapping.title' | transloco }}</h2>
+      <p class="ib-field__hint">{{ 'tally.mapping.description' | transloco }}</p>
+    </div>
+    <div class="tally-panel__badges">
+      @if (customCount() > 0) {
+        <ib-tag tone="primary">
+          {{ 'tally.mapping.customCount' | transloco: { count: customCount() } }}
+        </ib-tag>
+      }
+      @if (canEdit() && dirty()) {
+        <ib-tag tone="warn" [dot]="true">{{ 'tally.profile.unsaved' | transloco }}</ib-tag>
+      }
+    </div>
+  </header>
+
+  <form class="tally-form" (ngSubmit)="submit()">
+    <div class="tally-panel__body">
+      @if (canEdit()) {
+        <fieldset class="tally-rate-builder" [disabled]="!canModify()">
+          <legend class="tally-rate-builder__legend">{{ 'tally.mapping.addRateTitle' | transloco }}</legend>
+          <div class="tally-rate-builder__row">
+            <label class="ib-field tally-rate-builder__field">
+              <span class="ib-label">{{ 'tally.mapping.roleLabel' | transloco }}</span>
+              <select name="tallyRateRole" class="ib-select" [(ngModel)]="rateRole">
+                @for (role of rateRoles; track role) {
+                  <option [ngValue]="role">{{ 'tally.mapping.role.' + role | transloco }}</option>
+                }
+              </select>
+            </label>
+            @if (requiresHead()) {
+              <label class="ib-field tally-rate-builder__field">
+                <span class="ib-label">{{ 'tally.mapping.taxHead' | transloco }}</span>
+                <select name="tallyTaxHead" class="ib-select" [(ngModel)]="head">
+                  @for (item of taxHeads; track item) {
+                    <option [ngValue]="item">{{ 'tally.mapping.heads.' + item | transloco }}</option>
+                  }
+                </select>
+              </label>
+            }
+            <label class="ib-field tally-rate-builder__rate">
+              <span class="ib-label">{{ 'tally.mapping.rate' | transloco }}</span>
+              <input
+                class="ib-input ib-num"
+                name="tallyRate"
+                inputmode="decimal"
+                placeholder="18"
+                [(ngModel)]="rate"
+              />
+            </label>
+            <div class="tally-rate-builder__action">
+              <button
+                ibButton
+                type="button"
+                variant="outline"
+                [disabled]="!canAddRate()"
+                (click)="addRate()"
+              >
+                <svg lucidePlus [size]="15" aria-hidden="true" />
+                <span>{{ 'tally.mapping.addRate' | transloco }}</span>
+              </button>
+            </div>
+          </div>
+        </fieldset>
+      }
+
+      <div class="tally-mapping-groups">
+        @for (group of groups(); track group.group) {
+          <details class="tally-details" [open]="group.group === 'trading'">
+            <summary class="tally-details__summary">
+              <span class="tally-details__summary-main">
+                <span class="tally-details__chevron" aria-hidden="true">
+                  <svg lucideChevronDown [size]="15" />
+                </span>
+                <span>{{ 'tally.mapping.groups.' + group.group | transloco }}</span>
+              </span>
+              <span class="tally-details__summary-meta">
+                <span class="tally-group-count ib-num">
+                  {{ 'tally.mapping.rowCount' | transloco: { count: group.rows.length } }}
+                </span>
+                @if (group.customCount > 0) {
+                  <ib-tag tone="primary">
+                    {{ 'tally.mapping.customCount' | transloco: { count: group.customCount } }}
+                  </ib-tag>
+                }
+              </span>
+            </summary>
+
+            <div
+              class="ib-table-viewport tally-mapping-viewport"
+              role="region"
+              tabindex="0"
+              [attr.aria-label]="'tally.mapping.groups.' + group.group | transloco"
+            >
+              <table class="ib-table tally-mapping-table">
+                <thead>
+                  <tr>
+                    <th scope="col" class="tally-col-role">{{ 'tally.mapping.roleLabel' | transloco }}</th>
+                    <th scope="col" class="tally-col-ledger">{{ 'tally.mapping.ledgerName' | transloco }}</th>
+                    <th scope="col" class="tally-col-group">{{ 'tally.mapping.parentGroup' | transloco }}</th>
+                    <th scope="col" class="tally-col-status">{{ 'tally.mapping.status' | transloco }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of group.rows; track row.key) {
+                    <tr [class.tally-mapping-row--custom]="row.custom">
+                      <th scope="row" class="tally-mapping-role-cell">
+                        <span class="tally-mapping-role" [id]="'tally-mapping-role-' + row.key">
+                          {{ 'tally.mapping.role.' + row.role | transloco }}
+                        </span>
+                        @if (row.qualifier) {
+                          <span class="tally-mapping-source">{{ row.sourceName || row.qualifier }}</span>
+                        }
+                      </th>
+                      <td>
+                        @if (row.groupOnly) {
+                          <span class="tally-mapping-muted" aria-hidden="true">—</span>
+                        } @else if (row.custom && canEdit()) {
+                          <input
+                            class="ib-input tally-mapping-input"
+                            maxlength="100"
+                            [name]="'tally-ledger-' + row.key"
+                            [attr.aria-label]="'tally.mapping.ledgerName' | transloco"
+                            [attr.aria-describedby]="'tally-mapping-role-' + row.key"
+                            [disabled]="!canModify()"
+                            [ngModel]="row.ledgerName"
+                            (ngModelChange)="editCell(row.key, 'ledgerName', $event)"
+                          />
+                        } @else if (row.ledgerName) {
+                          <span class="tally-mapping-value">{{ row.ledgerName }}</span>
+                        } @else {
+                          <ib-tag tone="warn">{{ 'tally.mapping.unmapped' | transloco }}</ib-tag>
+                        }
+                      </td>
+                      <td>
+                        @if (row.custom && canEdit()) {
+                          <input
+                            class="ib-input tally-mapping-input"
+                            maxlength="100"
+                            [name]="'tally-group-' + row.key"
+                            [attr.aria-label]="'tally.mapping.parentGroup' | transloco"
+                            [attr.aria-describedby]="'tally-mapping-role-' + row.key"
+                            [disabled]="!canModify()"
+                            [ngModel]="row.parentGroup"
+                            (ngModelChange)="editCell(row.key, 'parentGroup', $event)"
+                          />
+                        } @else if (row.parentGroup) {
+                          <span class="tally-mapping-group-name">{{ row.parentGroup }}</span>
+                        } @else {
+                          <span class="tally-mapping-muted" aria-hidden="true">—</span>
+                        }
+                      </td>
+                      <td class="tally-col-status">
+                        <div class="tally-mapping-actions">
+                          @if (row.custom) {
+                            @if (canEdit()) {
+                              <button
+                                ibButton
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                [disabled]="!canModify()"
+                                (click)="reset(row.key)"
+                              >
+                                <svg lucideRotateCcw [size]="13" aria-hidden="true" />
+                                <span>{{ 'tally.mapping.reset' | transloco }}</span>
+                              </button>
+                            } @else {
+                              <ib-tag tone="primary">{{ 'tally.mapping.custom' | transloco }}</ib-tag>
+                            }
+                          } @else {
+                            @if (row.ledgerName || row.parentGroup) {
+                              <ib-tag>{{ 'tally.mapping.defaulted' | transloco }}</ib-tag>
+                            }
+                            @if (canEdit()) {
+                              <button
+                                ibButton
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                [disabled]="!canModify()"
+                                (click)="edit(row)"
+                              >
+                                <svg lucidePencil [size]="13" aria-hidden="true" />
+                                <span>{{ 'tally.mapping.edit' | transloco }}</span>
+                              </button>
+                            }
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </details>
+        }
+      </div>
+    </div>
+
+    @if (canEdit()) {
+      <footer class="tally-panel__footer">
+        @if (validation(); as key) {
+          <p class="ib-field__error tally-panel__footer-note" role="alert">{{ key | transloco }}</p>
+        } @else {
+          <span class="tally-panel__footer-note"></span>
+        }
+        <div class="tally-actions tally-actions--end">
+          <button ibButton type="submit" variant="primary" size="sm" [disabled]="!canSave()">
+            <svg lucideSave [size]="15" aria-hidden="true" />
+            <span>{{ 'tally.mapping.save' | transloco }}</span>
+          </button>
+        </div>
+      </footer>
+    }
+  </form>
+</section>

@@ -12,6 +12,9 @@ import { AuthService } from './core/auth/auth.service';
 import { routes } from './app.routes';
 import { shellRoutes } from './core/layout/shell.routes';
 import { DashboardPageComponent } from './features/dashboard/pages/dashboard-page/dashboard-page.component';
+import {
+  CreditNoteDocumentPrintPageComponent,
+} from './features/sales/pages/credit-note-document-print-page/credit-note-document-print-page.component';
 import { CreditNotePrintPageComponent } from './features/sales/pages/credit-note-print-page/credit-note-print-page.component';
 import { ServicesPageComponent } from './features/services/pages/services-page.component';
 import {
@@ -79,6 +82,21 @@ describe('app routes', () => {
 
     expect(printRoute).toBeDefined();
     await expect(printRoute?.loadComponent?.()).resolves.toBe(CreditNotePrintPageComponent);
+  });
+
+  it('keeps GST credit note document print outside the shell layout and lazy loads its page', async () => {
+    const printRouteIndex = routes.findIndex(
+      (route) => route.path === 'sales/returns/:saleReturnId/credit-note/print',
+    );
+    const shellRouteIndex = routes.findIndex((route) => route.path === '');
+    const printRoute = routes[printRouteIndex];
+
+    expect(printRoute).toBeDefined();
+    expect(printRoute?.canActivate).toContain(authGuard);
+    expect(printRoute?.data?.['standaloneShopData']).toBe(true);
+    expect(printRouteIndex).toBeGreaterThanOrEqual(0);
+    expect(printRouteIndex).toBeLessThan(shellRouteIndex);
+    await expect(printRoute?.loadComponent?.()).resolves.toBe(CreditNoteDocumentPrintPageComponent);
   });
 
   it('permits /sales/new offline grace through top-level protected route', async () => {

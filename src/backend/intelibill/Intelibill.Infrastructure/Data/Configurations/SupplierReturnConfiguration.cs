@@ -1,4 +1,6 @@
 using Intelibill.Domain.Entities;
+using Intelibill.Domain.ValueObjects;
+using Intelibill.Infrastructure.Data.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -18,6 +20,11 @@ internal sealed class SupplierReturnConfiguration : IEntityTypeConfiguration<Sup
         b.Property(x=>x.SupplierName).HasMaxLength(255);
         b.Property(x=>x.BusinessTimeZoneId).HasMaxLength(80);
         b.Property(x=>x.Status).HasConversion<string>().HasMaxLength(32);
+        b.Property(document => document.DebitNoteDocument)
+            .HasColumnType("jsonb")
+            .HasConversion(
+                InvoiceDocumentJson.Converter<IssuedPurchaseDebitNoteSnapshot>(),
+                InvoiceDocumentJson.Comparer<IssuedPurchaseDebitNoteSnapshot>());
         b.HasIndex(x=>new {x.ShopId,x.ReturnNumber}).IsUnique();
         b.HasIndex(x=>new {x.ShopId,x.SupplierId,x.ShippedAt});
         b.HasOne<Supplier>().WithMany().HasPrincipalKey(x=>new{x.Id,x.ShopId}).HasForeignKey(x=>new{x.SupplierId,x.ShopId}).OnDelete(DeleteBehavior.Restrict);

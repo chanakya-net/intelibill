@@ -15,7 +15,8 @@ public sealed class VoidCreditNoteCommandHandler(
     ICreditNoteRepository creditNoteRepository,
     IUnitOfWork unitOfWork,
     IShopLicenceFence licenceFence,
-    ILiveSessionAuthority authority)
+    ILiveSessionAuthority authority,
+    TimeProvider clock)
 {
     private static readonly VoidCreditNoteCommandValidator Validator = new();
 
@@ -69,7 +70,7 @@ public sealed class VoidCreditNoteCommandHandler(
 
             if (licence.Value.CurrentDecision().EnforcedDenial() is { } currentDenial) return currentDenial;
 
-            var voidResult = creditNote.Void(command.Reason);
+            var voidResult = creditNote.Void(command.Reason, clock.GetUtcNow());
             if (voidResult.IsError)
                 return voidResult.Errors;
 

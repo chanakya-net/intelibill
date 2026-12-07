@@ -1,0 +1,175 @@
+<section
+  class="ib-panel gstr1-checklist"
+  [class.gstr1-checklist--clear]="overallState() === 'clear'"
+  [class.gstr1-checklist--blocking]="overallState() === 'blocking'"
+  [attr.aria-label]="'gstReturns.gstr1.checklist.heading' | transloco"
+>
+  @if (viewItems().length === 0) {
+    <div class="gstr1-checklist__clear-bar">
+      <div class="gstr1-checklist__heading-group">
+        <span class="gstr1-checklist__status-icon gstr1-checklist__status-icon--clear" aria-hidden="true">
+          <svg lucideCheckCircle2 [size]="18" />
+        </span>
+        <div class="gstr1-checklist__clear-copy">
+          <h2 class="gstr1-checklist__title">{{ 'gstReturns.gstr1.checklist.heading' | transloco }}</h2>
+          <p class="gstr1-checklist__clear">{{ 'gstReturns.gstr1.checklist.allClear' | transloco }}</p>
+        </div>
+      </div>
+
+      @if (showBackfillAction()) {
+        <button
+          type="button"
+          ibButton
+          variant="outline"
+          size="sm"
+          [disabled]="backfilling()"
+          (click)="onBackfill()"
+        >
+          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+          <span>{{ 'gstReturns.gstr1.actions.rebuildLedger' | transloco }}</span>
+        </button>
+      }
+    </div>
+  } @else {
+    <div brnCollapsible [expanded]="expanded()">
+      <header class="gstr1-checklist__header">
+        <div class="gstr1-checklist__heading-group">
+          @switch (overallState()) {
+            @case ('blocking') {
+              <span
+                class="gstr1-checklist__status-icon gstr1-checklist__status-icon--blocking"
+                aria-hidden="true"
+              >
+                <svg lucideAlertOctagon [size]="18" />
+              </span>
+            }
+            @case ('warning') {
+              <span
+                class="gstr1-checklist__status-icon gstr1-checklist__status-icon--warning"
+                aria-hidden="true"
+              >
+                <svg lucideAlertTriangle [size]="18" />
+              </span>
+            }
+            @default {
+              <span
+                class="gstr1-checklist__status-icon gstr1-checklist__status-icon--info"
+                aria-hidden="true"
+              >
+                <svg lucideInfo [size]="18" />
+              </span>
+            }
+          }
+
+          <h2 class="gstr1-checklist__title">{{ 'gstReturns.gstr1.checklist.heading' | transloco }}</h2>
+
+          <div class="gstr1-checklist__summary-pills">
+            @if (blockingCount() > 0) {
+              <ib-tag tone="danger" [dot]="true">
+                {{ 'gstReturns.gstr1.checklist.summaryBlocking' | transloco: { count: blockingCount() } }}
+              </ib-tag>
+            }
+            @if (warningCount() > 0) {
+              <ib-tag tone="warn" [dot]="true">
+                {{ 'gstReturns.gstr1.checklist.summaryWarning' | transloco: { count: warningCount() } }}
+              </ib-tag>
+            }
+            @if (infoCount() > 0) {
+              <ib-tag tone="info" [dot]="true">
+                {{ 'gstReturns.gstr1.checklist.summaryInfo' | transloco: { count: infoCount() } }}
+              </ib-tag>
+            }
+          </div>
+        </div>
+
+        <div class="gstr1-checklist__header-actions">
+          @if (showBackfillAction()) {
+            <button
+              type="button"
+              ibButton
+              variant="outline"
+              size="sm"
+              [disabled]="backfilling()"
+              (click)="onBackfill()"
+            >
+              <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+              <span>{{ 'gstReturns.gstr1.actions.rebuildLedger' | transloco }}</span>
+            </button>
+          }
+
+          <button
+            brnCollapsibleTrigger
+            type="button"
+            ibButton
+            variant="ghost"
+            size="sm"
+            class="gstr1-checklist__toggle"
+            [attr.aria-expanded]="expanded()"
+            (click)="onToggleExpanded()"
+          >
+            <span>{{ toggleLabelKey() | transloco }}</span>
+            <span
+              class="gstr1-checklist__chevron"
+              [class.gstr1-checklist__chevron--open]="expanded()"
+              aria-hidden="true"
+            >
+              <svg lucideChevronDown [size]="15" />
+            </span>
+          </button>
+        </div>
+      </header>
+
+      @if (expanded()) {
+        <div brnCollapsibleContent class="gstr1-checklist__body">
+          <ul class="gstr1-checklist__list">
+            @for (item of viewItems(); track item.code) {
+              <li
+                class="gstr1-checklist__item"
+                [class.gstr1-checklist__item--blocking]="item.severity === 'Blocking'"
+                [class.gstr1-checklist__item--warning]="item.severity === 'Warning'"
+                [class.gstr1-checklist__item--info]="item.severity === 'Info'"
+              >
+                <div class="gstr1-checklist__item-main">
+                  <div class="gstr1-checklist__item-head">
+                    <ib-tag [tone]="item.severityTone">{{ item.severityKey | transloco }}</ib-tag>
+                    <strong class="gstr1-checklist__item-title">{{ item.titleKey | transloco }}</strong>
+                    @if (item.showCount) {
+                      <span class="gstr1-checklist__count ib-num">{{ item.count }}</span>
+                    }
+                  </div>
+
+                  <p class="gstr1-checklist__detail">
+                    {{ item.detailKey | transloco: { count: item.count } }}
+                  </p>
+
+                  @if (item.samples.length > 0) {
+                    <div class="gstr1-checklist__samples">
+                      @for (sample of item.samples; track sample) {
+                        <code class="gstr1-checklist__sample-chip ib-num">{{ sample }}</code>
+                      }
+                    </div>
+                  }
+                </div>
+
+                @if (item.routeLink && item.routeLabelKey) {
+                  <div class="gstr1-checklist__item-action">
+                    <a
+                      ibButton
+                      variant="outline"
+                      size="sm"
+                      class="gstr1-checklist__link"
+                      [routerLink]="item.routeLink"
+                    >
+                      <span>{{ item.routeLabelKey | transloco }}</span>
+                      <svg lucideArrowUpRight [size]="14" aria-hidden="true" />
+                    </a>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </div>
+  }
+</section>

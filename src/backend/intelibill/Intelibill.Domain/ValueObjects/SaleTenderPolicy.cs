@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
 
 namespace Intelibill.Domain.ValueObjects;
@@ -11,7 +12,7 @@ public static class SaleTenderPolicy
         if (lines is { Count: > 1 })
             return Error.Validation("Till.MixedTenderUnsupported", "Mixed tender is unavailable.");
         if (lines is null && paidAmount > 0 || lines?.Any(line => line is null) == true)
-            return Error.Validation("Till.TenderRequired", "A known external tender is required.");
+            return Errors.Till.TenderRequired;
         var valid = TenderLine.ValidateLines(lines ?? [], paidAmount);
         if (valid.IsError) return valid.Errors;
         if (paidAmount == 0) return Result.Success;

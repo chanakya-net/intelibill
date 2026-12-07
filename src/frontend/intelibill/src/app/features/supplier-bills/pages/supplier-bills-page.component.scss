@@ -1,0 +1,159 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.supplier-bills-page__meta,
+.supplier-bills-page__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bill-filters {
+  align-items: flex-end;
+}
+
+.bill-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1 1 9.5rem;
+  min-width: 0;
+}
+
+.bill-filter--supplier {
+  flex: 1.4 1 12.5rem;
+}
+
+.bill-filter--date {
+  flex: 0.95 1 9.5rem;
+}
+
+.bill-filter__label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
+}
+
+.bill-filter__clear {
+  align-self: flex-end;
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
+}
+
+.bill-banner,
+.bill-skeleton {
+  padding: 0.85rem;
+}
+
+.bill-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bill-doc-link {
+  color: var(--ib-ink);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    color: var(--ib-primary-ink);
+    text-decoration: underline;
+  }
+}
+
+.bill-type-cell {
+  color: var(--ib-ink-2);
+}
+
+.bill-total-cell {
+  font-weight: 600;
+}
+
+.bill-cards {
+  display: none;
+}
+
+.bill-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface-2);
+  cursor: pointer;
+}
+
+.bill-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.bill-card__total {
+  font-weight: 700;
+  color: var(--ib-ink);
+  white-space: nowrap;
+}
+
+.bill-card__supplier {
+  font-size: 0.85rem;
+  color: var(--ib-ink-2);
+}
+
+.bill-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
+}
+
+@media (max-width: 47.99rem) {
+  .bill-table {
+    display: none;
+  }
+
+  .bill-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    list-style: none;
+    padding: 0.75rem;
+    margin: 0;
+  }
+
+  .bill-filter,
+  .bill-filter--date {
+    flex: 1 1 calc(50% - 0.35rem);
+  }
+
+  .bill-filter--supplier {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 32.5rem) {
+  .bill-filters {
+    border: 1px solid var(--ib-border);
+    border-radius: var(--ib-radius-md);
+  }
+
+  .bill-cards {
+    padding: 0;
+  }
+}
+
+@media (max-width: 22rem) {
+  .bill-filter,
+  .bill-filter--date {
+    flex: 1 1 100%;
+  }
+}

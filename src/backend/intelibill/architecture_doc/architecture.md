@@ -67,13 +67,26 @@ positive charge after credit. Licensing owns the credit calculation and the deci
 - **Authority**: a token is not authority. Membership and role are rechecked against live data, and authorization
   runs before any replay.
 - **Locks**: an operation decides under its locks, taken in one order: idempotency key, offline device,
-  reconciliation case, shop licence fence, posting periods (earliest first), feature fences, customer or supplier,
-  sales and receipts, invoice sequence, credit notes, stock totals, batches. Waits are bounded; contention
-  answers 409.
+  reconciliation case, shop licence fence, posting periods (earliest first — return voids lock both the void month and
+  the original credit-note month in chronological order; postings carrying forward lock the target month ascending
+  too), GST return periods (always after posting periods: postings and reopens take `FOR SHARE` on filed rows, prepare
+  and file take `FOR UPDATE` on the target return row — both lock `posting_periods` ascending before
+  `gst_return_periods`, so no cycle can form), feature fences, customer or supplier, sales and receipts,
+  invoice/credit-note sequence (returns acquire the credit-note sequence after the sale lock and before batch locks),
+  store credit notes, stock totals, batches. Waits are bounded; contention answers 409.
 - **Idempotency**: a command that moves money or stock carries a client key. The key's record, the change and the
   response commit together; a resend returns the original response. Keys belong to the shop, not the person.
 - **Recorded facts**: what has been issued or posted is never edited. A void, return, reversal or correction is a
-  new fact, dated when it is made, so a closed period never changes.
+  new fact, dated when it is made, so a closed period never changes. Issued invoice snapshots use `version: 3`
+  (`IssuedInvoiceSnapshot.CurrentVersion = 3`), recording `SupplyClass` and `SaleItemId` on each line and freezing
+  the active `TurnoverBand` in `InvoiceSellerProfile` (and on offline `InvoiceLease` reservations; an offline sale
+  on a lease without a frozen profile reads the band in force on its business date). Online sales
+  always resolve line HSN/SAC from the item or service master and refuse client mismatches (`Sale.HsnCodeMismatch`);
+  offline sync preserves the device-printed HSN/SAC and emits a warning when it differs from the master. Regular-seller
+  returns that reverse taxable value or output tax on a documented invoice freeze an `IssuedCreditNoteSnapshot`
+  (`version: 1`) on `sale_returns`, numbered from `invoice_sequences` under `DocumentNature.CreditNote`. Voiding such a
+  return keeps the frozen snapshot, marks `credit_note_status = Cancelled`, and appends positive cancellation rows in
+  `gst_outward_lines`.
 - **Business time**: there is one clock, read once per operation. A posting stores its business date when written,
   and every dated write checks that its month is open.
 - **Outbound calls**: no transaction is held across a network call; outbound messages go through outboxes.
@@ -101,7 +114,19 @@ positive charge after credit. Licensing owns the credit calculation and the deci
   tax-inclusive taxed lines; `PreTaxAmountBeforeDiscount + Round(PreTaxAmountBeforeDiscount * TaxRatePercent / 100)`
   otherwise), so it includes the tax that discounts remove (`TotalBeforeDiscount - TotalAmount` equals the
   tax-inclusive discount) and matches the undiscounted invoice total across online and offline arithmetic.
-- **Exports**: an accounting export is refused whole if any voucher does not balance.
+- **Tally exports**: the profile extends `shop_tally_settings`, with versioned changes and tenant-scoped
+  ledger mappings. An export reads sales, payments, expenses, supplier documents, tills and optional item
+  movements in one bounded repeatable-read snapshot. `AccountingVoucherValidator` checks every posting and
+  its bill/stock allocations before rendering. Separate UTF-8 TallyPrime envelopes use the configured company
+  and names, with entity-derived voucher IDs and immutable party names for tracked exports.
+  The tracked operation locks the profile and saves the batch, canonical item hashes and new party names
+  atomically. History is tenant-scoped and keeps the original ZIP or XML for 90 days of downloads.
+  Expense copies created for supplier settlements and till movements already represented by source vouchers
+  are excluded. Outside-till refunds and unresolved stand-alone store-credit voids use clearing ledgers.
+- **GST outward ledger signs**: `gst_outward_lines` stores original invoice lines as non-negative (`≥ 0`), original
+  credit-note lines as non-positive (`≤ 0`), and append-only cancellation rows with the opposite sign of the row they
+  reverse (while keeping that row's `return_period`). `rate_percent` is always unsigned, so `SUM()` over a period
+  produces net figures.
 
 ## Persistence
 
@@ -112,6 +137,117 @@ positive charge after credit. Licensing owns the credit calculation and the deci
 - The schema starts from one `Baseline` migration. Never edit it and never revert it: recreate the database.
 - No business logic in SQL ([maintainability §4](../../../../.agents/rules/maintainability.md)). A test fails on a
   trigger or SQL function that is not listed deliberately.
+- GST filing profile revisions (`shop_gst_filing_profile_revisions`) are tenant-isolated and append-only, protected
+  from `UPDATE` and `DELETE` by an immutability trigger (`till_reject_fact_mutation`). Other features read the active
+  profile or history exclusively through `IGstFilingProfileReader`.
+- **Party GST profiles**: registered suppliers require a checksum-valid GSTIN. Its prefix determines the GST state,
+  and an optional PAN must match the embedded PAN. Domestic unregistered suppliers have a state and no GSTIN.
+  Overseas suppliers use code 96 without GSTIN or PAN. Supplier GSTIN is unique per shop, including inactive rows,
+  enforced by a partial unique index. The migration maps recognized legacy state names and codes. An unmatched state
+  needs selection on the next edit. The Unassigned system supplier has no GST identity.
+  Customers may declare a registration type. A missing declaration derives Regular or Unregistered from GSTIN
+  presence. UIN validation checks the format and state prefix. The profile stores UIN separately from GSTIN
+  so invoice and offline snapshot inputs keep their existing GSTIN semantics.
+- **GST outward ledger** (`gst_outward_lines`): tenant-isolated, append-only relational projection written by the
+  aggregates (`Sale.AttachInvoiceDocument` → `GstOutwardProjection.ForInvoice`; `SaleReturn.AttachCreditNote` →
+  `GstOutwardProjection.ForCreditNote`; `SaleReturn.Void` → `GstOutwardProjection.ForCreditNoteCancellation`) in the
+  issuing or voiding transaction; immutable by PostgreSQL triggers (`gst_ledger_reject_mutation` blocks `UPDATE`,
+  `DELETE` and `TRUNCATE` with SQLSTATE `23514`). GST reports read only this table.
+- **GST return periods** (`gst_return_periods`, `gst_return_period_events`): tenant-isolated per-GSTIN return lifecycle
+  (`Open → Prepared → Filed`; `xmin` row version on `gst_return_periods`) and append-only audit log
+  (`Prepared`, `Filed`, `PostingReopenAcknowledged`; immutable by `gst_return_period_events_reject_mutation` blocking
+  `UPDATE`, `DELETE` and `TRUNCATE` with SQLSTATE `23514`). `IPostingPeriodPolicy` computes `GstReporting`
+  (carry-forward `return_period` for registered and other buyers) under the posting fence and enforces
+  `AuthorizeGstCancellationAsync` on outward return voids. Inward postings use filed GSTR-3B coverage for the
+  recipient GSTIN. They lock their financial and assigned reporting months together in ascending order, then
+  recheck the assignment before writing. Filing takes the same financial month rows exclusively before changing
+  its status. Return figures plug in through `IGstReturnFiguresSource`.
+- **GSTR-1 & IFF reporting**: `Gstr1ReportLoader` reads `gst_outward_lines` under a `REPEATABLE READ READ ONLY`
+  snapshot (`IGstReturnReadStore`, keyset-paged in `ExportReadLimits.PageSize` batches and bounded by
+  `ExportReadLimits.StatutoryReturnRows`, which is higher than the download limit because a return cannot be narrowed),
+  reads offline leases that expired between IST midnights of the period, runs the pure `Gstr1ReportAssembler`
+  (B2B, B2CL with dated Notification 02/2024-CT
+  threshold, B2CS net of non-B2CL credit notes, CDNR, CDNUR, Table 8 EXEMP, Table 12 `hsn_b2b`/`hsn_b2c`, Table 13
+  `doc_issue`, and 12-item pre-filing checklist), and renders deterministic portal JSON (`IGstr1JsonRenderer` + SHA-256
+  `X-Gst-Figures-Hash`) and 9-sheet ClosedXML Excel (`IGstr1ExcelRenderer`). `Gstr1FiguresSource` is registered for
+  both `Gstr1` and `Iff`, refusing prepare/file with `GstReturn.Gstr1BlockingIssues` when blocking checklist items
+  exist. Once `Filed`, `IGstr1SummaryProvider` and exports serve the immutable `FiledFiguresJson` / `FiledHash`
+  snapshot via `Gstr1FiledSnapshotParser`.
+
+## Supplier bills and purchase returns
+
+- `SupplierBill` freezes domestic inward invoices and supplier debit and credit notes. One active document
+  can use a given normalized number per supplier, financial year and document type. A registered supplier's
+  invoices are also checked against its live GST expenses, which are always invoices; its debit and credit notes are
+  not. One active bill can link a receipt lot, for the whole received quantity or for no more than the quantity
+  received less what was already shipped back. A shorter bill spreads its recoverable ITC over the received units
+  less those shipped back; a whole-receipt bill spreads it over every received unit.
+- Bill booking writes one original row per line to `gst_inward_lines`. Credit note quantities, document
+  values, taxes and ITC are negative. A void preserves the original facts, releases its receipt links and
+  projects one sign-reversed row per original row using the void's business date. New bills, bill voids,
+  supplier credit notes and GST expenses use the first month from the booking month that has no filed GSTR-3B
+  coverage. The booking month and the assigned reporting month must both be financially open. An expense
+  correction reverses its original fact in its recorded reporting month and is refused if that return is filed.
+  The void requires owner
+  authority and is refused when there are active payment allocations or linked supplier adjustments. Tax
+  and cess on a reverse-charge document stay on the tax fact and are excluded from the amount due to its supplier.
+- After the financial operation key and licence fence, writes lock the relevant posting month, the supplier,
+  bill rows in ID order, then receipt lots in ID order. A supplier return credit locks its return row next.
+  The cross-origin supplier document lock is taken before inserting a GST document. Return shipments allocate
+  their commercial debit-note number after the source locks and before committed stock writes.
+- A shipment's `DebitNoteDocument` is an immutable JSON snapshot numbered per shop and financial year with
+  the `PDN` display series. For a billed lot it freezes the original invoice reference and prorates the
+  original quantities and taxes. Shipment of the goods leaves the inward ledger untouched.
+- One acceptance records the supplier's credit notes for all billed groups together. Each group's document total
+  equals the accepted credit for that original invoice. For receipt-lot payables, legacy negative ledger
+  entries carry the accepted credit and its supplier credit note is the GST evidence. For bill-basis payables,
+  each supplier credit note creates a single negative supplier ledger entry shared by its commercial return lines.
+  Accepted return-credit notes are part of the return record and refuse direct bill voids.
+- Import and SEZ purchases, automatic rule 37 reversals and rule 42/43 apportionment are outside this workflow.
+
+## GSTR-2B reconciliation
+
+- A statement is scoped to shop, recipient GSTIN and its portal month. Each changed upload keeps a new
+  current version. The original JSON text and its SHA-256 digest are retained. Parsed lines and case events
+  are immutable. Matching is deterministic and persists one result per included document or bill.
+- A shop's GSTIN and filing profile select the covering monthly or quarterly GSTR-3B. Writers reserve
+  the operation, enter the licence fence and lock that return row before the current import and its cases.
+  A filed return refuses writes. Re-import, rematch and case actions save with their operation receipt.
+- Supplier GSTIN, normalized bill number, financial year and document kind identify comparable records.
+  An exact key can still have tax, date, place-of-supply or reverse-charge differences. Ambiguous candidates
+  require review. A pairing survives re-import only when its selected raw document number, IRN, kind and
+  assessed facts identify a unique entry in the replacement statement.
+- The task 12 seam `IGstr2bItcReadModel` reads claims, portal totals and current import status by
+  `Gstr2bPeriodKey`. Ordinary claims require genuine available portal evidence and an eligible, active bill
+  of the same supplier GSTIN and tax treatment. Within a QRMP quarter, the earliest eligible monthly
+  statement owns the credit regardless of preparation status. Across separate returns, a prepared or filed
+  earlier GSTR-3B excludes its prior claims from later returns. RCM evidence is marked separately. Manual
+  ineligibility and deferral exclude the affected bill or portal document from the month's claims. Frozen
+  book ITC amounts are returned by tax head.
+- The worksheet seam reads amendment tax deltas from the portal summary. A section appears in
+  `AmendmentsNeedingPortalSummary` when the required summary values are missing or unreadable. The
+  reconciliation comparison shows signed uploaded-document values, including the full revised value of
+  an amendment. It serves a different purpose from the portal's GSTR-3B comparison figures.
+
+## GSTR-3B worksheet
+
+- Reads signed outward and inward ledger aggregates by shop, GSTIN and assigned reporting month.
+  Regular shops use the filing-profile period. The read path shares a repeatable-read snapshot with the
+  GSTR-1 comparison loader. Preparation and filing read under the existing return transaction and locks.
+- The GSTR-1 comparison adds earlier filed IFF reports once for QRMP. The inward comparison uses the
+  combined quarter-end GSTR-2B statement. Missing statements or affected amendment summaries leave
+  comparison cells unavailable. Eligible matched book credit is capped by available portal tax per head.
+- `Gstr3bWorksheetBuilder` calculates worksheet rows and warnings. When a bill whose credit a filed GSTR-3B
+  claimed is voided, the return whose months hold the void's reversal rows takes the frozen claimed amount back in
+  4B(2). Each void books its reversal in one month, so a bill is taken back once. Prepared returns do not count:
+  filing recomputes their figures, which no longer claim the voided bill. Owner or manager adjustment entries
+  are append-only. Reversals offset one earlier entry within the same shop and return period.
+  A document-scoped lock serializes RCM offsets and caps them per head across return periods.
+- `Gstr3bFiguresSource` produces canonical figures and a SHA-256 digest. It records the set of bills whose
+  ordinary ITC contributed to the snapshot. A registration-scoped lock serializes reservation of those
+  bills during prepare and file, including out-of-order returns. Preparation and filing store
+  each snapshot with its hash. Filing rechecks the prepared hash. Worksheet, Excel and PDF render the
+  same current or immutable filed figures.
 
 ## Offline selling
 
@@ -170,3 +306,11 @@ Unit tests per layer are in `tests/backend/intelibill/unit/`. Integration tests 
 `tests/backend/intelibill/integration/` run the real API against Testcontainers PostgreSQL, one database per
 test; rules for writing them are in [patterns.md](patterns.md#integration-tests). How to run them is in the
 [README](../README.md#build-run-test).
+
+Supplier-payable basis is frozen on receipt. Older open receipt targets remain settleable after switching to bills.
+New receipts on bill basis can link to an invoice without a second stock movement. Payments lock their target
+documents before reading the outstanding balance. An allocation prevents the source bill from being voided.
+
+Inventory cost has its own owner-selected effective date. For a regular shop, an eligible invoice can reduce
+the recorded unit cost of a tax-inclusive lot by recoverable ITC per unit. The cost revision and inward facts
+commit with the bill. Sale items freeze the cost at sale, so subsequent billing or voiding leaves previous margins intact.

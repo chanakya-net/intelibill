@@ -5,6 +5,7 @@ using Intelibill.Application.Features.Inventory.DTOs;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Policies;
+using Intelibill.Domain.ValueObjects;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
@@ -342,7 +343,7 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
         Assert.Equal(0m, sale.TotalTaxAmount);
         Assert.Equal(PaymentMethod.Cash, sale.PaymentMethod);
         Assert.NotNull(sale.InvoiceDocument);
-        Assert.Equal(2, sale.InvoiceDocument.Version);
+        Assert.Equal(IssuedInvoiceSnapshot.CurrentVersion, sale.InvoiceDocument.Version);
         Assert.Equal(InvoiceDocumentType.Receipt, sale.InvoiceDocument.DocumentType);
         Assert.Equal(sale.InvoiceNumber, sale.InvoiceDocument.Number);
         var movement = await db.StockTransactions.SingleAsync(row => row.ShopId == owner.ShopId &&

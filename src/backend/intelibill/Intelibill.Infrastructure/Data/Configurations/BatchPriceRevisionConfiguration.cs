@@ -22,6 +22,9 @@ internal sealed class BatchPriceRevisionConfiguration : IEntityTypeConfiguration
         builder.Property(r => r.NewSalesPrice).HasPrecision(18, 2).IsRequired();
         builder.Property(r => r.PreviousTaxRatePercent).HasPrecision(5, 2).IsRequired();
         builder.Property(r => r.NewTaxRatePercent).HasPrecision(5, 2).IsRequired();
+        builder.Property(r => r.PreviousRecoverableTaxPerUnit).HasPrecision(18, 4);
+        builder.Property(r => r.NewRecoverableTaxPerUnit).HasPrecision(18, 4);
+        builder.HasOne<SupplierBill>().WithMany().HasForeignKey(r => r.SupplierBillId).OnDelete(DeleteBehavior.Restrict);
         builder.Property(r => r.Reason).HasMaxLength(BatchPriceRevision.MaxReasonLength);
 
         builder.HasIndex(r => new { r.ShopId, r.InventoryBatchId, r.PerformedAt });

@@ -1,0 +1,58 @@
+.gst-file-form {
+  display: grid;
+  gap: var(--ib-space-4);
+}
+
+.gst-file-form__hash {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ib-space-3);
+  padding: var(--ib-space-3);
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface-subtle);
+}
+
+.gst-file-form__hash-label {
+  font-size: var(--ib-text-xs);
+  color: var(--ib-ink-muted);
+}
+
+.gst-file-form__hash-value {
+  font-size: var(--ib-text-sm);
+  font-weight: 600;
+  color: var(--ib-ink);
+}
+
+.gst-file-form__field {
+  display: grid;
+  gap: var(--ib-space-1);
+}
+
+.gst-file-form__label {
+  font-size: var(--ib-text-sm);
+  font-weight: 500;
+  color: var(--ib-ink);
+}
+
+.gst-file-form__hint {
+  margin: 0;
+  font-size: var(--ib-text-xs);
+  color: var(--ib-ink-muted);
+}
+
+.gst-file-form__error {
+  margin: 0;
+  font-size: var(--ib-text-xs);
+  color: var(--ib-danger);
+}
+
+.gst-file-form__warning {
+  margin: 0;
+  padding: var(--ib-space-3);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-warn-soft);
+  color: var(--ib-ink);
+  font-size: var(--ib-text-xs);
+}

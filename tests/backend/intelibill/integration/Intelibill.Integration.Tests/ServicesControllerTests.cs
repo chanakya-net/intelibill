@@ -127,7 +127,7 @@ public sealed class ServicesControllerTests(PostgreSqlTestFixture fixture) : IAs
         var activeOnlyResponse = await client.SendAsync(activeOnlyRequest);
         Assert.Equal(HttpStatusCode.OK, activeOnlyResponse.StatusCode);
         var activeOnly = await activeOnlyResponse.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.DoesNotContain(activeOnly.EnumerateArray(), x => x.GetProperty("serviceId").GetGuid() == serviceId);
+        Assert.DoesNotContain(activeOnly.GetProperty("services").EnumerateArray(), x => x.GetProperty("serviceId").GetGuid() == serviceId);
 
         using var activateRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/services/{serviceId}/activate");
         activateRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
@@ -139,7 +139,7 @@ public sealed class ServicesControllerTests(PostgreSqlTestFixture fixture) : IAs
         var searchResponse = await client.SendAsync(searchRequest);
         Assert.Equal(HttpStatusCode.OK, searchResponse.StatusCode);
         var search = await searchResponse.Content.ReadFromJsonAsync<JsonElement>();
-        var matched = Assert.Single(search.EnumerateArray(), x => x.GetProperty("serviceId").GetGuid() == serviceId);
+        var matched = Assert.Single(search.GetProperty("services").EnumerateArray(), x => x.GetProperty("serviceId").GetGuid() == serviceId);
         Assert.Equal("Bike Wash Premium", matched.GetProperty("name").GetString());
         Assert.True(matched.GetProperty("isActive").GetBoolean());
     }

@@ -435,7 +435,7 @@ describe('OfflineSaleFinalizationService', () => {
       costPrice: 80,
       taxRatePercent: 0,
       taxIncluded: false,
-      hsnCode: null,
+      hsnCode: '0401',
       preTaxAmount: 100,
       lineTotal: 100,
     });
@@ -460,7 +460,7 @@ describe('OfflineSaleFinalizationService', () => {
     expect(result.ok).toBe(true);
     const saved = queueDb.savePendingSale.mock.calls[0][0].payload;
     expect(saved.document).toMatchObject({
-      version: 2,
+      version: 3,
       number: 'A/2627/000001',
       seriesCode: 'A',
       fiscalYearStart: 2026,
@@ -1141,7 +1141,7 @@ describe('OfflineSaleFinalizationService', () => {
             taxRatePercent: 0,
             taxIncluded: false,
             itemDiscount: { type: 0 as const, value: 0 },
-            hsnCode: null as string | null,
+            hsnCode: '0401' as string | null,
           },
         ],
       },
@@ -1183,7 +1183,8 @@ describe('OfflineSaleFinalizationService', () => {
       costPrice: 80,
       taxRatePercent: 0,
       taxIncluded: false,
-      hsnCode: null,
+      hsnCode: '0401' as string | null,
+      supplyClass: 'Exempt' as const,
     };
   }
 });

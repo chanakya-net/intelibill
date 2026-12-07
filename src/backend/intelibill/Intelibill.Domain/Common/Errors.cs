@@ -59,6 +59,12 @@ public static partial class Errors
 
         public static Error InvalidLineReferences =>
             Error.Validation("Sale.InvalidLineReferences", "Sale line references are invalid for the specified line type.");
+
+        public static Error CreditNoteAlreadyIssued =>
+            Error.Conflict("Sale.CreditNoteAlreadyIssued", "A GST credit note is already attached to this return.");
+
+        public static Error CreditNoteDoesNotMatchReturn =>
+            Error.Conflict("Sale.CreditNoteDoesNotMatchReturn", "The credit note does not match the posted return amounts.");
     }
 
     public static class Quantity

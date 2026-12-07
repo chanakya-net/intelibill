@@ -43,7 +43,7 @@ public sealed class ClosePostingPeriodCommandHandler(
             command.Reason,
             command.OperationKey,
             command.Session,
-            (period, now, today) => period.Close(command.ActorUserId, now, today, command.Reason),
+            (period, now, today, _) => Task.FromResult(period.Close(command.ActorUserId, now, today, command.Reason)),
             cancellationToken);
     }
 }

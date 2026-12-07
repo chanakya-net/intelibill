@@ -1,0 +1,84 @@
+@if (summary().currentImport; as current) {
+  <section class="ib-panel">
+    <h2>{{ 'gstReturns.gstr2b.tabs.summary' | transloco }}</h2>
+    <dl class="ib-kpi-grid">
+      <div class="ib-kpi">
+        <dt class="ib-kpi__label">{{ 'gstReturns.gstr2b.version' | transloco }}</dt>
+        <dd class="ib-kpi__value">{{ current.version }}</dd>
+      </div>
+      <div class="ib-kpi">
+        <dt class="ib-kpi__label">{{ 'gstReturns.gstr2b.documents' | transloco }}</dt>
+        <dd class="ib-kpi__value">{{ current.documentCount }}</dd>
+      </div>
+      <div class="ib-kpi">
+        <dt class="ib-kpi__label">{{ 'gstReturns.gstr2b.openCases' | transloco }}</dt>
+        <dd class="ib-kpi__value">{{ summary().openCaseCount }}</dd>
+      </div>
+      @if (current.generatedOn) {
+        <div class="ib-kpi">
+          <dt class="ib-kpi__label">{{ 'gstReturns.gstr2b.generatedOn' | transloco }}</dt>
+          <dd class="ib-kpi__value">{{ current.generatedOn | date:'mediumDate' }}</dd>
+        </div>
+      }
+    </dl>
+    @if (summary().booksChanged) {
+      <p role="status">{{ 'gstReturns.gstr2b.booksChanged' | transloco }}</p>
+    }
+    <div class="flex flex-wrap gap-2">
+      @if (!summary().filed) {
+        <button ibButton type="button" variant="outline" [disabled]="disabled()" (click)="rematch.emit()">
+          {{ 'gstReturns.gstr2b.rematch' | transloco }}
+        </button>
+      }
+      <button ibButton type="button" variant="outline" [disabled]="disabled()" (click)="download.emit('reconciliation')">
+        {{ 'gstReturns.gstr2b.export.reconciliation' | transloco }}
+      </button>
+      <button ibButton type="button" variant="outline" [disabled]="disabled()" (click)="download.emit('ims-advice')">
+        {{ 'gstReturns.gstr2b.export.imsAdvice' | transloco }}
+      </button>
+    </div>
+  </section>
+  <section class="ib-panel">
+    <h2>{{ 'gstReturns.gstr2b.totals' | transloco }}</h2>
+    <div class="ib-table-viewport my-3" tabindex="0" role="region" [attr.aria-label]="'gstReturns.gstr2b.totals' | transloco">
+      <table class="w-full">
+        <thead>
+          <tr>
+            <th class="p-2 text-start" scope="col">{{ 'gstReturns.gstr2b.amount' | transloco }}</th>
+            <th class="p-2 text-start" scope="col">{{ 'gstReturns.gstr2b.portal' | transloco }}</th>
+            <th class="p-2 text-start" scope="col">{{ 'gstReturns.gstr2b.books' | transloco }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (head of heads; track head) {
+            <tr>
+              <th class="p-2 text-start" scope="row">{{ ('gstReturns.gstr2b.heads.' + head) | transloco }}</th>
+              <td class="ib-num p-2 text-start">{{ summary().portalTotals[head] | number:'1.2-2' }}</td>
+              <td class="ib-num p-2 text-start">{{ summary().bookTotals[head] | number:'1.2-2' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <dl class="ib-kpi-grid">
+      @for (outcome of outcomes; track outcome) {
+        <div class="ib-kpi">
+          <dt class="ib-kpi__label">{{ ('gstReturns.gstr2b.outcome.' + outcome) | transloco }}</dt>
+          <dd class="ib-kpi__value">{{ summary().counts[outcome] }}</dd>
+        </div>
+      }
+    </dl>
+    <h3>{{ 'gstReturns.gstr2b.ims.title' | transloco }}</h3>
+    <p>{{ 'gstReturns.gstr2b.ims.hint' | transloco }}</p>
+    <dl class="ib-kpi-grid">
+      @for (action of advice; track action) {
+        <div class="ib-kpi">
+          <dt class="ib-kpi__label">{{ ('gstReturns.gstr2b.ims.' + action) | transloco }}</dt>
+          <dd class="ib-kpi__value">{{ summary().imsCounts[action] }}</dd>
+        </div>
+      }
+    </dl>
+  </section>
+} @else {
+  <p>{{ 'gstReturns.gstr2b.noImport' | transloco }}</p>
+}

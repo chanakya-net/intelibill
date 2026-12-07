@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Policies;
 using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Domain.Entities;
@@ -9,6 +10,7 @@ public sealed class SaleReturn : BaseEntity
 {
     private readonly List<SaleReturnItem> _items = [];
     private readonly List<SaleReturnSettlement> _settlements = [];
+    private readonly List<GstOutwardLine> _gstOutwardLines = [];
 
     public Guid ShopId { get; private set; }
     public Guid SaleId { get; private set; }
@@ -76,8 +78,16 @@ public sealed class SaleReturn : BaseEntity
     public decimal? AdjustmentTaxAmount { get; private set; }
     public decimal? AdjustmentNonTaxAmount { get; private set; }
 
+    // Statutory GST credit note frozen at return issue (Regular sellers only; null otherwise).
+    public string? CreditNoteNumber { get; private set; }
+    public int? CreditNoteFiscalYearStart { get; private set; }
+    public IssuedCreditNoteSnapshot? CreditNoteDocument { get; private set; }
+    public GstCreditNoteStatus? CreditNoteStatus { get; private set; }
+    public int? CreditNoteReturnPeriod { get; private set; }
+
     public IReadOnlyList<SaleReturnItem> Items => _items.AsReadOnly();
     public IReadOnlyList<SaleReturnSettlement> Settlements => _settlements.AsReadOnly();
+    public IReadOnlyList<GstOutwardLine> GstOutwardLines => _gstOutwardLines.AsReadOnly();
 
     /// <summary>The paid invoice value of what came back, whatever was refunded for it.</summary>
     public decimal OriginalReturnedGross => _items.Sum(i => i.MaxRefundAmount);
@@ -117,13 +127,13 @@ public sealed class SaleReturn : BaseEntity
             return Error.Validation("SaleReturn.RefundSplitMismatch", "Due reduction plus payout must equal total refund.");
         }
 
-        var noteValidation = ValidateLineNotes(lines);
+        var noteValidation = SaleReturnRules.ValidateLineNotes(lines);
         if (noteValidation.IsError)
         {
             return noteValidation.Errors;
         }
 
-        var payoutValidation = ValidatePayoutDestination(payoutAmount, payoutDestination);
+        var payoutValidation = SaleReturnRules.ValidatePayoutDestination(payoutAmount, payoutDestination);
         if (payoutValidation.IsError)
         {
             return payoutValidation.Errors;
@@ -201,6 +211,58 @@ public sealed class SaleReturn : BaseEntity
         VoidedBusinessDate = voidedBusinessDate;
         VoidedBy = voidedBy;
         VoidReason = reason.Trim();
+
+        if (CreditNoteDocument is not null)
+        {
+            CreditNoteStatus = GstCreditNoteStatus.Cancelled;
+            var originalRows = _gstOutwardLines
+                .Where(line => line.EntryKind == GstLedgerEntryKind.Original)
+                .ToArray();
+            if (originalRows.Length > 0)
+            {
+                _gstOutwardLines.AddRange(GstOutwardProjection.ForCreditNoteCancellation(originalRows));
+            }
+        }
+
+        return Result.Success;
+    }
+
+    /// <summary>Attaches the frozen GST credit note once after accounting posts and appends its negative ledger rows.</summary>
+    public ErrorOr<Success> AttachCreditNote(IssuedCreditNoteSnapshot document, GstReturnMonth returnPeriod)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        if (CreditNoteDocument is not null)
+        {
+            return Errors.Sale.CreditNoteAlreadyIssued;
+        }
+
+        if (IsVoided)
+        {
+            return Errors.Sale.ReturnAccountingVoided;
+        }
+
+        if (!AccountingStatus.HasValue)
+        {
+            return Errors.Sale.CreditNoteDoesNotMatchReturn;
+        }
+
+        var expectedTaxable = AdjustmentTaxableAmount!.Value;
+        var expectedTax = AdjustmentTaxAmount!.Value;
+        var noteTaxable = document.Totals.TaxableValue + document.Totals.ExemptValue;
+        if (noteTaxable != expectedTaxable
+            || document.Totals.TotalTax != expectedTax
+            || document.Totals.NoteValue != expectedTaxable + expectedTax)
+        {
+            return Errors.Sale.CreditNoteDoesNotMatchReturn;
+        }
+
+        var projectedLines = GstOutwardProjection.ForCreditNote(ShopId, Id, document, returnPeriod);
+        CreditNoteNumber = document.Number;
+        CreditNoteFiscalYearStart = document.FiscalYearStart;
+        CreditNoteDocument = document;
+        CreditNoteStatus = GstCreditNoteStatus.Issued;
+        CreditNoteReturnPeriod = returnPeriod.Value;
+        _gstOutwardLines.AddRange(projectedLines);
 
         return Result.Success;
     }
@@ -284,51 +346,6 @@ public sealed class SaleReturn : BaseEntity
         }
 
         return Result.Success;
-    }
-
-    private static ErrorOr<Success> ValidateLineNotes(IReadOnlyList<SaleReturnLineInput> lines)
-    {
-        foreach (var line in lines)
-        {
-            if (!string.IsNullOrWhiteSpace(line.Notes))
-            {
-                continue;
-            }
-
-            if (line.Condition == SaleReturnCondition.Wastage)
-            {
-                return Errors.Sale.ReturnNoteRequired("wastage returns");
-            }
-
-            if (line.ApprovedRefundAmount == 0m)
-            {
-                return Errors.Sale.ReturnNoteRequired("zero refunds");
-            }
-
-            if (line.ApprovedRefundAmount < line.MaxRefundAmount)
-            {
-                return Errors.Sale.ReturnNoteRequired("partial refunds");
-            }
-        }
-
-        return Result.Success;
-    }
-
-    private static ErrorOr<Success> ValidatePayoutDestination(decimal payoutAmount, ReturnPayoutDestination? payoutDestination)
-    {
-        if (payoutAmount <= 0m)
-        {
-            return Result.Success;
-        }
-
-        if (!payoutDestination.HasValue)
-        {
-            return Errors.Sale.ReturnPayoutDestinationRequired;
-        }
-
-        return Enum.IsDefined(payoutDestination.Value)
-            ? Result.Success
-            : Errors.Sale.ReturnPayoutDestinationInvalid;
     }
 
     private static string? NormalizeOptional(string? value) =>

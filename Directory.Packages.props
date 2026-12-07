@@ -60,6 +60,7 @@
   </ItemGroup>
   <!-- ── Test projects ──────────────────────────────────────────────── -->
   <ItemGroup Label="Tests">
+    <PackageVersion Include="JsonSchema.Net" Version="9.7.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.0" />

@@ -170,10 +170,12 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
             1, "INV-2026-27-", withReserver: true);
 
         await using var db = Open(Migrator);
-        var service = Service.Create(actor.Shop, "SVC-001", "Repair Service", null, 500m, "9987", 0m, false, true, actor.User);
+        var service = Service.Create(actor.Shop, "SVC-001", "Repair Service", null, 500m, "9987", 0m, false, true, actor.User, GstSupplyClass.Exempt);
         db.Services.Add(service);
-        await db.SaveChangesAsync(Ct);
         var batchId = vectors.GetProperty("unversionedPreDocument").GetProperty("inventoryBatchId").GetGuid();
+        var item = await db.Items.SingleAsync(i => i.ShopId == actor.Shop && i.Barcode == "LEG-7FF1", Ct);
+        item.UpdateTaxDefaults(item.HsnCode, 0m, false, GstSupplyClass.Exempt);
+        await db.SaveChangesAsync(Ct);
         return (actor, service.Id, batchId);
     }
 

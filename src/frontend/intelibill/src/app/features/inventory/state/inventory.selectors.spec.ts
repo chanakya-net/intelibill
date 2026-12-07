@@ -2,6 +2,7 @@ import type { Item } from '../services/inventory.models';
 import { InventoryState } from './inventory.reducer';
 import {
   selectInventoryErrorMessage,
+  selectInventoryGstGaps,
   selectInventoryItems,
   selectInventoryLastAddedItem,
   selectInventoryLastMutationSucceeded,
@@ -77,6 +78,7 @@ describe('inventory selectors', () => {
       criticalStockCount: 0,
       totalStockValueAtSalesPrice: 570,
     },
+    gstGaps: { missingHsn: 1, shortHsn: 0, classRequired: 1 },
     latestQuery: {
       search: 'milk',
       status: 'active',
@@ -131,6 +133,10 @@ describe('inventory selectors', () => {
 
   it('selects catalog summary', () => {
     expect(selectInventorySummary(rootState as never)).toEqual(inventoryState.summary);
+  });
+
+  it('selects GST gap counts', () => {
+    expect(selectInventoryGstGaps(rootState as never)).toEqual(inventoryState.gstGaps);
   });
 
   it('selects latest query metadata', () => {

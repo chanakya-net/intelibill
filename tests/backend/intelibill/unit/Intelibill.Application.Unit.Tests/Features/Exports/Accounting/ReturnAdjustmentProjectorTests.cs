@@ -201,6 +201,34 @@ public class ReturnAdjustmentProjectorTests
     }
 
     [Fact]
+    public void Project_ReturnWithFrozenCreditNote_UsesCreditNoteComponentsAndNegatesOnVoid()
+    {
+        var sale = Sale(ShopId);
+        AttachDocument(sale, placeOfSupply: null);
+        var saleReturn = Return(sale, approved: 50m, taxable: 42.37m, tax: 7.63m);
+        var built = Intelibill.Application.Features.Sales.Services.CreditNotes.CreditNoteDocumentBuilder.Build(
+            new Intelibill.Application.Features.Sales.Services.CreditNotes.CreditNoteIssueContext(
+                "CN", "CN/2627/000001", saleReturn.ProcessedAt, saleReturn.BusinessDate, FiscalYear.ForDate(saleReturn.ProcessedAt)),
+            sale,
+            saleReturn);
+        Assert.False(built.IsError);
+        Assert.False(saleReturn.AttachCreditNote(built.Value!, GstReturnMonth.Of(saleReturn.BusinessDate)).IsError);
+        Assert.False(saleReturn.Void(
+            new DateTimeOffset(2026, 7, 3, 9, 0, 0, TimeSpan.Zero),
+            new DateOnly(2026, 7, 3),
+            Guid.NewGuid(),
+            "Reversed").IsError);
+
+        var june = Assert.Single(Project([saleReturn], sale, June1, June30));
+        var july = Assert.Single(Project([saleReturn], sale, July1, July31));
+
+        Assert.Equal([TaxComponentKind.Cgst, TaxComponentKind.Sgst], june.DocumentTaxComponents!.Select(c => c.Kind));
+        Assert.Equal([3.82m, 3.81m], june.DocumentTaxComponents!.Select(c => c.Amount));
+        Assert.Equal([-3.82m, -3.81m], july.DocumentTaxComponents!.Select(c => c.Amount));
+        Assert.Equal([-42.37m, -42.37m], july.DocumentTaxComponents!.Select(c => c.TaxableBase));
+    }
+
+    [Fact]
     public void Project_SaleWithoutDocument_HasNoDocumentComponents()
     {
         var sale = Sale(ShopId);
@@ -214,12 +242,12 @@ public class ReturnAdjustmentProjectorTests
     {
         var shop = Shop.Create("Main", "1 Road", "Bengaluru", "Karnataka", "560001", null, null, null);
         Assert.False(shop.DeclareTaxProfile(null, "29", TaxRegime.Regular, "29AAPFU0939F1ZR", null, EInvoiceStatus.BelowThreshold, Guid.NewGuid(), sale.SoldAt).IsError);
-        var profile = InvoiceDocumentBuilder.CaptureSellerProfile(shop).Value;
+        var profile = InvoiceSellerProfileCapture.Capture(shop).Value;
         var document = InvoiceDocumentBuilder.Build(
             new InvoiceIssueContext(profile, null, placeOfSupply, sale.SoldAt, FiscalYear.ForDate(sale.SoldAt)),
             sale);
         Assert.False(document.IsError, document.IsError ? document.FirstError.Code : null);
-        sale.AttachInvoiceDocument(document.Value);
+        sale.AttachInvoiceDocument(document.Value, GstReturnMonth.Of(sale.BusinessDate));
     }
 
     private static IReadOnlyList<ReturnAdjustmentEntry> Project(IEnumerable<SaleReturn> returns, Sale sale, DateOnly from, DateOnly to) =>

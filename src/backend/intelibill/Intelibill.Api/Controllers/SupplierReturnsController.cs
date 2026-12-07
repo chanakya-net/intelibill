@@ -37,6 +37,17 @@ public sealed class SupplierReturnsController(
         if(auth is not null) return auth;
         return (await service.GetAsync(UserId!.Value,ActiveShopId!.Value,id,ct)).ToActionResult(Ok);
     }
+    [HttpGet("{id:guid}/debit-note")]
+    [LicenceAction(LicenceAction.History)]
+    [Authorize(Policy = "OwnerOrManager")]
+    public async Task<IActionResult> GetDebitNote(Guid id, CancellationToken ct)
+    {
+        if (CheckAuthAndShop() is { } denied)
+            return denied;
+
+        return (await service.GetDebitNoteAsync(UserId!.Value, ActiveShopId!.Value, id, ct)).ToActionResult(Ok);
+    }
+
     [HttpGet]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> List([FromQuery] SupplierReturnHistoryRequest request, CancellationToken cancellationToken)

@@ -1,0 +1,93 @@
+{
+  "id": "TV-8",
+  "fixtureVersion": 1,
+  "title": "Journal reversing TV-6 at a later date.",
+  "review": 1,
+  "rules": [
+    "R-TLY-1",
+    "R-TLY-2",
+    "R-TLY-3",
+    "R-TLY-4",
+    "R-TLY-5"
+  ],
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "TV-8"
+  },
+  "statutoryAsOf": "2026-12-06",
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "kind": "Journal",
+      "id": "f0f57653-a61a-5c5b-b32c-c49134d1f152",
+      "number": "TV/08/1",
+      "date": "2026-11-20",
+      "reference": "A/2627/000002",
+      "referenceDate": "2026-11-03",
+      "originalSaleNumber": "A/2627/000002",
+      "returnedTaxable": "100.00",
+      "cgst": "9.00",
+      "sgst": "9.00",
+      "voidsSourceId": "f0f57653-a61a-5c5b-b32c-c49134d1f152",
+      "reinstatedReceivable": "118.00"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "tally": {
+      "xml": "TV-8.xml",
+      "vouchers": [
+        {
+          "type": "Journal",
+          "party": "Sample Retail Customer",
+          "sourceId": "f0f57653-a61a-5c5b-b32c-c49134d1f152",
+          "remoteId": "f0f57653-a61a-5c5b-b32c-c49134d1f152-void",
+          "number": "TV/08/1",
+          "date": "2026-11-20",
+          "reference": "A/2627/000002",
+          "referenceDate": "2026-11-03",
+          "entries": [
+            {
+              "ledger": "Sample Retail Customer",
+              "debit": "118.00",
+              "credit": "0.00",
+              "billAllocation": {
+                "type": "Agst Ref",
+                "name": "A/2627/000002",
+                "amount": "-118.00"
+              }
+            },
+            {
+              "ledger": "Sales",
+              "debit": "0.00",
+              "credit": "100.00"
+            },
+            {
+              "ledger": "Output CGST 9%",
+              "debit": "0.00",
+              "credit": "9.00"
+            },
+            {
+              "ledger": "Output SGST 9%",
+              "debit": "0.00",
+              "credit": "9.00"
+            }
+          ],
+          "narration": null
+        }
+      ]
+    }
+  },
+  "sourceFacts": "Void the full return in TV-6 four days later. Original receivable reduction 118.00."
+}

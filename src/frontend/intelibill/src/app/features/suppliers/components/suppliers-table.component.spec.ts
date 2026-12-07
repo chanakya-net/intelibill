@@ -17,7 +17,7 @@ describe('SuppliersTableComponent', () => {
       contactPersonPhone: '1111111111',
       address: 'One Street',
       city: 'Delhi',
-      state: 'DL',
+      stateCode: '07', registrationType: 'Unregistered', gstin: null, pan: null, legalName: null, stateName: 'Delhi',
       pin: '110001',
       isSystem: false,
       isActive: true,

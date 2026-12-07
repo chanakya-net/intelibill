@@ -1,0 +1,46 @@
+:host {
+  display: block;
+}
+
+.invoice__tax-summary {
+  margin: 0 0 20px;
+  break-inside: avoid;
+}
+
+.invoice__tax-summary-title {
+  margin: 0 0 6px;
+  font-size: 11pt;
+  font-weight: 700;
+}
+
+.invoice__tax-summary-table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 0;
+  font-size: 10pt;
+  break-inside: avoid;
+
+  thead {
+    background: var(--p-tint);
+    font-weight: 700;
+  }
+
+  th,
+  td {
+    border: 1px solid var(--p-border);
+    padding: 7px 8px;
+    text-align: left;
+    min-width: 0;
+    overflow-wrap: anywhere;
+
+    &:nth-child(n + 2) {
+      text-align: right;
+    }
+  }
+
+  tbody tr:nth-child(odd) {
+    background: #fcfbfa;
+  }
+}

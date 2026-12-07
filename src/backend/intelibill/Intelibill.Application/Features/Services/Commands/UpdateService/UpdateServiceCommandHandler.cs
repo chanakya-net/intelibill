@@ -61,7 +61,8 @@ public sealed class UpdateServiceCommandHandler(
             command.HsnCode,
             command.TaxRatePercent,
             command.TaxIncluded,
-            command.ActorUserId);
+            command.ActorUserId,
+            command.SupplyClass);
 
         serviceRepository.Update(service);
         await unitOfWork.SaveChangesAsync(cancellationToken);

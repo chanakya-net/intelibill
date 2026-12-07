@@ -1,0 +1,199 @@
+{
+  "id": "G3-4B-1",
+  "fixtureVersion": 1,
+  "title": "Manual 42/43 reversal and its row totals.",
+  "review": 2,
+  "rules": [
+    "R-RND-1",
+    "R-RND-2",
+    "R-ITC-1",
+    "R-ITC-4"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [],
+  "inward": [
+    {
+      "kind": "SupplierBill",
+      "number": "REV-1",
+      "date": "2026-11-01",
+      "supplierGstin": "33ZZZZZ3003Q1Z6",
+      "placeOfSupply": "29",
+      "reverseCharge": false,
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "2000.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "0.00",
+          "sgst": "0.00",
+          "utgst": "0.00",
+          "igst": "360.00",
+          "cess": "0.00",
+          "itcClass": "Eligible"
+        }
+      ]
+    }
+  ],
+  "gstr2b": {
+    "data": {
+      "gstin": "29ZZZZZ1001Q1Z1",
+      "rtnprd": "112026",
+      "docdata": {
+        "b2b": [
+          {
+            "ctin": "33ZZZZZ3003Q1Z6",
+            "inv": [
+              {
+                "inum": "REV-1",
+                "dt": "01-11-2026",
+                "val": 2360.0,
+                "pos": "29",
+                "rev": "N",
+                "itcavl": "Y",
+                "typ": "R",
+                "txval": 2000,
+                "igst": 360,
+                "cgst": 0,
+                "sgst": 0,
+                "cess": 0,
+                "items": [
+                  {
+                    "num": 1,
+                    "rt": 18,
+                    "txval": 2000,
+                    "igst": 360,
+                    "cgst": 0,
+                    "sgst": 0,
+                    "cess": 0
+                  }
+                ]
+              }
+            ],
+            "supprd": "112026",
+            "trdnm": "Sample Wholesale"
+          }
+        ]
+      }
+    }
+  },
+  "expected": {
+    "gstr3b": {
+      "4A5": {
+        "books": {
+          "txval": "0.00",
+          "iamt": "360.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "comparison": {
+          "txval": "0.00",
+          "iamt": "360.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "difference": {
+          "txval": "0.00",
+          "iamt": "0.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        }
+      },
+      "4B1": {
+        "books": {
+          "txval": "0.00",
+          "iamt": "90.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "comparison": {
+          "txval": "0.00",
+          "iamt": "0.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "difference": {
+          "txval": "0.00",
+          "iamt": "90.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        }
+      },
+      "4B2": {
+        "books": {
+          "txval": "0.00",
+          "iamt": "30.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "comparison": {
+          "txval": "0.00",
+          "iamt": "0.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "difference": {
+          "txval": "0.00",
+          "iamt": "30.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        }
+      },
+      "4C": {
+        "books": {
+          "txval": "0.00",
+          "iamt": "240.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "comparison": {
+          "txval": "0.00",
+          "iamt": "360.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "difference": {
+          "txval": "0.00",
+          "iamt": "-120.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        }
+      }
+    }
+  },
+  "manualAdjustments": [
+    {
+      "basis": "Rule42/43",
+      "igst": "90.00"
+    },
+    {
+      "basis": "Temporary reversal",
+      "igst": "30.00"
+    }
+  ]
+}

@@ -12,6 +12,7 @@ import { EMPTY, Observable, catchError, filter, map, mergeMap, of, switchMap } f
 
 import { isScopeChangeError } from '../../../core/context/scoped-request';
 import { AuthService } from '../../../core/auth/auth.service';
+import { SUPPLIER_GST_ERROR_KEYS } from '../../../core/i18n/api-error-message.service';
 import { ApiErrorPayload } from '../../../core/auth/auth.models';
 import {
   FinancialOperationIntent,
@@ -275,6 +276,9 @@ function getSupplierMutationErrorMessage(
   isAdd: boolean,
 ): string {
   const title = problemCode(error) ?? '';
+  if (Object.hasOwn(SUPPLIER_GST_ERROR_KEYS, title)) {
+    return SUPPLIER_GST_ERROR_KEYS[title];
+  }
 
   if (title === 'Shop.UserIsNotOwner' || title === 'Supplier.UserIsNotOwner') {
     return 'errors.suppliers.onlyOwnerCanManageSuppliers';

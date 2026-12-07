@@ -7,6 +7,7 @@ import { Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../app/core/auth/auth.service';
+import type { LocalizedError } from '../../../app/core/i18n/api-error-message.service';
 import { LocalizationService } from '../../../app/core/i18n/localization.service';
 import { NetworkStatusService } from '../../../app/core/services/network-status.service';
 import { ProductCatalogSyncService } from '../../../app/core/services/product-catalog-sync.service';
@@ -45,6 +46,7 @@ export interface NewSalePageTestDeps {
   readonly salesFacade: {
     submitting: ReturnType<typeof signal<boolean>>;
     errorMessage: ReturnType<typeof signal<string>>;
+    localizedError?: ReturnType<typeof signal<LocalizedError | undefined>>;
     lastMutationSucceeded: ReturnType<typeof signal<boolean>>;
     lastMutationType: ReturnType<
       typeof signal<'record-sale' | 'record-return' | 'void-return' | null>
@@ -116,6 +118,7 @@ export function setupNewSalePageTestBed(overrides: Partial<NewSalePageTestDeps> 
   const salesFacade = overrides.salesFacade ?? {
     submitting: signal(false),
     errorMessage: signal(''),
+    localizedError: signal<LocalizedError | undefined>(undefined),
     lastMutationSucceeded: signal(false),
     lastMutationType: signal<'record-sale' | 'record-return' | 'void-return' | null>(null),
     lastRecordedSale: signal(null),

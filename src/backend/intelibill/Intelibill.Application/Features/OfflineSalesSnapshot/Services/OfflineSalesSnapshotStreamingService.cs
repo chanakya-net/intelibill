@@ -125,7 +125,8 @@ public sealed class OfflineSalesSnapshotStreamingService(
                     Price: service.Price,
                     TaxRatePercent: service.TaxRatePercent,
                     TaxIncluded: service.TaxIncluded,
-                    HsnCode: service.HsnCode));
+                    HsnCode: service.HsnCode,
+                    SupplyClass: service.SupplyClass));
             serviceCount++;
         }
 
@@ -171,7 +172,7 @@ public sealed class OfflineSalesSnapshotStreamingService(
                     batch.BatchNumber, batch.Quantity, batch.CostPrice, batch.Mrp, batch.SalesPrice, batch.TaxRatePercent,
                     batch.TaxIncluded, batch.PurchaseTaxIncluded, batch.ExpiryDate, batch.Item.QuantityScale, batch.Item.DocumentUnit,
                     proof.Id, proof.EffectivePolicy, batch.Quantity, batch.QuarantinedQuantity, decision.AvailableQuantity,
-                    proof.CapturedAt, proof.ExpiresAt, batch.Version, batch.ManufacturingDate));
+                    proof.CapturedAt, proof.ExpiresAt, batch.Version, batch.ManufacturingDate, batch.Item.SupplyClass));
             }
             await unitOfWork.SaveChangesAsync(ct);
             await unitOfWork.CommitTransactionAsync(ct);

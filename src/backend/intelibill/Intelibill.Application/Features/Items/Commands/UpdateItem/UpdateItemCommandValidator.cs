@@ -1,5 +1,7 @@
 using FluentValidation;
-using Intelibill.Application.Common.Errors;
+using Intelibill.Domain.Enums;
+using Errors = Intelibill.Application.Common.Errors.Errors;
+using Intelibill.Domain.Common;
 using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Application.Features.Items.Commands.UpdateItem;
@@ -37,16 +39,24 @@ public sealed class UpdateItemCommandValidator : AbstractValidator<UpdateItemCom
 
         RuleFor(x => x.HsnCode)
             .MaximumLength(20)
-            .Must(value => value is null || IsValidHsnCode(value))
+            .Must(value => value is null || HsnCode.IsWellFormed(value))
+            .WithErrorCode(Errors.Item.HsnCodeInvalid.Code)
+            .WithMessage(Errors.Item.HsnCodeInvalid.Description)
             .When(x => !string.IsNullOrWhiteSpace(x.HsnCode));
 
         RuleFor(x => x.DefaultTaxRatePercent)
             .InclusiveBetween(0m, 100m);
-    }
 
-    private static bool IsValidHsnCode(string value)
-    {
-        var normalized = value.Trim();
-        return normalized.Length is >= 4 and <= 8 && normalized.All(char.IsDigit);
+        RuleFor(x => x.SupplyClass)
+            .IsInEnum()
+            .WithErrorCode(Errors.Item.SupplyClassInvalid.Code)
+            .WithMessage(Errors.Item.SupplyClassInvalid.Description);
+
+        // Checkout refuses tax on a non-taxable line, so refuse the catalogue entry that would cause it.
+        RuleFor(x => x.DefaultTaxRatePercent)
+            .Equal(0m)
+            .WithErrorCode(Errors.Item.SupplyClassRateMismatch.Code)
+            .WithMessage(Errors.Item.SupplyClassRateMismatch.Description)
+            .When(x => x.SupplyClass != GstSupplyClass.Taxable);
     }
 }

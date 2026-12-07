@@ -1,7 +1,7 @@
 import type {
   InvoiceDeclaration,
   InvoiceDocument,
-  InvoiceDocumentLine,
+  InvoiceDocumentSeller,
   InvoiceDocumentType,
   SaleDto,
   TaxComponent,
@@ -54,12 +54,16 @@ export function declarationKey(declaration: InvoiceDeclaration): string {
   return DECLARATION_KEYS[declaration] ?? 'shops.unknown';
 }
 
-export function hasDistinctTradeName(document: InvoiceDocument): boolean {
-  const tradeName = document.seller.tradeName?.trim() ?? '';
-  return tradeName.length > 0 && tradeName !== document.seller.legalName.trim();
+export function hasDistinctSellerTradeName(seller: InvoiceDocumentSeller): boolean {
+  const tradeName = seller.tradeName?.trim() ?? '';
+  return tradeName.length > 0 && tradeName !== seller.legalName.trim();
 }
 
-export function lineTaxAmount(line: InvoiceDocumentLine): number {
+export function hasDistinctTradeName(document: InvoiceDocument): boolean {
+  return hasDistinctSellerTradeName(document.seller);
+}
+
+export function lineTaxAmount(line: { readonly taxComponents: readonly TaxComponent[] }): number {
   return roundPaise(line.taxComponents.reduce((sum, component) => sum + component.amount, 0));
 }
 

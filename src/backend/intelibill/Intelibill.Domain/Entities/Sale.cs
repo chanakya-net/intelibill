@@ -1,6 +1,7 @@
 using Intelibill.Domain.Common;
 using ErrorOr;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Policies;
 using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Domain.Entities;
@@ -8,6 +9,7 @@ namespace Intelibill.Domain.Entities;
 public sealed partial class Sale : BaseEntity
 {
     private readonly List<SaleItem> _items = [];
+    private readonly List<GstOutwardLine> _gstOutwardLines = [];
 
     public Guid ShopId { get; private set; }
     public Guid ActorUserId { get; private set; }
@@ -52,6 +54,7 @@ public sealed partial class Sale : BaseEntity
     public IssuedInvoiceSnapshot? InvoiceDocument { get; private set; }
 
     public IReadOnlyList<SaleItem> Items => _items.AsReadOnly();
+    public IReadOnlyList<GstOutwardLine> GstOutwardLines => _gstOutwardLines.AsReadOnly();
 
     private Sale() { }
 
@@ -139,16 +142,23 @@ public sealed partial class Sale : BaseEntity
         return sale;
     }
 
-    /// <summary>Records the issued document. It is set once, at issue, and never replaced.</summary>
-    public void AttachInvoiceDocument(IssuedInvoiceSnapshot document)
+    /// <summary>Records the issued document and projects its GST outward ledger lines once, atomically with the sale.</summary>
+    public void AttachInvoiceDocument(IssuedInvoiceSnapshot document, GstReturnMonth returnPeriod)
     {
         ArgumentNullException.ThrowIfNull(document);
         if (InvoiceDocument is not null)
+        {
             throw new InvalidOperationException("An issued document cannot be replaced.");
-        if (!string.Equals(document.Number, InvoiceNumber, StringComparison.Ordinal))
-            throw new InvalidOperationException("The document number must be the sale's invoice number.");
+        }
 
+        if (!string.Equals(document.Number, InvoiceNumber, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("The document number must be the sale's invoice number.");
+        }
+
+        var lines = GstOutwardProjection.ForInvoice(ShopId, Id, document, returnPeriod);
         InvoiceDocument = document;
+        _gstOutwardLines.AddRange(lines);
     }
 
     /// <summary>Freezes actual tender evidence once; historical sales remain unattributed.</summary>

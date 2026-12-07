@@ -1,0 +1,124 @@
+{
+  "id": "G1-EXEMP-1",
+  "fixtureVersion": 1,
+  "title": "8, intrastate exempt supply to unregistered buyer, including a 0% line on an older invoice that needs the owner’s class.",
+  "review": 1,
+  "rules": [
+    "R-CLS-1",
+    "R-CLS-2",
+    "R-CLS-3",
+    "R-CLS-4"
+  ],
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "G1-EXEMP-1"
+  },
+  "statutoryAsOf": "2026-12-06",
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "id": "65c35dcc-8e97-5012-b95d-043ce9b62a68",
+      "kind": "Invoice",
+      "type": "BillOfSupply",
+      "number": "A/2627/001501",
+      "series": "A",
+      "date": "2026-11-03",
+      "buyer": {
+        "registrationType": "Unregistered",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": null
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "50.00",
+          "ratePercent": "0",
+          "supplyClass": "Exempt",
+          "cgst": "0.00",
+          "sgst": "0.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "50.00"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr1": {
+      "nil": {
+        "inv": [
+          {
+            "sply_ty": "INTRAB2C",
+            "nil_amt": "0.00",
+            "expt_amt": "50.00",
+            "ngsup_amt": "0.00"
+          }
+        ]
+      }
+    },
+    "outwardLines": [
+      {
+        "number": "A/2627/001501",
+        "line": 1,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "Exempt",
+        "ratePercent": "0",
+        "txval": "50.00",
+        "iamt": "0.00",
+        "camt": "0.00",
+        "samt": "0.00",
+        "csamt": "0.00"
+      }
+    ],
+    "sectionScope": "Only the GSTR-1 sections shown are asserted for this example."
+  },
+  "variants": [
+    {
+      "snapshotVersion": 2,
+      "isExempt": true,
+      "ratePercent": "0",
+      "ownerSelection": null,
+      "taxable": "50.00",
+      "invoiceNumber": "A/2627/001501",
+      "expected": {
+        "draftAvailable": true,
+        "filingExport": false,
+        "issuedSnapshotMutated": false,
+        "reportedClass": null
+      }
+    },
+    {
+      "snapshotVersion": 3,
+      "isExempt": true,
+      "ratePercent": "0",
+      "classAtIssue": "Exempt",
+      "ownerSelection": null,
+      "taxable": "50.00",
+      "invoiceNumber": "A/2627/001501",
+      "expected": {
+        "draftAvailable": true,
+        "filingExport": true,
+        "issuedSnapshotMutated": false,
+        "reportedClass": "Exempt"
+      }
+    }
+  ]
+}

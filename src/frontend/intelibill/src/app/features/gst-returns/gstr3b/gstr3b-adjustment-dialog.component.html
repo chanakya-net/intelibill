@@ -1,0 +1,61 @@
+<ib-dialog
+  [open]="true"
+  [title]="(reversing() ? 'gstReturns.gstr3b.reverse' : 'gstReturns.gstr3b.add') | transloco"
+  [subtitle]="('gstReturns.gstr3b.row.' + rowCode()) | transloco"
+  [closeLabel]="'common.close' | transloco"
+  [busy]="busy()"
+  size="sm"
+  (closed)="cancelled.emit()"
+>
+  <form class="adjustment-form" (ngSubmit)="submit()">
+    @if (errorKey()) {
+      <ib-error-banner [message]="errorKey() | transloco" />
+    }
+    @if (!reversing()) {
+      <label for="gstr3b-adjustment-basis">{{ 'gstReturns.gstr3b.basisLabel' | transloco }}</label>
+      <select id="gstr3b-adjustment-basis" name="basis" class="ib-input"
+        [disabled]="busy()" [ngModel]="basis()" (ngModelChange)="selectedBasis.set($event)">
+        @for (allowed of bases(); track allowed) {
+          <option [ngValue]="allowed">{{ ('gstReturns.gstr3b.basis.' + allowed) | transloco }}</option>
+        }
+      </select>
+      <div class="adjustment-amounts">
+        @for (key of keys; track key) {
+          <label>
+            <span>{{ ('gstReturns.gstr3b.amount.' + key) | transloco }}</span>
+            <input class="ib-input ib-num" type="number" min="0" step="0.01" inputmode="decimal"
+              [name]="key" [disabled]="busy()" [ngModel]="amounts()[key]" (ngModelChange)="changeAmount(key, $event)" />
+          </label>
+        }
+      </div>
+    }
+    @if (basis() === 'RcmOffset') {
+      <label for="gstr3b-rcm-document">{{ 'gstReturns.gstr3b.rcmDocument' | transloco }}</label>
+      <select id="gstr3b-rcm-document" name="rcmDocument" class="ib-input" required
+        [disabled]="busy()" [ngModel]="documentId()" (ngModelChange)="documentId.set($event)">
+        <option value="">{{ 'gstReturns.gstr3b.chooseRcmDocument' | transloco }}</option>
+        @for (document of rcmDocuments(); track document.id) {
+          <option [value]="document.id">{{ document.documentNumber }} · {{ document.documentDate | date:'mediumDate':'UTC' }}</option>
+        }
+      </select>
+      <label for="gstr3b-offset-reference">{{ 'gstReturns.gstr3b.offsetReference' | transloco }}</label>
+      <input id="gstr3b-offset-reference" name="offsetReference" class="ib-input" type="text" required maxlength="120" autocomplete="off"
+        aria-describedby="gstr3b-offset-evidence" [disabled]="busy()" [ngModel]="offsetReference()"
+        (ngModelChange)="offsetReference.set($event)" />
+      <p id="gstr3b-offset-evidence">{{ 'gstReturns.gstr3b.offsetEvidence' | transloco }}</p>
+    }
+    <label for="gstr3b-adjustment-reason">{{ 'gstReturns.gstr3b.reason' | transloco }}</label>
+    <textarea id="gstr3b-adjustment-reason" name="reason" class="ib-input" rows="3" maxlength="500" required
+      data-dialog-initial-focus [disabled]="busy()" [ngModel]="reason()" (ngModelChange)="reason.set($event)"
+    ></textarea>
+    <button type="submit" hidden [disabled]="!canSubmit()"></button>
+  </form>
+  <ng-container ibDialogFooter>
+    <button type="button" ibButton variant="outline" size="sm" [disabled]="busy()" (click)="cancelled.emit()">
+      {{ 'common.cancel' | transloco }}
+    </button>
+    <button type="button" ibButton variant="primary" size="sm" [disabled]="!canSubmit()" (click)="submit()">
+      {{ 'common.save' | transloco }}
+    </button>
+  </ng-container>
+</ib-dialog>

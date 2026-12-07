@@ -1,0 +1,190 @@
+{
+  "id": "G1-CDNR-1",
+  "fixtureVersion": 1,
+  "title": "9B, full B2B return in the same month, with composition and not-registered seller variants.",
+  "review": 1,
+  "rules": [
+    "R-CN-1",
+    "R-CN-2",
+    "R-CN-3",
+    "R-CN-4",
+    "R-CN-9"
+  ],
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "G1-CDNR-1"
+  },
+  "statutoryAsOf": "2026-12-06",
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "id": "83e160f5-8652-5255-a422-2c0065d6e47e",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/001001",
+      "series": "A",
+      "date": "2026-11-01",
+      "buyer": {
+        "registrationType": "Regular",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": "29ZZZZZ2002Q1ZY"
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "1000.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "90.00",
+          "sgst": "90.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "1180.00"
+    },
+    {
+      "id": "95897241-8a59-5718-9c18-50050754ec31",
+      "kind": "CreditNote",
+      "type": "CreditNote",
+      "number": "CN/2627/001002",
+      "series": "CN",
+      "date": "2026-11-19",
+      "buyer": {
+        "registrationType": "Regular",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": "29ZZZZZ2002Q1ZY"
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "1000.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "90.00",
+          "sgst": "90.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "1180.00",
+      "original": {
+        "number": "A/2627/001001",
+        "date": "2026-11-01"
+      },
+      "reason": "Goods returned"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr1": {
+      "cdnr": [
+        {
+          "ctin": "29ZZZZZ2002Q1ZY",
+          "nt": [
+            {
+              "ntty": "C",
+              "nt_num": "CN/2627/001002",
+              "nt_dt": "19-11-2026",
+              "val": "1180.00",
+              "pos": "29",
+              "itms": [
+                {
+                  "num": 1,
+                  "itm_det": {
+                    "rt": "18",
+                    "txval": "1000.00",
+                    "iamt": "0.00",
+                    "camt": "90.00",
+                    "samt": "90.00",
+                    "csamt": "0.00"
+                  }
+                }
+              ],
+              "rchrg": "N",
+              "inv_typ": "R"
+            }
+          ]
+        }
+      ]
+    },
+    "sectionScope": "Selected credit-note section and any indicated B2CS netting.",
+    "outwardLines": [
+      {
+        "number": "A/2627/001001",
+        "line": 1,
+        "documentDate": "2026-11-01",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "1000.00",
+        "iamt": "0.00",
+        "camt": "90.00",
+        "samt": "90.00",
+        "csamt": "0.00"
+      },
+      {
+        "number": "CN/2627/001002",
+        "line": 1,
+        "documentDate": "2026-11-19",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "-1000.00",
+        "iamt": "0.00",
+        "camt": "-90.00",
+        "samt": "-90.00",
+        "csamt": "0.00"
+      }
+    ]
+  },
+  "variants": [
+    {
+      "seller": "Composition",
+      "originalDocument": "BillOfSupply",
+      "originalGross": "100.00",
+      "returnedGross": "100.00",
+      "expected": {
+        "commercialReturnRecorded": true,
+        "gstCreditNoteCount": 0,
+        "gstr1Rows": 0,
+        "refund": "100.00"
+      },
+      "subjectTo": "Accountant confirms the document the seller issues for the return"
+    },
+    {
+      "seller": "NotRegistered",
+      "originalDocument": "Receipt",
+      "originalGross": "100.00",
+      "returnedGross": "100.00",
+      "expected": {
+        "commercialReturnRecorded": true,
+        "gstCreditNoteCount": 0,
+        "gstr1Rows": 0,
+        "refund": "100.00"
+      },
+      "subjectTo": "Accountant confirms the document the seller issues for the return"
+    }
+  ]
+}

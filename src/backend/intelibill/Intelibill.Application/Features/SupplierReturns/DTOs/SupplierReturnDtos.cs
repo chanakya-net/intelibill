@@ -1,3 +1,5 @@
+using Intelibill.Domain.ValueObjects;
+
 namespace Intelibill.Application.Features.SupplierReturns.DTOs;
 
 public sealed record SupplierReturnLineInput(
@@ -19,7 +21,19 @@ public sealed record SupplierReturnCreditRequest(
     uint ExpectedVersion,
     string Reason,
     string? SupplierReference,
-    IReadOnlyList<SupplierReturnCreditLineInput> Lines);
+    IReadOnlyList<SupplierReturnCreditLineInput> Lines,
+    IReadOnlyList<SupplierReturnCreditNoteInput>? CreditNotes = null,
+    SupplierReturnCreditNoteInput? CreditNote = null);
+public sealed record SupplierReturnCreditNoteInput(
+    Guid OriginalBillId,
+    string SupplierDocumentNumber,
+    DateOnly SupplierDocumentDate,
+    IReadOnlyList<SupplierReturnCreditNoteLineInput> Lines,
+    decimal RoundOff = 0m);
+public sealed record SupplierReturnCreditNoteLineInput(
+    Guid ReturnLineId, decimal TaxableValue, decimal? TaxOverride = null, decimal? Cess = null);
+public sealed record SupplierReturnCreditNoteDto(
+    Guid Id, Guid? OriginalBillId, string SupplierDocumentNumber, DateOnly SupplierDocumentDate, decimal DocumentTotal);
 public sealed record SupplierReturnPreviewLineInput(Guid ReceiptValueId, decimal Quantity);
 public sealed record SupplierReturnPreviewRequest(Guid SupplierId, IReadOnlyList<SupplierReturnPreviewLineInput> Lines);
 public sealed record ReceiptReversalLineInput(Guid ReceiptValueId, uint ExpectedReceiptVersion, uint ExpectedBatchVersion);
@@ -41,7 +55,8 @@ public sealed record SupplierReturnLineDto(
     Guid StockTransactionId,
     decimal? AcceptedAmount,
     Guid? SupplierLedgerEntryId,
-    string? BatchNumberSnapshot = null);
+    string? BatchNumberSnapshot = null,
+    Guid? CurrentOriginalBillId = null);
 public sealed record SupplierReturnCreditDto(
     Guid CreditId,
     DateTimeOffset AcceptedAt,
@@ -62,7 +77,9 @@ public sealed record SupplierReturnDetailDto(
     string ShopName,
     string SupplierName,
     IReadOnlyList<SupplierReturnLineDto> Lines,
-    SupplierReturnCreditDto? Credit);
+    SupplierReturnCreditDto? Credit,
+    IssuedPurchaseDebitNoteSnapshot? DebitNote = null,
+    IReadOnlyList<SupplierReturnCreditNoteDto>? CreditNotes = null);
 public sealed record PurchaseReceiptDetailDto(
     Guid ReceiptValueId,
     Guid InventoryBatchId,
@@ -91,7 +108,8 @@ public sealed record PurchaseReceiptDetailDto(
     bool IsVoided,
     IReadOnlyList<string> ReversalEligibilityReasons,
     IReadOnlyList<SupplierReturnDetailDto> Returns,
-    IReadOnlyList<PurchaseReceiptReversalLotDto> Reversals);
+    IReadOnlyList<PurchaseReceiptReversalLotDto> Reversals,
+    Guid? SupplierBillId = null);
 public sealed record SupplierReturnPreviewDto(IReadOnlyList<PurchaseReceiptDetailDto> Lines);
 public sealed record PurchaseReceiptReversalLotDto(
     Guid ReversalId,

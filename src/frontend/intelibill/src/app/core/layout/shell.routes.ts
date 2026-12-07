@@ -22,6 +22,10 @@ import { BankAccountsEffects } from '../../features/bank-accounts/state/bank-acc
 import { bankAccountsFeature } from '../../features/bank-accounts/state/bank-accounts.reducer';
 import { PurchaseOrdersEffects } from '../../features/purchase-orders/state/purchase-orders.effects';
 import { purchaseOrdersFeature } from '../../features/purchase-orders/state/purchase-orders.reducer';
+import { GstReturnsEffects } from '../../features/gst-returns/state/gst-returns.effects';
+import { gstReturnsFeature } from '../../features/gst-returns/state/gst-returns.reducer';
+import { SupplierBillEffects } from '../../features/supplier-bills/state/supplier-bill.effects';
+import { supplierBillFeature } from '../../features/supplier-bills/state/supplier-bill.reducer';
 import { discountsGuard } from '../guards/discounts.guard';
 import { authGuard } from '../guards/auth.guard';
 import { dashboardGuard } from '../guards/dashboard.guard';
@@ -42,6 +46,8 @@ export const shellRoutes: Routes = [
       provideState(expensesFeature),
       provideState(bankAccountsFeature),
       provideState(purchaseOrdersFeature),
+      provideState(gstReturnsFeature),
+      provideState(supplierBillFeature),
       provideEffects(
         ShopsEffects,
         UsersEffects,
@@ -52,6 +58,8 @@ export const shellRoutes: Routes = [
         ExpensesEffects,
         BankAccountsEffects,
         PurchaseOrdersEffects,
+        GstReturnsEffects,
+        SupplierBillEffects,
       ),
     ],
     children: [
@@ -128,6 +136,19 @@ export const shellRoutes: Routes = [
           ),
       },
       {
+        path: 'reports/tally',
+        canActivate: [profitLossGuard],
+        loadComponent: () =>
+          import('../../features/tally/pages/tally-page.component').then((m) => m.TallyPageComponent),
+      },
+      {
+        path: 'reports/gst',
+        loadChildren: () =>
+          import('../../features/gst-returns/gst-returns.routes').then(
+            (m) => m.gstReturnsRoutes,
+          ),
+      },
+      {
         path: 'sales/credit-notes',
         loadComponent: () =>
           import('../../features/sales/pages/credit-notes-page/credit-notes-page.component').then(
@@ -168,6 +189,10 @@ export const shellRoutes: Routes = [
           import('../../features/supplier-returns/pages/supplier-return-page.component').then(
             (m) => m.SupplierReturnPageComponent,
           ),
+      },
+      {
+        path: 'supplier-bills',
+        loadChildren: () => import('../../features/supplier-bills/supplier-bills.routes').then((m) => m.supplierBillRoutes),
       },
       {
         path: 'supplier-returns/:returnId',

@@ -130,6 +130,40 @@ public sealed class CustomersControllerTests(PostgreSqlTestFixture fixture) : IA
     }
 
     [Fact]
+    public async Task CustomerUin_RoundTripsWithoutBecomingAnInvoiceGstin()
+    {
+        using var client = CreateClient();
+        var (_, ownerToken) = await CreateShopAsync(client, await RegisterAsync(client));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        var payload = new
+        {
+            name = "UIN customer",
+            phoneNumber = "+919876543210",
+            creditPolicyMode = "NoCredit",
+            registrationType = "Uin",
+            uin = "07aaa1234567ab1",
+            isActive = true,
+        };
+        using var created = await client.PostAsJsonAsync("/api/customers", payload);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var saved = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var id = saved.GetProperty("customerId").GetGuid();
+        var path = $"/api/customers/{id}";
+        var detail = await client.GetFromJsonAsync<JsonElement>(path);
+        Assert.Equal("Uin", detail.GetProperty("registrationType").GetString());
+        Assert.Equal("Uin", detail.GetProperty("effectiveRegistrationType").GetString());
+        Assert.Equal("07AAA1234567AB1", detail.GetProperty("uin").GetString());
+        Assert.Equal("07", detail.GetProperty("stateCode").GetString());
+        Assert.Equal(JsonValueKind.Null, detail.GetProperty("gstin").ValueKind);
+
+        using var edited = await client.PutAsJsonAsync(path, payload with { name = "Renamed UIN customer" });
+        Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
+        var reread = await client.GetFromJsonAsync<JsonElement>(path);
+        Assert.Equal("Renamed UIN customer", reread.GetProperty("name").GetString());
+        Assert.Equal("07AAA1234567AB1", reread.GetProperty("uin").GetString());
+    }
+
+    [Fact]
     public async Task EditCustomer_UpdatesCustomerAndReturns200()
     {
         using var client = CreateClient();

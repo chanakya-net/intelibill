@@ -210,6 +210,7 @@ describe('AddProductOverlayComponent', () => {
           uom: 'packet',
           quantityScale: null,
           hsnCode: '0902',
+          supplyClass: 'Taxable',
           defaultTaxRatePercent: 5,
           isActive: true,
         },

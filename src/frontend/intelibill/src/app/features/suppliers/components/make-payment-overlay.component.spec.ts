@@ -18,7 +18,7 @@ const mockSupplier: Supplier = {
   contactPersonPhone: '+919999999999',
   address: '42 MG Road',
   city: 'Bengaluru',
-  state: 'Karnataka',
+  stateCode: '29', registrationType: 'Unregistered', gstin: null, pan: null, legalName: null, stateName: 'Karnataka',
   pin: '560001',
   isSystem: false,
   isActive: true,

@@ -4,7 +4,18 @@ using Intelibill.Domain.Enums;
 namespace Intelibill.Application.Features.Payments.DTOs;
 
 /// <summary>One requested allocation: settle <paramref name="Amount"/> of the document <paramref name="TargetId"/>.</summary>
-public sealed record PaymentAllocationRequest(Guid TargetId, decimal Amount);
+public sealed record PaymentAllocationRequest(
+    Guid TargetId,
+    decimal Amount,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    PaymentAllocationTargetType? TargetType = null)
+{
+    public PaymentAllocationRequest ForHash(PaymentAllocationTargetType defaultType) => this with
+    {
+        Amount = Common.Operations.FinancialOperationHasher.NormalizeAmount(Amount),
+        TargetType = TargetType == defaultType ? null : TargetType,
+    };
+}
 
 /// <summary>
 /// A customer credit sale's balance. <see cref="OriginalDueAmount"/> is the due printed at issue
@@ -34,6 +45,16 @@ public sealed record SupplierReceiptBalanceDto(
     decimal ReturnCreditAmount = 0m,
     decimal NetPayableAmount = 0m,
     decimal SupplierCreditAmount = 0m);
+
+public sealed record SupplierBillBalanceDto(
+    Guid SupplierBillId,
+    string SupplierDocumentNumber,
+    DateOnly BookingDate,
+    DateTimeOffset RecordedAt,
+    decimal PayableAmount,
+    decimal AllocatedPaymentAmount,
+    decimal CreditNoteAmount,
+    decimal OutstandingAmount);
 
 public sealed record PaymentAllocationDto(
     Guid AllocationId,
@@ -95,4 +116,8 @@ public sealed record PartyBalancesDto(
     IReadOnlyList<CustomerInvoiceBalanceDto> Invoices,
     IReadOnlyList<SupplierReceiptBalanceDto> PurchaseReceipts,
     IReadOnlyList<PaymentReceiptSummaryDto> Receipts,
-    decimal? RemainingSettlementDue = null);
+    decimal? RemainingSettlementDue = null)
+{
+    public IReadOnlyList<SupplierBillBalanceDto> SupplierBills { get; init; } = [];
+    public decimal UnbilledReceiptValue { get; init; }
+}

@@ -6,7 +6,9 @@ using Intelibill.Domain.Interfaces.Repositories;
 
 namespace Intelibill.Application.Features.Expenses.Queries.GetExpenseDetail;
 
-public sealed class GetExpenseDetailQueryHandler(IExpenseRepository expenseRepository)
+public sealed class GetExpenseDetailQueryHandler(
+    IExpenseRepository expenseRepository,
+    IExpenseGstRepository gstRepository)
 {
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<ExpenseDto>> Handle(
@@ -20,22 +22,7 @@ public sealed class GetExpenseDetailQueryHandler(IExpenseRepository expenseRepos
             return Errors.Expense.NotFound;
         }
 
-        return ToDto(expense);
+        var gst = await gstRepository.GetAsync(query.ShopId, expense.Id, cancellationToken);
+        return ExpenseDtoMapper.Map(expense, expense.Category.Name, gst);
     }
-
-    private static ExpenseDto ToDto(Domain.Entities.Expense e) =>
-        new(
-            e.Id,
-            e.ShopId,
-            e.CategoryId,
-            e.Category.Name,
-            e.Amount,
-            e.PaidTo,
-            e.Description,
-            e.ExpenseDate,
-            e.ActorUserId,
-            e.IsVoided,
-            e.OriginalExpenseId,
-            e.SupplierLedgerEntryId,
-            e.CreatedAt, e.Treatment, e.SettlementEvidence);
 }

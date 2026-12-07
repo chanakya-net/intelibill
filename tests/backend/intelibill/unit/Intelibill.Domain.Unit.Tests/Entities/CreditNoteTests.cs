@@ -192,7 +192,7 @@ public class CreditNoteTests
             null);
         var creditNote = creditNoteResult.Value;
 
-        var voidResult = creditNote.Void("voided");
+        var voidResult = creditNote.Void("voided", DateTimeOffset.UtcNow);
         Assert.False(voidResult.IsError);
 
         var redeemResult = creditNote.Redeem(Guid.NewGuid(), Guid.NewGuid(), 100m);
@@ -236,7 +236,7 @@ public class CreditNoteTests
 
         creditNote.Redeem(shopId, Guid.NewGuid(), 100m);
 
-        var voidResult = creditNote.Void("voided");
+        var voidResult = creditNote.Void("voided", DateTimeOffset.UtcNow);
         Assert.True(voidResult.IsError);
     }
 
@@ -252,11 +252,14 @@ public class CreditNoteTests
             null);
         var creditNote = creditNoteResult.Value;
 
-        var voidResult = creditNote.Void("voided reason");
+        var postedAt = new DateTimeOffset(2026, 12, 7, 11, 30, 0, TimeSpan.FromHours(5.5));
+        var voidResult = creditNote.Void("voided reason", postedAt);
 
         Assert.False(voidResult.IsError);
         Assert.Equal(CreditNoteStatus.Voided, creditNote.Status);
         Assert.Equal("voided reason", creditNote.VoidReason);
+        Assert.Equal(postedAt.ToUniversalTime(), creditNote.VoidedAt);
+        Assert.Equal(TimeSpan.Zero, creditNote.VoidedAt?.Offset);
     }
 
     [Fact]
@@ -271,7 +274,7 @@ public class CreditNoteTests
             null);
         var creditNote = creditNoteResult.Value;
 
-        var result = creditNote.Void(string.Empty);
+        var result = creditNote.Void(string.Empty, DateTimeOffset.UtcNow);
 
         Assert.True(result.IsError);
         Assert.Equal("CreditNote.VoidReasonRequired", result.FirstError.Code);
@@ -289,9 +292,9 @@ public class CreditNoteTests
             null);
         var creditNote = creditNoteResult.Value;
 
-        creditNote.Void("first void");
+        creditNote.Void("first void", DateTimeOffset.UtcNow);
 
-        var secondVoidResult = creditNote.Void("second void");
+        var secondVoidResult = creditNote.Void("second void", DateTimeOffset.UtcNow);
         Assert.True(secondVoidResult.IsError);
     }
 
@@ -336,7 +339,7 @@ public class CreditNoteTests
         var creditNote = CreditNote.Issue(Guid.NewGuid(), Guid.NewGuid(), 100m, "r", "CN-001", null).Value;
         typeof(CreditNote).GetProperty(nameof(CreditNote.AvailableBalance))!.SetValue(creditNote, 40m);
 
-        var result = creditNote.Void("Issued in error");
+        var result = creditNote.Void("Issued in error", DateTimeOffset.UtcNow);
 
         Assert.True(result.IsError);
         Assert.Equal("CreditNote.CannotVoidAfterRedemption", result.FirstError.Code);

@@ -29,6 +29,10 @@ public sealed class SaleLinePricer(
             return validationResultOrError.Errors;
 
         var validatedLines = validationResultOrError.Value.Lines;
+        var hsnCheck = SaleLineHsn.CheckClientAgrees(validatedLines);
+        if (hsnCheck.IsError)
+            return hsnCheck.Errors;
+
         var expiryAuthorization = await expiryGuard.AuthorizeAsync(
             command.ShopId,
             command.ActorUserId,

@@ -79,9 +79,9 @@ public sealed class SalesDetailTests(PostgreSqlTestFixture fixture) : SalesContr
         var ownerToken = await CreateShopAsync(client, token);
 
         var barcode = UniqueBarcode();
-        var inboundBody = await AddInventoryAsync(client, ownerToken, barcode, "B-001", 50m);
-        var batchId = inboundBody.GetProperty("inventoryBatchId").GetGuid();
         var saleHsnCode = "0902";
+        var inboundBody = await AddInventoryAsync(client, ownerToken, barcode, "B-001", 50m, hsnCode: saleHsnCode);
+        var batchId = inboundBody.GetProperty("inventoryBatchId").GetGuid();
 
         using var saleRequest = new HttpRequestMessage(HttpMethod.Post, "/api/sales");
         saleRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
@@ -141,11 +141,11 @@ public sealed class SalesDetailTests(PostgreSqlTestFixture fixture) : SalesContr
         var ownerToken = await CreateShopAsync(client, token);
 
         var barcode = UniqueBarcode();
-        var inboundBody = await AddInventoryAsync(client, ownerToken, barcode, "B-002", 50m);
-        var batchId = inboundBody.GetProperty("inventoryBatchId").GetGuid();
-        var itemId = inboundBody.GetProperty("itemId").GetGuid();
         var recordedHsnCode = "0902";
         var updatedHsnCode = "0910";
+        var inboundBody = await AddInventoryAsync(client, ownerToken, barcode, "B-002", 50m, hsnCode: recordedHsnCode);
+        var batchId = inboundBody.GetProperty("inventoryBatchId").GetGuid();
+        var itemId = inboundBody.GetProperty("itemId").GetGuid();
 
         using var saleRequest = new HttpRequestMessage(HttpMethod.Post, "/api/sales");
         saleRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);

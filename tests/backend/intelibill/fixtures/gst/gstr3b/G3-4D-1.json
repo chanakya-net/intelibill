@@ -1,0 +1,250 @@
+{
+  "id": "G3-4D-1",
+  "fixtureVersion": 1,
+  "title": "Ineligibility and reclaim row mapping as signed for the period. Include 17(5) and verify which rows receive amounts.",
+  "review": 2,
+  "rules": [
+    "R-RND-1",
+    "R-RND-2",
+    "R-ITC-1",
+    "R-ITC-4"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [],
+  "inward": [
+    {
+      "kind": "SupplierBill",
+      "number": "BLOCK-1",
+      "date": "2026-11-01",
+      "supplierGstin": "33ZZZZZ3003Q1Z6",
+      "placeOfSupply": "29",
+      "reverseCharge": false,
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "1000.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "0.00",
+          "sgst": "0.00",
+          "utgst": "0.00",
+          "igst": "180.00",
+          "cess": "0.00",
+          "itcClass": "Ineligible17_5"
+        }
+      ]
+    }
+  ],
+  "gstr2b": {
+    "data": {
+      "gstin": "29ZZZZZ1001Q1Z1",
+      "rtnprd": "112026",
+      "docdata": {
+        "b2b": [
+          {
+            "ctin": "33ZZZZZ3003Q1Z6",
+            "inv": [
+              {
+                "inum": "BLOCK-1",
+                "dt": "01-11-2026",
+                "val": 1180.0,
+                "pos": "29",
+                "rev": "N",
+                "itcavl": "Y",
+                "typ": "R",
+                "txval": 1000,
+                "igst": 180,
+                "cgst": 0,
+                "sgst": 0,
+                "cess": 0,
+                "items": [
+                  {
+                    "num": 1,
+                    "rt": 18,
+                    "txval": 1000,
+                    "igst": 180,
+                    "cgst": 0,
+                    "sgst": 0,
+                    "cess": 0
+                  }
+                ]
+              },
+              {
+                "inum": "TIME-45",
+                "dt": "01-11-2024",
+                "val": 295,
+                "pos": "29",
+                "rev": "N",
+                "itcavl": "N",
+                "typ": "R",
+                "txval": 250,
+                "igst": 45,
+                "cgst": 0,
+                "sgst": 0,
+                "cess": 0,
+                "items": [
+                  {
+                    "num": 1,
+                    "rt": 18,
+                    "txval": 250,
+                    "igst": 45,
+                    "cgst": 0,
+                    "sgst": 0,
+                    "cess": 0
+                  }
+                ]
+              }
+            ],
+            "supprd": "112026",
+            "trdnm": "Sample Wholesale"
+          }
+        ]
+      }
+    }
+  },
+  "expected": {
+    "gstr3b": {
+      "4A5": {
+        "books": {
+          "txval": "0.00",
+          "iamt": "210.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "comparison": {
+          "txval": "0.00",
+          "iamt": "180.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "difference": {
+          "txval": "0.00",
+          "iamt": "30.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        }
+      },
+      "4B1": {
+        "books": {
+          "txval": "0.00",
+          "iamt": "180.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "comparison": {
+          "txval": "0.00",
+          "iamt": "0.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "difference": {
+          "txval": "0.00",
+          "iamt": "180.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        }
+      },
+      "4D1": {
+        "books": {
+          "txval": "0.00",
+          "iamt": "30.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "comparison": {
+          "txval": "0.00",
+          "iamt": "0.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "difference": {
+          "txval": "0.00",
+          "iamt": "30.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        }
+      },
+      "4D2": {
+        "books": {
+          "txval": "0.00",
+          "iamt": "45.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "comparison": {
+          "txval": "0.00",
+          "iamt": "45.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "difference": {
+          "txval": "0.00",
+          "iamt": "0.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        }
+      },
+      "4C": {
+        "books": {
+          "txval": "0.00",
+          "iamt": "30.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "comparison": {
+          "txval": "0.00",
+          "iamt": "180.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "difference": {
+          "txval": "0.00",
+          "iamt": "-150.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        }
+      }
+    },
+    "reviewQuestion": "Confirm the permanent 17(5) reversal, distinct earlier reclaim and time-barred entry separately."
+  },
+  "manualAdjustments": [
+    {
+      "basis": "Reclaim of documented prior temporary reversal",
+      "igst": "30.00",
+      "priorPeriod": "2026-10"
+    }
+  ],
+  "otherIneligibleEvidence": {
+    "basis": "Section16(4)",
+    "igst": "45.00",
+    "source": "Separate 2B ineligible record"
+  }
+}

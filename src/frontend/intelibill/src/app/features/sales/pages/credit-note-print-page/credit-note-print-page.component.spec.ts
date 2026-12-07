@@ -134,7 +134,7 @@ describe('CreditNotePrintPageComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Main Shop');
-    expect(host.textContent).toContain('Credit Note');
+    expect(host.textContent).toContain('Store Credit Voucher');
     expect(host.textContent).toContain('CN-ABC-123');
     expect(host.textContent).toContain('02 May 2026');
     expect(host.textContent).toContain('02 Jun 2026');
@@ -143,7 +143,7 @@ describe('CreditNotePrintPageComponent', () => {
     expect(host.textContent).toContain('Walk-in Customer');
     expect(host.textContent).toContain('250.00');
     expect(host.textContent).toContain('180.00');
-    expect(host.textContent).toContain('Credit notes are subject to store policy');
+    expect(host.textContent).toContain('Store credit vouchers are subject to store policy');
     expect(window.print).toHaveBeenCalledTimes(1);
   });
 
@@ -163,7 +163,7 @@ describe('CreditNotePrintPageComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Expired');
     expect(host.textContent).toContain('Expires on');
-    expect(host.textContent).toContain('Credit note is expired');
+    expect(host.textContent).toContain('Store credit voucher is expired');
     expect(window.print).toHaveBeenCalledTimes(1);
   });
 
@@ -193,7 +193,7 @@ describe('CreditNotePrintPageComponent', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.textContent).toContain('Credit note was not found.');
+    expect(host.textContent).toContain('Store credit voucher was not found.');
     expect(saleService.getCreditNotePrintByCode).not.toHaveBeenCalled();
     expect(window.print).not.toHaveBeenCalled();
   });

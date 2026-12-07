@@ -86,6 +86,21 @@ public class ApplicationDbContext(
 
     public DbSet<ShopTillSetting> ShopTillSettings => Set<ShopTillSetting>();
     public DbSet<ShopTillSettingEvent> ShopTillSettingEvents => Set<ShopTillSettingEvent>();
+    public DbSet<ShopTallySettings> ShopTallySettings => Set<ShopTallySettings>();
+    public DbSet<ShopGstFilingProfileRevision> ShopGstFilingProfileRevisions => Set<ShopGstFilingProfileRevision>();
+    public DbSet<SupplierBill> SupplierBills => Set<SupplierBill>();
+    public DbSet<SupplierBillLine> SupplierBillLines => Set<SupplierBillLine>();
+    public DbSet<ExpenseGstDetail> ExpenseGstDetails => Set<ExpenseGstDetail>();
+    public DbSet<GstInwardLine> GstInwardLines => Set<GstInwardLine>();
+    public DbSet<GstOutwardLine> GstOutwardLines => Set<GstOutwardLine>();
+    public DbSet<GstReturnPeriod> GstReturnPeriods => Set<GstReturnPeriod>();
+    public DbSet<GstReturnPeriodEvent> GstReturnPeriodEvents => Set<GstReturnPeriodEvent>();
+    public DbSet<Gstr3bAdjustment> Gstr3bAdjustments => Set<Gstr3bAdjustment>();
+    public DbSet<Gstr2bImport> Gstr2bImports => Set<Gstr2bImport>();
+    public DbSet<Gstr2bLine> Gstr2bLines => Set<Gstr2bLine>();
+    public DbSet<Gstr2bMatchCase> Gstr2bMatchCases => Set<Gstr2bMatchCase>();
+    public DbSet<Gstr2bMatchCaseEvent> Gstr2bMatchCaseEvents => Set<Gstr2bMatchCaseEvent>();
+    public DbSet<Gstr2bMatch> Gstr2bMatches => Set<Gstr2bMatch>();
     public DbSet<Till> Tills => Set<Till>();
     public DbSet<TillSession> TillSessions => Set<TillSession>();
     public DbSet<TillSourceRecord> TillSourceRecords => Set<TillSourceRecord>();
@@ -114,6 +129,12 @@ public class ApplicationDbContext(
                 .HasColumnName("xmin")
                 .HasColumnType("xid");
 
+            modelBuilder.Entity<SupplierBill>()
+                .Property(b => b.Version)
+                .IsRowVersion()
+                .HasColumnName("xmin")
+                .HasColumnType("xid");
+
             modelBuilder.Entity<PurchaseReceiptValue>()
                 .Property(r => r.Version)
                 .IsRowVersion()
@@ -128,6 +149,18 @@ public class ApplicationDbContext(
 
             modelBuilder.Entity<PostingPeriod>()
                 .Property(p => p.Version)
+                .IsRowVersion()
+                .HasColumnName("xmin")
+                .HasColumnType("xid");
+
+            modelBuilder.Entity<GstReturnPeriod>()
+                .Property(p => p.Version)
+                .IsRowVersion()
+                .HasColumnName("xmin")
+                .HasColumnType("xid");
+
+            modelBuilder.Entity<Gstr2bMatchCase>()
+                .Property(item => item.Version)
                 .IsRowVersion()
                 .HasColumnName("xmin")
                 .HasColumnType("xid");

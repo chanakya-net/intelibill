@@ -1,3 +1,6 @@
+using Intelibill.Application.Common.Gst;
+using Intelibill.Domain.Enums;
+
 namespace Intelibill.Application.Features.Services.DTOs;
 
 public sealed record ServiceDto(
@@ -9,4 +12,9 @@ public sealed record ServiceDto(
     string? HsnCode,
     decimal TaxRatePercent,
     bool TaxIncluded,
-    bool IsActive);
+    bool IsActive,
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable);
+
+public sealed record ServiceCatalogResultDto(
+    IReadOnlyList<ServiceDto> Services,
+    GstGapCounts GstGaps);

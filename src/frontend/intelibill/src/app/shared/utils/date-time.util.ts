@@ -14,6 +14,13 @@ export function parseDateOnlyAsLocalDate(value: string): Date {
   return new Date(year, month - 1, day);
 }
 
+/** The calendar day after a YYYY-MM-DD date, counted on local calendar fields so no time zone can shift it. */
+export function nextIsoDate(value: string): string {
+  const date = parseDateOnlyAsLocalDate(value);
+  date.setDate(date.getDate() + 1);
+  return formatLocalIsoDate(date);
+}
+
 export function formatUtcIsoInstant(date: Date): string {
   return date.toISOString();
 }

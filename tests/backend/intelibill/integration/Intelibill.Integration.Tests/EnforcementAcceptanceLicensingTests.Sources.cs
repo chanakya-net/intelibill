@@ -133,7 +133,7 @@ public sealed partial class EnforcementAcceptanceLicensingTests
             {
                 var supplier = await ReadSuccessAsync(await client.PostAsJsonAsync("/api/suppliers", new
                 {
-                    name = "Fixture supplier", address = "42 MG Road", city = "Bengaluru", state = "Karnataka",
+                    name = "Fixture supplier", address = "42 MG Road", city = "Bengaluru", stateCode = "29",
                     pin = "560001", isActive = true,
                 }, Ct));
                 var id = supplier.GetProperty("supplierId").GetGuid();

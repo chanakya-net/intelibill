@@ -52,6 +52,10 @@ expect 'licensing API' images "[${licensing_api_image},${licensing_migrate_image
 expect 'licensing API' merchant_web false "${licensing_change}"
 expect 'licensing contracts' backend_suites "[${licensing_suite}]" \
   tests/contracts/licensing/billing-accounts-v1.json
+expect 'merchant contracts' backend_suites "[${merchant_suite}]" \
+  tests/contracts/gst-outward-lines-v1.json
+expect 'merchant contracts' merchant_web true tests/contracts/offline-invoice-document-v3.json
+expect 'merchant contracts' admin_web false tests/contracts/offline-invoice-document-v3.json
 
 # A web change runs that web app and no backend.
 merchant_web_change=src/frontend/intelibill/src/app/app.ts

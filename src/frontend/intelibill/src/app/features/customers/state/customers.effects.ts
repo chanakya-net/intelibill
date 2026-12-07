@@ -138,6 +138,7 @@ export class CustomersEffects {
         Name: 'name',
         PhoneNumber: 'phoneNumber',
         Gstin: 'gstin',
+        RegistrationType: 'registrationType',
         StateCode: 'stateCode',
         CreditLimit: 'creditLimit',
         CreditTermsDays: 'creditTermsDays',
@@ -155,6 +156,10 @@ export class CustomersEffects {
 
 // GST details are refused for the rule they break; each refusal says what to correct.
 const CUSTOMER_ERROR_KEYS: Readonly<Record<string, string>> = {
+  'Customer.GstinNotAllowed': 'errors.customers.gstinNotAllowed',
+  'Customer.RegistrationTypeInvalid': 'errors.customers.registrationTypeInvalid',
+  'Customer.RegistrationTypeNeedsGstin': 'errors.customers.registrationTypeNeedsGstin',
+  'Customer.UinInvalid': 'errors.customers.uinInvalid',
   'Customer.GstinInvalid': 'errors.customers.gstinInvalid',
   'Customer.StateCodeInvalid': 'errors.customers.stateCodeInvalid',
   'Customer.GstinStateMismatch': 'errors.customers.gstinStateMismatch',

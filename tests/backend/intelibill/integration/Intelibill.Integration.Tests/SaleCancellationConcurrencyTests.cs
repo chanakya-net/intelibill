@@ -68,10 +68,12 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
         var total = quantity * 100m;
         SaleLineInput Line(decimal q) => new(shop, SaleLineType.Goods, item.Id, batch.Id, null, "Frozen sugar", "SUGAR", q, cost, 100m, 100m, 0m, false, false);
         var sale = Sale.Record(shop, actor, Guid.NewGuid().ToString("N"), "HASH", "A/2627/000001", split ? [Line(1m), Line(1m)] : [Line(quantity)], customer.Id, "Buyer", null, method, paid, total - paid, now, BusinessDay.InDefaultZone(now)).Value;
-        sale.AttachInvoiceDocument(new(2, InvoiceDocumentType.Receipt, now, sale.BusinessDate, 2026, "A", sale.InvoiceNumber,
+        sale.AttachInvoiceDocument(
+            new(2, InvoiceDocumentType.Receipt, now, sale.BusinessDate, 2026, "A", sale.InvoiceNumber,
             new("Frozen seller", "Shop", "Address", "29", "Karnataka", null, TaxRegime.Unregistered), new("Frozen buyer", null, null, null, null, null), "29", "Karnataka", false, false,
             sale.Items.Select((x, i) => new InvoiceDocumentLine(i + 1, "Frozen sugar", null, "KGS", x.Quantity, 100m, 0m, x.TotalAmount, 0m, true, [], x.TotalAmount)).ToArray(),
-            new(0m, total, [], 0m, 0m, total), [InvoiceDeclaration.NotRegisteredUnderGst], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"));
+            new(0m, total, [], 0m, 0m, total), [InvoiceDeclaration.NotRegisteredUnderGst], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"),
+            GstReturnMonth.Of(sale.BusinessDate));
         db.AddRange(customer, item, batch, stock, sale);
         if (paid < total) db.Add(CustomerLedgerEntry.Create(shop, customer.Id, sale.Id, CustomerLedgerEntryType.SaleDue, total - paid, sale.BusinessDate, null, actor).Value);
         await db.SaveChangesAsync();
@@ -351,6 +353,8 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
 
         public bool IsConcurrencyConflict(Exception exception) => inner.IsConcurrencyConflict(exception);
 
+        public bool IsUniqueViolation(Exception exception, string constraintName) =>
+            inner.IsUniqueViolation(exception, constraintName);
         public bool IsWriteFailure(Exception exception) => inner.IsWriteFailure(exception);
 
         public IReadOnlyList<object> ConflictedEntities(Exception exception) => inner.ConflictedEntities(exception);

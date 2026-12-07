@@ -12,6 +12,7 @@ public sealed class InventoryBatch : BaseEntity
     public decimal QuarantinedQuantity { get; private set; }
     public decimal UnquarantinedQuantity => Quantity - QuarantinedQuantity;
     public decimal OriginalQuantity { get; private set; }
+    public decimal RecoverableTaxPerUnit { get; private set; }
     public decimal CostPrice { get; private set; }
     public decimal Mrp { get; private set; }
     public decimal SalesPrice { get; private set; }
@@ -237,10 +238,13 @@ public sealed class InventoryBatch : BaseEntity
         return SalesPrice * (TaxRatePercent / 100m);
     }
 
-    public decimal GetProfitCostPrice()
+    public decimal GetProfitCostPrice() => Math.Max(0m, CostPrice - RecoverableTaxPerUnit);
+
+    public void SetRecoverableTaxPerUnit(decimal amount, Guid actor)
     {
-        // The purchase-tax flag provides no evidence of recoverability. Keep the recorded amount.
-        return CostPrice;
+        ArgumentOutOfRangeException.ThrowIfNegative(amount);
+        RecoverableTaxPerUnit = PurchaseTaxIncluded ? decimal.Round(amount, 4, MidpointRounding.AwayFromZero) : 0m;
+        MarkUpdatedBy(actor);
     }
 
     private static ErrorOr<Success> ValidateBatch(

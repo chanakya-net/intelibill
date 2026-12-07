@@ -22,4 +22,6 @@ public sealed record EditCustomerCommand(
     string? Gstin = null,
     string? StateCode = null,
     int? CreditTermsDays = null,
-    Guid? ActorUserId = null);
+    Guid? ActorUserId = null,
+    CustomerRegistrationType? RegistrationType = null,
+    string? Uin = null);

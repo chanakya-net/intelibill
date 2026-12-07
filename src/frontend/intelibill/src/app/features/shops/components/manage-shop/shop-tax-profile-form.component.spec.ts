@@ -92,6 +92,7 @@ describe('ShopTaxProfileFormComponent', () => {
       taxRegime: 'Regular',
       eInvoiceStatus: 'Exempt',
       invoiceSeriesCode: 'A',
+      creditNoteSeriesCode: 'CN',
       gstNumber: '27AAPFU0939F1ZV',
     });
   });
@@ -154,6 +155,7 @@ describe('ShopTaxProfileFormComponent', () => {
         taxRegime: 'Regular',
         gstNumber: '27AAPFU0939F1ZV',
         invoiceSeriesCode: 'B',
+        creditNoteSeriesCode: 'CN',
         eInvoiceStatus: 'BelowThreshold',
       },
     ]);
@@ -166,7 +168,15 @@ describe('ShopTaxProfileFormComponent', () => {
     component.onSave();
 
     expect(saved).toEqual([
-      { legalName: null, stateCode: '07', taxRegime: 'Unregistered', gstNumber: null, invoiceSeriesCode: 'A', eInvoiceStatus: null },
+      {
+        legalName: null,
+        stateCode: '07',
+        taxRegime: 'Unregistered',
+        gstNumber: null,
+        invoiceSeriesCode: 'A',
+        creditNoteSeriesCode: 'CN',
+        eInvoiceStatus: null,
+      },
     ]);
   });
 
@@ -194,5 +204,37 @@ describe('ShopTaxProfileFormComponent', () => {
     fixture.detectChanges();
     expect(el.querySelector('.server-error')).toBeNull();
     expect(el.querySelector('.tax-profile-saved')?.textContent).toContain('GST registration saved');
+  });
+
+  it('validates credit note series code shape and requires it to differ from invoice series', () => {
+    const { component, saved, fixture, el } = setup({ details: details() });
+    component.form.patchValue({
+      stateCode: '27',
+      taxRegime: 'Regular',
+      gstNumber: '27AAPFU0939F1ZV',
+      eInvoiceStatus: 'BelowThreshold',
+      invoiceSeriesCode: 'INV1',
+      creditNoteSeriesCode: 'inv1',
+    });
+
+    component.onSave();
+    fixture.detectChanges();
+
+    expect(saved).toHaveLength(0);
+    expect(component.form.hasError('seriesCodesMustDiffer')).toBe(true);
+    expect(el.textContent).toContain('invoice and credit note series must be different');
+
+    component.form.controls.creditNoteSeriesCode.setValue('CN-1');
+    component.onSave();
+    fixture.detectChanges();
+
+    expect(saved).toHaveLength(0);
+    expect(component.form.controls.creditNoteSeriesCode.invalid).toBe(true);
+
+    component.form.controls.creditNoteSeriesCode.setValue('cr2');
+    component.onSave();
+
+    expect(saved).toHaveLength(1);
+    expect(saved[0].creditNoteSeriesCode).toBe('CR2');
   });
 });

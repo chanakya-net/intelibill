@@ -1,0 +1,40 @@
+<app-ui-kit-styles />
+<main class="cn-print-page">
+  <div class="cn-print-controls" [attr.aria-label]="'sales.invoice.printControls' | transloco">
+    <button type="button" ibButton variant="primary" (click)="onPrintAgain()">
+      <svg lucidePrinter [size]="15" aria-hidden="true"></svg>
+      <span>{{ 'sales.invoice.printAgain' | transloco }}</span>
+    </button>
+    <button type="button" ibButton variant="secondary" (click)="onClose()">
+      <svg lucideX [size]="15" aria-hidden="true"></svg>
+      <span>{{ 'sales.invoice.close' | transloco }}</span>
+    </button>
+  </div>
+
+  @if (isLoading()) {
+    <section class="cn-print-state" aria-live="polite">
+      {{ 'common.loading' | transloco }}
+    </section>
+  }
+
+  @if (errorMessage(); as errorKey) {
+    <section class="cn-print-state cn-print-state--error" role="alert">
+      {{ errorKey | transloco: localizedError()?.params ?? {} }}
+    </section>
+    @if (localizedError()?.correlationId; as reference) {
+      <p class="cn-print-reference">
+        {{ 'apiErrors.supportReference' | transloco: { reference } }}
+      </p>
+    }
+  }
+
+  @if (!isLoading() && !errorMessage() && creditNote(); as loaded) {
+    <article class="cn-print-sheet">
+      <app-credit-note-a4
+        [document]="loaded.document"
+        [status]="loaded.status"
+        [voidReason]="loaded.voidReason"
+      />
+    </article>
+  }
+</main>

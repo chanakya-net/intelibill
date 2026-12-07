@@ -86,6 +86,7 @@ export class CartTableComponent {
   @Input() serviceCartItems: ServiceCartLine[] = [];
   @Input() showGroupedSections = false;
   @Input() highlightedRowKeys: Set<string> = new Set();
+  @Input() errorRowKeys: ReadonlySet<string> = new Set();
   @Input() checkoutPreview: SalePreviewDto | null = null;
   @Input() saleDiscountType = 0 as 0 | 1 | 2;
   @Input() saleDiscountError = '';
@@ -110,7 +111,6 @@ export class CartTableComponent {
   @Output() quantityChanged = new EventEmitter<CartQuantityChangedEvent>();
   @Output() itemRemoved = new EventEmitter<string>();
   @Output() serviceUnitPriceChanged = new EventEmitter<CartLineNumberEvent>();
-  @Output() cartItemHsnCodeChange = new EventEmitter<CartLineTextEvent>();
   @Output() cartItemTaxRateChange = new EventEmitter<CartLineNumberEvent>();
   @Output() cartItemDiscountTypeChange = new EventEmitter<CartLineNumberEvent>();
   @Output() cartItemDiscountValueChange = new EventEmitter<CartLineTextEvent>();
@@ -166,10 +166,6 @@ export class CartTableComponent {
 
   remove(itemId: string): void {
     this.itemRemoved.emit(itemId);
-  }
-
-  emitHsnCode(itemId: string, value: string): void {
-    this.cartItemHsnCodeChange.emit({ itemId, value });
   }
 
   emitTaxRate(itemId: string, value: number | null): void {

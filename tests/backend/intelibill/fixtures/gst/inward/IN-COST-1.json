@@ -1,0 +1,129 @@
+{
+  "id": "IN-COST-1",
+  "fixtureVersion": 1,
+  "title": "Inventory cost without recoverable GST after the owner opts in: earlier sale, later sale, ineligible GST and a cost already recorded without tax.",
+  "review": 2,
+  "rules": [
+    "R-COST-1"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore",
+    "excludeRecoverableGstFromCost": {
+      "optedIn": true,
+      "effectiveFrom": "2026-11-01"
+    }
+  },
+  "period": "2026-11",
+  "documents": [],
+  "inward": [
+    {
+      "kind": "SupplierBill",
+      "id": "a57809a5-30ef-5d16-a9b7-f60de81f4f4c",
+      "number": "COST-1",
+      "date": "2026-11-03",
+      "supplierGstin": "29ZZZZZ3003Q1ZV",
+      "supplierName": "Sample Wholesale",
+      "placeOfSupply": "29",
+      "reverseCharge": false,
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "100.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "9.00",
+          "sgst": "9.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00",
+          "itcClass": "Eligible"
+        }
+      ]
+    },
+    {
+      "kind": "SupplierBill",
+      "id": "2cb86c53-ebaf-554c-9b86-95bb427b9ed2",
+      "number": "COST-2",
+      "date": "2026-11-03",
+      "supplierGstin": "29ZZZZZ3003Q1ZV",
+      "supplierName": "Sample Wholesale",
+      "placeOfSupply": "29",
+      "reverseCharge": false,
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "100.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "9.00",
+          "sgst": "9.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00",
+          "itcClass": "Ineligible17_5"
+        }
+      ]
+    }
+  ],
+  "gstr2b": null,
+  "expected": {
+    "unitCost": [
+      {
+        "case": "Sale before the bill is recorded",
+        "bill": "COST-1",
+        "saleDate": "2026-11-02",
+        "unitCost": "118.00"
+      },
+      {
+        "case": "Sale after the bill is recorded, eligible GST",
+        "bill": "COST-1",
+        "saleDate": "2026-11-04",
+        "unitCost": "100.00"
+      },
+      {
+        "case": "Sale after the bill is recorded, ineligible GST",
+        "bill": "COST-2",
+        "saleDate": "2026-11-04",
+        "unitCost": "118.00"
+      },
+      {
+        "case": "Cost already recorded without tax",
+        "bill": "COST-1",
+        "recordedUnitCost": "100.00",
+        "saleDate": "2026-11-04",
+        "unitCost": "100.00"
+      }
+    ]
+  },
+  "variants": [
+    {
+      "optedIn": false,
+      "bill": "COST-1",
+      "saleDate": "2026-11-04",
+      "expected": {
+        "unitCost": "118.00"
+      }
+    },
+    {
+      "shopTaxRegime": "Composition",
+      "bill": "COST-1",
+      "saleDate": "2026-11-04",
+      "expected": {
+        "unitCost": "118.00"
+      },
+      "subjectTo": "Accountant confirms composition and not-registered shops keep GST in cost"
+    }
+  ]
+}

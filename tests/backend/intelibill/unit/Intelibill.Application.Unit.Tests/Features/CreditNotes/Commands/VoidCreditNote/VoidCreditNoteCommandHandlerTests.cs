@@ -13,6 +13,7 @@ namespace Intelibill.Application.Unit.Tests.Features.CreditNotes.Commands.VoidCr
 
 public sealed class VoidCreditNoteCommandHandlerTests
 {
+    private static readonly DateTimeOffset PostedAt = new(2026, 12, 7, 6, 0, 0, TimeSpan.Zero);
     private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IShopRepository _shopRepository = Substitute.For<IShopRepository>();
     private readonly ICreditNoteRepository _creditNoteRepository = Substitute.For<ICreditNoteRepository>();
@@ -33,6 +34,7 @@ public sealed class VoidCreditNoteCommandHandlerTests
         Assert.False(result.IsError);
         Assert.True(creditNote.IsVoided);
         Assert.Equal("Issued in error", creditNote.VoidReason);
+        Assert.Equal(PostedAt, creditNote.VoidedAt);
         _creditNoteRepository.Received(1).Update(creditNote);
         Received.InOrder(() =>
         {
@@ -133,8 +135,14 @@ public sealed class VoidCreditNoteCommandHandlerTests
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    private VoidCreditNoteCommandHandler CreateHandler() =>
-        new(_userRepository, _shopRepository, _creditNoteRepository, _unitOfWork, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>());
+    private VoidCreditNoteCommandHandler CreateHandler()
+    {
+        var clock = Substitute.For<TimeProvider>();
+        clock.GetUtcNow().Returns(PostedAt);
+        return new VoidCreditNoteCommandHandler(
+            _userRepository, _shopRepository, _creditNoteRepository, _unitOfWork, LicenceTestDoubles.ObserveOnly(),
+            Substitute.For<ILiveSessionAuthority>(), clock);
+    }
 
     private Fixture Arrange(ShopRole role, bool noteExists = true, bool redeemed = false, bool voided = false)
     {
@@ -158,7 +166,7 @@ public sealed class VoidCreditNoteCommandHandlerTests
 
             if (voided)
             {
-                creditNote.Void("Earlier void");
+                creditNote.Void("Earlier void", DateTimeOffset.UtcNow);
             }
 
             _creditNoteRepository.GetByCodeForUpdateWithRedemptionsAsync(

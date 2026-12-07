@@ -20,11 +20,8 @@ namespace Intelibill.Application.Features.SupplierLedger.Commands.MakeSupplierPa
 /// transaction under the supplier → purchase receipt locks.
 /// </summary>
 public sealed class MakeSupplierPaymentCommandHandler(
-    IUserRepository userRepository,
-    ISupplierRepository supplierRepository,
-    ISupplierLedgerEntryRepository ledgerRepository,
+    SupplierPaymentSubjectReader subjectReader,
     IPaymentReceiptRepository paymentReceiptRepository,
-    IBankAccountRepository bankAccountRepository,
     IPaymentTransactionRunner transactionRunner,
     IPostingPeriodPolicy postingPeriodPolicy,
     IUnitOfWork unitOfWork,
@@ -39,27 +36,9 @@ public sealed class MakeSupplierPaymentCommandHandler(
         MakeSupplierPaymentCommand command,
         CancellationToken cancellationToken)
     {
-        var actor = await userRepository.GetByIdWithDetailsAsync(command.ActorUserId, cancellationToken);
-        if (actor is null)
-            return Errors.Auth.UserNotFound;
-
-        var actorMembership = actor.ShopMemberships.FirstOrDefault(sm => sm.ShopId == command.ActiveShopId);
-        if (actorMembership is null || !actorMembership.IsActive)
-            return Errors.Shop.MembershipNotFound;
-
-        if (actorMembership.Role is not (ShopRole.Owner or ShopRole.Manager))
-            return Errors.Supplier.UserIsNotOwnerOrManager;
-
-        var supplier = await supplierRepository.GetByIdAsync(command.SupplierId, cancellationToken);
-        if (supplier is null || supplier.ShopId != command.ActiveShopId)
-            return Errors.Supplier.SupplierNotFound;
-
-        if (command.BankAccountId is { } bankAccountId)
-        {
-            var bankAccount = await bankAccountRepository.GetByIdAsync(bankAccountId, cancellationToken);
-            if (bankAccount is null || bankAccount.ShopId != command.ActiveShopId)
-                return Errors.Payment.BankAccountNotFound;
-        }
+        var subjects = await subjectReader.CheckAsync(command, cancellationToken);
+        if (subjects.IsError)
+            return subjects.Errors;
 
         var allocations = command.Allocations ?? [];
         var operationKey = FinancialOperationHasher.NormalizeKey(command.OperationKey)
@@ -90,7 +69,7 @@ public sealed class MakeSupplierPaymentCommandHandler(
             string.IsNullOrWhiteSpace(command.ExternalReference) ? null : command.ExternalReference.Trim(),
             allocations
                 .OrderBy(a => a.TargetId)
-                .Select(a => new AllocationPayload(a.TargetId, FinancialOperationHasher.NormalizeAmount(a.Amount)))
+                .Select(a => a.ForHash(PaymentAllocationTargetType.SupplierReceipt))
                 .ToList(),
             command.Till));
 
@@ -191,7 +170,8 @@ public sealed class MakeSupplierPaymentCommandHandler(
             command.ActiveShopId,
             PaymentPartyType.Supplier,
             command.SupplierId,
-            allocationRequests.Select(a => a.TargetId).ToList(),
+            allocationRequests.Where(a => a.TargetType != PaymentAllocationTargetType.SupplierBill).Select(a => a.TargetId).ToList(),
+            PaymentAllocationTargets.BillIds(allocationRequests),
             cancellationToken);
         switch (lockOutcome)
         {
@@ -233,9 +213,7 @@ public sealed class MakeSupplierPaymentCommandHandler(
         IReadOnlyList<PaymentAllocation> allocations,
         CancellationToken cancellationToken)
     {
-        await expensePoster.StageCategoryAsync(category, newCategory, cancellationToken);
-        await ledgerRepository.AddAsync(entry, cancellationToken);
-        await expensePoster.StageExpenseAsync(expense, cancellationToken);
+        await expensePoster.StageAsync(category, newCategory, entry, expense, cancellationToken);
         await receiptPoster.StageReceiptAsync(receipt, allocations, cancellationToken);
     }
 
@@ -262,8 +240,7 @@ public sealed class MakeSupplierPaymentCommandHandler(
         ReceiptTenderMethod? Method,
         Guid? BankAccountId,
         string? ExternalReference,
-        IReadOnlyList<AllocationPayload> Allocations,
+        IReadOnlyList<PaymentAllocationRequest> Allocations,
         TillPostingContext? Till);
 
-    private sealed record AllocationPayload(Guid TargetId, decimal Amount);
 }

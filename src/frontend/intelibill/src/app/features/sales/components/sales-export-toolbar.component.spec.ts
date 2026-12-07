@@ -1,4 +1,5 @@
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { readFileSync } from 'node:fs';
@@ -6,6 +7,7 @@ import { join } from 'node:path';
 import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
 import { SalesExportService } from '../services/sales-export.service';
 import { SalesExportToolbarComponent } from './sales-export-toolbar.component';
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
@@ -36,7 +38,11 @@ describe('SalesExportToolbarComponent', () => {
           preloadLangs: true,
         }),
       ],
-      providers: [{ provide: SalesExportService, useValue: salesExportService }],
+      providers: [
+        provideRouter([]),
+        { provide: SalesExportService, useValue: salesExportService },
+        { provide: ShopPermissionsService, useValue: { isOwnerOrManagerOfActiveShop: () => true } },
+      ],
     }).compileComponents();
   });
 
@@ -89,7 +95,8 @@ describe('SalesExportToolbarComponent', () => {
     const menu = document.querySelector('[role="menu"]');
     expect(menu).toBeTruthy();
     expect(menu?.querySelectorAll('[role="menuitem"]').length).toBe(3);
-    expect(fixture.componentInstance.exportMenuItems().map((item) => item.id)).toEqual(['xlsx', 'pdf', 'tallyXml']);
+    expect(fixture.componentInstance.exportMenuItems().map((item) => item.id)).toEqual(['xlsx', 'pdf']);
+    expect(menu?.querySelector('a')?.getAttribute('href')).toBe('/reports/tally');
     fixture.destroy();
   });
 
@@ -155,22 +162,42 @@ describe('SalesExportToolbarComponent', () => {
     expect(trigger.disabled).toBe(false);
   });
 
-  it('shows backend errors as export error messages', async () => {
+  it('shows the translated message for an export the server refuses', async () => {
+    const problem = { code: 'Export.DateRangeTooLong', title: 'Export.DateRangeTooLong', status: 400 };
+    const responseError = new HttpErrorResponse({
+      status: 400,
+      error: new Blob([JSON.stringify(problem)], { type: 'application/problem+json' }),
+    });
+    salesExportService.exportSales.mockReturnValue(throwError(() => responseError));
+    const transloco = TestBed.inject(TranslocoService);
+
+    const fixture = TestBed.createComponent(SalesExportToolbarComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.exportToExcel();
+    await vi.waitFor(() =>
+      expect(fixture.componentInstance.exportError()).toBe(transloco.translate('apiErrors.exportDateRangeTooLong')),
+    );
+    fixture.detectChanges();
+
+    const errorText = fixture.nativeElement.querySelector('[data-export-error]')?.textContent;
+    expect(errorText).toContain('Choose a date range of up to 366 days.');
+  });
+
+  it('never shows raw server text for an unrecognised failure', async () => {
     const responseError = new HttpErrorResponse({
       status: 500,
       error: { message: 'Export generation failed' },
     });
     salesExportService.exportSales.mockReturnValue(throwError(() => responseError));
+    const transloco = TestBed.inject(TranslocoService);
 
     const fixture = TestBed.createComponent(SalesExportToolbarComponent);
     fixture.detectChanges();
 
-    fixture.componentInstance.exportToTally();
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.exportError()).toBe('Export generation failed');
-
-    const errorText = fixture.nativeElement.querySelector('[data-export-error]')?.textContent;
-    expect(errorText).toContain('Export generation failed');
+    fixture.componentInstance.exportToExcel();
+    await vi.waitFor(() =>
+      expect(fixture.componentInstance.exportError()).toBe(transloco.translate('sales.export.error.unexpected')),
+    );
   });
 });

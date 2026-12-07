@@ -9,11 +9,11 @@ namespace Intelibill.Application.Unit.Tests.Features.Sales.Services;
 
 /// <summary>
 /// The device prints an offline sale from a document it builds itself; the server issues its own on
-/// sync. tests/contracts/offline-invoice-document-v2.json pins both builders to the same answers.
+/// sync. tests/contracts/offline-invoice-document-v3.json pins both builders to the same answers.
 /// </summary>
 public class OfflineInvoiceDocumentContractTests
 {
-    private const string ContractFile = "offline-invoice-document-v2.json";
+    private const string ContractFile = "offline-invoice-document-v3.json";
 
     public static TheoryData<string> CaseNames()
     {
@@ -38,10 +38,15 @@ public class OfflineInvoiceDocumentContractTests
         var inputs = testCase.GetProperty("lines").EnumerateArray().ToList();
         var lines = inputs.Select(line => Line(shopId, line)).ToList();
         var documentUnits = new Dictionary<Guid, string>();
+        var supplyClasses = new Dictionary<Guid, GstSupplyClass>();
         for (var i = 0; i < lines.Count; i++)
         {
             if (lines[i].ItemId is { } itemId && OptionalString(inputs[i], "documentUnit") is { } unit)
                 documentUnits[itemId] = unit;
+
+            var classKey = lines[i].LineType == SaleLineType.Service ? lines[i].ServiceId : lines[i].ItemId;
+            if (classKey is { } key && OptionalString(inputs[i], "supplyClass") is { } rawClass)
+                supplyClasses[key] = Enum.Parse<GstSupplyClass>(rawClass);
         }
 
         var sale = Sale.Record(
@@ -62,7 +67,14 @@ public class OfflineInvoiceDocumentContractTests
         Assert.False(sale.IsError, sale.IsError ? sale.FirstError.Code : null);
 
         var result = InvoiceDocumentBuilder.Build(
-            new InvoiceIssueContext(profile, customer, PlaceOfSupplyStateCode: null, issuedAt, new FiscalYear(root.GetProperty("fiscalYearStart").GetInt32()), documentUnits),
+            new InvoiceIssueContext(
+                profile,
+                customer,
+                PlaceOfSupplyStateCode: null,
+                issuedAt,
+                new FiscalYear(root.GetProperty("fiscalYearStart").GetInt32()),
+                documentUnits,
+                SupplyClasses: supplyClasses),
             sale.Value);
 
         if (testCase.TryGetProperty("expectedError", out var expectedError))
@@ -76,6 +88,7 @@ public class OfflineInvoiceDocumentContractTests
         var document = result.Value;
         var expected = testCase.GetProperty("expected");
 
+        Assert.Equal(IssuedInvoiceSnapshot.CurrentVersion, document.Version);
         Assert.Equal(DateOnly.Parse(root.GetProperty("businessDate").GetString()!, CultureInfo.InvariantCulture), document.BusinessDate);
         Assert.Equal(expected.GetProperty("documentType").GetString(), document.DocumentType.ToString());
         Assert.Equal(expected.GetProperty("isInterstate").GetBoolean(), document.IsInterstate);
@@ -110,6 +123,8 @@ public class OfflineInvoiceDocumentContractTests
             Assert.Equal(input.GetProperty("taxableAmount").GetDecimal(), line.TaxableValue);
             Assert.Equal(input.GetProperty("lineTotal").GetDecimal(), line.LineTotal);
             Assert.Equal(expectedLines[i].GetProperty("isExempt").GetBoolean(), line.IsExempt);
+            Assert.Equal(expectedLines[i].GetProperty("supplyClass").GetString(), line.SupplyClass?.ToString());
+            Assert.Equal(sale.Value.Items[i].Id, line.SaleItemId);
             Assert.Equal(Components(expectedLines[i].GetProperty("components")), Components(line.TaxComponents));
         }
 
@@ -128,6 +143,7 @@ public class OfflineInvoiceDocumentContractTests
     private static InvoiceSellerProfile Profile(JsonElement element)
     {
         var seller = element.GetProperty("seller");
+        var rawBand = OptionalString(element, "turnoverBand");
         return new InvoiceSellerProfile(
             new InvoiceSeller(
                 seller.GetProperty("legalName").GetString()!,
@@ -138,7 +154,8 @@ public class OfflineInvoiceDocumentContractTests
                 OptionalString(seller, "gstin"),
                 Enum.Parse<TaxRegime>(seller.GetProperty("taxRegime").GetString()!)),
             Enum.Parse<EInvoiceStatus>(element.GetProperty("eInvoiceStatus").GetString()!),
-            element.GetProperty("seriesCode").GetString()!);
+            element.GetProperty("seriesCode").GetString()!,
+            rawBand is null ? null : Enum.Parse<AggregateTurnoverBand>(rawBand));
     }
 
     private static Customer? Customer(Guid shopId, JsonElement element) =>

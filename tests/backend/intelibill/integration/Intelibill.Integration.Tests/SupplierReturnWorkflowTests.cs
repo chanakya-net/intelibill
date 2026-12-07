@@ -1,3 +1,4 @@
+using Intelibill.Tests.Fixtures;
 using Intelibill.Domain.Entities;
 using Npgsql;
 using System.Net;
@@ -100,7 +101,7 @@ public sealed class SupplierReturnWorkflowTests : IAsyncLifetime, IDisposable
             name,
             address = "42 MG Road",
             city = "Bengaluru",
-            state = "Karnataka",
+            stateCode = "29",
             pin = "560001",
             isActive = true,
             isPreferred = false,
@@ -118,10 +119,13 @@ public sealed class SupplierReturnWorkflowTests : IAsyncLifetime, IDisposable
         var token=await CreateShopAsync(client,await RegisterAsync(client));
         client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",token);
         var supplier=await CreateSupplierAsync(client,token,"Return supplier");
-        var inbound=await client.PostAsJsonAsync("/api/inventory/inbound",new {itemName="Return item",barcode=$"SR-{Guid.NewGuid():N}",uom="pcs",batchNumber=$"B-{Guid.NewGuid():N}",quantity=10,totalPurchaseCost=cost,performedAt,expiryDate,mrp=150,salesPrice=120,supplierId=supplier});
+        var barcode = $"SR-{Guid.NewGuid():N}";
+        var inbound=await client.PostAsJsonAsync("/api/inventory/inbound",new {itemName="Return item",barcode,hsnCode="1006",uom="pcs",batchNumber=$"B-{Guid.NewGuid():N}",quantity=10,totalPurchaseCost=cost,performedAt,expiryDate,mrp=150,salesPrice=120,supplierId=supplier});
         inbound.EnsureSuccessStatusCode();
         var b=await inbound.Content.ReadFromJsonAsync<JsonElement>();
+        var itemId=b.GetProperty("itemId").GetGuid();
         var batch=b.GetProperty("inventoryBatchId").GetGuid();
+        (await client.PatchAsJsonAsync($"/api/items/{itemId}",new {name="Return item",barcode,description=(string?)null,uom="pcs",hsnCode="1006",defaultTaxRatePercent=0m,supplyClass="Exempt"})).EnsureSuccessStatusCode();
         using var scope=_factory.Services.CreateScope();
         var db=scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var receipt=await db.PurchaseReceiptValues.SingleAsync(x=>x.InventoryBatchId==batch);
@@ -333,7 +337,7 @@ public sealed class SupplierReturnWorkflowTests : IAsyncLifetime, IDisposable
     {
         var x=await SetupAsync();using var client=x.Client;var detail=await JsonAsync(await client.GetAsync($"/api/purchase-receipts/{x.Receipt}"));
         var document=await JsonAsync(await client.PostAsJsonAsync("/api/supplier-returns",Shipment(detail,x.Supplier,x.Receipt,Guid.NewGuid().ToString())));
-        using(var scope=_factory.Services.CreateScope()){var db=scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();var supplier=await db.Suppliers.SingleAsync(s=>s.Id==x.Supplier);supplier.Update("Renamed supplier",null,null,null,null,null,null,true,false);var batch=await db.InventoryBatches.Include(b=>b.Item).SingleAsync(b=>b.Id==x.Batch);batch.ReviseRetailTerms("Renamed live batch",batch.Mrp,batch.SalesPrice,batch.TaxRatePercent,batch.TaxIncluded,batch.ExpiryDate,batch.ManufacturingDate,batch.CreatedBy);batch.Item.Update("Renamed live item",batch.Item.Description,batch.Item.Barcode,true,batch.CreatedBy);await db.SaveChangesAsync();}
+        using(var scope=_factory.Services.CreateScope()){var db=scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();var supplier=await db.Suppliers.SingleAsync(s=>s.Id==x.Supplier);supplier.Update("Renamed supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);var batch=await db.InventoryBatches.Include(b=>b.Item).SingleAsync(b=>b.Id==x.Batch);batch.ReviseRetailTerms("Renamed live batch",batch.Mrp,batch.SalesPrice,batch.TaxRatePercent,batch.TaxIncluded,batch.ExpiryDate,batch.ManufacturingDate,batch.CreatedBy);batch.Item.Update("Renamed live item",batch.Item.Description,batch.Item.Barcode,true,batch.CreatedBy);await db.SaveChangesAsync();}
         var reloaded=await JsonAsync(await client.GetAsync($"/api/supplier-returns/{document.GetProperty("returnId").GetGuid()}"));Assert.Equal("Return supplier",reloaded.GetProperty("supplierName").GetString());Assert.Equal("Return item",reloaded.GetProperty("lines")[0].GetProperty("itemName").GetString());Assert.Equal("NOS",reloaded.GetProperty("lines")[0].GetProperty("uqc").GetString());Assert.Equal(detail.GetProperty("batchNumber").GetString(),reloaded.GetProperty("lines")[0].GetProperty("batchNumberSnapshot").GetString());
         var history=await JsonAsync(await client.GetAsync($"/api/supplier-returns?supplierId={x.Supplier}&status=PendingSupplierCredit"));Assert.Single(history.EnumerateArray());
     }

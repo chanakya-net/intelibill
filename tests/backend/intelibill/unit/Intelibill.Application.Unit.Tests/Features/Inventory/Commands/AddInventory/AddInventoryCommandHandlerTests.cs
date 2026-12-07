@@ -1,3 +1,4 @@
+using Intelibill.Tests.Fixtures;
 using Intelibill.Application.Unit.Tests.Infrastructure;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
@@ -88,7 +89,7 @@ public class AddInventoryCommandHandlerTests
             .Returns((InventoryBatch?)null);
 
         var supplierId = Guid.NewGuid();
-        var knownSupplier = Supplier.Create(shop.Id, "Known Supplier", null, null, null, null, null, null, true, false, false);
+        var knownSupplier = Supplier.Create(shop.Id, "Known Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
 
         _supplierRepository.GetByIdAsync(supplierId, Arg.Any<CancellationToken>())
             .Returns(knownSupplier);

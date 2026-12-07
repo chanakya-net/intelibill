@@ -1,0 +1,14 @@
+<ib-data-table
+  [rows]="rows()"
+  [columns]="columns()"
+  [loading]="loading()"
+  [trackBy]="trackRow"
+  [ariaLabel]="'gstReturns.gstr1.sectionTableAria' | transloco"
+  [scrollLabel]="'gstReturns.gstr1.sectionTableAria' | transloco"
+>
+  <ib-empty-state
+    ibTableEmpty
+    [icon]="emptyIcon"
+    [title]="'gstReturns.gstr1.empty' | transloco"
+  />
+</ib-data-table>

@@ -38,7 +38,8 @@ public sealed record PurchaseOrderReceiptLineDto(
     uint BatchVersion = 0,
     decimal ReturnedQuantity = 0,
     decimal ReversedQuantity = 0,
-    decimal? NetRetainedQuantity = null);
+    decimal? NetRetainedQuantity = null,
+    Guid? SupplierBillId = null);
 
 public sealed record PurchaseOrderReceiptDto(
     Guid ReceiptId,

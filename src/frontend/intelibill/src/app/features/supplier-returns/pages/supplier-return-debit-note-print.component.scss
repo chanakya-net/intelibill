@@ -1,0 +1,42 @@
+.debit-note {
+  max-width: 70rem;
+  margin-inline: auto;
+  padding: var(--ib-density-card-pad, 1.25rem);
+}
+
+.debit-note__header,
+.debit-note__actions,
+.debit-note__parties {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ib-density-stack-gap, 1rem);
+}
+
+.debit-note__parties dd {
+  margin-inline-start: 0;
+}
+
+@media print {
+  .debit-note__actions {
+    display: none;
+  }
+
+  .debit-note {
+    max-width: none;
+    padding: 0;
+  }
+
+  .ib-table-viewport {
+    overflow: visible;
+  }
+
+  .ib-table {
+    min-width: 0;
+    font-size: 8pt;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+}

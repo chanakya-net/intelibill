@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "nature": "CreditNote",
+  "issuedAt": "2026-11-10T10:00:00+00:00",
+  "businessDate": "2026-11-10",
+  "fiscalYearStart": 2026,
+  "seriesCode": "CN",
+  "number": "CN/2627/000004",
+  "seller": {
+    "legalName": "Main Shop Pvt Ltd",
+    "tradeName": "Main Shop",
+    "address": "42 MG Road, Bengaluru",
+    "stateCode": "29",
+    "stateName": "Karnataka",
+    "gstin": "29AAPFU0939F1ZR",
+    "taxRegime": "Regular"
+  },
+  "buyer": {
+    "name": "Ravi",
+    "phone": "9876543210",
+    "address": null,
+    "gstin": null,
+    "stateCode": null,
+    "stateName": null,
+    "isRegistered": false
+  },
+  "placeOfSupplyStateCode": "29",
+  "placeOfSupplyStateName": "Karnataka",
+  "isInterstate": false,
+  "reverseCharge": false,
+  "original": {
+    "number": "A/2627/000004",
+    "businessDate": "2026-11-04",
+    "documentType": "InvoiceCumBillOfSupply",
+    "fiscalYearStart": 2026,
+    "invoiceTotal": 168
+  },
+  "reason": "SalesReturn",
+  "lines": [
+    {
+      "lineNumber": 1,
+      "originalLineNumber": 1,
+      "saleItemId": "33333333-3333-3333-3333-333333333333",
+      "description": "Steel Bottle",
+      "hsnOrSac": "7323",
+      "uom": "NOS",
+      "quantity": 1,
+      "taxableValue": 100,
+      "taxRatePercent": 18,
+      "supplyClass": "Taxable",
+      "taxComponents": [
+        {
+          "kind": "Cgst",
+          "ratePercent": 9,
+          "taxableBase": 100,
+          "amount": 9
+        },
+        {
+          "kind": "Sgst",
+          "ratePercent": 9,
+          "taxableBase": 100,
+          "amount": 9
+        }
+      ],
+      "lineTotal": 118
+    },
+    {
+      "lineNumber": 2,
+      "originalLineNumber": 2,
+      "saleItemId": "44444444-4444-4444-4444-444444444444",
+      "description": "Fresh Milk",
+      "hsnOrSac": "0401",
+      "uom": "LTR",
+      "quantity": 1,
+      "taxableValue": 50,
+      "taxRatePercent": 0,
+      "supplyClass": "Exempt",
+      "taxComponents": [],
+      "lineTotal": 50
+    }
+  ],
+  "totals": {
+    "taxableValue": 100,
+    "exemptValue": 50,
+    "components": [
+      {
+        "kind": "Cgst",
+        "ratePercent": 9,
+        "taxableBase": 100,
+        "amount": 9
+      },
+      {
+        "kind": "Sgst",
+        "ratePercent": 9,
+        "taxableBase": 100,
+        "amount": 9
+      }
+    ],
+    "totalTax": 18,
+    "noteValue": 168
+  },
+  "taxCalculation": "component-split/1"
+}

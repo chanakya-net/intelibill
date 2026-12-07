@@ -1,4 +1,5 @@
 using FluentValidation;
+using FluentValidation.Results;
 using Intelibill.Application.Common.Errors;
 
 namespace Intelibill.Application.Features.Exports.Sales.Queries.ExportSales;
@@ -16,7 +17,8 @@ public sealed class ExportSalesQueryValidator : AbstractValidator<ExportSalesQue
         RuleFor(x => x.Format)
             .NotEmpty()
             .Must(f => SalesExportFormat.IsSupported(f))
-            .WithMessage("Format must be one of: xlsx, pdf, tallyXml, summary, lineItems");
+            .WithErrorCode(Errors.Export.UnsupportedFormat.Code)
+            .WithMessage(Errors.Export.UnsupportedFormat.Description);
 
         RuleFor(x => x.Level)
             .NotEmpty()
@@ -31,8 +33,13 @@ public sealed class ExportSalesQueryValidator : AbstractValidator<ExportSalesQue
                 if (query.StartDate is not { } start || query.EndDate is not { } end)
                     return;
 
-                if (SalesExportRange.Validate(start, end) is { } failure)
-                    context.AddFailure(nameof(query.StartDate), failure);
+                if (SalesExportRange.Validate(start, end) is not { } failure)
+                    return;
+
+                context.AddFailure(new ValidationFailure(nameof(query.StartDate), failure.Description)
+                {
+                    ErrorCode = failure.Code,
+                });
             });
     }
 }

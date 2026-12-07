@@ -58,7 +58,8 @@ export class TillSourceService {
         frozen.tenderLine ||
         frozen.tenderLines ||
         frozen.settlementEvidence ||
-        'tillReconciliationEvidence' in frozen
+        'tillReconciliationEvidence' in frozen ||
+        ((action === 'expense-record' || action === 'expense-correction') && 'gst' in frozen)
       )
         return firstValueFrom(
           this.till.execute<T>(

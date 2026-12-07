@@ -59,6 +59,8 @@ internal sealed class InventoryBatchConfiguration : IEntityTypeConfiguration<Inv
             .HasDefaultValue(false)
             .IsRequired();
 
+        builder.Property(b => b.RecoverableTaxPerUnit).HasPrecision(18, 4).HasDefaultValue(0m);
+
         builder.Property(b => b.PurchaseTaxIncluded)
             .HasDefaultValue(false)
             .IsRequired();

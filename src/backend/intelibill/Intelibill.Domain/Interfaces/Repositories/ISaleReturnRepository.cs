@@ -1,12 +1,26 @@
 using Intelibill.Domain.Entities;
+using Intelibill.Domain.Enums;
 
 namespace Intelibill.Domain.Interfaces.Repositories;
+
+/// <summary>Immutable GST credit-note return period and buyer scope needed to fence a void against filed returns.</summary>
+public sealed record GstCreditNoteVoidFence(int ReturnPeriod, BuyerScope BuyerScope);
+
+/// <summary>Immutable pre-lock facts of a return needed to fence its sale and credit-note period on void.</summary>
+public sealed record SaleReturnVoidTarget(
+    Guid SaleId,
+    DateOnly? CreditNoteMonthStart,
+    GstCreditNoteVoidFence? CreditNote = null);
 
 public interface ISaleReturnRepository : IRepository<SaleReturn>
 {
     Task<SaleReturn?> GetByIdAsync(Guid shopId, Guid saleReturnId, CancellationToken cancellationToken = default);
     /// <summary>The sale a return belongs to, read without tracking: it never changes, so it may be read before the sale lock.</summary>
     Task<Guid?> GetSaleIdAsync(Guid shopId, Guid saleReturnId, CancellationToken cancellationToken = default);
+    /// <summary>Reads the immutable sale id and optional credit-note month start before acquiring locks for a void.</summary>
+    Task<SaleReturnVoidTarget?> GetVoidTargetAsync(Guid shopId, Guid saleReturnId, CancellationToken cancellationToken = default);
+    /// <summary>Reads a return without tracking for printing its frozen GST credit note.</summary>
+    Task<SaleReturn?> GetCreditNoteAsync(Guid shopId, Guid saleReturnId, CancellationToken cancellationToken = default);
     Task<SaleReturn?> GetByIdWithItemsAsync(Guid shopId, Guid saleReturnId, CancellationToken cancellationToken = default);
     Task<SaleReturn?> GetByReturnNumberAsync(Guid shopId, string returnNumber, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SaleReturn>> GetByShopAndDateRangeAsync(Guid shopId, DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken = default);

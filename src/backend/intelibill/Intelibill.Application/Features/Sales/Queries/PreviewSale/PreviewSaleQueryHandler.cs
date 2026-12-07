@@ -63,6 +63,9 @@ public sealed class PreviewSaleQueryHandler(
                 return validationOrError.Errors;
 
             var validatedLines = validationOrError.Value.Lines;
+            var hsnCheck = SaleLineHsn.CheckClientAgrees(validatedLines);
+            if (hsnCheck.IsError)
+                return hsnCheck.Errors;
 
             var pricingRequest = BuildPricingRequest(query, evaluatedAt, validatedLines);
 

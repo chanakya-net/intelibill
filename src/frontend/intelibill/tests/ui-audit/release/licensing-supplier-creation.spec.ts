@@ -24,12 +24,13 @@ const MOBILE = { width: 390, height: 844 };
 const SUPPLIER = {
   supplierId: 'existing-supplier', name: 'Existing supplier',
   contactPersonName: null, contactPersonPhone: null, address: '42 MG Road',
-  city: 'Bengaluru', state: 'Karnataka', pin: '560001',
+  city: 'Bengaluru', stateCode: '29', pin: '560001',
   isSystem: false, isActive: true, isPreferred: false, balanceDue: 800,
+  stateName: 'Karnataka', registrationType: 'Unregistered', gstin: null, pan: null, legalName: null,
 };
 const draft = {
   name: 'Prepared supplier', contactPersonName: 'Sales', contactPersonPhone: '+919811111111',
-  address: '42 MG Road', city: 'Bengaluru', state: 'Karnataka', pin: '560001',
+  address: '42 MG Road', city: 'Bengaluru', stateCode: '29', pin: '560001',
 };
 
 type Denial = keyof typeof REFUSALS;
@@ -115,7 +116,7 @@ const notice = (container: Page | Locator) =>
   container.locator('app-definition-access-notice').getByRole('alert');
 const refresh = (form: Locator) =>
   form.getByRole('button', { name: 'Check again', exact: true });
-const field = (form: Locator, name: string) => form.locator(`input[formControlName="${name}"]`);
+const field = (form: Locator, name: string) => form.locator(`[formControlName="${name}"]`);
 const checkbox = (form: Locator, name: 'isActive' | 'isPreferred') =>
   form.locator(`input[type="checkbox"][formControlName="${name}"]`);
 
@@ -125,7 +126,10 @@ async function openForm(page: Page, viewport: typeof DESKTOP) {
   await expect(addSupplier(page)).toBeEnabled();
   await addSupplier(page).click();
   const form = page.getByRole('dialog');
-  for (const [key, value] of Object.entries(draft)) await field(form, key).fill(value);
+  for (const [key, value] of Object.entries(draft)) {
+    if (key === 'stateCode') await field(form, key).selectOption(value);
+    else await field(form, key).fill(value);
+  }
   await checkbox(form, 'isPreferred').check();
   await checkbox(form, 'isActive').uncheck();
   return form;

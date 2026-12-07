@@ -1,0 +1,25 @@
+@if (rows().length) {
+  <section class="invoice__tax-summary">
+    <h3 class="invoice__tax-summary-title">{{ 'sales.invoice.taxSummary' | transloco }}</h3>
+    <table class="invoice__items invoice__tax-summary-table">
+      <thead class="invoice__items-header">
+        <tr>
+          <th scope="col">{{ 'sales.invoice.tax' | transloco }}</th>
+          <th scope="col">{{ 'sales.invoice.rate' | transloco }}</th>
+          <th scope="col">{{ 'sales.invoice.taxableValue' | transloco }}</th>
+          <th scope="col">{{ 'sales.detail.taxAmount' | transloco }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.kind + ':' + row.ratePercent) {
+          <tr>
+            <td>{{ row.abbreviation }}</td>
+            <td>{{ row.ratePercent }}%</td>
+            <td>{{ row.taxableBase | localeMoney }}</td>
+            <td>{{ row.amount | localeMoney }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+}

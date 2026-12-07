@@ -8,7 +8,9 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -25,6 +27,28 @@ import { formatLocalIsoDate, parseDateOnlyAsLocalDate } from '../../../../shared
 import { TillPendingActionsComponent } from '../../../tills/components/till-pending-actions.component';
 import { TillPostingFieldsComponent } from '../../../tills/components/till-posting-fields.component';
 import type { MakePaymentRequest } from '../../services/supplier-ledger.service';
+
+/** What the typed allocation amounts were entered against. */
+interface AllocationScope {
+  readonly supplier: string;
+  readonly paymentDate: string;
+  readonly refresh: number;
+  readonly submitting: boolean;
+  readonly failed: boolean;
+}
+
+/**
+ * Typed amounts belong to one balances request. A new supplier, payment date or explicit refresh loads new
+ * targets, and a finished submit without an error has settled them, so both start from blank. A submit that
+ * failed keeps the amounts so the merchant can correct and retry.
+ */
+function keepsAllocations(previous: AllocationScope, next: AllocationScope): boolean {
+  const sameRequest = previous.supplier === next.supplier
+    && previous.paymentDate === next.paymentDate
+    && previous.refresh === next.refresh;
+  const settled = previous.submitting && !next.submitting && !next.failed;
+  return sameRequest && !settled;
+}
 
 @Component({
   selector: 'app-supplier-payment-form',
@@ -74,26 +98,82 @@ export class SupplierPaymentFormComponent {
     initialValue: this.form.controls.paymentDate.value,
   });
   private readonly refresh = signal(0);
+  private readonly paymentDateIso = computed(() => {
+    const date = this.paymentDate();
+    return date ? formatLocalIsoDate(date) : '';
+  });
 
   readonly settlementPreview = inject(PaymentSettlementPreviewService).watch(
     'Supplier',
     this.targetId,
-    computed(() => {
-      const date = this.paymentDate();
-      return date ? formatLocalIsoDate(date) : '';
-    }),
+    this.paymentDateIso,
     computed(() => ({
       refresh: this.refresh(),
       submitting: this.submitting(),
       error: this.serverError(),
     })),
   );
+  private readonly allocationScope = computed<AllocationScope>(() => ({
+    supplier: this.targetId(),
+    paymentDate: this.paymentDateIso(),
+    refresh: this.refresh(),
+    submitting: this.submitting(),
+    failed: !!this.serverError(),
+  }));
+  /** Raw text typed per target, so a re-rendered input shows exactly what will be submitted. */
+  private readonly entered = linkedSignal<AllocationScope, Readonly<Record<string, string>>>({
+    source: this.allocationScope,
+    computation: (scope, previous) => (previous && keepsAllocations(previous.source, scope) ? previous.value : {}),
+  });
+  readonly targets = computed(() => {
+    const preview = this.settlementPreview();
+    return preview.status === 'ready' ? preview.targets ?? [] : [];
+  });
+  readonly credit = computed(() => {
+    const preview = this.settlementPreview();
+    return preview.status === 'ready' ? preview.credit ?? 0 : 0;
+  });
+  readonly unbilled = computed(() => {
+    const preview = this.settlementPreview();
+    return preview.status === 'ready' ? preview.unbilled ?? 0 : 0;
+  });
+  /**
+   * Values written into the allocation inputs. It reads the typed text untracked, so it changes only when the
+   * inputs are rebuilt (new targets) or the amounts are reset, never while the merchant types: writing back a
+   * number input's value mid-edit (for example "1.") would clear it.
+   */
+  readonly allocationInputValues = computed(() => {
+    const targets = this.targets();
+    const entered = untracked(this.entered);
+    return Object.fromEntries(targets.map(target => [target.id, entered[target.id] ?? ''])) as Readonly<Record<string, string>>;
+  });
+  private readonly amounts = computed(() => {
+    const entered = this.entered();
+    return Object.fromEntries(this.targets().map(target => [target.id, Number(entered[target.id] ?? '')]));
+  });
+  readonly allocations = computed(() => this.targets().flatMap(target => {
+    const amount = this.amounts()[target.id];
+    return amount > 0 ? [{ targetId: target.id, targetType: target.type, amount }] : [];
+  }));
+  readonly allocationsValid = computed(() => {
+    const values = this.amounts();
+    const cents = (amount: number) => Math.round(amount * 100);
+    return this.targets().every(target => {
+      const value = values[target.id];
+      return Number.isFinite(value) && value >= 0 && value === cents(value) / 100 && value <= target.open;
+    }) && this.allocations().reduce((sum, value) => sum + cents(value.amount), 0) <= cents(this.amount() ?? 0);
+  });
+
+  setAllocation(id: string, value: string): void {
+    this.entered.update(previous => ({ ...previous, [id]: value }));
+  }
+
   readonly settlementLimit = computed(() => {
     const preview = this.settlementPreview();
     return preview.status === 'ready' ? preview.limit : null;
   });
   readonly paymentAllowed = computed(() =>
-    canSubmitPayment(this.settlementPreview(), this.amount() ?? 0),
+    this.allocationsValid() && canSubmitPayment(this.settlementPreview(), this.amount() ?? 0),
   );
 
   paymentDateInputValue(): string {
@@ -165,6 +245,7 @@ export class SupplierPaymentFormComponent {
 
     this.paymentSubmitted.emit({
       ...tillFields,
+      ...(this.allocations().length ? { allocations: this.allocations() } : {}),
       amount: this.form.controls.amount.value!,
       paymentDate: formatLocalIsoDate(paymentDate),
       notes: this.nullableTrimmed(this.form.controls.notes.value),

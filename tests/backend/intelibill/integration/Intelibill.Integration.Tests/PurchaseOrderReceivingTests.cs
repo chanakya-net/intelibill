@@ -70,6 +70,9 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
             var value = await db.PurchaseReceiptValues.SingleAsync(v => v.InventoryBatchId == batchA);
             valueId = value.Id;
             version = value.Version;
+            var batch = await db.InventoryBatches.Include(b => b.Item).SingleAsync(b => b.Id == batchA);
+            batch.Item.UpdateTaxDefaults("1006", batch.Item.DefaultTaxRatePercent, batch.Item.DefaultTaxIncluded);
+            await db.SaveChangesAsync();
         }
         using (var saleRequest = new HttpRequestMessage(HttpMethod.Post, "/api/sales"))
         {

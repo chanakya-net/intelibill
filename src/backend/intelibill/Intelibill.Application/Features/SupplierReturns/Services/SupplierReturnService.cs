@@ -45,9 +45,10 @@ public sealed class SupplierReturnService(
             return Invalid("ReasonInvalid","Reason must be 3 to 255 characters.");
         return key.Trim();
     }
-    private async Task<ErrorOr<Success>> FenceAndLock(Shop shop,Guid supplierId,IReadOnlyCollection<Guid> ids,CancellationToken ct)
+    private async Task<ErrorOr<Success>> FenceAndLock(
+        Shop shop, Guid supplierId, IReadOnlyCollection<Guid> ids, DateOnly date, CancellationToken ct)
     {
-        var fence=await periods.AuthorizeForWriteAsync(shop.Id,clock.Today(shop.BusinessTimeZoneId),ct);
+        var fence=await periods.AuthorizeForWriteAsync(shop.Id,date,ct);
         if(fence.IsError) return fence.Errors;
         var outcome=await locks.LockAsync(shop.Id,supplierId,ids,ct);
         if(outcome!=RowLockOutcome.Acquired)
@@ -76,21 +77,23 @@ public sealed class SupplierReturnService(
             {
                 var lease = await licence.EnterAsync(shopId, LicenceAction.SourceCorrection, token);
                 if (lease.IsError) return lease.Errors;
-                var locked=await FenceAndLock(auth.Value,request.SupplierId,request.Lines.Select(x=>x.ReceiptValueId).ToArray(),token);
+                var now = clock.UtcNow;
+                var date = clock.GetBusinessDate(now, auth.Value.BusinessTimeZoneId);
+                var locked = await FenceAndLock(
+                    auth.Value, request.SupplierId, request.Lines.Select(line => line.ReceiptValueId).ToArray(), date, token);
                 if(locked.IsError) return locked.Errors;
                 if (lease.Value.CurrentDecision().EnforcedDenial() is { } lockDenial) return lockDenial;
                 var supplier=await shipper.LoadSourceSupplierAsync(shopId,request.SupplierId,token);
                 if(supplier.IsError) return supplier.Errors;
                 var rows=await returns.GetReceiptsAsync(shopId,request.Lines.Select(x=>x.ReceiptValueId).ToArray(),token);
                 if(rows.Count!=request.Lines.Count) return Missing;
-                var now=clock.UtcNow;
-                var document=StartShipment(actor,shopId,request,auth.Value,supplier.Value,now);
-                var shipped=await shipper.ShipLotsAsync(actor,shopId,request,supplier.Value,rows,document,now,token);
+                var document = StartShipment(actor, shopId, request, auth.Value, supplier.Value, now, date);
+                var shipped = await shipper.ShipLotsAsync(actor, auth.Value, request, supplier.Value, rows, document, now, token);
                 if(shipped.IsError) return shipped.Errors;
                 await returns.AddAsync(document,token);
                 if(request.CreditAccepted)
                 {
-                    var accepted=await AcceptProposedCreditAsync(actor,request,auth.Value,rows,document,token);
+                    var accepted=await AcceptProposedCreditAsync(actor, request, auth.Value, rows, document, now, date, token);
                     if(accepted.IsError) return accepted.Errors;
                 }
                 if (
@@ -103,7 +106,7 @@ public sealed class SupplierReturnService(
                         document) is { } denied)
                     return denied;
                 try { await uow.SaveChangesAsync(token); } catch (Exception ex) when (uow.IsConcurrencyConflict(ex)) { return VersionConflict; }
-                return Map(document);
+                return Map(document, rows);
             },ct);
         if(!outcome.IsError)
         {
@@ -138,16 +141,15 @@ public sealed class SupplierReturnService(
                 })
             .ToArray()
     };
-    private SupplierReturn StartShipment(
+    private static SupplierReturn StartShipment(
         Guid actor,
         Guid shopId,
         SupplierReturnRequest request,
         Shop shop,
         Supplier supplier,
-        DateTimeOffset now)
-    {
-        var date=clock.GetBusinessDate(now,shop.BusinessTimeZoneId);
-        return SupplierReturn.Create(
+        DateTimeOffset now,
+        DateOnly date) =>
+        SupplierReturn.Create(
             shopId,
             request.SupplierId,
             $"SR-{Guid.NewGuid():N}",
@@ -158,13 +160,15 @@ public sealed class SupplierReturnService(
             shop.BusinessTimeZoneId,
             shop.Name,
             supplier.Name).Value;
-    }
-    private Task<ErrorOr<Success>> AcceptProposedCreditAsync(
+
+    private Task<ErrorOr<PostedCreditNotes>> AcceptProposedCreditAsync(
         Guid actor,
         SupplierReturnRequest request,
         Shop shop,
         IReadOnlyList<PurchaseReceiptValue> rows,
         SupplierReturn document,
+        DateTimeOffset now,
+        DateOnly date,
         CancellationToken token) =>
         creditPoster.PostAsync(
             document,
@@ -174,6 +178,10 @@ public sealed class SupplierReturnService(
             request.SupplierReference,
             shop,
             rows,
+            [],
+            InwardGstReporting.Natural(date),
+            now,
+            date,
             token);
     public async Task<ErrorOr<SupplierReturnDetailDto>> AcceptAsync(
         Guid actor,
@@ -191,6 +199,18 @@ public sealed class SupplierReturnService(
             return validation.Errors.Select(x=>Error.Validation("SupplierReturn.InvalidRequest",x.ErrorMessage)).ToList();
         if(request.Lines is null || request.Lines.Count is <1 or >100)
             return Invalid("LinesInvalid","Every return line requires an agreed amount.");
+        if (request.CreditNote is not null && request.CreditNotes is { Count: > 0 })
+            return Errors.SupplierReturn.CreditNoteLinesInvalid;
+
+        IReadOnlyList<SupplierReturnCreditNoteInput> notes = request.CreditNote is { } single
+            ? [single]
+            : request.CreditNotes ?? [];
+        if (notes.Count > request.Lines.Count || notes.Any(note => note?.Lines is null || note.Lines.Any(line => line is null))
+            || notes.Select(note => note.OriginalBillId).Distinct().Count() != notes.Count)
+        {
+            return Errors.SupplierReturn.CreditNoteLinesInvalid;
+        }
+
         var canonical=request with {
             OperationKey="",
             Reason=request.Reason.Trim(),
@@ -200,11 +220,12 @@ public sealed class SupplierReturnService(
                 .Select(x=>x with{AcceptedAmount=FinancialOperationHasher.NormalizeAmount(x.AcceptedAmount)})
                 .ToArray()
         };
+        var hash = SupplierReturnCreditIntentHash.Compute(id, canonical, notes);
         return await executor.ExecuteAsync<SupplierReturnDetailDto>(
             new(shopId,FinancialOperationType.SupplierReturnCredit,valid.Value) { SuspensionAction = LicenceAction.SourceCorrection },
             actor,
             id,
-            FinancialOperationHasher.Compute(new{id,request=canonical}),
+            hash,
             async token=>
             {
                 var lease = await licence.EnterAsync(shopId, LicenceAction.SourceCorrection, token);
@@ -214,8 +235,17 @@ public sealed class SupplierReturnService(
                 if (lease.Value.CurrentDecision().EnforcedDenial() is { } sourceDenial) return sourceDenial;
                 if (source is null) return Errors.SupplierReturn.NotFound;
                 var ids=source.Lines.Select(x=>x.ReceiptValueId).ToArray();
-                var locked=await FenceAndLock(auth.Value,source.SupplierId,ids,token);
-                if(locked.IsError) return locked.Errors;
+                var now = clock.UtcNow;
+                var date = clock.GetBusinessDate(now, auth.Value.BusinessTimeZoneId);
+                var periodsLease = notes.Count == 0
+                    ? await periods.AuthorizeForWriteAsync(shopId, date, token)
+                    : await periods.AuthorizeForInwardWriteAsync(
+                        shopId, await creditPoster.PrepareInwardPostingAsync(shopId, date, notes, token), token);
+                if (periodsLease.IsError)
+                    return periodsLease.Errors;
+
+                if (await locks.LockAsync(shopId, source.SupplierId, ids, token) != RowLockOutcome.Acquired)
+                    return Conflict("Busy", "Supplier receipts are busy or unavailable. Retry this operation.");
                 if(await locks.LockReturnAsync(shopId,id,token)!=RowLockOutcome.Acquired)
                     return Conflict("Busy","Supplier return is busy. Retry this operation.");
                 if (lease.Value.CurrentDecision().EnforcedDenial() is { } lockDenial) return lockDenial;
@@ -232,6 +262,10 @@ public sealed class SupplierReturnService(
                     request.SupplierReference,
                     auth.Value,
                     rows,
+                    notes,
+                    periodsLease.Value.Inward,
+                    now,
+                    date,
                     token);
                 if(posted.IsError) return posted.Errors;
                 returns.Update(document);
@@ -245,18 +279,42 @@ public sealed class SupplierReturnService(
                         document.ShippedAt,
                         document) is { } denied)
                     return denied;
-                try { await uow.SaveChangesAsync(token); } catch (Exception ex) when (uow.IsConcurrencyConflict(ex)) {return VersionConflict;}
-                return Map(document);
+                try
+                {
+                    await uow.SaveChangesAsync(token);
+                }
+                catch (Exception ex) when (uow.IsConcurrencyConflict(ex))
+                {
+                    return VersionConflict;
+                }
+                catch (Exception ex) when (uow.IsUniqueViolation(ex, Domain.Common.SupplierBillConstraints.DocumentUnique))
+                {
+                    return Errors.SupplierBill.DuplicateDocument;
+                }
+                return Map(document, rows, posted.Value.Notes);
             },ct);
     }
-    private static SupplierReturnDetailDto Map(SupplierReturn document) => PurchaseReceiptDetailReader.Map(document);
+    private static SupplierReturnDetailDto Map(
+        SupplierReturn document, IReadOnlyList<PurchaseReceiptValue> rows, IReadOnlyList<SupplierReturnCreditNoteDto>? notes = null) =>
+        PurchaseReceiptDetailReader.Map(document, rows.ToDictionary(row => row.Id, row => row.SupplierBillId), notes);
     public async Task<ErrorOr<SupplierReturnDetailDto>> GetAsync(Guid actor,Guid shopId,Guid id,CancellationToken ct)
     {
         var auth=await access.AuthorizeAsync(actor,shopId,false,ct);
         if(auth.IsError) return auth.Errors;
         var document=await returns.GetDetailAsync(shopId,id,ct);
-        return document is null?Errors.SupplierReturn.NotFound:Map(document);
+        return document is null ? Errors.SupplierReturn.NotFound : await detailReader.ReadReturnAsync(document, ct);
     }
+    public async Task<ErrorOr<Intelibill.Domain.ValueObjects.IssuedPurchaseDebitNoteSnapshot>> GetDebitNoteAsync(
+        Guid actor, Guid shopId, Guid id, CancellationToken ct)
+    {
+        var auth = await access.AuthorizeAsync(actor, shopId, false, ct);
+        if (auth.IsError)
+            return auth.Errors;
+
+        var document = await returns.GetDetailAsync(shopId, id, ct);
+        return document?.DebitNoteDocument is { } note ? note : Errors.SupplierReturn.DebitNoteNotFound;
+    }
+
     public async Task<ErrorOr<PurchaseReceiptDetailDto>> GetReceiptAsync(Guid actor,Guid shopId,Guid id,CancellationToken ct)
     {
         var auth=await access.AuthorizeAsync(actor,shopId,false,ct);
@@ -286,7 +344,7 @@ public sealed class SupplierReturnService(
             result.Add(
                 detail with {
                     SuggestedCreditAmount=Math.Min(
-                        detail.NetPayableAmount,
+                        Math.Max(0m, receipt.EffectiveTotalCost - detail.ReturnCreditAmount),
                         decimal.Round(
                             receipt.EffectiveTotalCost*Math.Max(0,input.Quantity)/receipt.ReceivedQuantity,
                             2,

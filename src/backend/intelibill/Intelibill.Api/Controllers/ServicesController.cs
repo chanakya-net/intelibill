@@ -3,12 +3,14 @@ using Intelibill.Application.Common.Security;
 using ErrorOr;
 using Intelibill.Api.Extensions;
 using Intelibill.Application.Common.Errors;
+using Intelibill.Application.Common.Gst;
 using Intelibill.Application.Features.Services.Commands.ActivateService;
 using Intelibill.Application.Features.Services.Commands.AddService;
 using Intelibill.Application.Features.Services.Commands.DeactivateService;
 using Intelibill.Application.Features.Services.Commands.UpdateService;
 using Intelibill.Application.Features.Services.DTOs;
 using Intelibill.Application.Features.Services.Queries.GetServices;
+using Intelibill.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
@@ -30,13 +32,14 @@ public sealed class ServicesController : AuthenticatedControllerBase
     public async Task<IActionResult> GetServices(
         [FromQuery] bool includeInactive = true,
         [FromQuery] string? search = null,
+        [FromQuery] GstCatalogueGap? gstGap = null,
         CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
         if (auth is not null) return auth;
 
-        var result = await Bus.InvokeAsync<ErrorOr<IReadOnlyList<ServiceDto>>>(
-            new GetServicesQuery(UserId!.Value, ActiveShopId!.Value, includeInactive, search),
+        var result = await Bus.InvokeAsync<ErrorOr<ServiceCatalogResultDto>>(
+            new GetServicesQuery(UserId!.Value, ActiveShopId!.Value, includeInactive, search, gstGap),
             cancellationToken);
 
         return result.ToActionResult(Ok);
@@ -63,7 +66,8 @@ public sealed class ServicesController : AuthenticatedControllerBase
                 request.HsnCode,
                 request.TaxRatePercent,
                 request.TaxIncluded,
-                request.IsActive),
+                request.IsActive,
+                request.SupplyClass),
             cancellationToken);
 
         return result.ToActionResult(service => CreatedAtAction(nameof(GetServices), service));
@@ -87,7 +91,9 @@ public sealed class ServicesController : AuthenticatedControllerBase
                 request.Price,
                 request.HsnCode,
                 request.TaxRatePercent,
-                request.TaxIncluded, SessionClaims.TryRead(User)),
+                request.TaxIncluded,
+                SessionClaims.TryRead(User),
+                request.SupplyClass),
             cancellationToken);
 
         if (result.IsError)
@@ -140,7 +146,8 @@ public sealed record AddServiceRequest(
     string? HsnCode,
     decimal TaxRatePercent,
     bool TaxIncluded,
-    bool IsActive);
+    bool IsActive,
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable);
 
 public sealed record UpdateServiceRequest(
     string Name,
@@ -148,4 +155,5 @@ public sealed record UpdateServiceRequest(
     decimal Price,
     string? HsnCode,
     decimal TaxRatePercent,
-    bool TaxIncluded);
+    bool TaxIncluded,
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable);

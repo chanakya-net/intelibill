@@ -1,0 +1,164 @@
+<div class="tally-workspace">
+  <ib-page-header [title]="'tally.title' | transloco" [subtitle]="'tally.subtitle' | transloco">
+    @if (profile()?.companyName; as companyName) {
+      <div ibHeaderMeta class="tally-workspace__meta">
+        <ib-tag tone="primary" [dot]="true">{{ companyName }}</ib-tag>
+      </div>
+    }
+
+    @if (scope().length > 0) {
+      <div ibHeaderActions class="tally-workspace__tabs">
+        <ib-segmented-control
+          [options]="tabs()"
+          [value]="workspace.activeTab()"
+          [ariaLabel]="'tally.title' | transloco"
+          (valueChange)="workspace.selectTab($event)"
+        />
+      </div>
+    }
+  </ib-page-header>
+
+  <div class="tally-workspace__content">
+  @for (owner of scope(); track owner.epoch) {
+    @if (workspace.operation().error; as error) {
+      <ib-error-banner
+        [message]="error.messageKey | transloco"
+        [retryLabel]="operationRetry() | transloco"
+        (retry)="workspace.reloadProfile()"
+      />
+    }
+
+    @switch (workspace.activeTab()) {
+      @case ('export') {
+        @if (workspace.profile.isLoading()) {
+          <app-page-skeleton variant="detail" />
+        } @else if (profileError(); as error) {
+          <ib-error-banner
+            [message]="error.messageKey | transloco"
+            [retryLabel]="'tally.retry' | transloco"
+            (retry)="workspace.reloadProfile()"
+          />
+        } @else if (!ready()) {
+          <aside class="tally-workspace__callout tally-workspace__callout--warn" role="status">
+            <div class="tally-workspace__callout-copy">
+              <svg
+                lucideAlertTriangle
+                [size]="16"
+                class="tally-workspace__callout-icon"
+                aria-hidden="true"
+              />
+              <p>{{ 'tally.errors.profileMissing' | transloco }}</p>
+            </div>
+            <button
+              type="button"
+              ibButton
+              variant="outline"
+              size="sm"
+              (click)="workspace.selectTab('settings')"
+            >
+              <svg lucideSettings [size]="14" aria-hidden="true" />
+              <span>{{ 'tally.tabs.settings' | transloco }}</span>
+            </button>
+          </aside>
+        }
+        <app-tally-export-panel
+          [ready]="ready()"
+          [busy]="workspace.operation().busy"
+          [summary]="workspace.operation().summary"
+          (generate)="workspace.export($event)"
+          (generateWithoutTracking)="workspace.exportWithoutTracking($event)"
+          (openingBalances)="workspace.openingBalances($event)"
+        />
+      }
+
+      @case ('history') {
+        @if (historyError(); as error) {
+          <ib-error-banner
+            [message]="error.messageKey | transloco"
+            [retryLabel]="'tally.retry' | transloco"
+            (retry)="workspace.history.reload()"
+          />
+        } @else {
+          <app-tally-history-table
+            [batches]="history()?.items ?? []"
+            [loading]="workspace.history.isLoading()"
+            [busy]="workspace.operation().busy"
+            [hasPrevious]="workspace.canGoBack()"
+            [hasNext]="!!history()?.nextCursor"
+            (previous)="workspace.previousPage()"
+            (next)="workspace.nextPage()"
+            (redownload)="workspace.redownload($event)"
+          />
+        }
+      }
+
+      @case ('settings') {
+        @if (!canEdit()) {
+          <aside class="tally-workspace__callout tally-workspace__callout--info" role="status">
+            <div class="tally-workspace__callout-copy">
+              <svg
+                lucideInfo
+                [size]="16"
+                class="tally-workspace__callout-icon"
+                aria-hidden="true"
+              />
+              <p>{{ 'tally.profile.ownerOnly' | transloco }}</p>
+            </div>
+          </aside>
+        }
+        @if (workspace.operation().success; as saved) {
+          <aside class="tally-workspace__callout tally-workspace__callout--success" role="status">
+            <div class="tally-workspace__callout-copy">
+              <svg
+                lucideCheckCircle2
+                [size]="16"
+                class="tally-workspace__callout-icon"
+                aria-hidden="true"
+              />
+              <p>{{ 'tally.saved.' + saved | transloco }}</p>
+            </div>
+          </aside>
+        }
+        @if (workspace.profile.isLoading()) {
+          <app-page-skeleton variant="detail" />
+        } @else if (profileError(); as error) {
+          <ib-error-banner
+            [message]="error.messageKey | transloco"
+            [retryLabel]="'tally.retry' | transloco"
+            (retry)="workspace.reloadProfile()"
+          />
+        } @else if (profile(); as settings) {
+          <app-tally-profile-form
+            [profile]="settings"
+            [canEdit]="canEdit()"
+            [busy]="workspace.operation().busy"
+            (save)="workspace.saveProfile($event)"
+          />
+          @if (sourcesError(); as error) {
+            <ib-error-banner
+              [message]="error.messageKey | transloco"
+              [retryLabel]="'tally.retry' | transloco"
+              (retry)="workspace.mappingSources.reload()"
+            />
+          }
+          <app-tally-ledger-mapping-table
+            [profile]="settings"
+            [banks]="sources()?.banks ?? []"
+            [categories]="sources()?.categories ?? []"
+            [canEdit]="canEdit()"
+            [busy]="workspace.operation().busy"
+            (save)="workspace.saveMappings($event)"
+          />
+        }
+      }
+    }
+  } @empty {
+    <aside class="tally-workspace__callout tally-workspace__callout--info" role="status">
+      <div class="tally-workspace__callout-copy">
+        <svg lucideInfo [size]="16" class="tally-workspace__callout-icon" aria-hidden="true" />
+        <p>{{ 'tally.unavailable' | transloco }}</p>
+      </div>
+    </aside>
+  }
+  </div>
+</div>

@@ -1,0 +1,76 @@
+:host {
+  display: grid;
+  gap: var(--ib-space-4, 1rem);
+  min-width: 0;
+}
+.worksheet-panel {
+  min-width: 0;
+  padding: var(--ib-space-4, 1rem);
+}
+h2, h3, p {
+  margin-block: 0 .75rem;
+}
+h2, h3 {
+  font-weight: 600;
+}
+.worksheet-facts {
+  margin: 0 0 1rem;
+  padding-inline-start: 1.2rem;
+  list-style: disc;
+}
+.worksheet-facts a {
+  text-decoration: underline;
+}
+.worksheet-table-scroll {
+  overflow: auto;
+}
+.worksheet-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.worksheet-table--figures {
+  min-width: 45rem;
+}
+.worksheet-table th,
+.worksheet-table td {
+  padding: .55rem .65rem;
+  text-align: start;
+  vertical-align: top;
+  border-block-end: 1px solid var(--ib-border, currentColor);
+}
+.worksheet-table tbody th {
+  width: 31%;
+}
+.worksheet-amounts {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: .5rem;
+  max-width: 14rem;
+  margin: 0;
+}
+.worksheet-amounts dd {
+  margin: 0;
+  text-align: end;
+}
+.worksheet-row-action {
+  display: flex;
+  margin-block-start: .4rem;
+}
+.worksheet-difference {
+  color: var(--ib-warning-foreground, currentColor);
+  font-weight: 700;
+}
+.worksheet-ledger-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .75rem;
+  padding-block: .75rem;
+  border-block-end: 1px solid var(--ib-border, currentColor);
+}
+.worksheet-reason {
+  overflow-wrap: anywhere;
+  margin-block: .25rem;
+  white-space: pre-wrap;
+}

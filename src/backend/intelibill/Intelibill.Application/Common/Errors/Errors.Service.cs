@@ -19,7 +19,15 @@ public static partial class Errors
             Error.Validation("Service.TaxRateInvalid", "Tax rate must be between 0 and 100.");
 
         public static Error HsnCodeInvalid =>
-            Error.Validation("Service.HsnCodeInvalid", "HSN code must be 4 to 8 digits.");
+            Error.Validation("Service.HsnCodeInvalid", "HSN or SAC code must be 4, 6 or 8 digits.");
+
+        public static Error SupplyClassInvalid =>
+            Error.Validation("Service.SupplyClassInvalid", "Choose a valid GST supply class.");
+
+        public static Error SupplyClassRateMismatch =>
+            Error.Validation(
+                "Service.SupplyClassRateMismatch",
+                "A nil-rated, exempt or non-GST service must have a 0% GST rate.");
 
         public static Error NameAlreadyExists =>
             Error.Conflict("Service.NameAlreadyExists", "A service with this name already exists in the active shop.");

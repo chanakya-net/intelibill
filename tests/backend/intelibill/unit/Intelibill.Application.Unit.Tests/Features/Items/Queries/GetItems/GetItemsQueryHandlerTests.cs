@@ -1,5 +1,8 @@
 using Intelibill.Application.Common.Errors;
+using Intelibill.Application.Common.Gst;
+using Intelibill.Application.Common.Time;
 using Intelibill.Application.Features.Items.Queries.GetItems;
+using Intelibill.Application.Features.Shops.GstFilingProfile;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -11,6 +14,17 @@ public class GetItemsQueryHandlerTests
 {
     private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IItemCatalogRepository _itemCatalogRepository = Substitute.For<IItemCatalogRepository>();
+    private readonly IShopRepository _shopRepository = Substitute.For<IShopRepository>();
+    private readonly IGstFilingProfileReader _gstFilingProfileReader = Substitute.For<IGstFilingProfileReader>();
+    private readonly IBusinessClock _businessClock = Substitute.For<IBusinessClock>();
+
+    private GetItemsQueryHandler CreateSut() =>
+        new(
+            _userRepository,
+            _itemCatalogRepository,
+            _shopRepository,
+            _gstFilingProfileReader,
+            _businessClock);
 
     [Fact]
     public async Task HandleAsync_WhenCallerNotInActiveShop_ReturnsForbidden()
@@ -18,7 +32,7 @@ public class GetItemsQueryHandlerTests
         var caller = User.CreateWithEmail("member@test.com", "hash", "Member", "One");
         _userRepository.GetByIdWithDetailsAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
 
-        var handler = new GetItemsQueryHandler(_userRepository, _itemCatalogRepository);
+        var handler = CreateSut();
         var result = await handler.HandleAsync(new GetItemsQuery(caller.Id, Guid.NewGuid()), CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -91,7 +105,7 @@ public class GetItemsQueryHandlerTests
         _itemCatalogRepository.GetCatalogAsync(Arg.Do<ItemCatalogFilter>(filter => capturedFilter = filter), Arg.Any<CancellationToken>())
             .Returns(catalog);
 
-        var handler = new GetItemsQueryHandler(_userRepository, _itemCatalogRepository);
+        var handler = CreateSut();
         var result = await handler.HandleAsync(
             new GetItemsQuery(manager.Id, shop.Id, Search: "rice", Status: "active", PageNumber: 0, PageSize: 250),
             CancellationToken.None);
@@ -122,5 +136,39 @@ public class GetItemsQueryHandlerTests
         Assert.Equal(1, result.Value.Summary.RunningLowStockCount);
         Assert.Equal(1, result.Value.Summary.CriticalStockCount);
         Assert.Equal(1050m, result.Value.Summary.TotalStockValueAtSalesPrice);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ForRegularShopAboveFiveCrore_PassesSixDigitMinimumAndGapFilter()
+    {
+        var owner = User.CreateWithEmail("owner@test.com", "hash", "Owner", "One");
+        var shop = Shop.Create("Main", "Address", "City", "Karnataka", "560001", null, null, "29AAPFU0939F1ZR");
+        Assert.False(shop.DeclareTaxProfile(
+            "Main Pvt Ltd", "29", TaxRegime.Regular, "29AAPFU0939F1ZR", null, EInvoiceStatus.BelowThreshold, owner.Id, DateTimeOffset.UtcNow).IsError);
+        var membership = ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true);
+        owner.AddShopMembership(membership);
+        _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
+        _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
+        _businessClock.Today(shop.BusinessTimeZoneId).Returns(new DateOnly(2026, 11, 3));
+        _gstFilingProfileReader.InForceOnAsync(shop.Id, new DateOnly(2026, 11, 3), Arg.Any<CancellationToken>())
+            .Returns(new GstFilingProfileInForce(1, new DateOnly(2026, 4, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.AboveFiveCrore));
+
+        ItemCatalogFilter? captured = null;
+        _itemCatalogRepository.GetCatalogAsync(Arg.Do<ItemCatalogFilter>(f => captured = f), Arg.Any<CancellationToken>())
+            .Returns(new ItemCatalogResultReadModel(
+                [],
+                0,
+                new ItemCatalogSummaryReadModel(0, 0, 0, 0, 0, 0m),
+                new GstGapCounts(1, 2, 3)));
+
+        var result = await CreateSut().HandleAsync(
+            new GetItemsQuery(owner.Id, shop.Id, GstGap: GstCatalogueGap.ShortHsn),
+            CancellationToken.None);
+
+        Assert.False(result.IsError);
+        Assert.NotNull(captured);
+        Assert.Equal(GstCatalogueGap.ShortHsn, captured!.GstGap);
+        Assert.Equal(6, captured.MinimumHsnDigits);
+        Assert.Equal(new GstGapCounts(1, 2, 3), result.Value.GstGaps);
     }
 }

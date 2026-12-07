@@ -407,7 +407,7 @@ public sealed class PurchaseCostLineageTests(PostgreSqlTestFixture fixture) : IA
             contactPersonPhone = "+919999999999",
             address = "42 MG Road",
             city = "Bengaluru",
-            state = "Karnataka",
+            stateCode = "29",
             pin = "560001",
             amount = 0m,
             status = 0,
@@ -426,6 +426,7 @@ public sealed class PurchaseCostLineageTests(PostgreSqlTestFixture fixture) : IA
             itemName = $"Item {barcode}",
             barcode,
             itemDescription = (string?)null,
+            hsnCode = "1006",
             uom = "pcs",
             batchNumber,
             quantity,
@@ -444,7 +445,20 @@ public sealed class PurchaseCostLineageTests(PostgreSqlTestFixture fixture) : IA
         var response = await client.SendAsync(request);
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        return new Receipt(body.GetProperty("itemId").GetGuid(), body.GetProperty("inventoryBatchId").GetGuid(), barcode, batchNumber, supplierId);
+        var itemId = body.GetProperty("itemId").GetGuid();
+        using var patch = Authorized(HttpMethod.Patch, $"/api/items/{itemId}", token);
+        patch.Content = JsonContent.Create(new
+        {
+            name = $"Item {barcode}",
+            barcode,
+            description = (string?)null,
+            uom = "pcs",
+            hsnCode = "1006",
+            defaultTaxRatePercent = 0m,
+            supplyClass = "Exempt",
+        });
+        (await client.SendAsync(patch)).EnsureSuccessStatusCode();
+        return new Receipt(itemId, body.GetProperty("inventoryBatchId").GetGuid(), barcode, batchNumber, supplierId);
     }
 
     private static async Task<Guid> SellAsync(HttpClient client, string token, Receipt receipt, decimal quantity)

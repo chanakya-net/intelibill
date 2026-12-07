@@ -44,9 +44,11 @@ public sealed class AddCustomerCommandHandler(
             command.PhoneNumber,
             command.Address,
             command.IsActive,
-            command.CreditLimit,
-            command.Gstin,
-            command.StateCode);
+            command.CreditLimit);
+
+        var registration = customer.SetGstRegistration(command.RegistrationType, command.Gstin, command.StateCode, command.Uin);
+        if (registration.IsError)
+            return registration.Errors;
 
         var policy = customer.SetCreditPolicy(command.CreditPolicyMode, command.CreditTermsDays);
         if (policy.IsError)

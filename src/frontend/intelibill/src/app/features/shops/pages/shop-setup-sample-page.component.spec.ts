@@ -13,7 +13,7 @@ import { ShopSetupSamplePageComponent } from './shop-setup-sample-page.component
 
 const scope = { shopId: 'shop', userId: 'owner', epoch: 1 };
 const sample = { isSample: true, lineType: 'Service', generatedAt: '2026-11-19T00:00:00Z',
-  document: { version: 2, number: '' } } as unknown as ShopSetupSample;
+  document: { version: 3, number: '' } } as unknown as ShopSetupSample;
 const preferences: ShopSetupPreferences = { version: 1, showOnStartup: true, sampleReceiptAcknowledgedAt: null };
 const refusal = (code: string) => ({ status: 403, error: { code } });
 

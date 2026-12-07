@@ -124,8 +124,10 @@ public class SaleCancellationTests
     public void MarkCancelled_PreservesOriginalIssueFactsAndIsTerminal()
     {
         var sale = TestSales.Create(ShopId, "A/2627/000001", null, "Buyer", null, PaymentMethod.Cash, DateTimeOffset.UtcNow, 80m, 120m, 200m, 0m, []);
-        sale.AttachInvoiceDocument(new IssuedInvoiceSnapshot(2, InvoiceDocumentType.Receipt, sale.SoldAt, sale.BusinessDate, 2026, "A", sale.InvoiceNumber, Seller, Buyer,
-            "29", "Karnataka", false, false, [], new(0m, 200m, [], 0m, 0m, 200m), [], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"));
+        sale.AttachInvoiceDocument(
+            new IssuedInvoiceSnapshot(2, InvoiceDocumentType.Receipt, sale.SoldAt, sale.BusinessDate, 2026, "A", sale.InvoiceNumber, Seller, Buyer,
+            "29", "Karnataka", false, false, [], new(0m, 200m, [], 0m, 0m, 200m), [], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"),
+            GstReturnMonth.Of(sale.BusinessDate));
         var before = JsonSerializer.Serialize(sale);
         Assert.Equal(SaleStatus.Posted, sale.Status);
         Assert.False(sale.MarkCancelled().IsError);

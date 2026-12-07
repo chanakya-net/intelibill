@@ -7,53 +7,22 @@
   } @else {
     <app-sale-cancellation-record [cancellation]="sale.cancellation ?? null" />
   }
-  <!-- Header -->
-  <header class="invoice__header">
-    <ng-container *ngIf="document as doc; else legacyHeader">
-      <div class="invoice__shop-info">
-        <h1 class="invoice__shop-name">{{ doc.seller.legalName }}</h1>
-        <p *ngIf="hasDistinctTradeName(doc)" class="invoice__shop-trade-name">
-          {{ doc.seller.tradeName }}
-        </p>
-        <p *ngIf="doc.seller.address" class="invoice__shop-address">{{ doc.seller.address }}</p>
-        <p *ngIf="doc.seller.gstin" class="invoice__shop-gst">
-          {{ 'sales.invoice.gstin' | transloco }}: {{ doc.seller.gstin }}
-        </p>
-        <p class="invoice__shop-address">
-          {{ 'sales.invoice.state' | transloco }}: {{ doc.seller.stateName }} ({{
-            doc.seller.stateCode
-          }})
-        </p>
-      </div>
-
-      <div class="invoice__meta">
-        <h2 class="invoice__document-title">{{ documentTitleKey(doc) | transloco }}</h2>
-        <div *ngIf="!sampleDocument" class="invoice__meta-item">
-          <span class="invoice__meta-label">{{ 'sales.invoice.invoiceNumber' | transloco }}</span>
-          <span class="invoice__meta-value">{{ doc.number }}</span>
-        </div>
-        <div class="invoice__meta-item">
-          <span class="invoice__meta-label">{{ 'sales.invoice.date' | transloco }}</span>
-          <time class="invoice__meta-value" [attr.datetime]="doc.businessDate">{{
-            doc.businessDate | localeBusinessDate
-          }}</time>
-        </div>
-        <div class="invoice__meta-item">
-          <span class="invoice__meta-label">{{ 'sales.invoice.placeOfSupply' | transloco }}</span>
-          <span class="invoice__meta-value"
-            >{{ doc.placeOfSupplyStateName }} ({{ doc.placeOfSupplyStateCode }})</span
-          >
-        </div>
-        <div class="invoice__meta-item">
-          <span class="invoice__meta-value">{{
-            (doc.reverseCharge ? 'sales.invoice.reverseChargeYes' : 'sales.invoice.reverseChargeNo')
-              | transloco
-          }}</span>
-        </div>
-      </div>
-    </ng-container>
-
-    <ng-template #legacyHeader>
+  <!-- Header and Buyer -->
+  @if (document; as doc) {
+    <app-gst-document-parties
+      [seller]="doc.seller"
+      [buyer]="doc.buyer"
+      [titleKey]="documentTitleKey(doc)"
+      numberLabelKey="sales.invoice.invoiceNumber"
+      [documentNumber]="sampleDocument ? null : doc.number"
+      dateLabelKey="sales.invoice.date"
+      [businessDate]="doc.businessDate"
+      [placeOfSupplyStateCode]="doc.placeOfSupplyStateCode"
+      [placeOfSupplyStateName]="doc.placeOfSupplyStateName"
+      [reverseCharge]="doc.reverseCharge"
+    />
+  } @else {
+    <header class="invoice__header">
       <div class="invoice__shop-info">
         <h1 class="invoice__shop-name">{{ shop.name }}</h1>
         <p *ngIf="shopAddress" class="invoice__shop-address">{{ shopAddress }}</p>
@@ -75,28 +44,8 @@
           <span class="invoice__meta-value">{{ sale.soldAt | localeInstant }}</span>
         </div>
       </div>
-    </ng-template>
-  </header>
+    </header>
 
-  <!-- Customer Info -->
-  <section *ngIf="document as doc; else legacyCustomer" class="invoice__customer">
-    <div class="invoice__customer-label">{{ 'sales.invoice.billTo' | transloco }}:</div>
-    <div class="invoice__customer-info">
-      <span>{{ doc.buyer.name || ('sales.history.walkIn' | transloco) }}</span>
-      <span *ngIf="doc.buyer.phone" class="invoice__customer-phone">{{ doc.buyer.phone }}</span>
-      <span *ngIf="doc.buyer.address">{{ doc.buyer.address }}</span>
-      <span *ngIf="doc.buyer.gstin"
-        >{{ 'sales.invoice.gstin' | transloco }}: {{ doc.buyer.gstin }}</span
-      >
-      <span *ngIf="doc.buyer.stateCode"
-        >{{ 'sales.invoice.state' | transloco }}: {{ doc.buyer.stateName }} ({{
-          doc.buyer.stateCode
-        }})</span
-      >
-    </div>
-  </section>
-
-  <ng-template #legacyCustomer>
     <section class="invoice__customer">
       <div class="invoice__customer-label">{{ 'sales.invoice.customer' | transloco }}:</div>
       <div class="invoice__customer-info">
@@ -106,7 +55,7 @@
         }}</span>
       </div>
     </section>
-  </ng-template>
+  }
 
   <!-- Items Table -->
   <div
@@ -155,29 +104,9 @@
     </table>
   </div>
 
-  <ng-container *ngIf="document as doc">
-    <section *ngIf="taxSummary(doc).length" class="invoice__tax-summary">
-      <h3 class="invoice__tax-summary-title">{{ 'sales.invoice.taxSummary' | transloco }}</h3>
-      <table class="invoice__items invoice__tax-summary-table">
-        <thead class="invoice__items-header">
-          <tr>
-            <th scope="col">{{ 'sales.invoice.tax' | transloco }}</th>
-            <th scope="col">{{ 'sales.invoice.rate' | transloco }}</th>
-            <th scope="col">{{ 'sales.invoice.taxableValue' | transloco }}</th>
-            <th scope="col">{{ 'sales.detail.taxAmount' | transloco }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let row of taxSummary(doc)">
-            <td>{{ row.abbreviation }}</td>
-            <td>{{ row.ratePercent }}%</td>
-            <td>{{ row.taxableBase | localeMoney }}</td>
-            <td>{{ row.amount | localeMoney }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-  </ng-container>
+  @if (document; as doc) {
+    <app-gst-document-tax-summary [components]="doc.totals.components" />
+  }
 
   <ng-template #legacyItems>
     <table class="invoice__items">

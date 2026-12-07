@@ -13,6 +13,8 @@ const reasonLabels: Readonly<Record<string, string>> = {
   'Invoice.CompositionCannotCollectTax': 'taxRate',
   'Invoice.UnregisteredCannotCollectTax': 'taxRate',
   'Invoice.HsnRequired': 'hsn',
+  'Invoice.SupplyClassRequired': 'taxRate',
+  'Invoice.SupplyClassRateMismatch': 'taxRate',
   'Invoice.BuyerDetailsRequired': 'walkIn',
   'Expiry.Quarantined': 'quarantine',
   'Expiry.Expired': 'expiry',

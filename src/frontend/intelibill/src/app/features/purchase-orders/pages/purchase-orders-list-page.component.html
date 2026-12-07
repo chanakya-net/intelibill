@@ -97,6 +97,16 @@
       </div>
     </ib-page-header>
 
+    @if (facade.lastReceiptBillEntry?.(); as receiptBill) {
+      @if (permissions.canManagePurchaseOrders()) {
+        <div class="flex flex-wrap items-center gap-2" role="status">
+          {{ 'purchaseOrders.status.Received' | transloco }}
+          <a ibButton variant="outline" routerLink="/supplier-bills/new" [queryParams]="receiptBill">
+            {{ 'supplierBills.actions.record' | transloco }}
+          </a>
+        </div>
+      }
+    }
     <div class="summary-grid ib-kpi-grid" [attr.aria-label]="'purchaseOrders.summary.ariaLabel' | transloco">
       @for (card of summaryCards(); track card.labelKey) {
         <article class="summary-card ib-kpi" [ngClass]="'ib-kpi--' + card.tone">

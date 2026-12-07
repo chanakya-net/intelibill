@@ -27,6 +27,9 @@ public interface IUnitOfWork
     /// </summary>
     bool IsWriteFailure(Exception exception);
 
+    /// <summary>Identifies a unique-index violation for the named constraint only.</summary>
+    bool IsUniqueViolation(Exception exception, string constraintName);
+
     /// <summary>
     /// Returns the tracked entities involved in a concurrency conflict, in the order the persistence layer
     /// reported them. Returns an empty list for any exception that is not a concurrency conflict.

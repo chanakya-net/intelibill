@@ -1,6 +1,7 @@
 using ErrorOr;
 using Microsoft.AspNetCore.Mvc;
 using Serilog;
+using Intelibill.Application.Common.Errors;
 using Errors = Intelibill.Application.Common.Errors.Errors;
 using LicenceErrors = Intelibill.Application.Common.Errors.Errors.Licence;
 
@@ -65,6 +66,12 @@ public static class ErrorOrExtensions
 
         if (MemberCapacity(first) is { } capacity)
             problemDetails.Extensions["memberCapacity"] = capacity;
+
+        if (first.Metadata?.GetValueOrDefault(ErrorLineMetadata.Key) is IReadOnlyList<AffectedSaleLine> affected
+            && affected.Count > 0)
+        {
+            problemDetails.Extensions[ErrorLineMetadata.Key] = affected;
+        }
 
         if (first.Type == ErrorType.Validation)
         {

@@ -24,14 +24,45 @@ public sealed class Shop : BaseEntity
     /// <summary>The IANA zone the shop reads its business dates in.</summary>
     public string BusinessTimeZoneId { get; private set; } = BusinessTimeZones.DefaultId;
 
+    public SupplierPayableBasis SupplierPayableBasis { get; private set; } = SupplierPayableBasis.ReceiptLots;
+    public DateOnly? SupplierPayableBasisSince { get; private set; }
+    public InventoryCostBasis InventoryCostBasis { get; private set; } = InventoryCostBasis.TaxInclusiveAsRecorded;
+    public DateOnly? InventoryCostBasisSince { get; private set; }
+
+    public ErrorOr<Success> SwitchToSupplierBills(DateOnly businessDate)
+    {
+        if (SupplierPayableBasis == SupplierPayableBasis.SupplierBills)
+            return Errors.ShopPurchaseBasis.PayableBasisAlreadySwitched;
+
+        SupplierPayableBasis = SupplierPayableBasis.SupplierBills;
+        SupplierPayableBasisSince = businessDate;
+        return Result.Success;
+    }
+
+    public ErrorOr<Success> ExcludeRecoverableGstFromCost(DateOnly effectiveFrom)
+    {
+        if (TaxRegime != TaxRegime.Regular)
+            return Errors.ShopPurchaseBasis.RegularShopRequired;
+        if (InventoryCostBasis == InventoryCostBasis.ExcludeRecoverableGst)
+            return Errors.ShopPurchaseBasis.CostBasisAlreadySet;
+
+        InventoryCostBasis = InventoryCostBasis.ExcludeRecoverableGst;
+        InventoryCostBasisSince = effectiveFrom;
+        return Result.Success;
+    }
+
     public TaxRegime TaxRegime { get; private set; }
 
     /// <summary>The series this shop numbers its documents in, unique for its registration and fiscal year.</summary>
     public string InvoiceSeriesCode { get; private set; } = InvoiceNumberFormat.DefaultSeriesCode;
 
+    /// <summary>The series this shop numbers its GST credit notes in; must differ from <see cref="InvoiceSeriesCode"/>.</summary>
+    public string CreditNoteSeriesCode { get; private set; } = InvoiceNumberFormat.DefaultCreditNoteSeriesCode;
+
     public EInvoiceStatus EInvoiceStatus { get; private set; }
     public DateTimeOffset? EInvoiceAttestedAt { get; private set; }
     public Guid? EInvoiceAttestedByUserId { get; private set; }
+    public DateOnly? GstRegistrationDate { get; private set; }
 
     /// <summary>
     /// Who owns the shop's invoice series: the registration's GSTIN, or the shop itself when it has
@@ -46,6 +77,7 @@ public sealed class Shop : BaseEntity
     public IReadOnlyList<ShopMembership> Memberships => _memberships.AsReadOnly();
 
     public const int MaxLegalNameLength = 200;
+    public static readonly DateOnly EarliestGstRegistrationDate = new(2017, 7, 1);
 
     private Shop() { }
 
@@ -124,7 +156,8 @@ public sealed class Shop : BaseEntity
         string? invoiceSeriesCode,
         EInvoiceStatus eInvoiceStatus,
         Guid actorUserId,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? creditNoteSeriesCode = null)
     {
         if (!Enum.IsDefined(taxRegime) || taxRegime == TaxRegime.NotDeclared)
             return Errors.TaxProfile.TaxRegimeRequired;
@@ -140,6 +173,16 @@ public sealed class Shop : BaseEntity
         var seriesCode = InvoiceNumberFormat.NormalizeSeriesCode(invoiceSeriesCode) ?? InvoiceNumberFormat.DefaultSeriesCode;
         if (!InvoiceNumberFormat.IsValidSeriesCode(seriesCode))
             return Errors.TaxProfile.InvoiceSeriesCodeInvalid;
+
+        var targetCreditNoteSeries = creditNoteSeriesCode is null
+            ? CreditNoteSeriesCode
+            : InvoiceNumberFormat.NormalizeSeriesCode(creditNoteSeriesCode)
+                ?? InvoiceNumberFormat.DefaultCreditNoteSeriesCode;
+        if (creditNoteSeriesCode is not null && !InvoiceNumberFormat.IsValidSeriesCode(targetCreditNoteSeries))
+            return Errors.TaxProfile.CreditNoteSeriesCodeInvalid;
+
+        if (string.Equals(seriesCode, targetCreditNoteSeries, StringComparison.Ordinal))
+            return Errors.TaxProfile.SeriesCodesMustDiffer;
 
         var gstin = Gstin.Normalize(gstNumber);
         if (taxRegime == TaxRegime.Unregistered)
@@ -172,7 +215,58 @@ public sealed class Shop : BaseEntity
         TaxRegime = taxRegime;
         GstNumber = gstin;
         InvoiceSeriesCode = seriesCode;
+        CreditNoteSeriesCode = targetCreditNoteSeries;
         EInvoiceStatus = attestation;
+        if (taxRegime == TaxRegime.Unregistered)
+        {
+            GstRegistrationDate = null;
+        }
+
+        return Result.Success;
+    }
+
+    public ErrorOr<Success> ChooseCreditNoteSeries(string? code)
+    {
+        var normalized = InvoiceNumberFormat.NormalizeSeriesCode(code)
+            ?? InvoiceNumberFormat.DefaultCreditNoteSeriesCode;
+        if (!InvoiceNumberFormat.IsValidSeriesCode(normalized))
+        {
+            return Errors.TaxProfile.CreditNoteSeriesCodeInvalid;
+        }
+
+        if (string.Equals(normalized, InvoiceSeriesCode, StringComparison.Ordinal))
+        {
+            return Errors.TaxProfile.SeriesCodesMustDiffer;
+        }
+
+        CreditNoteSeriesCode = normalized;
+        return Result.Success;
+    }
+
+    public ErrorOr<Success> DeclareGstRegistrationDate(DateOnly? date, DateOnly today)
+    {
+        if (date is null)
+        {
+            GstRegistrationDate = null;
+            return Result.Success;
+        }
+
+        if (TaxRegime is not (TaxRegime.Regular or TaxRegime.Composition))
+        {
+            return Errors.GstFilingProfile.RegistrationDateNotApplicable;
+        }
+
+        if (date.Value < EarliestGstRegistrationDate)
+        {
+            return Errors.GstFilingProfile.RegistrationDateInvalid;
+        }
+
+        if (date.Value > today)
+        {
+            return Errors.GstFilingProfile.RegistrationDateInFuture;
+        }
+
+        GstRegistrationDate = date;
         return Result.Success;
     }
 

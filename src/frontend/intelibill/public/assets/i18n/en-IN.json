@@ -1,4 +1,23 @@
 {
+  "purchaseGst": {
+    "confirmSwitch": "Confirm switch",
+    "title": "Purchase accounting",
+    "payable": "Supplier payables",
+    "cost": "Inventory cost",
+    "billBasis": "Settle supplier bills",
+    "lotBasis": "Settle receipt lots",
+    "exclude": "Exclude recoverable GST",
+    "asRecorded": "Use recorded purchase cost",
+    "confirmPayable": "Switch permanently to bill-based settlement? Existing receipt balances stay payable. New receipts become payable when you record the bill.",
+    "confirmCost": "Exclude recoverable GST from tax-inclusive lot costs for future sales once the bill is recorded? Earlier sales keep their recorded cost.",
+    "effective": "Effective from",
+    "failed": "Could not load or save purchase settings.",
+    "unbilled": "Goods received awaiting a bill",
+    "allocate": "Apply payment to documents",
+    "allocationInvalid": "Enter amounts within each open balance and the payment total.",
+    "billRecorded": "Supplier bill recorded",
+    "billVoided": "Supplier bill voided"
+  },
   "recordReferences": {
     "details": "Technical references",
     "consent": "Owner consent to reopen",
@@ -11,6 +30,40 @@
     "Acknowledged": "Registration acknowledged"
   },
   "apiErrors": {
+    "gstr2b": {
+      "SubjectAlreadyReviewed": "This bill or portal document is already deferred or marked ineligible for this month.",
+      "UploadInvalid": "This is not a valid GSTR-2B statement.",
+      "UnsupportedFormat": "Choose the JSON downloaded from the GST portal for this month.",
+      "UnreadableDocument": "This is not a valid GSTR-2B statement.",
+      "RecipientGstinMismatch": "This statement belongs to another GSTIN.",
+      "PeriodMismatch": "The statement is for a different month.",
+      "ShopNotRegistered": "Use a regular GST shop with a valid GSTIN.",
+      "InvalidDocuments": "Some statement documents are invalid. Nothing was imported.",
+      "TooManyDocuments": "The statement has too many documents to import.",
+      "NotImported": "No GSTR-2B statement has been imported for this month.",
+      "CaseNotFound": "Could not load reconciliation. Refresh and try again.",
+      "CaseVersionConflict": "The case changed. Refresh its details and try again.",
+      "CaseAlreadyResolved": "This action is unavailable for the case.",
+      "ActionNotAllowed": "This action is unavailable for the case.",
+      "UnknownAction": "This action is unavailable for the case.",
+      "ReasonRequired": "Reason",
+      "BillNotFound": "No recorded supplier bills found.",
+      "BillSupplierMismatch": "The supplier GSTIN on the bill differs from the statement.",
+      "BillAlreadyPaired": "The bill or GSTR-2B document is already paired.",
+      "BillNotNew": "Choose a bill recorded after the case was opened.",
+      "LineNotInCurrentImport": "The case changed. Refresh its details and try again.",
+      "IneligibilityReasonRequired": "Ineligibility reason",
+      "StatementSchemaInvalid": "This is not a valid GSTR-2B statement.",
+      "StatementPeriodMismatch": "The statement is for a different month.",
+      "DocumentLimitExceeded": "The statement has too many documents to import.",
+      "InvalidStatementDocuments": "Some statement documents are invalid. Nothing was imported.",
+      "BillKindMismatch": "Choose a bill of the same document type.",
+      "ReadFilterInvalid": "Could not load reconciliation. Refresh and try again.",
+      "ExportInvalid": "Could not confirm the result. Refresh before trying again.",
+      "ReportingMonthOpen": "Choose a return month that has ended.",
+      "BooksLimitExceeded": "The statement has too many documents to import.",
+      "Filed": "GSTR-3B is filed for this period. Reconciliation is read-only."
+    },
     "validationFailed": "Check the highlighted fields and try again.",
     "invalidRequest": "Check the request and try again.",
     "unauthorized": "Sign in again to continue.",
@@ -24,7 +77,44 @@
     "requestTimedOut": "The request timed out. Check its result before retrying.",
     "serviceUnavailable": "The service is temporarily unavailable. Try again later.",
     "invalidField": "Check this field.",
-    "supportReference": "Support reference: {{reference}}"
+    "supportReference": "Support reference: {{reference}}",
+    "tallyCompanyNameTooLong": "The Tally company name can be at most 100 characters.",
+    "tallyCompanyNameInvalid": "The Tally company name cannot contain control characters.",
+    "tallyVersionConflict": "Tally settings were changed by someone else. Reload and try again.",
+    "gstLedgerPeriodInvalid": "Choose months as yyyy-MM, from not after to, at most twelve months.",
+    "gstLedgerBackfillConflict": "Another rebuild of the GST ledger ran at the same time. Run it again.",
+    "gstCreditNoteTimeLimitExpired": "The statutory time limit to issue a GST credit note for this invoice has passed. This return cannot reverse GST.",
+    "gstCreditNoteOriginalPeriodClosed": "The credit note belongs to a closed posting period. Ask an owner to reopen it before voiding this return.",
+    "gstCreditNoteNotFound": "This return has no GST credit note.",
+    "saleCreditNoteAlreadyIssued": "A GST credit note is already attached to this return.",
+    "saleCreditNoteDoesNotMatchReturn": "The GST credit note does not match the posted return amounts.",
+    "invoiceSeriesNatureConflict": "This series code is already used for another kind of document this fiscal year. Choose another series.",
+    "taxProfileCreditNoteSeriesInvalid": "The credit note series must be 1 to 4 letters or digits.",
+    "taxProfileSeriesCodesMustDiffer": "The invoice and credit note series must be different.",
+    "gstReturnOwnerRequired": "Only an owner can prepare or file a GST return.",
+    "gstReturnOwnerOrManagerRequired": "Only an owner or manager can view GST returns.",
+    "gstReturnPeriodInvalid": "The period must be the first month of a return period, written yyyy-MM.",
+    "gstReturnReturnTypeInvalid": "The return type must be GSTR-1, IFF, or GSTR-3B.",
+    "gstReturnNotApplicable": "This return does not apply to the shop filing frequency for that period.",
+    "gstReturnFiguresUnavailable": "Figures for this return are not available yet.",
+    "gstReturnBusy": "The GST return period is busy. Try again.",
+    "gstReturnDocumentInFiledReturn": "This document was reported in a filed GST return and can no longer be cancelled.",
+    "gstReturnPostingMonthFiled": "This month is covered by a filed GST return. Reopen it only by acknowledging that late documents will carry forward.",
+    "gstReturnOperationKeyRequired": "An operation key is required.",
+    "gstReturnAlreadyFiled": "This GST return is already filed.",
+    "gstReturnPeriodNotEnded": "A GST return can be prepared only after its last day has passed.",
+    "gstReturnNotPrepared": "Prepare the return before marking it filed.",
+    "gstReturnFiguresChanged": "The figures changed since they were prepared. Download and prepare the return again.",
+    "gstReturnArnInvalid": "Enter the 15-character ARN shown on the GST portal.",
+    "gstReturnFiledOnInvalid": "The filing date must be after the period ends and not in the future.",
+    "gstReturnGstr1BlockingIssues": "Resolve the blocking items in the GSTR-1 checklist before preparing the return.",
+    "gstReturnPeriodTooLong": "A GSTR-1 covers at most one quarter.",
+    "gstReturnNotRegularTaxpayer": "GSTR-1 applies only to a shop registered as a regular taxpayer.",
+    "exportReadLimitExceeded": "This period has too many records for a single export. Narrow the period and try again.",
+    "exportRowLimitExceeded": "This export exceeds the maximum row limit. Narrow the period and try again.",
+    "exportUnsupportedFormat": "This export format is not supported.",
+    "exportInvalidDateRange": "Start date must be on or before end date.",
+    "exportDateRangeTooLong": "Choose a date range of up to 366 days."
   },
   "common": {
     "pagination": {
@@ -369,7 +459,7 @@
       "descriptionMaxLength": "Description must be 320 characters or fewer.",
       "priceMin": "Price must be zero or greater.",
       "taxRateRange": "Tax rate must be between 0 and 100.",
-      "hsnSacPattern": "Enter a valid 4 to 8 digit HSN/SAC code."
+      "hsnSacPattern": "Enter a valid 4, 6 or 8 digit HSN/SAC code."
     }
   },
   "bankAccounts": {
@@ -479,6 +569,21 @@
     "invitationSwitchToSetPassword": "Sign out and set password"
   },
   "suppliers": {
+    "gst": {
+      "registrationType": "GST registration type",
+      "types": {
+        "Unregistered": "Unregistered",
+        "Regular": "Regular",
+        "Composition": "Composition",
+        "Sez": "SEZ",
+        "Overseas": "Overseas",
+        "Uin": "UIN holder"
+      },
+      "foreignCountry": "Other countries (96)",
+      "chooseState": "Choose a state",
+      "pan": "PAN (optional)",
+      "legalName": "Legal name (optional)"
+    },
     "supplierDirectory": "Supplier Directory",
     "title": "Suppliers",
     "subtitle": "Suppliers added by the owner are available across all owned shops.",
@@ -542,7 +647,7 @@
     "paymentNotes": "Notes (optional)",
     "recordPayment": "Record Payment",
     "paymentActions": "Payment",
-    "searchPlaceholder": "Search suppliers...",
+    "searchPlaceholder": "Search suppliers by name or GSTIN…",
     "balanceLabels": {
       "amountDue": "Amount Due: {{ amount }}",
       "extraPayment": "Extra Payment: {{ amount }}",
@@ -561,6 +666,11 @@
     }
   },
   "customers": {
+    "gst": {
+      "registrationType": "GST registration type",
+      "derive": "Automatic (Regular)",
+      "uin": "UIN"
+    },
     "customerDirectory": "Customer Directory",
     "title": "Customers",
     "subtitle": "Customers added by you are available across all your shops.",
@@ -1225,7 +1335,9 @@
         "gstinStateMismatch": "The GSTIN's first two digits must match the selected state code.",
         "gstinNotAllowed": "Remove the GSTIN: a shop not registered under GST cannot have one.",
         "seriesCodeInvalid": "Use 1 to 4 letters or digits.",
-        "legalNameMaxLength": "The legal name must be 200 characters or fewer."
+        "legalNameMaxLength": "The legal name must be 200 characters or fewer.",
+        "creditNoteSeriesCodeInvalid": "Use 1 to 4 letters or digits.",
+        "seriesCodesMustDiffer": "The invoice and credit note series must be different."
       },
       "unregisteredHint": "No GSTIN needed — invoices will be issued as non-GST bills.",
       "advancedNumbering": "Advanced invoice numbering (optional)",
@@ -1233,7 +1345,9 @@
         "regular": "Full tax invoice & ITC",
         "composition": "Fixed turnover scheme",
         "unregistered": "Unregistered / below threshold"
-      }
+      },
+      "creditNoteSeriesCode": "Credit note series code (optional)",
+      "creditNoteSeriesCodeHint": "1 to 4 letters or digits, different from the invoice series. Leave it as CN unless you need another series."
     },
     "createFlow": {
       "stepBasics": "Basics & Address",
@@ -1263,11 +1377,58 @@
         "bankDescription": "Optional bank details printed on tax invoices for bank transfers.",
         "tillsDescription": "Shift-based cash counting and till reconciliation.",
         "expiryDescription": "Control how near-expiry and expired batches behave at checkout.",
-        "teamDescription": "Review people and roles with access to this shop."
+        "teamDescription": "Review people and roles with access to this shop.",
+        "tallyTitle": "TallyPrime Export",
+        "tallyDescription": "Configure the target TallyPrime company name used in exported XML packages."
       },
       "bankSaved": "Bank details saved.",
       "operatingUnavailable": "Operating settings are unavailable for this shop right now.",
-      "offlineDiagnostics": "Technical diagnostics (pack & permit)"
+      "offlineDiagnostics": "Technical diagnostics (pack & permit)",
+      "tally": {
+        "companyName": {
+          "label": "TallyPrime company name",
+          "placeholder": "Leave blank to import into the currently open company",
+          "hint": "Must match the company name in TallyPrime exactly. Leave blank to import into whichever company is open."
+        },
+        "save": "Save Tally settings",
+        "saving": "Saving...",
+        "saved": "Tally settings saved.",
+        "loading": "Loading Tally settings...",
+        "loadFailed": "Could not load Tally settings.",
+        "saveFailed": "Could not save Tally settings.",
+        "ownerOnly": "Only the shop owner can change Tally settings.",
+        "switchShop": "Switch to this shop to view or update Tally settings."
+      },
+      "gstFiling": {
+        "title": "GST filing profile",
+        "description": "Declare your GSTR-1 filing frequency and preceding-year aggregate turnover band with effective dates.",
+        "inForce": "In force today",
+        "none": "No GST filing profile declared yet. Declare one before preparing GST returns.",
+        "history": "Declaration history",
+        "revision": "Revision",
+        "effectiveFrom": "Effective from",
+        "frequency": "Filing frequency",
+        "frequencyMonthly": "Monthly",
+        "frequencyQuarterly": "Quarterly (QRMP)",
+        "turnoverBand": "Previous FY aggregate turnover",
+        "bandUpToFiveCrore": "Up to ₹5 crore",
+        "bandAboveFiveCrore": "Above ₹5 crore",
+        "registrationDate": "GST registration date",
+        "reason": "Reason for change",
+        "confirm": "I confirm this GST filing profile matches our GST portal registration and declaration.",
+        "save": "Declare filing profile",
+        "saving": "Declaring...",
+        "saved": "GST filing profile declared.",
+        "loading": "Loading GST filing profile...",
+        "loadFailed": "Could not load GST filing profile.",
+        "saveFailed": "Could not declare GST filing profile.",
+        "ownerOnly": "Only the shop owner can declare or change the GST filing profile.",
+        "switchShop": "Switch to this shop to view or declare its GST filing profile.",
+        "quarterlyNeedsSmallTurnover": "Quarterly filing (QRMP) is only available for turnover up to ₹5 crore.",
+        "quarterStartHint": "Quarterly (QRMP) normally starts on 1 April, 1 July, 1 October, or 1 January (except a new registration's first month).",
+        "declaredBy": "Declared by",
+        "declaredAt": "Declared at"
+      }
     },
     "offline": {
       "statusCannotIssue": "Cannot issue offline",
@@ -1321,6 +1482,19 @@
       "cannotModifyOwnMembership": "You cannot change your own membership from this screen."
     },
     "suppliers": {
+      "stateRequired": "Choose a state",
+      "gstinInvalid": "Enter a valid GSTIN, including the check digit.",
+      "gstinRequired": "Enter the supplier’s GSTIN.",
+      "gstinNotAllowed": "This registration type cannot have a GSTIN.",
+      "stateCodeInvalid": "Choose an Indian state or union territory.",
+      "gstinStateMismatch": "The GSTIN belongs to a different state.",
+      "gstinAlreadyUsed": "Another supplier in this shop already uses this GSTIN.",
+      "panInvalid": "Enter a valid 10-character PAN.",
+      "panGstinMismatch": "The PAN must match the GSTIN.",
+      "panNotAllowed": "An overseas supplier cannot have a PAN.",
+      "overseasStateInvalid": "An overseas supplier uses state code 96.",
+      "registrationTypeInvalid": "Choose a valid GST registration type.",
+      "legalNameTooLong": "Use up to 180 characters for the legal name.",
       "unableToLoadSuppliers": "Unable to load suppliers right now. Please try again.",
       "onlyOwnerCanManageSuppliers": "Only owner can add or edit suppliers for this shop.",
       "supplierNotFound": "The supplier no longer exists.",
@@ -1386,6 +1560,10 @@
       "unableToDelete": "Unable to delete bank account right now. Please try again."
     },
     "customers": {
+      "registrationTypeInvalid": "Choose a valid GST registration type.",
+      "registrationTypeNeedsGstin": "Enter a GSTIN or UIN for this registration type.",
+      "gstinNotAllowed": "An unregistered customer cannot have a GSTIN.",
+      "uinInvalid": "Enter a 15-character UIN starting with a valid state code.",
       "loadFailed": "Unable to load customers.",
       "addFailed": "Unable to add customer.",
       "editFailed": "Unable to update customer.",
@@ -1420,8 +1598,222 @@
       "amountsDoNotReconcile": "The invoice amounts do not add up. Refresh the cart and try again.",
       "sellerGstinInvalid": "The shop's GSTIN is not valid. Ask the shop owner to correct it in shop settings.",
       "seriesRegisteredToAnotherShop": "Another shop with the same GSTIN already uses this invoice series. Choose a different series code in shop settings.",
+      "creditNoteSeriesRegisteredToAnotherShop": "Another shop with the same GSTIN already uses this credit note series this year. Choose a different credit note series code in shop settings.",
       "seriesRegistrationChanged": "The shop's GSTIN changed after this invoice series started. Choose a new series code in shop settings.",
-      "seriesExhausted": "This invoice series has no numbers left for this financial year. Choose a new series code in shop settings."
+      "seriesExhausted": "This invoice series has no numbers left for this financial year. Choose a new series code in shop settings.",
+      "supplyClassRequired": "A 0% GST item or service must be classified as Nil-rated, Exempt, or Non-GST before billing.",
+      "supplyClassRateMismatch": "A Nil-rated, Exempt, or Non-GST item or service must have a 0% tax rate."
+    },
+    "gstFilingProfile": {
+      "regularRegimeRequired": "Only a shop registered as a regular GST taxpayer declares a filing profile.",
+      "frequencyRequired": "Choose how often the shop files GSTR-1: monthly or quarterly (QRMP).",
+      "turnoverBandRequired": "Choose the shop's aggregate turnover band for the previous financial year.",
+      "effectiveFromNotMonthStart": "A filing profile starts on the first day of a month.",
+      "quarterlyRequiresSmallTurnover": "Quarterly filing (QRMP) is only available up to ₹5 crore aggregate turnover.",
+      "frequencyChangeNotAtQuarterStart": "A change between monthly and quarterly filing starts on the first day of a quarter.",
+      "turnoverBandChangeNotAtYearStart": "A new turnover band starts on 1 April, the start of a financial year.",
+      "effectiveFromBeforeRegistration": "A filing profile cannot start before the GST registration date.",
+      "effectiveFromBeforeGst": "A filing profile cannot start before 1 July 2017.",
+      "effectiveFromCoversLockedReturn": "A GST return for this period is already prepared or filed. Start the filing profile after it.",
+      "effectiveFromTooFarAhead": "A filing profile can start at most twelve months ahead.",
+      "reasonRequired": "Give a reason of up to 500 characters for this change.",
+      "unchanged": "This profile is already in force from that month.",
+      "revisionConflict": "The filing profile changed since you opened it. Reload and try again.",
+      "registrationDateInFuture": "The GST registration date cannot be in the future.",
+      "registrationDateInvalid": "The GST registration date cannot be before 1 July 2017.",
+      "registrationDateNotApplicable": "A shop that is not registered under GST has no registration date."
+    },
+    "sale": {
+      "hsnCodeMismatch": "An item's HSN or SAC code no longer matches the product. The code on those lines has been reset to the product's current code — review the cart and try again."
+    },
+    "item": {
+      "supplyClassInvalid": "Choose a valid GST supply class.",
+      "hsnCodeInvalid": "HSN or SAC code must be 4, 6 or 8 digits."
+    },
+    "service": {
+      "supplyClassInvalid": "Choose a valid GST supply class."
+    }
+  },
+  "tally": {
+    "title": "Tally export",
+    "subtitle": "Download accounting masters, vouchers and opening balances for TallyPrime.",
+    "moved": "Tally export moved",
+    "unavailable": "Select an accessible shop to use Tally export.",
+    "retry": "Try again",
+    "tabs": {
+      "export": "Export",
+      "history": "History",
+      "settings": "Settings"
+    },
+    "scopes": {
+      "All": "Masters and vouchers",
+      "Masters": "Masters",
+      "Vouchers": "Vouchers",
+      "OpeningBalances": "Opening balances"
+    },
+    "modes": {
+      "OnlyNew": "New and changed",
+      "Full": "Full"
+    },
+    "export": {
+      "title": "Export a date range",
+      "description": "Import masters before vouchers in TallyPrime. Review refund clearing entries and match them to payouts.",
+      "from": "From date",
+      "to": "To date",
+      "scope": "Include",
+      "datesRequired": "Enter both dates.",
+      "dateOrder": "The end date must be on or after the start date.",
+      "dateLimit": "Choose a date range of up to 366 days.",
+      "onlyNew": "Send only new and changed vouchers",
+      "onlyNewHint": "Includes alterations and cancellations since the last tracked export.",
+      "download": "Download tracked export",
+      "withoutTracking": "Download full export without tracking",
+      "done": "File generated",
+      "summary": "Masters {{masters}}, vouchers {{vouchers}}, altered {{alters}}, cancelled {{cancels}}."
+    },
+    "history": {
+      "title": "Export history",
+      "description": "Download the original files for tracked exports. Review alterations and cancellations before importing into a closed period.",
+      "date": "Exported on",
+      "range": "Date range",
+      "scope": "Scope",
+      "mode": "Mode",
+      "masters": "Masters",
+      "vouchers": "Vouchers",
+      "alters": "Altered",
+      "cancels": "Cancelled",
+      "file": "File",
+      "redownload": "Download again",
+      "downloadFile": "Download {{file}}",
+      "expired": "File expired",
+      "empty": "There are no tracked exports for this shop yet.",
+      "previous": "Previous page",
+      "next": "Next page"
+    },
+    "profile": {
+      "title": "Tally company profile",
+      "description": "Enter the company name exactly as it appears in TallyPrime.",
+      "companyName": "Company name",
+      "invoiceMode": "Invoice mode",
+      "AccountsOnly": "Accounts only",
+      "ItemInvoice": "Item invoices",
+      "walkIn": "Walk-in sales",
+      "CashLedger": "Cash or tender ledger",
+      "WalkInDebtor": "Walk-in debtor ledger",
+      "salesLedgerMode": "Sales ledgers",
+      "Single": "Single ledger",
+      "ByRate": "Separate ledgers by tax rate",
+      "godown": "Default godown",
+      "inventoryHint": "Item invoices include inventory and batches. Each purchase receipt lot needs a supplier bill for the export period.",
+      "voucherTypes": "Voucher type names",
+      "voucherTypesHint": "Enter the names used in your Tally company. A blank field uses the built-in type.",
+      "duplicateVoucher": "Use a different name for each voucher type.",
+      "save": "Save profile",
+      "reload": "Reload settings",
+      "ownerOnly": "The shop owner can edit Tally settings.",
+      "openSettings": "Open Tally settings",
+      "unsaved": "Unsaved changes"
+    },
+    "voucherTypes": {
+      "Sales": "Sales",
+      "CreditNote": "Credit note",
+      "Purchase": "Purchase",
+      "DebitNote": "Debit note",
+      "Receipt": "Receipt",
+      "Payment": "Payment",
+      "Contra": "Contra",
+      "Journal": "Journal",
+      "StockJournal": "Stock journal"
+    },
+    "mapping": {
+      "title": "Ledger mappings",
+      "description": "Match the names and groups in your Tally company. Save the company profile before editing mappings.",
+      "addRateTitle": "Map a specific tax rate",
+      "roleLabel": "Ledger role",
+      "taxHead": "Tax component",
+      "rate": "Rate (%)",
+      "addRate": "Add rate mapping",
+      "ledgerName": "Ledger name",
+      "parentGroup": "Parent group",
+      "status": "Mapping",
+      "custom": "Custom",
+      "defaulted": "Default",
+      "unmapped": "Unmapped",
+      "edit": "Customise",
+      "reset": "Reset",
+      "save": "Save mappings",
+      "groups": {
+        "trading": "Sales, purchases and parties",
+        "tax": "GST ledgers",
+        "tender": "Cash, banks and tenders",
+        "adjustments": "Expenses, adjustments and credits",
+        "other": "Other mappings"
+      },
+      "heads": {
+        "Cgst": "Central GST",
+        "Sgst": "State GST",
+        "Utgst": "Union territory GST",
+        "Igst": "Integrated GST",
+        "Cess": "Cess",
+        "Gst": "GST"
+      },
+      "role": {
+        "Sales": "Sales",
+        "SalesExempt": "Exempt, nil-rated or non-GST sales",
+        "Purchase": "Purchase",
+        "OutputTax": "Output tax",
+        "InputTax": "Input tax",
+        "RcmInputTax": "Reverse charge input tax",
+        "RcmOutputLiability": "Reverse charge payable",
+        "Cash": "Cash",
+        "Bank": "Bank account",
+        "UpiClearing": "UPI clearing",
+        "CardClearing": "Card clearing",
+        "ChequeClearing": "Cheque clearing",
+        "BankTransferClearing": "Bank transfer clearing",
+        "UnknownTender": "Unrecorded tender",
+        "RoundOff": "Round off",
+        "StoreCreditLiability": "Store credit liability",
+        "StoreCreditForfeited": "Forfeited store credit",
+        "StoreCreditVoidClearing": "Store credit void clearing",
+        "RefundClearing": "Refund clearing",
+        "SalesReturnAdjustments": "Sales return adjustments",
+        "ExpenseCategory": "Expense category",
+        "ExpenseUnpaidSource": "Expenses without recorded tender",
+        "CashShortExcess": "Cash shortage or excess",
+        "ManualCashCounter": "Manual cash movement",
+        "WalkInDebtor": "Walk-in debtor",
+        "CustomerGroup": "Customer group",
+        "SupplierGroup": "Supplier group"
+      },
+      "rowCount": "{{count}} ledgers",
+      "customCount": "{{count}} custom"
+    },
+    "openingBalances": {
+      "title": "Opening balances",
+      "description": "Download the shop’s balances as of a date. Cash uses the latest till counts and bank balances start at zero.",
+      "asOf": "As of date",
+      "download": "Download opening balances"
+    },
+    "saved": {
+      "profile": "Tally profile saved.",
+      "mappings": "Ledger mappings saved."
+    },
+    "errors": {
+      "profileMissing": "Set the Tally company name in Settings before exporting.",
+      "profileInvalid": "Enter valid Tally settings and names of up to 100 characters.",
+      "selectionInvalid": "Select a valid Tally export scope, mode and date range.",
+      "ledgerNameInvalid": "Enter a valid ledger name and parent group of up to 100 characters each.",
+      "ledgerNameDuplicate": "Use a unique ledger name for each mapping.",
+      "mappingRoleInvalid": "Check the selected ledger role and its qualifier.",
+      "tenderLedgerUnknown": "Map the Unrecorded tender role before exporting.",
+      "concurrentExport": "Another export finished first. Try the export again.",
+      "batchNotFound": "This Tally export could not be found.",
+      "batchContentExpired": "This file has expired. Export the date range again.",
+      "itemModeUnbilledStock": "Item invoice mode needs a supplier bill for each received lot. Record the bills or switch to accounts only.",
+      "allocationSplitImpossible": "A reversal could not be split across the bills it settled. Review the original payment and its reversal.",
+      "voucherInvalid": "A voucher has invalid or unbalanced entries. Review the source records before exporting again.",
+      "requestFailed": "The Tally request failed. Try again."
     }
   },
   "sales": {
@@ -1583,6 +1975,7 @@
       "invalidPhone": "Enter a valid phone number.",
       "paymentSection": "Payment",
       "validationSummary": "Check the highlighted fields before recording the sale.",
+      "affectedItemsMore": "+{{count}} more items",
       "paymentMethod": "Payment Method",
       "selectPayment": "Select payment method",
       "tax": "Tax",
@@ -1687,27 +2080,27 @@
       "quickAdd": "Quick add",
       "balanceDue": "Balance Due",
       "creditNote": {
-        "sectionLabel": "Credit Note",
-        "codePlaceholder": "Enter credit note code…",
+        "sectionLabel": "Store Credit Voucher",
+        "codePlaceholder": "Enter store credit voucher code…",
         "verifyBtn": "Verify",
-        "verified": "Credit note verified",
-        "appliedAmount": "Apply credit note amount",
+        "verified": "Store credit voucher verified",
+        "appliedAmount": "Apply store credit voucher amount",
         "balance": "Available balance",
-        "remove": "Remove credit note",
+        "remove": "Remove store credit voucher",
         "expiry": "Expires",
-        "verifyError": "Unable to verify credit note. Check the code and try again.",
+        "verifyError": "Unable to verify store credit voucher. Check the code and try again.",
         "status": "Status",
-        "applyBtn": "Apply note",
-        "appliedTotal": "Applied credit notes total",
-        "offlineDisabled": "Credit note redemption is unavailable while offline.",
-        "customerMismatchWarning": "The credit note belongs to a different customer.",
-        "customerMismatchDetails": "Confirm this mismatch before applying the credit note to this sale.",
+        "applyBtn": "Apply voucher",
+        "appliedTotal": "Applied store credit vouchers total",
+        "offlineDisabled": "Store credit voucher redemption is unavailable while offline.",
+        "customerMismatchWarning": "The store credit voucher belongs to a different customer.",
+        "customerMismatchDetails": "Confirm this mismatch before applying the store credit voucher to this sale.",
         "confirmMismatchBtn": "Confirm mismatch",
         "customerMismatchConfirmed": "Mismatch confirmed. The sale can be submitted.",
         "customerMismatchConfirmRequired": "Please confirm the customer mismatch before submitting.",
-        "codeLabel": "Credit note code",
-        "amountLabel": "Amount from credit note {{code}}",
-        "removeCode": "Remove credit note {{code}}"
+        "codeLabel": "Store credit voucher code",
+        "amountLabel": "Amount from store credit voucher {{code}}",
+        "removeCode": "Remove store credit voucher {{code}}"
       },
       "paymentMethods": {
         "card": "Card",
@@ -1758,7 +2151,6 @@
       "removeLine": "Remove {{item}}",
       "servicePriceOf": "Price of {{item}}",
       "advancedLineEditOf": "Advanced editing for {{item}}",
-      "hsnCodeOf": "HSN code for {{item}}",
       "taxRatePercentOf": "Tax rate for {{item}}",
       "scanner": {
         "eyebrow": "New sale",
@@ -2041,10 +2433,10 @@
           "cash": "Cash",
           "upi": "UPI",
           "card": "Card",
-          "creditNote": "Credit Note"
+          "creditNote": "Store Credit Voucher"
         },
         "confirmDueOverride": "Confirm due override",
-        "creditNoteExpiry": "Credit note expiry",
+        "creditNoteExpiry": "Store credit voucher expiry",
         "creditNoteExpiryDate": "Expiry date",
         "creditNoteExpiryNoExpiry": "No expiry",
         "creditNoteExpiry30Days": "30 days",
@@ -2056,11 +2448,11 @@
         "previewBtn": "Preview",
         "refreshSource": "Refresh sale",
         "recordBtn": "Record return",
-        "successEyebrow": "Credit note issued",
-        "successTitle": "Credit note created",
-        "successDescription": "The return has been recorded and the credit note is ready to print.",
-        "successCodeLabel": "Credit note code",
-        "printCreditNoteBtn": "Print credit note",
+        "successEyebrow": "Store credit voucher issued",
+        "successTitle": "Store credit voucher created",
+        "successDescription": "The return has been recorded and the store credit voucher is ready to print.",
+        "successCodeLabel": "Store credit voucher code",
+        "printCreditNoteBtn": "Print store credit voucher",
         "amountPlaceholder": "Optional amount, e.g. ₹50.00",
         "approvalNotePlaceholder": "Manager approval note",
         "conditions": {
@@ -2103,7 +2495,7 @@
           "conditionRequired": "Select condition for {{ itemName }}.",
           "confirmDueOverride": "Confirm due override before recording.",
           "expiryPast": "Expiry date cannot be in the past.",
-          "expiryRequired": "Select an expiry date for custom credit note expiry.",
+          "expiryRequired": "Select an expiry date for custom store credit voucher expiry.",
           "itemUnavailable": "{{ itemName }} is no longer available.",
           "payoutRequired": "Select payout destination.",
           "permissionDenied": "You do not have permission to record returns.",
@@ -2129,21 +2521,21 @@
     },
     "creditNotes": {
       "eyebrow": "Sales Records",
-      "title": "Credit Notes",
-      "subtitle": "Review credit note history for the active shop.",
+      "title": "Store Credit Vouchers",
+      "subtitle": "Review store credit voucher history for the active shop.",
       "emptyState": {
-        "title": "No credit notes yet",
-        "description": "Credit notes will appear here once they are created."
+        "title": "No store credit vouchers yet",
+        "description": "Store credit vouchers will appear here once they are created."
       },
       "print": {
-        "controlsLabel": "Credit note print actions",
-        "title": "Credit Note",
+        "controlsLabel": "Store credit voucher print actions",
+        "title": "Store Credit Voucher",
         "printAgain": "Print Again",
         "close": "Close",
-        "detailsSection": "Credit note details",
+        "detailsSection": "Store credit voucher details",
         "customerSection": "Customer details",
         "statusLabel": "Status",
-        "code": "Credit note code",
+        "code": "Store credit voucher code",
         "issueDate": "Issued on",
         "expiryDate": "Expires on",
         "invoiceNumber": "Invoice #",
@@ -2153,10 +2545,10 @@
         "voidReason": "Void reason",
         "originalAmount": "Original amount",
         "availableBalance": "Available balance",
-        "expiredMarker": "Credit note is expired",
-        "voidedMarker": "Credit note is voided",
+        "expiredMarker": "Store credit voucher is expired",
+        "voidedMarker": "Store credit voucher is voided",
         "termsLabel": "Terms",
-        "termsBody": "Credit notes are subject to store policy. Balance is redeemable against future purchases until the expiry date.",
+        "termsBody": "Store credit vouchers are subject to store policy. Balance is redeemable against future purchases until the expiry date.",
         "status": {
           "Active": "Active",
           "Expired": "Expired",
@@ -2164,13 +2556,13 @@
           "Voided": "Voided"
         },
         "errors": {
-          "loadFailed": "Unable to load printable credit note.",
-          "notFound": "Credit note was not found."
+          "loadFailed": "Unable to load printable store credit voucher.",
+          "notFound": "Store credit voucher was not found."
         }
       },
       "verify": {
         "label": "Verify code",
-        "placeholder": "Enter credit note code",
+        "placeholder": "Enter store credit voucher code",
         "action": "Verify"
       },
       "controls": {
@@ -2188,9 +2580,9 @@
         "voided": "Voided"
       },
       "list": {
-        "title": "Credit note list",
+        "title": "Store credit voucher list",
         "subtitle": "Browse codes and balances.",
-        "count": "{{total}} notes"
+        "count": "{{total}} vouchers"
       },
       "table": {
         "code": "Code",
@@ -2209,15 +2601,15 @@
         "Expired": "Expired"
       },
       "empty": {
-        "title": "No credit notes found",
+        "title": "No store credit vouchers found",
         "description": "Use search or status filters to narrow the list."
       },
-      "loading": "Loading credit notes...",
+      "loading": "Loading store credit vouchers...",
       "pagination": {
-        "showing": "Showing {{total}} notes, page {{page}} of {{pages}}"
+        "showing": "Showing {{total}} vouchers, page {{page}} of {{pages}}"
       },
       "detail": {
-        "eyebrow": "Selected credit note",
+        "eyebrow": "Selected store credit voucher",
         "subtitle": "Review balance and customer context.",
         "balance": "Balance",
         "originalAmount": "Original amount",
@@ -2229,20 +2621,20 @@
         "voidReason": "Void reason"
       },
       "errors": {
-        "loadFailed": "Unable to load credit notes.",
-        "verifyFailed": "Unable to verify credit note."
+        "loadFailed": "Unable to load store credit vouchers.",
+        "verifyFailed": "Unable to verify store credit voucher."
       },
       "void": {
-        "action": "Void credit note",
-        "title": "Void credit note",
-        "description": "This will void the credit note and keep the audit trail intact.",
+        "action": "Void store credit voucher",
+        "title": "Void store credit voucher",
+        "description": "This will void the store credit voucher and keep the audit trail intact.",
         "reasonLabel": "Void reason",
-        "reasonPlaceholder": "Explain why this credit note is being voided",
+        "reasonPlaceholder": "Explain why this store credit voucher is being voided",
         "cancel": "Cancel",
-        "confirm": "Void credit note",
+        "confirm": "Void store credit voucher",
         "errors": {
           "reasonRequired": "Void reason is required.",
-          "submitFailed": "Unable to void credit note."
+          "submitFailed": "Unable to void store credit voucher."
         }
       }
     },
@@ -2261,8 +2653,7 @@
       },
       "format": {
         "excel": "Excel",
-        "pdf": "PDF",
-        "tally": "Tally"
+        "pdf": "PDF"
       },
       "validation": {
         "dateRequired": "Please select both start and end dates.",
@@ -2649,6 +3040,28 @@
       "summary": "Sale cancellations (amount · count)",
       "cashObligation": "Cash to pay back",
       "reasonLabel": "Reason"
+    },
+    "gstCreditNote": {
+      "title": "GST Credit Note",
+      "number": "Credit Note Number",
+      "date": "Credit Note Date",
+      "originalInvoice": "Original Invoice",
+      "originalInvoiceDate": "Original Invoice Date",
+      "reason": {
+        "salesReturn": "Sales return"
+      },
+      "status": {
+        "issued": "Issued",
+        "cancelled": "Cancelled"
+      },
+      "print": "Print GST credit note",
+      "printFor": "Print GST credit note {{number}}",
+      "summaryBadge": "Credit note {{number}} · {{status}}",
+      "cancelledMark": "Cancelled",
+      "noteValue": "Credit Note Value",
+      "notIssuedNoDocument": "No GST credit note was issued because the original sale has no GST document.",
+      "notIssuedNoTax": "No GST credit note was issued because this return reverses no tax.",
+      "loadFailed": "Unable to load the GST credit note."
     }
   },
   "expenses": {
@@ -2687,7 +3100,8 @@
     "ledgerResults": "Expense ledger results",
     "errors": {
       "unexpected": "Unable to record or correct this expense. Please try again.",
-      "correctionSourceIneligible": "A restricted correction must keep the original payee, description and date, and cannot increase the amount."
+      "correctionSourceIneligible": "A restricted correction must keep the original payee, description and date, and cannot increase the amount.",
+      "treatmentInvalid": "Choose an expense treatment: Unclassified, Operating or Capital / other excluded."
     },
     "restrictedCorrectionHint": "Trading is restricted. An existing expense can be corrected only with the same payee, description and date, and no higher amount.",
     "treatment": {
@@ -3255,7 +3669,10 @@
     "remainingDue": "Remaining eligible due",
     "unavailable": "The remaining due could not be checked.",
     "changed": "The remaining due changed. Check the updated limit and try again.",
-    "sourceIneligible": "This document is not eligible for settlement on the selected date."
+    "sourceIneligible": "This document is not eligible for settlement on the selected date.",
+    "allocationAmountInvalid": "Enter each applied amount above zero, with at most two decimal places.",
+    "allocationTargetRequired": "Choose the document to apply each amount to.",
+    "allocationTargetTypeInvalid": "This payment cannot be applied to that kind of document. Refresh the open documents and try again."
   },
   "financialOperations": {
     "pending": {
@@ -3321,6 +3738,11 @@
     "unknown": "The outcome is uncertain. Editing is locked. Check or retry the exact saved operation. A missing lookup does not prove failure.",
     "rejected": "The request was refused. Your fields were retained. Review the refreshed stock and receipt before submitting again.",
     "sourceIneligible": "The recorded receipt or shipment dates do not support this operation, or the source record is incomplete. Your entries have been kept.",
+    "returnRequiresBill": "Record the supplier bill for these receipt lots before accepting the credit.",
+    "creditLimitExceeded": "The accepted credit cannot be more than the receipt's remaining cost. Lower the credit amount.",
+    "creditLinesInvalid": "Include every shipment line exactly once. Refresh the shipment and try again.",
+    "creditAlreadyAccepted": "Supplier credit has already been accepted for this shipment. Refresh to see it.",
+    "debitNoteAlreadyIssued": "The purchase debit note for this return has already been issued.",
     "checkRetry": "Check / retry saved operation",
     "backToReturns": "Returns",
     "totalAcceptedCredit": "Total accepted credit",
@@ -3402,6 +3824,7 @@
     "overrideRequired": "Provide a reason before acting for another cashier.",
     "tenderRequired": "Select the actual recorded tender.",
     "evidenceRequired": "Choose a session and concrete settlement evidence, including a reason where required.",
+    "settlementEvidenceInvalid": "Check the till settlement: choose how the money moved and give a reason. Select a till and tender only when money actually moved.",
     "noMovementRequired": "A zero difference requires explicit no physical movement.",
     "open": "Open session",
     "till": "Physical till",
@@ -4673,5 +5096,682 @@
         "chooseAnotherPlan": "Choose a different plan"
       }
     }
+  },
+  "gst": {
+    "supplyClass": {
+      "label": "GST supply class",
+      "hint": "Taxable items carry a GST rate. Choose Nil-rated, Exempt, or Non-GST when no GST applies.",
+      "taxable": "Taxable",
+      "nilRated": "Nil-rated (0% GST)",
+      "exempt": "Exempt",
+      "nonGst": "Non-GST",
+      "requiresZeroRate": "Nil-rated, Exempt and Non-GST supplies must have a 0% GST rate. Choose Taxable to charge GST."
+    },
+    "hsn": {
+      "requiredForRegular": "HSN or SAC code is required for a regular GST shop.",
+      "minimumDigits": "Enter at least {{digits}} digits (4, 6, or 8 digits)."
+    },
+    "gaps": {
+      "title": "GST catalogue check",
+      "missingHsn": "Missing HSN",
+      "shortHsn": "Short HSN",
+      "classRequired": "0% needs class",
+      "none": "No GST gaps found"
+    }
+  },
+  "nav": {
+    "gstReturns": "GST Returns"
+  },
+  "gstReturns": {
+    "gstr3b": {
+      "quarterRange": "{{start}} – {{end}}",
+      "row": {
+        "R31a": "3.1(a) Taxable outward supplies",
+        "R31b": "3.1(b) Zero-rated outward supplies",
+        "R31c": "3.1(c) Nil-rated and exempt outward supplies",
+        "R31d": "3.1(d) Reverse-charge inward supplies",
+        "R31e": "3.1(e) Non-GST outward supplies",
+        "R311i": "3.1.1(i) Supplies reported by the e-commerce operator",
+        "R311ii": "3.1.1(ii) Supplies through an e-commerce operator",
+        "R32": "3.2 Interstate supplies by recipient",
+        "R4A1": "4A(1) Import of goods",
+        "R4A2": "4A(2) Import of services",
+        "R4A3": "4A(3) Eligible reverse-charge ITC",
+        "R4A4": "4A(4) Input service distributor ITC",
+        "R4A5": "4A(5) Other ITC",
+        "R4B1": "4B(1) Permanent reversals",
+        "R4B2": "4B(2) Temporary reversals",
+        "R4C": "4C Net ITC",
+        "R4D1": "4D(1) Reclaimed ITC",
+        "R4D2": "4D(2) Time-barred or place-of-supply ITC",
+        "R5CompExemptNil": "5 Composition, exempt and nil-rated inward supplies",
+        "R5NonGst": "5 Non-GST inward supplies",
+        "R51": "5.1 Interest and late fee",
+        "R61": "6.1 Payment of tax"
+      },
+      "checklist": {
+        "Gstr2bNotImported": "GSTR-2B statement unavailable",
+        "Gstr2bOpenCases": "Unresolved GSTR-2B cases",
+        "Gstr1NotFiled": "Filed GSTR-1 source unavailable",
+        "DocumentsMissing": "Outward documents missing",
+        "HsnMissing": "Outward HSN or SAC missing",
+        "NeedsClassReview": "Supply classification needs review",
+        "AdjustmentsPresent": "Manual adjustments present",
+        "DeferredReclaimAvailable": "Prior deferrals available for review",
+        "RcmReferenceMissing": "Required reverse-charge self-invoice details missing",
+        "RcmOffsetUnverified": "Eligibility and GST discharge are unverified for reverse-charge ITC",
+        "PortalAmendmentSummaryMissing": "Portal amendment totals unavailable",
+        "PendingOnlyInBooks": "Booked documents with credit pending a statement match",
+        "PortalPosClassificationUnavailable": "Portal recipient classification is unavailable",
+        "RcmOffsetExceedsEligible": "Recorded GST offset exceeds eligible booked reverse-charge GST",
+        "BooksItcAbovePortal": "Books ITC above the amount supported by GSTR-2B"
+      },
+      "basis": {
+        "Rule42": "Rule 42",
+        "Rule43": "Rule 43",
+        "Section175": "Section 17(5)",
+        "Rule37NonPayment": "Rule 37 · Nonpayment",
+        "Section164": "Section 16(4)",
+        "PlaceOfSupply": "Place of supply",
+        "Reclaim": "Reclaim",
+        "Other": "Other",
+        "RcmOffset": "Verified GST offset"
+      },
+      "amount": {
+        "igst": "IGST",
+        "cgst": "CGST",
+        "sgst": "SGST / UTGST",
+        "taxableValue": "Taxable value",
+        "cess": "Cess"
+      },
+      "source": {
+        "Filed": "Outward comparison uses filed GSTR-1.",
+        "Live": "Outward comparison uses draft GSTR-1.",
+        "Missing": "GSTR-1 comparison is unavailable."
+      },
+      "buyer": {
+        "Unregistered": "Unregistered",
+        "Composition": "Composition",
+        "Uin": "UIN",
+        "UIN": "UIN"
+      },
+      "errors": {
+        "load": "Could not load the GSTR-3B worksheet.",
+        "download": "Could not download the worksheet.",
+        "write": "Could not save the adjustment.",
+        "alreadyReversed": "This adjustment has already been reversed.",
+        "alreadyFiled": "This return has already been filed.",
+        "filedUnavailable": "The filed snapshot is unavailable.",
+        "periodInvalid": "Choose a valid month or quarter for the worksheet.",
+        "periodNotForFrequency": "This period does not match the shop's GST filing frequency. Choose a month or quarter that matches it.",
+        "adjustmentNotFound": "This adjustment was not found. Reload the worksheet and try again.",
+        "rcmOffsetSourceUnavailable": "Choose an eligible reverse-charge source document that has its required evidence recorded.",
+        "rcmOffsetExceedsEligible": "The offset is more than the eligible tax left on this source document. Enter a smaller amount.",
+        "exportViewInvalid": "Choose the current or the filed worksheet to download."
+      },
+      "title": "GSTR-3B worksheet",
+      "draftNotice": "Draft worksheet for accountant review. Record the ARN after filing on the GST portal.",
+      "period": "Return period",
+      "current": "Current figures",
+      "prepared": "Prepared snapshot",
+      "filed": "Filed snapshot",
+      "changed": "Current figures have changed since filing.",
+      "recordFiling": "Record external filing",
+      "excel": "Download Excel",
+      "pdf": "Download PDF",
+      "empty": "No GSTR-3B periods are available for this financial year.",
+      "sources": "Comparison sources",
+      "statement": "GSTR-2B {{period}}, version {{version}}",
+      "openCases": "Open GSTR-2B cases ({{count}})",
+      "openCasesTax": "Tax in open cases",
+      "onlyInBooks": "Input tax pending with no matching GSTR-2B entry",
+      "unregisteredRcm": "Reverse-charge tax from unregistered suppliers",
+      "checklistTitle": "Review checklist",
+      "figures": "Worksheet figures",
+      "rowLabel": "Return row",
+      "books": "Books",
+      "auto": "Auto-populated comparison",
+      "difference": "Difference",
+      "pos": "Place of supply and buyer type",
+      "noPos": "No interstate buyer breakdown for this period.",
+      "inward": "Table 5 · Inward supplies",
+      "interstate": "Interstate",
+      "intrastate": "Intrastate",
+      "adjustments": "Adjustment history",
+      "add": "Add adjustment",
+      "reverse": "Reverse adjustment",
+      "reversal": "Reversal",
+      "reversed": "Reversed",
+      "noAdjustments": "No adjustments recorded.",
+      "reclaimSuggestions": "Prior reversals to review for reclaim",
+      "unavailable": "Unavailable",
+      "portalComputed": "Calculated on the GST portal",
+      "basisLabel": "Adjustment basis",
+      "reason": "Reason",
+      "referenceBoth": "Self-invoice number and date missing",
+      "referenceNumber": "Self-invoice number missing",
+      "referenceDate": "Self-invoice date missing",
+      "offsetEvidence": "Enter the GST portal offset reference and the underlying bill references.",
+      "filingNotice": "Record the ARN from your GST portal filing. This locks the filed figures and closes the posting months in Intelibill.",
+      "reclaimHint": "Verify the earlier reversal and eligibility before reclaiming. Enter the credit once in 4A(5). It also appears in 4D(1).",
+      "rcmDocument": "Reverse-charge source document",
+      "chooseRcmDocument": "Choose a source document",
+      "offsetReference": "GST portal offset reference"
+    },
+    "gstr2b": {
+      "bookingHint": "Choose a booking date in an open month. If the bill must be booked later, return to the case and defer the credit.",
+      "title": "GSTR-2B reconciliation",
+      "navigation": "GSTR-2B reconciliation",
+      "period": "Return month",
+      "recipient": "Recipient GSTIN {{ gstin }}",
+      "filed": "GSTR-3B is filed for this period. Reconciliation is read-only.",
+      "reload": "Refresh",
+      "readFailed": "Could not load reconciliation. Refresh and try again.",
+      "writeFailed": "Could not confirm the result. Refresh before trying again.",
+      "tabs": {
+        "import": "Import",
+        "summary": "Summary",
+        "matches": "Matches",
+        "cases": "Cases"
+      },
+      "upload": {
+        "label": "GSTR-2B JSON file",
+        "hint": "Choose the JSON downloaded from the GST portal for this month.",
+        "tooLarge": "The file exceeds the upload size limit.",
+        "submit": "Import statement"
+      },
+      "versions": "Import history",
+      "version": "Version",
+      "versionNumber": "Version {{ version }}",
+      "current": "Current",
+      "noImport": "No GSTR-2B statement has been imported for this month.",
+      "documents": "Documents",
+      "openCases": "Open cases",
+      "generatedOn": "Generated on",
+      "booksChanged": "Supplier bills changed. Run reconciliation again to update the matches.",
+      "rematch": "Run reconciliation again",
+      "export": {
+        "reconciliation": "Download reconciliation workbook",
+        "imsAdvice": "Download IMS advice workbook"
+      },
+      "totals": "Reconciliation totals",
+      "amount": "Amount",
+      "portal": "GSTR-2B portal",
+      "books": "Books",
+      "heads": {
+        "taxable": "Taxable value",
+        "igst": "IGST",
+        "cgst": "CGST",
+        "sgst": "SGST / UTGST",
+        "cess": "Cess",
+        "documentValue": "Document value"
+      },
+      "outcomeLabel": "Match outcome",
+      "outcome": {
+        "Matched": "Matched",
+        "MatchedWithDifference": "Matched with differences",
+        "OnlyIn2B": "Only in GSTR-2B",
+        "OnlyInBooks": "Only in books",
+        "DuplicateIn2B": "Duplicate in GSTR-2B",
+        "GstinMismatch": "Supplier GSTIN differs"
+      },
+      "ims": {
+        "title": "IMS advice",
+        "hint": "Review and apply any decisions separately on the GST portal.",
+        "Accept": "Accept",
+        "Reject": "Reject",
+        "Pending": "Pending",
+        "NoAction": "No action"
+      },
+      "statusLabel": "Status",
+      "status": {
+        "Open": "Open",
+        "Resolved": "Resolved"
+      },
+      "all": "All",
+      "filter": "Apply filter",
+      "supplierGstin": "Supplier GSTIN",
+      "document": "Document",
+      "date": "Document date",
+      "empty": "No records found.",
+      "pagination": "Page navigation",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {{ page }} of {{ pages }} · {{ total }} records",
+      "caseDetail": "Case details",
+      "close": "Close case details",
+      "supplierFlagged": "Supplier flagged for follow-up.",
+      "deferredTo": "Deferred to {{ period }}",
+      "difference": {
+        "date": "The document dates differ.",
+        "placeOfSupply": "The places of supply differ.",
+        "reverseCharge": "The reverse charge settings differ."
+      },
+      "delta": "Books − portal",
+      "events": "Action history",
+      "chooseAction": "Case action",
+      "select": "Choose an option",
+      "action": {
+        "LinkToBill": "Link to supplier bill",
+        "BookNewBill": "Record and link a new bill",
+        "MarkIneligible": "Mark ITC ineligible",
+        "Defer": "Defer to next month",
+        "FlagSupplier": "Flag supplier for follow-up",
+        "AutoResolved": "Automatically resolved",
+        "Reopened": "Reopened"
+      },
+      "chooseBill": "Supplier bill",
+      "moreBills": "Load more bills",
+      "noBills": "No recorded supplier bills found.",
+      "choosePortal": "GSTR-2B document",
+      "chooseIneligibility": "Ineligibility reason",
+      "ineligibility": {
+        "Section175": "Section 17(5)",
+        "NotOurInvoice": "Invoice does not belong to this shop",
+        "GoodsNotReceived": "Goods not received",
+        "DuplicateClaim": "Duplicate claim",
+        "Other": "Other"
+      },
+      "billBooked": "The supplier bill is recorded. Save this action to link it to the case.",
+      "reason": "Reason",
+      "openBillForm": "Open supplier bill form",
+      "saveAction": "Save case action"
+    },
+    "title": "GST Returns",
+    "quarter": "Q{{n}} {{fy}}",
+    "errors": {
+      "loadPeriodsFailed": "Unable to load GST return periods. Try again.",
+      "loadDetailFailed": "Unable to load GST return period details.",
+      "prepareFailed": "Unable to mark this GST return as prepared.",
+      "fileFailed": "Unable to mark this GST return as filed."
+    },
+    "overview": {
+      "eyebrow": "Statutory Compliance",
+      "subtitle": "Track GSTR-1, IFF, and GSTR-3B return periods, preparation hashes, and filed ARNs.",
+      "fiscalYear": "Fiscal Year",
+      "refresh": "Refresh",
+      "retry": "Retry",
+      "openReturn": "Open Return",
+      "arn": "ARN",
+      "filedOn": "Filed On",
+      "carriedForward": "Carried Forward",
+      "empty": "No GST return periods found for this fiscal year.",
+      "notApplicableTitle": "GST returns not applicable",
+      "notApplicableDescription": "GSTR-1 and IFF filing periods apply only to regular GST taxpayers. Composition and unregistered shops do not file GSTR-1 here.",
+      "columns": {
+        "returnType": "Return",
+        "period": "Period"
+      },
+      "returnType": {
+        "gstr1": "GSTR-1",
+        "iff": "IFF",
+        "gstr3b": "GSTR-3B"
+      },
+      "status": {
+        "open": "Open",
+        "prepared": "Prepared",
+        "filed": "Filed"
+      },
+      "gstinBadge": "GSTIN: {{ gstin }}",
+      "summaryAria": "GST returns summary",
+      "totalReturns": "Total returns",
+      "allStatuses": "All statuses",
+      "returnCount": "{{ count }} returns",
+      "showingOf": "Showing {{ visible }} of {{ total }} returns",
+      "filteredEmpty": "No return periods match these filters."
+    },
+    "file": {
+      "title": "Mark Return Filed",
+      "subtitle": "{{returnType}} · {{period}}",
+      "arnLabel": "Portal ARN",
+      "arnHint": "15-character Acknowledgement Reference Number from the GST portal.",
+      "filedOnLabel": "Filed On Date",
+      "hashLabel": "Prepared Figures Hash",
+      "permanentNotice": "Filing locks this return permanently and closes its posting months. Late documents will carry forward to the next open period.",
+      "confirm": "Mark Filed",
+      "cancel": "Cancel",
+      "ownerOnly": "Only a shop owner can mark a return filed.",
+      "toasts": {
+        "filedTitle": "Return marked filed",
+        "filedDetail": "The ARN and filed figures have been locked."
+      }
+    },
+    "gstr1": {
+      "title": "GSTR-1 / IFF Report",
+      "backToOverview": "All GST returns",
+      "arnDisplay": "ARN: {{arn}}",
+      "returnTypeAria": "Select GST return type",
+      "periodPickerAria": "Select GST return period",
+      "previousFiscalYear": "Previous fiscal year",
+      "nextFiscalYear": "Next fiscal year",
+      "totalsAria": "GSTR-1 totals summary",
+      "sectionsAria": "GSTR-1 sections",
+      "sectionTableAria": "GSTR-1 section rows",
+      "sectionTabLabel": "{{label}} ({{count}})",
+      "type": {
+        "gstr1": "GSTR-1",
+        "iff": "IFF"
+      },
+      "totals": {
+        "documents": "Documents"
+      },
+      "sections": {
+        "b2b": "B2B",
+        "b2cl": "B2CL",
+        "b2cs": "B2CS",
+        "cdnr": "CDNR",
+        "cdnur": "CDNUR",
+        "exemp": "EXEMP",
+        "hsnB2b": "HSN (B2B)",
+        "hsnB2c": "HSN (B2C)",
+        "docs": "DOCS"
+      },
+      "columns": {
+        "recipientGstin": "Recipient GSTIN",
+        "invoiceNumber": "Invoice Number",
+        "invoiceDate": "Invoice Date",
+        "invoiceValue": "Invoice Value",
+        "placeOfSupply": "Place of Supply",
+        "rate": "Rate",
+        "taxableValue": "Taxable Value",
+        "igst": "IGST",
+        "cgst": "CGST",
+        "sgstUtgst": "SGST / UTGST",
+        "cess": "Cess",
+        "noteNumber": "Note Number",
+        "noteDate": "Note Date",
+        "noteValue": "Note Value",
+        "supplyType": "Supply Type",
+        "hsn": "HSN",
+        "uqc": "UQC",
+        "quantity": "Quantity",
+        "nil": "Nil Rated",
+        "exempt": "Exempt",
+        "nonGst": "Non-GST",
+        "series": "Document Series",
+        "from": "From",
+        "to": "To",
+        "total": "Total",
+        "cancelled": "Cancelled",
+        "netIssued": "Net Issued"
+      },
+      "checklist": {
+        "heading": "Pre-Export Checklist",
+        "allClear": "No issues found. Figures are ready for review and export.",
+        "severity": {
+          "blocking": "Blocking",
+          "warning": "Warning",
+          "info": "Info"
+        },
+        "links": {
+          "offlineReconciliation": "Open Offline Reconciliation",
+          "inventory": "Review Catalogue Items",
+          "sales": "Open Sales History",
+          "periods": "Review Return Periods"
+        },
+        "SnapshotlessSales": {
+          "title": "Sales missing invoice snapshots",
+          "detail": "{{count}} sales in this period have no issued invoice snapshot or have open document reviews."
+        },
+        "MissingHsn": {
+          "title": "Missing or short HSN codes",
+          "detail": "{{count}} taxable lines are missing the required HSN length for your turnover band."
+        },
+        "InvalidBuyerGstin": {
+          "title": "Invalid buyer GSTIN",
+          "detail": "{{count}} documents carry an invalid buyer GSTIN or match the seller GSTIN."
+        },
+        "PeriodNotEnded": {
+          "title": "Return period has not ended",
+          "detail": "This period is still active. You can download a draft, but preparing and filing require the period to end."
+        },
+        "GstinChangedInPeriod": {
+          "title": "Multiple seller GSTINs in period",
+          "detail": "{{count}} seller GSTINs appear in this period. Split and verify before preparing."
+        },
+        "NeedsClassReview": {
+          "title": "Legacy 0% lines defaulted to Exempt",
+          "detail": "{{count}} legacy 0% lines without an explicit supply class were grouped under Exempt. Review item supply classes for future invoices."
+        },
+        "CreditNoteTimeLimit": {
+          "title": "Credit notes past statutory limit",
+          "detail": "{{count}} credit notes reference invoices past the Section 34 time limit."
+        },
+        "NumberingGaps": {
+          "title": "Invoice numbering gaps detected",
+          "detail": "{{count}} gaps or unused offline lease numbers were found in document series."
+        },
+        "PreviousPeriodNotFiled": {
+          "title": "Previous return period not filed",
+          "detail": "The previous period of this return is not marked filed yet."
+        },
+        "CarriedForward": {
+          "title": "Carried-forward documents included",
+          "detail": "{{count}} late-posted documents from earlier months are included in this return."
+        },
+        "RefusedSupplyTypes": {
+          "title": "Unsupported supply types",
+          "detail": "{{count}} lines use reverse charge or cess types outside the supported scope."
+        },
+        "UnprojectedSales": {
+          "title": "Sales pending outward ledger projection",
+          "detail": "{{count}} issued sales have not yet been projected into the outward GST ledger."
+        },
+        "showDetails": "Show details",
+        "hideDetails": "Hide details",
+        "summaryBlocking": "{{count}} blocking",
+        "summaryWarning": "{{count}} warning",
+        "summaryInfo": "{{count}} info"
+      },
+      "actions": {
+        "downloadJson": "Download JSON",
+        "downloadExcel": "Download Excel",
+        "markPrepared": "Mark Prepared",
+        "markFiled": "Mark Filed",
+        "rebuildLedger": "Rebuild Outward Ledger",
+        "markPreparedBlocked": "Resolve blocking checklist items before marking prepared"
+      },
+      "draftNotice": "Draft report: this return period has not ended yet. Exports are marked as draft and preparing is disabled until the period ends.",
+      "carriedForwardNote": "{{count}} carried-forward outward lines from earlier periods are included in this report.",
+      "empty": "No rows in this section for the selected period.",
+      "errors": {
+        "loadFailed": "Unable to load GSTR-1 summary for the selected period.",
+        "downloadFailed": "Unable to download the GSTR-1 export file.",
+        "backfillFailed": "Unable to rebuild the outward GST ledger."
+      },
+      "toasts": {
+        "preparedTitle": "Return marked prepared",
+        "preparedDetail": "The current figures hash has been recorded for filing.",
+        "backfillTitle": "Outward ledger rebuilt",
+        "backfillDetail": "Projected {{count}} sales into the outward GST ledger."
+      },
+      "previousPeriod": "Previous period",
+      "nextPeriod": "Next period",
+      "selectPeriod": "Choose return period",
+      "gstinDisplay": "GSTIN: {{gstin}}",
+      "frequency": {
+        "monthly": "Monthly",
+        "quarterly": "Quarterly"
+      }
+    }
+  },
+  "supplierBills": {
+    "fields": {
+      "supplier": "Supplier",
+      "hsn": "HSN/SAC",
+      "description": "Description",
+      "quantity": "Quantity",
+      "status": "Status",
+      "notes": "Notes",
+      "placeOfSupply": "Place of Supply",
+      "taxableValue": "Taxable Value",
+      "igst": "IGST",
+      "cgst": "CGST",
+      "cess": "Cess",
+      "uqc": "UQC",
+      "supplierGstin": "GSTIN",
+      "originalBill": "Original Invoice",
+      "voidReason": "Reason",
+      "documentType": "Document type",
+      "documentNumber": "Supplier document number",
+      "documentDate": "Document date",
+      "bookingDate": "Booking date",
+      "reverseCharge": "Reverse charge applies",
+      "selfInvoiceNumber": "External self-invoice number",
+      "selfInvoiceDate": "External self-invoice date",
+      "supplyClass": "GST supply class",
+      "purchaseRate": "Purchase GST rate (%)",
+      "cessRate": "Cess rate (%)",
+      "taxOverride": "Printed GST amount (optional)",
+      "itcEligibility": "ITC eligibility",
+      "itcNature": "ITC category",
+      "roundOff": "Round-off",
+      "documentTotal": "Bill total",
+      "enteredTotal": "Printed bill total",
+      "recipientGstin": "Recipient GSTIN",
+      "voidedAt": "Voided at",
+      "utgst": "UTGST",
+      "sgst": "SGST",
+      "sgstUtgst": "SGST / UTGST"
+    },
+    "classes": {
+      "Taxable": "Taxable",
+      "NilRated": "Nil-rated (0% GST)",
+      "Exempt": "Exempt",
+      "NonGst": "Non-GST"
+    },
+    "types": {
+      "Invoice": "Invoice",
+      "DebitNote": "Debit note",
+      "CreditNote": "Credit note"
+    },
+    "status": {
+      "Voided": "Voided",
+      "Recorded": "Recorded"
+    },
+    "actions": {
+      "previous": "Previous",
+      "next": "Next",
+      "retry": "Retry",
+      "record": "Record supplier bill",
+      "viewBill": "View supplier bill",
+      "void": "Void bill",
+      "selectLots": "Select receipt lots",
+      "addLine": "Add line",
+      "removeLine": "Remove line",
+      "removeLineNumber": "Remove line {{number}}",
+      "moreLots": "Load more receipt lots",
+      "moreInvoices": "Load more invoices",
+      "check": "Check status",
+      "retryWrite": "Retry saved request"
+    },
+    "list": {
+      "fromDate": "From date",
+      "toDate": "To date",
+      "loading": "Loading…",
+      "subtitle": "View purchase invoices and supplier notes.",
+      "allSuppliers": "All suppliers",
+      "allTypes": "All types",
+      "allStatuses": "All statuses",
+      "empty": "No supplier bills match these filters.",
+      "summaryAria": "Supplier bills summary",
+      "displayedBills": "Bills on page",
+      "recordedTotal": "Recorded total",
+      "showingCount": "{{count}} bills",
+      "pageNumber": "Page {{page}}"
+    },
+    "title": "Supplier bills",
+    "entry": {
+      "title": "Record a supplier bill",
+      "subtitle": "Enter the amounts shown on the supplier’s document.",
+      "details": "Bill details",
+      "chooseSupplier": "Choose supplier",
+      "shopState": "Shop’s GST state",
+      "chooseOriginal": "Choose an original invoice",
+      "bookingDefault": "Leave blank to book today.",
+      "lines": "Bill lines",
+      "itemLine": "Line {{number}}",
+      "receiptCost": "Receipt cost {{amount}}",
+      "noLines": "Add a line or select received lots.",
+      "totals": "Bill totals",
+      "calculating": "Calculating GST…",
+      "previewHint": "Fill in the document total and line details to calculate GST.",
+      "rcmSummary": "The recipient pays reverse-charge GST and cess separately."
+    },
+    "eligibility": {
+      "Eligible": "Eligible",
+      "Ineligible17_5": "Blocked under section 17(5)",
+      "ReversalRule42_43": "Reversal under rule 42/43",
+      "IneligibleOther": "Ineligible for another reason"
+    },
+    "nature": {
+      "Inputs": "Inputs",
+      "InputServices": "Input services",
+      "CapitalGoods": "Capital goods"
+    },
+    "detail": {
+      "title": "Supplier bill",
+      "taxDocument": "This bill records GST. Supplier balances come from the linked receipt lots.",
+      "voidDescription": "Voiding reverses the bill’s GST entries and releases any linked receipt lots.",
+      "itcTimeBarred": "Review the ITC deadline for this bill. The booking date falls after the ordinary cut-off.",
+      "postedPayable": "Supplier balance posted from this bill.",
+      "returnCreditPayable": "The supplier return carries the balance adjustment."
+    },
+    "lots": {
+      "title": "Unbilled receipts",
+      "empty": "No unbilled lots are available.",
+      "showAll": "Show all supplier lots",
+      "receiptDate": "Received date",
+      "receiptCost": "Receipt cost",
+      "select": "Select",
+      "selectLot": "Select {{description}}, quantity {{quantity}}",
+      "addSelected": "Add selected lots ({{count}})",
+      "batch": "Batch"
+    },
+    "recovery": {
+      "title": "Pending bill operation",
+      "description": "Check the saved request, or retry it using the same operation."
+    },
+    "errors": {
+      "dateRange": "The end date must be on or after the start date.",
+      "loadFailed": "Could not load supplier bill information.",
+      "lotUnavailable": "A receipt lot is no longer available for billing.",
+      "outcomeUnknown": "The server has no confirmed result for this request yet.",
+      "pending": "The saved bill operation is awaiting confirmation.",
+      "storage": "Could not open saved bill operations on this device.",
+      "totalMismatch": "The printed total differs from the calculated bill total.",
+      "placeOfSupplyMismatch": "A debit or credit note must use the place of supply of its original bill.",
+      "writeFailed": "Could not save the supplier bill operation.",
+      "duplicate": "This supplier document is already recorded for this financial year.",
+      "hasAllocations": "Payments are applied to this bill. Reverse those payments before voiding it.",
+      "hasLinkedNotes": "Debit or credit notes are recorded against this bill. Void them before voiding the bill.",
+      "returnCreditCannotVoid": "This credit note belongs to an accepted supplier return and cannot be voided on its own.",
+      "notFound": "This supplier bill was not found. Refresh and try again.",
+      "lotOnBill": "This receipt lot is on a supplier bill. Correct it through the bill or a supplier return.",
+      "lotSupplierMismatch": "Every receipt lot on a bill must come from the bill's supplier. Remove lots from other suppliers.",
+      "lotPayableBasisMismatch": "A bill cannot mix lots recorded before and after the switch to bill-based settlement. Record them on separate bills.",
+      "lotsInvoiceOnly": "Receipt lots can be linked to invoices."
+    }
+  },
+  "supplierReturnGst": {
+    "creditNotes": "Supplier credit notes",
+    "creditNoteHint": "Enter one supplier credit note per original invoice.",
+    "billedShipmentHint": "Accept the credit after receiving the supplier’s credit notes for the billed lots.",
+    "printDebitNote": "Print debit note",
+    "debitNote": "Purchase return debit note",
+    "debitNoteNotice": "Commercial document for the returned goods. GST adjustments use the supplier’s credit note.",
+    "debitNoteUnavailable": "This debit note could not be loaded.",
+    "issuedBy": "Issued by",
+    "creditTotalMismatch": "The supplier credit note total must match the accepted credit."
+  },
+  "expenseGst": {
+    "addDetails": "Add GST bill details",
+    "treatmentHint": "GST bill details apply to operating or capital expenses.",
+    "manualSupplier": "Enter supplier manually",
+    "supplierName": "Supplier name",
+    "calculatedAmount": "Calculated expense amount",
+    "detailsInvalid": "Check supplier details, the bill date, and the GST fields.",
+    "amountMismatch": "The expense amount must match the calculated supplier total.",
+    "amountOutOfRange": "Enter an expense amount above zero and no more than 99,999,999.99."
   }
 }

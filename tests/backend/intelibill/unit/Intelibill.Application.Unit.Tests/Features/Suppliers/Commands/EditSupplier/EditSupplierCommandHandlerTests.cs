@@ -1,3 +1,4 @@
+using Intelibill.Tests.Fixtures;
 using Intelibill.Application.Features.SupplierReturns.Services;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
@@ -32,7 +33,7 @@ public class EditSupplierCommandHandlerTests
     public async Task HandleAsync_WhenSupplierNotFound_ReturnsNotFound()
     {
         var actor = User.CreateWithEmail("owner@test.com", "hash", "Owner", "User");
-        var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
+        var shop = Shop.Create("Main", "Address", "City", "29", "560001", null, null, null);
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
@@ -41,7 +42,7 @@ public class EditSupplierCommandHandlerTests
         var handler = CreateHandler();
         var result = await handler.HandleAsync(new EditSupplierCommand(
             new SessionClaims(actor.Id, Guid.NewGuid(), 0, 0, shop.Id, null), Guid.NewGuid(),
-            "Updated", null, null, "Address", "City", "State", "560001", true, false), CancellationToken.None);
+            "Updated", null, null, "Address", "City", "29", "560001", true, false), CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Supplier.SupplierNotFound.Code, result.FirstError.Code);
@@ -51,11 +52,11 @@ public class EditSupplierCommandHandlerTests
     public async Task HandleAsync_WhenSupplierBelongsToDifferentShop_ReturnsNotFound()
     {
         var actor = User.CreateWithEmail("owner@test.com", "hash", "Owner", "User");
-        var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
+        var shop = Shop.Create("Main", "Address", "City", "29", "560001", null, null, null);
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
         var otherShopId = Guid.NewGuid();
-        var supplier = Supplier.Create(otherShopId, "Other", null, null, "Addr", "City", "State", "560001", true, false);
+        var supplier = Supplier.Create(otherShopId, "Other", null, null, new("Addr", "City", "560001"), TestSupplierProfiles.Karnataka, true, false);
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _supplierRepository.GetByIdAsync(supplier.Id, Arg.Any<CancellationToken>()).Returns(supplier);
@@ -63,7 +64,7 @@ public class EditSupplierCommandHandlerTests
         var handler = CreateHandler();
         var result = await handler.HandleAsync(new EditSupplierCommand(
             new SessionClaims(actor.Id, Guid.NewGuid(), 0, 0, shop.Id, null), supplier.Id,
-            "Updated", null, null, "Address", "City", "State", "560001", true, false), CancellationToken.None);
+            "Updated", null, null, "Address", "City", "29", "560001", true, false), CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Supplier.SupplierNotFound.Code, result.FirstError.Code);
@@ -73,11 +74,11 @@ public class EditSupplierCommandHandlerTests
     public async Task HandleAsync_WhenValid_UpdatesSupplier()
     {
         var actor = User.CreateWithEmail("owner@test.com", "hash", "Owner", "User");
-        var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
+        var shop = Shop.Create("Main", "Address", "City", "29", "560001", null, null, null);
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
         var supplier = Supplier.Create(
-            shop.Id, "Old", "Person", "+919999999999", "Old Address", "City", "State", "560001", true, false);
+            shop.Id, "Old", "Person", "+919999999999", new("Old Address", "City", "560001"), TestSupplierProfiles.Karnataka, true, false);
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _supplierRepository.GetByIdAsync(supplier.Id, Arg.Any<CancellationToken>()).Returns(supplier);
@@ -85,7 +86,7 @@ public class EditSupplierCommandHandlerTests
         var handler = CreateHandler();
         var result = await handler.HandleAsync(new EditSupplierCommand(
             new SessionClaims(actor.Id, Guid.NewGuid(), 0, 0, shop.Id, null), supplier.Id,
-            "Updated", "New Person", "+918888888888", "42 MG Road", "Bengaluru", "Karnataka", "560002", false, true),
+            "Updated", "New Person", "+918888888888", "42 MG Road", "Bengaluru", "29", "560002", false, true),
             CancellationToken.None);
 
         Assert.False(result.IsError);
@@ -100,7 +101,7 @@ public class EditSupplierCommandHandlerTests
     public async Task HandleAsync_WhenSystemSupplier_ReturnsCannotModifySystemSupplier()
     {
         var actor = User.CreateWithEmail("owner@test.com", "hash", "Owner", "User");
-        var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
+        var shop = Shop.Create("Main", "Address", "City", "29", "560001", null, null, null);
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
         var systemSupplier = Supplier.CreateUnknownSystemSupplier(shop.Id);
@@ -119,5 +120,5 @@ public class EditSupplierCommandHandlerTests
         await _unitOfWork.DidNotReceive().SaveChangesAndCommitAsync(Arg.Any<CancellationToken>());
     }
     private EditSupplierCommandHandler CreateHandler() =>
-        new(_userRepository, _supplierRepository, new DefinitionCreationTransaction(_unitOfWork, _authority, _fence), Substitute.For<ISupplierReturnMutationLock>(), _authority);
+        new(_userRepository, _supplierRepository, new DefinitionCreationTransaction(_unitOfWork, _authority, _fence), Substitute.For<ISupplierReturnMutationLock>(), _authority, _unitOfWork);
 }

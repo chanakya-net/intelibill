@@ -1,0 +1,99 @@
+@if (summary(); as downloaded) {
+  <section class="ib-panel tally-panel tally-done-panel" role="status">
+    <div class="tally-done-panel__head">
+      <svg lucideCheckCircle2 [size]="17" aria-hidden="true" />
+      <h2 class="ib-panel__title">{{ 'tally.export.done' | transloco }}</h2>
+      <span class="tally-file-name">{{ downloaded.fileName }}</span>
+    </div>
+    <p class="tally-done-panel__summary">{{ 'tally.export.summary' | transloco: summaryCounts() }}</p>
+  </section>
+}
+
+<div class="tally-export-grid">
+  <section class="ib-panel tally-panel" aria-labelledby="tally-export-title">
+    <header class="tally-panel__header">
+      <div class="tally-section-heading">
+        <h2 id="tally-export-title" class="ib-panel__title">{{ 'tally.export.title' | transloco }}</h2>
+        <p class="ib-field__hint">{{ 'tally.export.description' | transloco }}</p>
+      </div>
+    </header>
+
+    <form class="tally-form" (ngSubmit)="submit()">
+      <div class="tally-panel__body">
+        <div class="tally-fields tally-fields--export">
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tally.export.from' | transloco }}</span>
+            <input class="ib-input" type="date" name="tallyFrom" [(ngModel)]="from" required />
+          </label>
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tally.export.to' | transloco }}</span>
+            <input class="ib-input" type="date" name="tallyTo" [(ngModel)]="to" required />
+          </label>
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tally.export.scope' | transloco }}</span>
+            <select class="ib-select" name="tallyScope" [(ngModel)]="scope">
+              @for (item of scopes; track item) {
+                <option [ngValue]="item">{{ 'tally.scopes.' + item | transloco }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        @if (rangeError(); as key) {
+          <p class="ib-field__error" role="status">{{ key | transloco }}</p>
+        }
+
+        <div class="tally-checkbox-card">
+          <label class="tally-checkbox">
+            <input type="checkbox" name="tallyOnlyNew" [(ngModel)]="onlyNew" />
+            <span>{{ 'tally.export.onlyNew' | transloco }}</span>
+          </label>
+          <p class="ib-field__hint">{{ 'tally.export.onlyNewHint' | transloco }}</p>
+        </div>
+      </div>
+
+      <footer class="tally-panel__footer">
+        <div class="tally-actions">
+          <button ibButton type="submit" variant="primary" size="sm" [disabled]="!canExport()" [loading]="busy()">
+            <svg lucideDownload [size]="15" aria-hidden="true" />
+            <span>{{ 'tally.export.download' | transloco }}</span>
+          </button>
+          <button ibButton type="button" variant="outline" size="sm" [disabled]="!canExport()" (click)="submit(true)">
+            <span>{{ 'tally.export.withoutTracking' | transloco }}</span>
+          </button>
+        </div>
+      </footer>
+    </form>
+  </section>
+
+  <section class="ib-panel tally-panel" aria-labelledby="tally-opening-title">
+    <header class="tally-panel__header">
+      <div class="tally-section-heading">
+        <h2 id="tally-opening-title" class="ib-panel__title">
+          {{ 'tally.openingBalances.title' | transloco }}
+        </h2>
+        <p class="ib-field__hint">{{ 'tally.openingBalances.description' | transloco }}</p>
+      </div>
+    </header>
+
+    <form class="tally-form" (ngSubmit)="submitOpeningBalances()">
+      <div class="tally-panel__body">
+        <div class="tally-fields">
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tally.openingBalances.asOf' | transloco }}</span>
+            <input class="ib-input" type="date" name="tallyAsOf" [(ngModel)]="asOf" required />
+          </label>
+        </div>
+      </div>
+
+      <footer class="tally-panel__footer">
+        <div class="tally-actions">
+          <button ibButton type="submit" variant="outline" size="sm" [disabled]="!canOpenBalances()">
+            <svg lucideDownload [size]="15" aria-hidden="true" />
+            <span>{{ 'tally.openingBalances.download' | transloco }}</span>
+          </button>
+        </div>
+      </footer>
+    </form>
+  </section>
+</div>

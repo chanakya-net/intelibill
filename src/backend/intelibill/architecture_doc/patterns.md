@@ -30,6 +30,17 @@ How code in the merchant API is written. Repository-wide rules are in [`AGENTS.m
 - `ApplicationDbContext` sets `UpdatedAt` on save. Domain events are published after the save, outside the
   transaction: use them for secondary work only, never for anything that must commit with the write.
 
+## Append-only projections
+
+For outward GST documents, attach projection rows through the aggregate. The pure domain projector builds
+`gst_outward_lines` inside `Sale.AttachInvoiceDocument` or the related `SaleReturn` methods. EF saves the
+aggregate's mapped private collection in the same transaction.
+
+Inward originals and reversals share an insert-only repository. The pure `GstInwardLineProjector` builds facts
+from a frozen supplier bill or expense GST detail. The posting collaborator stages these facts with the bill or
+expense and its related writes. The operation owner saves in the ambient financial operation transaction.
+Supplier return acceptance stages all groups and the commercial credit in that same transaction.
+
 ## Posting handlers
 
 A handler that posts money or stock reads as an ordered list of named steps. The top-level method keeps the
@@ -47,6 +58,14 @@ A new setting binds to an `*Options` class with a `const string SectionName`, va
 An unbounded result streams as `IAsyncEnumerable<T>` written straight to the response (`GET /api/items/stream`),
 never buffered into a list, with the cancellation token passed through. Everything else pages with a bounded size.
 
+## Accounting exports
+
+Project posted evidence to `AccountingVoucher` before formatting. Use the source ID and a deterministic suffix
+for derived postings. Bill allocations carry positive amounts in the model and must total their ledger line.
+The Tally writer applies the debit or credit sign to both. Item vouchers use the same financial entries with
+lot allocations, and stock-only journals carry their validated physical entries. The tracking hash measures the
+serialized voucher before its import action is assigned so retrying an unchanged range does not create a change.
+
 ## Integration tests
 
 Each test gets its own database, and tests run in parallel within and across classes. A new test class must:
@@ -57,3 +76,11 @@ Each test gets its own database, and tests run in parallel within and across cla
 - join `[Collection(SerialIntegrationTestGroup.Name)]` if it observes process-wide state or asserts short
   wall-clock windows;
 - ask for `productionLockBudgets: true` only when a single request must give up on a held lock.
+
+## Bounded raw JSON uploads
+
+The GSTR-2B command receives the exact `JsonElement.GetRawText()` from a bounded upload envelope.
+It validates the entire supported statement before any write. Use a digest of the original UTF-8 text
+for version comparison and hash the period, registration and digest for financial-operation recovery.
+The archive keeps original text. Public reads project import metadata and computed figures so neither
+operation replay nor ordinary report logging carries the upload body.

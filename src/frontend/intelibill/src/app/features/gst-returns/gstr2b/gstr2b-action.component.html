@@ -1,0 +1,67 @@
+<form class="ib-panel flex flex-col items-start gap-3" (ngSubmit)="submit()">
+  <label for="gstr2b-action">{{ 'gstReturns.gstr2b.chooseAction' | transloco }}</label>
+  <select class="ib-select" id="gstr2b-action" name="action" required [disabled]="disabled()"
+    [ngModel]="action()" (ngModelChange)="select($event)">
+    <option value="">{{ 'gstReturns.gstr2b.select' | transloco }}</option>
+    @for (choice of detail().availableActions; track choice) {
+      <option [value]="choice">{{ ('gstReturns.gstr2b.action.' + choice) | transloco }}</option>
+    }
+  </select>
+  @if (chooseBill()) {
+    <label for="gstr2b-bill">{{ 'gstReturns.gstr2b.chooseBill' | transloco }}</label>
+    <select class="ib-select" id="gstr2b-bill" name="bill" required [ngModel]="selectedBill()" (ngModelChange)="selectedBill.set($event)">
+      <option value="">{{ 'gstReturns.gstr2b.select' | transloco }}</option>
+      @for (bill of candidates(); track bill.id) {
+        <option [value]="bill.id">
+          {{ bill.supplierLegalName }} · {{ bill.supplierDocumentNumber }} · {{ bill.supplierDocumentDate }}
+        </option>
+      }
+    </select>
+    @if (hasMoreBills()) {
+      <button ibButton variant="outline" type="button" [disabled]="candidatesBusy()" (click)="moreBills.emit()">
+        {{ 'gstReturns.gstr2b.moreBills' | transloco }}
+      </button>
+    }
+    @if (billsError(); as key) {
+      <p role="alert">{{ key | transloco }}</p>
+      <button ibButton type="button" variant="outline" (click)="findBills.emit()">
+        {{ 'gstReturns.gstr2b.reload' | transloco }}
+      </button>
+    } @else if (candidatesBusy()) {
+      <p role="status">{{ 'common.loading' | transloco }}</p>
+    } @else if (!candidates().length) {
+      <p>{{ 'gstReturns.gstr2b.noBills' | transloco }}</p>
+    }
+  }
+  @if (choosePortal()) {
+    <label for="gstr2b-line">{{ 'gstReturns.gstr2b.choosePortal' | transloco }}</label>
+    <select class="ib-select" id="gstr2b-line" name="line" required [ngModel]="selectedLine()" (ngModelChange)="selectedLine.set($event)">
+      <option value="">{{ 'gstReturns.gstr2b.select' | transloco }}</option>
+      @for (doc of detail().portalChoices; track doc.id) {
+        <option [value]="doc.id">{{ doc.documentNumber }} · {{ doc.documentDate }} · {{ doc.amounts.documentValue }}</option>
+      }
+    </select>
+  }
+  @if (action() === 'MarkIneligible') {
+    <label for="gstr2b-ineligibility">{{ 'gstReturns.gstr2b.chooseIneligibility' | transloco }}</label>
+    <select class="ib-select" id="gstr2b-ineligibility" name="ineligibility" required [ngModel]="ineligibility()"
+      (ngModelChange)="ineligibility.set($event)">
+      <option value="">{{ 'gstReturns.gstr2b.select' | transloco }}</option>
+      @for (value of reasons; track value) {
+        <option [value]="value">{{ ('gstReturns.gstr2b.ineligibility.' + value) | transloco }}</option>
+      }
+    </select>
+  }
+  @if (action() && !bookingNeeded()) {
+    @if (action() === 'BookNewBill') {
+      <p role="status">{{ 'gstReturns.gstr2b.billBooked' | transloco }}</p>
+    }
+    <label for="gstr2b-reason">{{ 'gstReturns.gstr2b.reason' | transloco }}</label>
+    <textarea class="ib-input" id="gstr2b-reason" name="reason" required maxlength="500"
+      [ngModel]="reason()" (ngModelChange)="reason.set($event)">
+    </textarea>
+  }
+  <button ibButton type="submit" [disabled]="!canSubmit()">
+    {{ (bookingNeeded() ? 'gstReturns.gstr2b.openBillForm' : 'gstReturns.gstr2b.saveAction') | transloco }}
+  </button>
+</form>

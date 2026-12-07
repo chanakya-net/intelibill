@@ -36,6 +36,14 @@ export const SHOP_ENDPOINTS = {
   bankDetails: (shopId: string) => `${API_BASE_URL}/shops/${shopId}/bank-details`,
   setup: (shopId: string) => `${API_BASE_URL}/shops/${shopId}/setup`,
   taxProfile: (shopId: string) => `${API_BASE_URL}/shops/${shopId}/tax-profile`,
+  tallySettings: (shopId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/tally-settings`,
+  tallyProfile: (shopId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/tally-profile`,
+  tallyLedgerMappings: (shopId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/tally-profile/ledger-mappings`,
+  gstFilingProfile: (shopId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/gst-filing-profile`,
   addBankAccount: (_: string) => `${API_BASE_URL}/bank-accounts`,
 } as const;
 
@@ -168,6 +176,10 @@ export const SERVICE_ENDPOINTS = {
 export const EXPORT_ENDPOINTS = {
   sales: `${API_BASE_URL}/exports/sales`,
   profitLoss: `${API_BASE_URL}/exports/profit-loss`,
+  tally: `${API_BASE_URL}/exports/tally`,
+  tallyBatches: `${API_BASE_URL}/exports/tally/batches`,
+  tallyBatchFile: (id: string) => `${API_BASE_URL}/exports/tally/batches/${encodeURIComponent(id)}/file`,
+  tallyOpeningBalances: `${API_BASE_URL}/exports/tally/opening-balances`,
 } as const;
 
 export const CONNECTIVITY_ENDPOINTS = {
@@ -198,4 +210,20 @@ export const SUPPLIER_RETURN_ENDPOINTS = {
   receipt: (id: string) => `${API_BASE_URL}/purchase-receipts/${id}`,
   reversal: (id: string) => `${API_BASE_URL}/purchase-receipts/${id}/reversal`,
   groupReversal: (id: string) => `${API_BASE_URL}/purchase-order-receipts/${id}/reversal`,
+} as const;
+
+export const GST_RETURN_ENDPOINTS = {
+  periods: `${API_BASE_URL}/gst-returns/periods`,
+  detail: (returnType: string, period: string) =>
+    `${API_BASE_URL}/gst-returns/${encodeURIComponent(returnType)}/${encodeURIComponent(period)}`,
+  prepare: (returnType: string, period: string) =>
+    `${API_BASE_URL}/gst-returns/${encodeURIComponent(returnType)}/${encodeURIComponent(period)}/prepare`,
+  file: (returnType: string, period: string) =>
+    `${API_BASE_URL}/gst-returns/${encodeURIComponent(returnType)}/${encodeURIComponent(period)}/file`,
+  gstr1Summary: (returnType: string, period: string) =>
+    `${API_BASE_URL}/gst-returns/${encodeURIComponent(returnType)}/${encodeURIComponent(period)}/gstr1`,
+  gstr1Export: (returnType: string, period: string) =>
+    `${API_BASE_URL}/gst-returns/${encodeURIComponent(returnType)}/${encodeURIComponent(period)}/gstr1/export`,
+  outwardLedgerGaps: `${API_BASE_URL}/gst/outward-ledger/gaps`,
+  outwardLedgerBackfill: `${API_BASE_URL}/gst/outward-ledger/backfill`,
 } as const;

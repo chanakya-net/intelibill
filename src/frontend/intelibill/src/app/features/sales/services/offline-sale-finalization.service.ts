@@ -244,7 +244,7 @@ export class OfflineSaleFinalizationService {
 
     let priced: OfflineFrozenSalePricing;
     try {
-      const withUnits = withDocumentUnits(calculateOfflineFrozenSale(pricingInputFromSnapshot), byBatchId);
+      const withUnits = withDocumentUnits(calculateOfflineFrozenSale(pricingInputFromSnapshot), byBatchId, byServiceId);
       priced = { ...withUnits, lines: withUnits.lines.map(line => line.lineType === 'service' ? line : { ...line, expiryEvidence: structuredClone(expiryProofs.get(line.inventoryBatchId)!) }) };
     } catch (error) {
       // A non-finite quantity, price or discount has no place in the integer contract; nothing is consumed yet.
@@ -511,13 +511,22 @@ export class OfflineSaleFinalizationService {
 function withDocumentUnits(
   pricing: OfflineFrozenSalePricing,
   byBatchId: ReadonlyMap<string, OfflineSellableBatchSnapshot>,
+  byServiceId: ReadonlyMap<string, OfflineSellableServiceSnapshot>,
 ): OfflineFrozenSalePricing {
   return {
     ...pricing,
-    lines: pricing.lines.map((line) =>
-      line.lineType === 'service'
-        ? line
-        : { ...line, documentUnit: byBatchId.get(line.inventoryBatchId)?.documentUnit ?? 'NOS' },
-    ),
+    lines: pricing.lines.map((line) => {
+      if (line.lineType === 'service') {
+        const service = line.serviceId ? byServiceId.get(line.serviceId) : undefined;
+        return { ...line, supplyClass: service?.supplyClass ?? 'Taxable' };
+      }
+
+      const batch = byBatchId.get(line.inventoryBatchId);
+      return {
+        ...line,
+        documentUnit: batch?.documentUnit ?? 'NOS',
+        supplyClass: batch?.supplyClass ?? 'Taxable',
+      };
+    }),
   };
 }

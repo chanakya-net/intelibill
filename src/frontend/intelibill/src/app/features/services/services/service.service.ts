@@ -1,26 +1,33 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import { SERVICE_ENDPOINTS } from '../../../core/auth/auth.constants';
-import type {
-  AddServiceRequest,
-  Service,
-  ServiceQuery,
-  UpdateServiceRequest,
+import {
+  normalizeServiceCatalogResponse,
+  type AddServiceRequest,
+  type Service,
+  type ServiceCatalogResponse,
+  type ServiceQuery,
+  type UpdateServiceRequest,
 } from './service.models';
 
 @Injectable({ providedIn: 'root' })
 export class ServiceService {
   private readonly http = inject(HttpClient);
 
-  getServices(query: ServiceQuery): Observable<readonly Service[]> {
-    const params = new HttpParams()
+  getServices(query: ServiceQuery): Observable<ServiceCatalogResponse> {
+    let params = new HttpParams()
       .set('search', query.search)
       .set('includeInactive', query.includeInactive);
+    if (query.gstGap) {
+      params = params.set('gstGap', query.gstGap);
+    }
 
-    return this.http.get<readonly Service[]>(SERVICE_ENDPOINTS.list, { params });
+    return this.http
+      .get<ServiceCatalogResponse | readonly Service[]>(SERVICE_ENDPOINTS.list, { params })
+      .pipe(map(normalizeServiceCatalogResponse));
   }
 
   addService(payload: AddServiceRequest): Observable<Service> {

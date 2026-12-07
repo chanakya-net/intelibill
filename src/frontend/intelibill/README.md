@@ -5,6 +5,26 @@ offline selling for shop owners and staff. It is a client-rendered Angular PWA (
 only to the [merchant API](../../backend/intelibill/README.md). Shared UI and API types come from
 [`@intelibill/ui` and `@intelibill/api`](../shared/README.md).
 
+The Suppliers directory searches GSTIN prefixes. Supplier add and edit collect GST registration details,
+and customer add and edit offer a registration type when the identifier is entered.
+
+Open Supplier Bills from Stock & Supply or from a supplier's details. Choose receipt lots from the
+supplier, purchase order, or receiving confirmation, or enter a standalone bill. Enter the supplier's
+purchase GST amounts and printed bill total to see the calculated totals before recording. The owner can
+void a recorded bill from its detail page. Reverse-charge bills accept an external self-invoice reference.
+
+For a return of billed lots, open the commercial debit note from the return detail. Enter one supplier
+credit note per original invoice when you accept the credit. For operating or capital expenses, enable
+GST bill details when recording or correcting the expense and reconcile the calculated supplier total.
+Owners manage the payable and inventory cost switches in Shop settings. To exercise the flows in Docker, follow
+the [supplier GST testing guide](tests/supplier-gst-manual.md).
+
+Owners and managers can open GST Returns → GSTR-2B reconciliation to import a GST portal JSON statement for
+a return month, review import history, rematch supplier bills, resolve cases, and download reconciliation and
+IMS advice workbooks. Apply IMS decisions manually on the GST portal.
+The reconciliation totals compare documents from the upload with supplier bills.
+Follow the [local GSTR-2B testing guide](tests/gstr2b-manual.md) to exercise import, cases and downloads.
+
 Design, state, storage and offline rules: [architecture_doc/architecture.md](architecture_doc/architecture.md).
 How code is written: [architecture_doc/patterns.md](architecture_doc/patterns.md).
 
@@ -97,3 +117,15 @@ Playwright suites under `tests/ui-audit/`. Install the browser once with `bun ru
 | `bun run audit:ui:release` | The production build with service workers on. Build first. Only when explicitly requested. |
 | `bun run audit:ui:live` | A smoke run against a real API. Copy `tests/ui-audit/live/live.env.example` first. |
 | `bun run audit:ui:onboarding` | Guided onboarding against a fixture merchant API on its own PostgreSQL. Needs the build, Docker and the .NET SDK. |
+
+Owners and managers can open GST Returns → GSTR-3B worksheet to review the books alongside the available GST return
+comparisons and download Excel or PDF. Select a financial year and an applicable monthly or quarterly period.
+The worksheet is a draft for accountant review. Owners can prepare the return and record the ARN after external
+filing. Filed figures are available as a frozen snapshot alongside the current worksheet.
+Follow the [local GSTR-3B testing guide](tests/gstr3b-manual.md) to check figures, snapshots and downloads.
+
+Owners and managers can use **Tally export** for accounting masters, vouchers,
+tracked export history, and opening balances. Owners manage company settings,
+voucher names and ledger mappings in the Settings tab. Item invoices include stock
+and batch details. Follow the [local Tally testing guide](tests/tally-export-manual.md)
+to check the browser flow and import the files into TallyPrime.

@@ -1,4 +1,6 @@
+using Intelibill.Application.Common.Gst;
 using ErrorOr;
+using Intelibill.Application.Common.Errors;
 using Errors = Intelibill.Application.Common.Errors.Errors;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
@@ -20,7 +22,8 @@ public sealed record InvoiceIssueContext(
     DateTimeOffset IssuedAt,
     FiscalYear FiscalYear,
     IReadOnlyDictionary<Guid, string>? DocumentUnits = null,
-    DateOnly? BusinessDate = null);
+    DateOnly? BusinessDate = null,
+    IReadOnlyDictionary<Guid, GstSupplyClass>? SupplyClasses = null);
 
 /// <summary>
 /// Decides which document a priced sale may be issued as and freezes it. The capability matrix is
@@ -35,42 +38,6 @@ public static class InvoiceDocumentBuilder
 
     /// <summary>Rule 46(e): an unregistered buyer's name, address and state are required at this taxable value.</summary>
     public const decimal UnregisteredBuyerDetailsThreshold = 50_000m;
-
-    /// <summary>The shop's identity and capability as it stands now, or why it cannot issue documents.</summary>
-    public static ErrorOr<InvoiceSellerProfile> CaptureSellerProfile(Shop shop)
-    {
-        if (shop.TaxRegime == TaxRegime.NotDeclared || GstStateCodes.Find(shop.StateCode) is not { } state)
-            return Errors.Invoice.TaxProfileRequired;
-
-        string? gstin = null;
-        if (shop.TaxRegime is TaxRegime.Regular or TaxRegime.Composition)
-        {
-            gstin = Gstin.Normalize(shop.GstNumber);
-            if (!Gstin.IsValid(gstin) || !string.Equals(Gstin.StateCodeOf(gstin!), state.Code, StringComparison.Ordinal))
-                return Errors.Invoice.SellerGstinInvalid;
-        }
-
-        if (shop.TaxRegime == TaxRegime.Regular)
-        {
-            if (shop.EInvoiceStatus == EInvoiceStatus.Required)
-                return Errors.Invoice.EInvoiceUnsupported;
-            if (shop.EInvoiceStatus == EInvoiceStatus.NotAttested)
-                return Errors.Invoice.TaxProfileRequired;
-        }
-
-        var address = string.Join(", ", new[] { shop.Address, shop.City, $"{state.Name} {shop.Pincode}".Trim() }
-            .Where(part => !string.IsNullOrWhiteSpace(part)));
-        var seller = new InvoiceSeller(
-            shop.LegalName ?? shop.Name,
-            shop.Name,
-            address,
-            state.Code,
-            state.Name,
-            gstin,
-            shop.TaxRegime);
-
-        return new InvoiceSellerProfile(seller, shop.EInvoiceStatus, shop.InvoiceSeriesCode);
-    }
 
     private static string GoodsUomOf(InvoiceIssueContext context, SaleItem line) =>
         line.ItemId is { } itemId && context.DocumentUnits?.TryGetValue(itemId, out var unit) == true ? unit : GoodsUom;
@@ -104,7 +71,11 @@ public static class InvoiceDocumentBuilder
         var isInterstate = !string.Equals(placeOfSupply.Code, seller.StateCode, StringComparison.Ordinal);
         var collectsTax = lines.Any(line => line.TaxAmount != 0m || line.TaxRatePercent != 0m);
 
-        var classification = ClassifyDocument(profile, buyer, sale, isInterstate, collectsTax);
+        var supplyClassCheck = InvoiceSupplyClassRules.Check(seller, lines, context.SupplyClasses);
+        if (supplyClassCheck.IsError)
+            return supplyClassCheck.Errors;
+
+        var classification = ClassifyDocument(profile, buyer, sale, isInterstate, collectsTax, context.SupplyClasses);
         if (classification.IsError)
             return classification.Errors;
 
@@ -143,7 +114,8 @@ public static class InvoiceDocumentBuilder
         InvoiceBuyer buyer,
         Sale sale,
         bool isInterstate,
-        bool collectsTax)
+        bool collectsTax,
+        IReadOnlyDictionary<Guid, GstSupplyClass>? supplyClasses)
     {
         var lines = sale.Items;
         InvoiceDocumentType documentType;
@@ -152,7 +124,7 @@ public static class InvoiceDocumentBuilder
         {
             case TaxRegime.Composition:
                 if (collectsTax)
-                    return Errors.Invoice.CompositionCannotCollectTax;
+                    return Errors.Invoice.CompositionCannotCollectTax.WithAffectedLines(TaxedLinesOf(lines));
                 if (isInterstate)
                     return Errors.Invoice.CompositionInterstateUnsupported;
                 documentType = InvoiceDocumentType.BillOfSupply;
@@ -161,7 +133,7 @@ public static class InvoiceDocumentBuilder
 
             case TaxRegime.Unregistered:
                 if (collectsTax)
-                    return Errors.Invoice.UnregisteredCannotCollectTax;
+                    return Errors.Invoice.UnregisteredCannotCollectTax.WithAffectedLines(TaxedLinesOf(lines));
                 documentType = InvoiceDocumentType.Receipt;
                 declarations.Add(InvoiceDeclaration.NotRegisteredUnderGst);
                 break;
@@ -177,7 +149,7 @@ public static class InvoiceDocumentBuilder
                 if (documentType == InvoiceDocumentType.InvoiceCumBillOfSupply && buyer.IsRegistered)
                     return Errors.Invoice.MixedSupplyToRegisteredBuyer;
 
-                var regularCheck = CheckRegularParticulars(profile.EInvoiceStatus, documentType, buyer, sale);
+                var regularCheck = InvoiceRegularParticulars.Check(profile, documentType, buyer, sale, supplyClasses);
                 if (regularCheck.IsError)
                     return regularCheck.Errors;
                 if (profile.EInvoiceStatus == EInvoiceStatus.Exempt)
@@ -191,6 +163,19 @@ public static class InvoiceDocumentBuilder
         return new DocumentClassification(documentType, declarations);
     }
 
+    private static List<AffectedSaleLine> TaxedLinesOf(IReadOnlyList<SaleItem> lines)
+    {
+        var taxed = new List<AffectedSaleLine>();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var line = lines[i];
+            if (line.TaxAmount != 0m || line.TaxRatePercent != 0m)
+                taxed.Add(new AffectedSaleLine(i + 1, line.LineName, line.LineCode));
+        }
+
+        return taxed;
+    }
+
     private static List<InvoiceDocumentLine> BuildDocumentLines(
         InvoiceIssueContext context,
         InvoiceSeller seller,
@@ -202,9 +187,10 @@ public static class InvoiceDocumentBuilder
         for (var i = 0; i < lines.Count; i++)
         {
             var line = lines[i];
-            var isExempt = seller.TaxRegime == TaxRegime.Regular && line.TaxRatePercent == 0m;
+            var supplyClass = InvoiceSupplyClassRules.ResolveFor(line, context.SupplyClasses);
+            var isExempt = seller.TaxRegime == TaxRegime.Regular && supplyClass != GstSupplyClass.Taxable;
             var components = seller.TaxRegime == TaxRegime.Regular && !isExempt
-                ? SplitTax(line.TaxableAmount, line.TaxRatePercent, line.TaxAmount, isInterstate, unionTerritoryTax)
+                ? GstComponentSplitter.SplitTax(line.TaxableAmount, line.TaxRatePercent, line.TaxAmount, isInterstate, unionTerritoryTax)
                 : [];
 
             documentLines.Add(new InvoiceDocumentLine(
@@ -219,7 +205,9 @@ public static class InvoiceDocumentBuilder
                 line.TaxRatePercent,
                 isExempt,
                 components,
-                line.TotalAmount));
+                line.TotalAmount,
+                supplyClass,
+                line.Id));
         }
 
         return documentLines;
@@ -240,29 +228,6 @@ public static class InvoiceDocumentBuilder
             sale.TotalTaxAmount,
             RoundingAdjustment: 0m,
             sale.TotalAmount);
-    }
-
-    /// <summary>
-    /// <c>component-split/1</c>: intrastate tax splits into equal-rate central and state (or UT)
-    /// halves, the odd paisa going to CGST; interstate tax is IGST at the full rate.
-    /// </summary>
-    internal static IReadOnlyList<InvoiceTaxComponent> SplitTax(
-        decimal taxableValue,
-        decimal ratePercent,
-        decimal taxAmount,
-        bool isInterstate,
-        bool unionTerritoryTax)
-    {
-        if (isInterstate)
-            return [new InvoiceTaxComponent(TaxComponentKind.Igst, ratePercent, taxableValue, taxAmount)];
-
-        var halfRate = ratePercent / 2m;
-        var central = decimal.Round(taxAmount / 2m, 2, MidpointRounding.AwayFromZero);
-        return
-        [
-            new InvoiceTaxComponent(TaxComponentKind.Cgst, halfRate, taxableValue, central),
-            new InvoiceTaxComponent(unionTerritoryTax ? TaxComponentKind.Utgst : TaxComponentKind.Sgst, halfRate, taxableValue, taxAmount - central),
-        ];
     }
 
     /// <summary>
@@ -312,38 +277,6 @@ public static class InvoiceDocumentBuilder
             state?.Code,
             state?.Name);
     }
-
-    private static ErrorOr<Success> CheckRegularParticulars(
-        EInvoiceStatus eInvoiceStatus,
-        InvoiceDocumentType documentType,
-        InvoiceBuyer buyer,
-        Sale sale)
-    {
-        var isInvoice = documentType is InvoiceDocumentType.TaxInvoice or InvoiceDocumentType.InvoiceCumBillOfSupply;
-        if (buyer.IsRegistered)
-        {
-            // Rule 46(d): a registered recipient's name, address and GSTIN.
-            if (string.IsNullOrWhiteSpace(buyer.Name) || string.IsNullOrWhiteSpace(buyer.Address))
-                return Errors.Invoice.BuyerDetailsRequired;
-        }
-        else if (isInvoice && sale.Items.Sum(line => line.TaxableAmount) >= UnregisteredBuyerDetailsThreshold)
-        {
-            // Rule 46(e): an unregistered recipient's name, address and state at ₹50,000 or more.
-            if (string.IsNullOrWhiteSpace(buyer.Name) || string.IsNullOrWhiteSpace(buyer.Address) || buyer.StateCode is null)
-                return Errors.Invoice.BuyerDetailsRequired;
-        }
-
-        // HSN digits (Notification 78/2020): turnover above the e-invoice threshold (an exempt
-        // registration) needs six digits on every line; at or below it, four on B2B invoices.
-        var minimumDigits = eInvoiceStatus == EInvoiceStatus.Exempt ? 6 : buyer.IsRegistered && isInvoice ? 4 : 0;
-        if (minimumDigits > 0 && sale.Items.Any(line => !HasHsnDigits(line.HsnCode, minimumDigits)))
-            return Errors.Invoice.HsnRequired;
-
-        return Result.Success;
-    }
-
-    private static bool HasHsnDigits(string? code, int minimumDigits) =>
-        code is { Length: 4 or 6 or 8 } && code.Length >= minimumDigits && code.All(char.IsAsciiDigit);
 
     private sealed record DocumentClassification(
         InvoiceDocumentType DocumentType,

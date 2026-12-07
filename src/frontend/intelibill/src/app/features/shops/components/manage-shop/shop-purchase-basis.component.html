@@ -1,0 +1,52 @@
+@if (status(); as basis) {
+  <div class="grid gap-4">
+    <div>
+      <h3 class="ib-label">{{ 'purchaseGst.payable' | transloco }}</h3>
+      @if (basis.supplierPayableBasisSince) {
+        <p>{{ 'purchaseGst.billBasis' | transloco }} · {{ basis.supplierPayableBasisSince }}</p>
+      } @else {
+        <p>{{ 'purchaseGst.lotBasis' | transloco }}</p>
+        @if (canEdit()) {
+          <button ibButton variant="secondary" type="button" (click)="confirm.set('supplier-payable-basis-switch')">
+            {{ 'purchaseGst.billBasis' | transloco }}
+          </button>
+        }
+      }
+    </div>
+    <div>
+      <h3 class="ib-label">{{ 'purchaseGst.cost' | transloco }}</h3>
+      @if (basis.inventoryCostBasisSince) {
+        <p>{{ 'purchaseGst.exclude' | transloco }} · {{ basis.inventoryCostBasisSince }}</p>
+      } @else {
+        <p>{{ 'purchaseGst.asRecorded' | transloco }}</p>
+        @if (canEdit() && regular()) {
+          <button ibButton variant="secondary" type="button" (click)="confirm.set('inventory-cost-basis-switch')">
+            {{ 'purchaseGst.exclude' | transloco }}
+          </button>
+        }
+      }
+    </div>
+  </div>
+  @if (confirm()) {
+    <div class="ib-panel grid gap-3" role="group" aria-labelledby="purchase-switch-confirm">
+      <p id="purchase-switch-confirm">{{ (costChange() ? 'purchaseGst.confirmCost' : 'purchaseGst.confirmPayable') | transloco }}</p>
+      @if (costChange()) {
+        <label class="ib-field"><span>{{ 'purchaseGst.effective' | transloco }}</span>
+          <input class="ib-input" type="date" [ngModel]="effective()" (ngModelChange)="effective.set($event)" />
+        </label>
+      }
+      <div>
+        <button ibButton type="button" [disabled]="!canConfirm()" (click)="save()">{{ 'purchaseGst.confirmSwitch' | transloco }}</button>
+        <button ibButton variant="secondary" type="button" [disabled]="saving()" (click)="confirm.set(null)">
+          {{ 'common.cancel' | transloco }}
+        </button>
+      </div>
+    </div>
+  }
+} @else if (data.error()) {
+  <p role="alert">{{ 'purchaseGst.failed' | transloco }}</p>
+  <button ibButton type="button" variant="secondary" (click)="data.reload()">{{ 'identity.tryAgain' | transloco }}</button>
+}
+@if (error()) {
+  <ib-error-banner [message]="error() | transloco" />
+}

@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Domain.Entities;
 
@@ -18,6 +19,13 @@ public sealed class Customer : BaseEntity
 
     /// <summary>The buyer's GST state code; defaults to its GSTIN's state.</summary>
     public string? StateCode { get; private set; }
+
+    public CustomerRegistrationType? RegistrationType { get; private set; }
+
+    public string? Uin { get; private set; }
+
+    public CustomerRegistrationType EffectiveRegistrationType =>
+        RegistrationType ?? (Gstin is null ? CustomerRegistrationType.Unregistered : CustomerRegistrationType.Regular);
 
     /// <summary>How new due is judged against <see cref="CreditLimit"/>.</summary>
     public CreditPolicyMode CreditPolicyMode { get; private set; } = CreditPolicyMode.NoCredit;
@@ -67,8 +75,24 @@ public sealed class Customer : BaseEntity
         Address = NormalizeOptional(address);
         IsActive = isActive;
         CreditLimit = creditLimit;
+        RegistrationType = null;
+        Uin = null;
         Gstin = Common.Gstin.Normalize(gstin);
         StateCode = ResolveStateCode(Gstin, stateCode);
+    }
+
+    public ErrorOr<Success> SetGstRegistration(CustomerRegistrationType? type, string? gstin, string? stateCode, string? uin = null)
+    {
+        var validation = CustomerGstRegistration.Validate(type, gstin, stateCode, uin);
+        if (validation.IsError)
+            return validation.Errors;
+
+        RegistrationType = type;
+        var normalized = Common.Gstin.Normalize(uin) ?? Common.Gstin.Normalize(gstin);
+        Uin = type is CustomerRegistrationType.Uin ? normalized : null;
+        Gstin = type is CustomerRegistrationType.Uin ? null : normalized;
+        StateCode = ResolveStateCode(normalized, stateCode);
+        return Result.Success;
     }
 
     /// <summary>

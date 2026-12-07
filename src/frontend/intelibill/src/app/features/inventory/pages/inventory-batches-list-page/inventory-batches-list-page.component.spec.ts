@@ -453,6 +453,24 @@ describe('InventoryBatchesListPageComponent', () => {
     );
   });
 
+  it('explains that a billed receipt lot is voided through its bill', () => {
+    fixture.detectChanges();
+    flushPage();
+    const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
+
+    component.onVoidBatch('b1');
+    httpMock
+      .expectOne(`${API_BASE_URL}/inventory/batches/b1/void`)
+      .flush({ code: 'SupplierBill.LotOnBill', title: 'SupplierBill.LotOnBill' }, { status: 409, statusText: 'Conflict' });
+
+    expect(show).toHaveBeenCalledWith(
+      'danger',
+      expect.stringContaining('supplierBills.errors.lotOnBill'),
+      undefined,
+      3500,
+    );
+  });
+
   it('counts a batch against the version it was shown and requires a reason', () => {
     fixture.detectChanges();
     flushPage();

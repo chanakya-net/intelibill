@@ -32,8 +32,12 @@
           <div class="supplier-card__name">{{ supplier.name }}</div>
           <div class="supplier-card__meta">
             @if (supplier.city) {
-              <span>{{ supplier.city }}{{ supplier.state ? ', ' + supplier.state : '' }}</span>
+              <span>{{ supplier.city }}{{ supplier.stateName ? ', ' + supplier.stateName : '' }}</span>
               <span>·</span>
+            }
+            <span>{{ ('suppliers.gst.types.' + supplier.registrationType) | transloco }}</span>
+            @if (supplier.gstin) {
+              <span class="ib-num">{{ supplier.gstin }}</span>
             }
             <ib-tag [tone]="supplier.isActive ? 'success' : 'danger'" [dot]="true">
               {{ (supplier.isActive ? 'suppliers.active' : 'suppliers.inactive') | transloco }}
@@ -110,7 +114,7 @@
           <th>{{ 'suppliers.contactPerson' | transloco }}</th>
           <th>{{ 'suppliers.contactPhone' | transloco }}</th>
           <th>{{ 'suppliers.city' | transloco }}</th>
-          <th>{{ 'suppliers.state' | transloco }}</th>
+          <th>{{ 'suppliers.gst.registrationType' | transloco }}</th>
           <th>{{ 'suppliers.pin' | transloco }}</th>
           <th class="ib-table__num">{{ 'suppliers.balance' | transloco }}</th>
           <th>{{ 'suppliers.status' | transloco }}</th>
@@ -145,7 +149,12 @@
             <td>{{ supplier.contactPersonName || '-' }}</td>
             <td class="ib-num">{{ supplier.contactPersonPhone || '-' }}</td>
             <td>{{ supplier.city }}</td>
-            <td>{{ supplier.state }}</td>
+            <td>
+              <div>{{ ('suppliers.gst.types.' + supplier.registrationType) | transloco }}</div>
+              @if (supplier.gstin) {
+                <div class="ib-num">{{ supplier.gstin }}</div>
+              }
+            </td>
             <td class="ib-num">{{ supplier.pin }}</td>
             <td class="ib-table__num">
               <button

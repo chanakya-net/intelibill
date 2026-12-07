@@ -1,13 +1,5 @@
 import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
-  Component,
-  DestroyRef,
-  EventEmitter,
-  OnInit,
-  Output,
-  inject,
-  signal,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, OnInit, Output, inject, signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -20,10 +12,7 @@ import { firstValueFrom } from 'rxjs';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { BarcodeFilterEvent, InventoryBarcodeFieldComponent } from './barcode-field.component';
-import {
-  fillFromPickedHsnSuggestion,
-  fillUntouchedFromHsnSuggestion,
-} from './hsn-suggestion-popup/hsn-suggestion-form';
+import { fillFromPickedHsnSuggestion, fillUntouchedFromHsnSuggestion } from './hsn-suggestion-popup/hsn-suggestion-form';
 import { HsnSuggestionPopupComponent } from './hsn-suggestion-popup/hsn-suggestion-popup.component';
 import { BarcodeScannerDialogComponent } from '../../../shared/components/barcode-scanner-dialog.component';
 import { RootState } from '../../../core/state/app.state';
@@ -34,15 +23,12 @@ import type { HsnSuggestion } from '../services/inventory.models';
 import { InventoryService } from '../services/inventory.service';
 import type { BarcodeDetection } from '../../../core/services/barcode-detector.service';
 import { InputValidators } from '../../../shared/forms/input-validation';
-import {
-  ITEM_QUANTITY_SCALE_OPTIONS,
-  bindQuantityScaleToUnit,
-  quantityScaleToSend,
-} from './item-unit-scale';
-import {
-  selectInventoryErrorMessage,
-  selectInventorySubmitting,
-} from '../state/inventory.selectors';
+import { GstClassificationFieldsComponent } from '../../../shared/gst/gst-classification-fields.component';
+import { bindGstClassificationControls, gstClassificationValidator } from '../../../shared/gst/gst-classification-form';
+import type { GstSupplyClass } from '../../../shared/gst/gst-supply-class';
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
+import { ITEM_QUANTITY_SCALE_OPTIONS, bindQuantityScaleToUnit, quantityScaleToSend } from './item-unit-scale';
+import { selectInventoryErrorMessage, selectInventorySubmitting } from '../state/inventory.selectors';
 
 @Component({
   selector: 'app-add-product-overlay',
@@ -57,12 +43,13 @@ import {
     LucidePlus,
     InventoryBarcodeFieldComponent,
     BarcodeScannerDialogComponent,
+    GstClassificationFieldsComponent,
     HsnSuggestionPopupComponent,
     TranslocoPipe,
   ],
   providers: [HsnSuggestionLookupService],
   templateUrl: './add-product-overlay.component.html',
-  styleUrl: './add-product-overlay.component.scss',
+  styleUrls: ['./product-form-dialog.scss', './add-product-overlay.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AddProductOverlayComponent implements OnInit {
@@ -72,6 +59,7 @@ export class AddProductOverlayComponent implements OnInit {
   private readonly catalogSync = inject(ProductCatalogSyncService);
   private readonly inventoryService = inject(InventoryService);
   readonly hsnLookup = inject(HsnSuggestionLookupService);
+  readonly gstContext = inject(ShopGstCatalogueContextService);
   readonly hsnFocused = signal(false);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -90,18 +78,35 @@ export class AddProductOverlayComponent implements OnInit {
 
   @Output() readonly closeRequested = new EventEmitter<void>();
 
-  readonly form = this.formBuilder.nonNullable.group({
-    name: ['', InputValidators.requiredText(180)],
-    barcode: ['', InputValidators.requiredText(128)],
-    description: ['', InputValidators.optionalText(1000)],
-    uom: ['', InputValidators.requiredText(32)],
-    quantityScale: [0],
-    hsnCode: ['', InputValidators.hsnSacCode()],
-    defaultTaxRatePercent: [0, InputValidators.percentage()],
-    isActive: [true],
-  });
+  readonly form = this.formBuilder.nonNullable.group(
+    {
+      name: ['', InputValidators.requiredText(180)],
+      barcode: ['', InputValidators.requiredText(128)],
+      description: ['', InputValidators.optionalText(1000)],
+      uom: ['', InputValidators.requiredText(32)],
+      quantityScale: [0],
+      supplyClass: ['Taxable' as GstSupplyClass],
+      hsnCode: ['', InputValidators.hsnSacCode()],
+      defaultTaxRatePercent: [0, InputValidators.percentage()],
+      isActive: [true],
+    },
+    {
+      validators: gstClassificationValidator(
+        this.gstContext.isRegularShop,
+        'defaultTaxRatePercent',
+      ),
+    },
+  );
 
   constructor() {
+    bindGstClassificationControls({
+      form: this.form,
+      supplyClass: this.form.controls.supplyClass,
+      taxRate: this.form.controls.defaultTaxRatePercent,
+      hsnCode: this.form.controls.hsnCode,
+      isRegularShop: this.gstContext.isRegularShop,
+      destroyRef: this.destroyRef,
+    });
     this.form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.cdr.markForCheck();
     });
@@ -170,6 +175,7 @@ export class AddProductOverlayComponent implements OnInit {
       suggestion,
       this.form.controls.hsnCode,
       this.form.controls.defaultTaxRatePercent,
+      this.form.controls.supplyClass,
     );
   }
 
@@ -264,6 +270,7 @@ export class AddProductOverlayComponent implements OnInit {
             this.form.controls.quantityScale.value,
           ),
           hsnCode: this.nullableTrimmed(this.form.controls.hsnCode.value),
+          supplyClass: this.form.controls.supplyClass.value,
           defaultTaxRatePercent: Number(this.form.controls.defaultTaxRatePercent.value),
           isActive: this.form.controls.isActive.value,
         },
@@ -283,6 +290,7 @@ export class AddProductOverlayComponent implements OnInit {
         only,
         this.form.controls.hsnCode,
         this.form.controls.defaultTaxRatePercent,
+        this.form.controls.supplyClass,
       );
     }
   }

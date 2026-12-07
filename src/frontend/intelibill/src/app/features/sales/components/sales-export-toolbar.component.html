@@ -48,8 +48,13 @@
               [disabled]="item.disabled"
               (click)="selectMenuItem(item)"
             >
-              {{ item.label }}
+              <span>{{ item.label }}</span>
             </button>
+          }
+          @if (canAccessTally()) {
+            <a role="menuitem" class="sales-export-menu__item" routerLink="/reports/tally" (click)="onMenuClosed()">
+              {{ 'tally.moved' | transloco }}
+            </a>
           }
         </div>
       </ng-template>

@@ -46,7 +46,16 @@ public sealed class GetPurchaseOrderDetailQueryHandler(
             var shipped=shipments.SelectMany(x=>x.Lines).Where(x=>x.ReceiptValueId==source.Id).Sum(x=>x.Quantity);
             var reversedQuantity=reversed.Where(x=>x.ReceiptValueId==source.Id).Sum(x=>x.Quantity);
             var batch=po.Receipts.SelectMany(x=>x.Lines).Single(x=>x.Id==line.ReceiptLineId).InventoryBatch;
-            return line with{ReceiptValueId=source.Id,ReceiptVersion=source.Version,BatchVersion=batch?.Version??0,ReturnedQuantity=shipped,ReversedQuantity=reversedQuantity,NetRetainedQuantity=line.Quantity-shipped-reversedQuantity};
+            return line with
+            {
+                ReceiptValueId = source.Id,
+                ReceiptVersion = source.Version,
+                BatchVersion = batch?.Version ?? 0,
+                ReturnedQuantity = shipped,
+                ReversedQuantity = reversedQuantity,
+                NetRetainedQuantity = line.Quantity - shipped - reversedQuantity,
+                SupplierBillId = source.SupplierBillId,
+            };
         }).ToArray()}).ToArray();
         var lineDtos=dto.Lines.Select(line=>
         {

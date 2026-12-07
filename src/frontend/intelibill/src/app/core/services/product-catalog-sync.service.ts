@@ -33,6 +33,13 @@ export class ProductCatalogSyncService {
     });
   }
 
+  refresh(): void {
+    const shopId = this.authService.session()?.activeShopId ?? null;
+    if (shopId && !this.shopContext.dataRestricted()) {
+      void this.syncForShop(shopId);
+    }
+  }
+
   filterByName(query: string): ProductCatalogEntry[] {
     if (!query || this.shopContext.dataRestricted()) return [];
     const q = query.toLowerCase();

@@ -71,6 +71,24 @@ public sealed class PurchaseReceiptValueTests
     }
 
     [Fact]
+    public void LinkBill_RefusesReassignmentUntilTheReceiptIsUnlinked()
+    {
+        var receipt = Receipt();
+        var currentBill = Guid.NewGuid();
+        var otherBill = Guid.NewGuid();
+
+        Assert.False(receipt.LinkBill(currentBill).IsError);
+        Assert.False(receipt.LinkBill(currentBill).IsError);
+        Assert.Equal("SupplierBill.LotAlreadyBilled", receipt.LinkBill(otherBill).FirstError.Code);
+        Assert.Equal(currentBill, receipt.SupplierBillId);
+
+        receipt.UnlinkBill();
+
+        Assert.False(receipt.LinkBill(otherBill).IsError);
+        Assert.Equal(otherBill, receipt.SupplierBillId);
+    }
+
+    [Fact]
     public void CostAdjustment_RecordsSignedDelta()
     {
         var adjustment = PurchaseReceiptCostAdjustment.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1000m, 1100m, " Invoice ", Guid.NewGuid(), DateTimeOffset.UtcNow, Guid.NewGuid()).Value;

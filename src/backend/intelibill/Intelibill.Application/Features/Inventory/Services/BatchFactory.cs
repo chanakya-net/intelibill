@@ -56,14 +56,14 @@ internal sealed class BatchFactory(
         var ledgerAmount = decimal.Round(row.TotalPurchaseCost, 2, MidpointRounding.AwayFromZero);
 
         var receiptValueOrError = await AddReceiptValueAsync(
-            shopId, itemId, batch, row, supplier, ledgerAmount, performedAt, actorUserId, cancellationToken);
+            shop, itemId, batch, row, supplier, ledgerAmount, performedAt, actorUserId, cancellationToken);
         if (receiptValueOrError.IsError)
             return receiptValueOrError.Errors;
 
         var receiptValue = receiptValueOrError.Value;
 
         // A free receipt (sample, bonus stock) owes the supplier nothing: no zero-value payable.
-        if (ledgerAmount == 0)
+        if (ledgerAmount == 0 || receiptValue.PayableBasis == SupplierPayableBasis.SupplierBills)
             return new BatchCreationResult(batch, stockTransaction, null, receiptValue);
 
         var ledgerEntryOrError = await AddSupplierLedgerEntryAsync(
@@ -137,7 +137,7 @@ internal sealed class BatchFactory(
     }
 
     private async Task<ErrorOr<PurchaseReceiptValue>> AddReceiptValueAsync(
-        Guid shopId,
+        Shop shop,
         Guid itemId,
         InventoryBatch batch,
         InboundInventoryLineInput row,
@@ -150,7 +150,7 @@ internal sealed class BatchFactory(
         // The total is kept as entered (to the paisa), so later corrections and voids work from what
         // the payable was posted with rather than from the rounded unit cost.
         var receiptValueResult = PurchaseReceiptValue.Create(
-            shopId,
+            shop.Id,
             batch.Id,
             itemId,
             supplier.Id,
@@ -158,7 +158,8 @@ internal sealed class BatchFactory(
             ledgerAmount,
             row.ReferenceNumber,
             performedAt,
-            actorUserId);
+            actorUserId,
+            shop.SupplierPayableBasis);
 
         if (receiptValueResult.IsError)
             return receiptValueResult.Errors;

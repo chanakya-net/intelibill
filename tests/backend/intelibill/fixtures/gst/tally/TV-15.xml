@@ -1,0 +1,39 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ENVELOPE>
+  <HEADER>
+    <TALLYREQUEST>Import Data</TALLYREQUEST>
+  </HEADER>
+  <BODY>
+    <IMPORTDATA>
+      <REQUESTDESC>
+        <REPORTNAME>Vouchers</REPORTNAME>
+      </REQUESTDESC>
+      <REQUESTDATA>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <VOUCHER REMOTEID="b80e6f53-de8a-5aa5-83d4-760ce3ac085c" VCHTYPE="Contra" ACTION="Create" OBJVIEW="Accounting Voucher View">
+            <DATE>20261116</DATE>
+            <VOUCHERTYPENAME>Contra</VOUCHERTYPENAME>
+            <VOUCHERNUMBER>TV/15/1</VOUCHERNUMBER>
+            <REFERENCE>TV/15/1</REFERENCE>
+            <REFERENCEDATE>20261116</REFERENCEDATE>
+            <PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW>
+            <ISINVOICE>No</ISINVOICE>
+            <NARRATION>Till 1 cash deposit into Sample Bank.</NARRATION>
+            <ALLLEDGERENTRIES.LIST>
+              <LEDGERNAME>Sample Bank</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>-5000.00</AMOUNT>
+            </ALLLEDGERENTRIES.LIST>
+            <ALLLEDGERENTRIES.LIST>
+              <LEDGERNAME>Cash</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>5000.00</AMOUNT>
+            </ALLLEDGERENTRIES.LIST>
+          </VOUCHER>
+        </TALLYMESSAGE>
+      </REQUESTDATA>
+    </IMPORTDATA>
+  </BODY>
+</ENVELOPE>

@@ -375,7 +375,7 @@ public sealed class GetCreditNotePrintByCodeQueryHandlerTests
 
         if (voidReason is not null)
         {
-            var voidResult = note.Void(voidReason);
+            var voidResult = note.Void(voidReason, DateTimeOffset.UtcNow);
             Assert.False(voidResult.IsError);
         }
 

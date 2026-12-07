@@ -1,4 +1,6 @@
 using Intelibill.Application.Common.Security;
+using Intelibill.Domain.Enums;
+
 namespace Intelibill.Application.Features.Items.Commands.UpdateItem;
 
 public sealed record UpdateItemCommand(
@@ -13,4 +15,5 @@ public sealed record UpdateItemCommand(
     decimal DefaultTaxRatePercent,
     SessionClaims? Session,
     bool? IsActive = null,
-    int? QuantityScale = null);
+    int? QuantityScale = null,
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable);

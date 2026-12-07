@@ -46,7 +46,7 @@ public sealed class GetDashboardQueryHandler(
 
         var data = await LoadDashboardDataAsync(
             query,
-            shop.BusinessTimeZoneId,
+            shop,
             today,
             appliedFrom,
             appliedTo,
@@ -66,13 +66,14 @@ public sealed class GetDashboardQueryHandler(
     /// </summary>
     private async Task<DashboardData> LoadDashboardDataAsync(
         GetDashboardQuery query,
-        string timeZoneId,
+        Intelibill.Domain.Entities.Shop shop,
         DateOnly today,
         DateOnly appliedFrom,
         DateOnly appliedTo,
         (DateOnly From, DateOnly To) previousPeriod,
         CancellationToken cancellationToken)
     {
+        var timeZoneId = shop.BusinessTimeZoneId;
         var summary = await saleRepository.GetHistorySummaryAsync(query.ShopId, appliedFrom, appliedTo, cancellationToken);
         var salesTrendBuckets = await saleRepository.GetDailySalesTrendAsync(query.ShopId, appliedFrom, appliedTo, cancellationToken);
         var expenseTrendBuckets = await expenseRepository.GetDailyExpenseTrendAsync(query.ShopId, appliedFrom, appliedTo, cancellationToken);
@@ -93,6 +94,7 @@ public sealed class GetDashboardQueryHandler(
             appliedTo,
             type: null,
             search: null,
+            shop.InventoryCostBasisSince,
             cancellationToken);
         var lowStockAlerts = await inventoryRepository.GetTopLowStockAlertsAsync(query.ShopId, cancellationToken);
         var previousProfitLossReport = await profitLossReportBuilder.BuildAsync(
@@ -102,6 +104,7 @@ public sealed class GetDashboardQueryHandler(
             previousPeriod.To,
             type: null,
             search: null,
+            shop.InventoryCostBasisSince,
             cancellationToken);
         var expiringBatchAlerts = await inventoryBatchRepository.GetExpiringBatchAlertsAsync(
             query.ShopId,

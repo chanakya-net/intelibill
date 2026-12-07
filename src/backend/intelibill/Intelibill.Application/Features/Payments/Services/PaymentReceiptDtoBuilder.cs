@@ -19,7 +19,7 @@ public sealed class PaymentReceiptDtoBuilder(
         var allocations = await receiptRepository.GetAllocationsAsync(receipt.ShopId, ids, cancellationToken);
         var reversal = (await receiptRepository.GetReversalsAsync(receipt.ShopId, ids, cancellationToken)).SingleOrDefault();
 
-        var labels = await TargetLabelsAsync(receipt, allocations.Select(a => a.TargetId).Distinct().ToList(), cancellationToken);
+        var labels = await TargetLabelsAsync(receipt, allocations, cancellationToken);
         var partyName = receipt.PartyType == PaymentPartyType.Customer
             ? (await customerRepository.GetByShopAndIdAsync(receipt.ShopId, receipt.PartyId, cancellationToken))?.Name
             : (await supplierRepository.GetByIdAsync(receipt.PartyId, cancellationToken)) is { } supplier && supplier.ShopId == receipt.ShopId
@@ -50,7 +50,7 @@ public sealed class PaymentReceiptDtoBuilder(
                     a.Id,
                     a.TargetType,
                     a.TargetId,
-                    labels.GetValueOrDefault(a.TargetId),
+                    labels.GetValueOrDefault((a.TargetType, a.TargetId)),
                     a.Amount,
                     a.CreatedAt,
                     a.CreatedBy))
@@ -68,22 +68,32 @@ public sealed class PaymentReceiptDtoBuilder(
                     reversal.LedgerEntryId, reversal.SettlementEvidence));
     }
 
-    private async Task<Dictionary<Guid, string>> TargetLabelsAsync(
+    private async Task<Dictionary<(PaymentAllocationTargetType, Guid), string>> TargetLabelsAsync(
         PaymentReceipt receipt,
-        List<Guid> targetIds,
-        CancellationToken cancellationToken)
+        IReadOnlyList<PaymentAllocation> allocations,
+        CancellationToken ct)
     {
-        if (targetIds.Count == 0)
-            return [];
-
-        if (receipt.PartyType == PaymentPartyType.Customer)
+        var labels = new Dictionary<(PaymentAllocationTargetType, Guid), string>();
+        foreach (var group in allocations.GroupBy(a => a.TargetType))
         {
-            return (await balanceReader.GetForCustomerAsync(receipt.ShopId, receipt.PartyId, targetIds, cancellationToken))
-                .ToDictionary(b => b.SaleId, b => b.InvoiceNumber);
+            var ids = group.Select(a => a.TargetId).Distinct().ToArray();
+            var shop = receipt.ShopId;
+            var party = receipt.PartyId;
+            IEnumerable<(Guid Id, string Label)> docs = group.Key switch
+            {
+                PaymentAllocationTargetType.CustomerInvoice => (await balanceReader.GetForCustomerAsync(shop, party, ids, ct))
+                    .Select(b => (b.SaleId, b.InvoiceNumber)),
+                PaymentAllocationTargetType.SupplierReceipt => (await balanceReader.GetForSupplierAsync(shop, party, ids, ct))
+                    .Select(b => (b.PurchaseReceiptValueId, $"{b.ItemName} · {b.BatchNumber}")),
+                PaymentAllocationTargetType.SupplierBill => (await balanceReader.GetSupplierBillBalancesAsync(shop, party, ids, ct))
+                    .Select(b => (b.SupplierBillId, b.SupplierDocumentNumber)),
+                _ => [],
+            };
+            foreach (var doc in docs)
+                labels[(group.Key, doc.Id)] = doc.Label;
         }
 
-        return (await balanceReader.GetForSupplierAsync(receipt.ShopId, receipt.PartyId, targetIds, cancellationToken))
-            .ToDictionary(b => b.PurchaseReceiptValueId, b => $"{b.ItemName} · {b.BatchNumber}");
+        return labels;
     }
 
     private async Task<string?> UserNameAsync(Guid userId, CancellationToken cancellationToken)

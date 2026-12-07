@@ -1,5 +1,7 @@
 using FluentValidation;
+using Intelibill.Domain.ValueObjects;
 using Intelibill.Application.Common.Errors;
+using Intelibill.Application.Common.Gst;
 
 namespace Intelibill.Application.Features.Suppliers.Commands.AddSupplier;
 
@@ -28,12 +30,16 @@ internal sealed class AddSupplierCommandValidator : AbstractValidator<AddSupplie
             .NotEmpty().WithErrorCode(Errors.Supplier.CityRequired.Code)
             .MaximumLength(120);
 
-        RuleFor(x => x.State)
-            .NotEmpty().WithErrorCode(Errors.Supplier.StateRequired.Code)
-            .MaximumLength(120);
-
         RuleFor(x => x.Pin)
             .NotEmpty().WithErrorCode(Errors.Supplier.PinRequired.Code)
             .MaximumLength(16);
+
+        RuleFor(x => x).Custom((command, context) =>
+        {
+            var profile = SupplierGstProfile.Create(
+                command.RegistrationType, command.Gstin, command.StateCode, command.Pan, command.LegalName);
+            if (profile.IsError)
+                PartyGstValidation.AddFailures(context, profile.Errors);
+        });
     }
 }

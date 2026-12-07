@@ -43,13 +43,28 @@ public sealed record ShopTaxProfileDto(
     TaxRegime TaxRegime,
     string InvoiceSeriesCode,
     EInvoiceStatus EInvoiceStatus,
-    DateTimeOffset? EInvoiceAttestedAt)
+    DateTimeOffset? EInvoiceAttestedAt,
+    string CreditNoteSeriesCode = Domain.Common.InvoiceNumberFormat.DefaultCreditNoteSeriesCode)
 {
     internal static ShopTaxProfileDto Undeclared { get; } =
-        new(null, null, TaxRegime.NotDeclared, Domain.Common.InvoiceNumberFormat.DefaultSeriesCode, EInvoiceStatus.NotAttested, null);
+        new(
+            null,
+            null,
+            TaxRegime.NotDeclared,
+            Domain.Common.InvoiceNumberFormat.DefaultSeriesCode,
+            EInvoiceStatus.NotAttested,
+            null,
+            Domain.Common.InvoiceNumberFormat.DefaultCreditNoteSeriesCode);
 
     public static ShopTaxProfileDto From(Shop shop) =>
-        new(shop.LegalName, shop.StateCode, shop.TaxRegime, shop.InvoiceSeriesCode, shop.EInvoiceStatus, shop.EInvoiceAttestedAt);
+        new(
+            shop.LegalName,
+            shop.StateCode,
+            shop.TaxRegime,
+            shop.InvoiceSeriesCode,
+            shop.EInvoiceStatus,
+            shop.EInvoiceAttestedAt,
+            shop.CreditNoteSeriesCode);
 }
 
 

@@ -1,8 +1,10 @@
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Common.Security;
+using Intelibill.Application.Common.Time;
 using ErrorOr;
 using Intelibill.Application.Features.Sales.Services;
 using Intelibill.Application.Features.Shops.DTOs;
+using Intelibill.Application.Features.Shops.GstFilingProfile;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
@@ -16,7 +18,9 @@ public sealed class ShopSetupService(
     IShopSetupReadRepository readRepository,
     IShopSetupPreferencesRepository preferenceRepository,
     ShopSetupSampleBuilder sampleBuilder,
-    ShopSetupAccess access)
+    ShopSetupAccess access,
+    IGstFilingProfileReader filingProfileReader,
+    IBusinessClock businessClock)
 {
     public Task<ErrorOr<ShopSetupStatusDto>> GetAsync(GetShopSetupQuery query, CancellationToken ct) =>
         ReadActiveAsync<StatusFacts, ShopSetupStatusDto>(query.ShopId, query.ActorUserId, query.ActiveShopId, query.Session,
@@ -92,7 +96,7 @@ public sealed class ShopSetupService(
     private async Task<Evaluation> EvaluateAsync(Shop shop, Guid actor, ShopRole role, CancellationToken ct)
     {
         var facts = await readRepository.GetFactsAsync(shop.Id, ct);
-        var seller = CaptureSellerProfile(shop);
+        var seller = await CaptureSellerProfileAsync(shop, ct);
         var candidates = await sampleBuilder.EvaluateAsync(shop, facts, seller.IsError ? null : seller.Value, actor, ct);
         var identityReason = facts.HasVerifiedOwner ? null : "ShopSetup.VerifiedOwnerRequired";
         var businessReason = HasBusinessDetails(shop) ? null : "ShopSetup.BusinessDetailsRequired";
@@ -110,11 +114,16 @@ public sealed class ShopSetupService(
             identityReason, businessReason, taxReason, catalogReason, stockReason, blocking, candidates.Sample);
     }
 
-    private static ErrorOr<InvoiceSellerProfile> CaptureSellerProfile(Shop shop)
+    // The sample receipt previews a sale made today, so it uses the turnover band in force on today's business date,
+    // as a real sale would.
+    private async Task<ErrorOr<InvoiceSellerProfile>> CaptureSellerProfileAsync(Shop shop, CancellationToken ct)
     {
         if (shop.TaxRegime is not (TaxRegime.Regular or TaxRegime.Composition or TaxRegime.Unregistered))
-            return Error.Validation("Invoice.TaxProfileRequired", "Declare a supported tax profile.");
-        var captured = InvoiceDocumentBuilder.CaptureSellerProfile(shop);
+            return Errors.Invoice.TaxProfileRequired;
+        var filingProfile = shop.TaxRegime == TaxRegime.Regular
+            ? await filingProfileReader.InForceOnAsync(shop.Id, businessClock.Today(shop.BusinessTimeZoneId), ct)
+            : null;
+        var captured = InvoiceSellerProfileCapture.Capture(shop, filingProfile?.TurnoverBand);
         if (!captured.IsError && !InvoiceNumberFormat.IsValidSeriesCode(captured.Value.SeriesCode))
             return Errors.ShopSetup.InvoiceSeriesInvalid;
         return captured;

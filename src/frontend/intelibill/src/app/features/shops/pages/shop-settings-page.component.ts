@@ -34,11 +34,14 @@ import {
   patchManageBankFormFromDetails,
   patchManageShopFormFromDetails,
 } from '../components/manage-shop/manage-shop-form.helper';
+import { ShopPurchaseBasisComponent } from '../components/manage-shop/shop-purchase-basis.component';
 import { ShopBasicInfoFormComponent } from '../components/manage-shop/shop-basic-info-form.component';
+import { ShopGstFilingProfileComponent } from '../components/manage-shop/shop-gst-filing-profile.component';
 import { ShopLogoUploadComponent } from '../components/manage-shop/shop-logo-upload.component';
 import { ShopMembersTableComponent } from '../components/manage-shop/shop-members-table.component';
 import { ShopOfflineDeviceSettingsComponent } from '../components/manage-shop/shop-offline-device-settings.component';
 import { ShopTaxProfileFormComponent } from '../components/manage-shop/shop-tax-profile-form.component';
+import { ShopTallySettingsComponent } from '../components/manage-shop/shop-tally-settings.component';
 import { ShopTillSettingsComponent } from '../components/manage-shop/shop-till-settings.component';
 import { ShopOverlayTriggersService } from '../services/shop-overlay-triggers.service';
 import { type ShopLicenceRefusal, shopSetupAccessFor, shopSetupStatusKey } from '../services/shop-setup-access';
@@ -69,11 +72,14 @@ import {
     IbPageHeaderComponent,
     BankAccountFormComponent,
     ExpiryPolicyFormComponent,
+    ShopPurchaseBasisComponent,
     ShopBasicInfoFormComponent,
+    ShopGstFilingProfileComponent,
     ShopLogoUploadComponent,
     ShopMembersTableComponent,
     ShopOfflineDeviceSettingsComponent,
     ShopTaxProfileFormComponent,
+    ShopTallySettingsComponent,
     ShopTillSettingsComponent,
     LucideExternalLink,
     LucidePlus,
@@ -108,6 +114,8 @@ export class ShopSettingsPageComponent implements OnInit {
   readonly tabs = SHOP_SETTINGS_TABS;
   readonly activeTab = signal<ShopSettingsTab>('general');
   readonly selectedShopId = signal('');
+  readonly activePurchaseSettings = computed(() => this.shopContext.scope()?.shopId === this.selectedShopId());
+  readonly regularShop = computed(() => this.details()?.taxProfile?.taxRegime === 'Regular');
   readonly selectedShopRole = computed(() => this.shops().find((s) => s.shopId === this.selectedShopId())?.role ?? '');
   readonly details = computed(() => {
     const d = this.selectedShopDetails();

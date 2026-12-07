@@ -53,7 +53,15 @@ public sealed class ExportProfitLossQueryHandler(
             return Error.Validation(ProfitLossExportRange.ErrorCode, ProfitLossExportRange.Message);
         }
 
-        var report = await reportBuilder.BuildAsync(query.ShopId, shop.BusinessTimeZoneId, from, to, query.Type, query.Search, cancellationToken);
+        var report = await reportBuilder.BuildAsync(
+            query.ShopId,
+            shop.BusinessTimeZoneId,
+            from,
+            to,
+            query.Type,
+            query.Search,
+            shop.InventoryCostBasisSince,
+            cancellationToken);
 
         var dataset = new ProfitLossExportDatasetDto(
             new ProfitLossExportMetadataDto(

@@ -35,7 +35,36 @@ handler	Intelibill.Application.Features.Expenses.Queries.GetExpenseDetail.GetExp
 handler	Intelibill.Application.Features.Expenses.Queries.GetExpenses.GetExpensesQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Exports.ProfitLoss.Queries.ExportProfitLoss.ExportProfitLossQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Exports.Sales.Queries.ExportSales.ExportSalesQueryHandler.Handle	History	M05	-
+handler	Intelibill.Application.Features.Exports.Tally.CreateTallyExportBatchCommandHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Exports.Tally.ExportTallyOpeningBalancesQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Exports.Tally.ExportTallyQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Exports.Tally.GetTallyExportBatchFileQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Exports.Tally.GetTallyExportBatchesQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Exports.Tally.GetTallyProfileQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Exports.Tally.SetTallyLedgerMappingsCommandHandler.HandleAsync	BasicShopSetup	M02	-
+handler	Intelibill.Application.Features.Exports.Tally.UpdateTallyProfileCommandHandler.HandleAsync	BasicShopSetup	M02	-
 handler	Intelibill.Application.Features.FinancialOperations.Queries.GetFinancialOperation.GetFinancialOperationQueryHandler.Handle	Recovery	M12	-
+handler	Intelibill.Application.Features.GstLedger.BackfillGstOutwardLinesCommandHandler.HandleAsync	OperationalCapacity	M04	-
+handler	Intelibill.Application.Features.GstLedger.GetGstOutwardLedgerGapsQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr1.Queries.ExportGstr1.ExportGstr1QueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr1.Queries.GetGstr1Summary.GetGstr1SummaryQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Commands.ImportGstr2bCommandHandler.HandleAsync	SourceCorrection	M09	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Commands.RematchGstr2bCommandHandler.HandleAsync	SourceCorrection	M09	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Commands.TakeGstr2bCaseActionCommandHandler.HandleAsync	SourceCorrection	M09	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.ExportGstr2bQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bCaseQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bCasesQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bImportsQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bMatchesQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bSummaryQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr3b.ExportGstr3bWorksheetQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr3b.GetGstr3bWorksheetQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr3b.RecordGstr3bAdjustmentCommandHandler.HandleAsync	SourceCorrection	M09	-
+handler	Intelibill.Application.Features.GstReturns.Gstr3b.ReverseGstr3bAdjustmentCommandHandler.HandleAsync	SourceCorrection	M09	-
+handler	Intelibill.Application.Features.GstReturns.Periods.Commands.FileGstReturn.FileGstReturnCommandHandler.HandleAsync	SourceCorrection	M09	-
+handler	Intelibill.Application.Features.GstReturns.Periods.Commands.PrepareGstReturn.PrepareGstReturnCommandHandler.HandleAsync	SourceCorrection	M09	-
+handler	Intelibill.Application.Features.GstReturns.Periods.Queries.GetGstReturnPeriod.GetGstReturnPeriodQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Periods.Queries.GetGstReturnPeriods.GetGstReturnPeriodsQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Hsn.Queries.LookupHsn.LookupHsnHandler.HandleAsync	BasicShopSetup	M02	-
 handler	Intelibill.Application.Features.Inventory.Commands.AddInventory.AddInventoryCommandHandler.HandleAsync	NewTrading	M03	-
 handler	Intelibill.Application.Features.Inventory.Commands.AddInventoryBatch.AddInventoryBatchCommandHandler.HandleAsync	NewTrading	M03	-
@@ -89,6 +118,7 @@ handler	Intelibill.Application.Features.Sales.Queries.GetProfitLossReport.GetPro
 handler	Intelibill.Application.Features.Sales.Queries.GetSaleByIdempotencyKey.GetSaleByIdempotencyKeyQueryHandler.Handle	Recovery	M12	-
 handler	Intelibill.Application.Features.Sales.Queries.GetSaleByReturnNumber.GetSaleByReturnNumberQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Sales.Queries.GetSaleDetail.GetSaleDetailQueryHandler.Handle	History	M05	-
+handler	Intelibill.Application.Features.Sales.Queries.GetSaleReturnCreditNote.GetSaleReturnCreditNoteQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Sales.Queries.GetSales.GetSalesQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Sales.Queries.PreviewSale.PreviewSaleQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Sales.Queries.PreviewSaleReturn.PreviewSaleReturnQueryHandler.Handle	SourceCorrection	M09	-
@@ -104,14 +134,26 @@ handler	Intelibill.Application.Features.Shops.Commands.SetDefaultShop.SetDefault
 handler	Intelibill.Application.Features.Shops.Commands.SwitchActiveShop.SwitchActiveShopCommandHandler.HandleAsync	Authentication	M01	-
 handler	Intelibill.Application.Features.Shops.Commands.UpdateShop.UpdateShopCommandHandler.HandleAsync	BasicShopSetup	M02	-
 handler	Intelibill.Application.Features.Shops.Commands.UpdateShopBankDetails.UpdateShopBankDetailsCommandHandler.HandleAsync	OperationalCapacity	M04	-
+handler	Intelibill.Application.Features.Shops.GstFilingProfile.DeclareGstFilingProfileCommandHandler.HandleAsync	BasicShopSetup	M02	-
+handler	Intelibill.Application.Features.Shops.GstFilingProfile.GetGstFilingProfileQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Shops.PurchaseBasis.GetShopPurchaseBasisQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Shops.PurchaseBasis.SwitchShopPurchaseBasisCommandHandler.HandleAsync	OperationalCapacity	M04	-
 handler	Intelibill.Application.Features.Shops.Queries.GetMyShops.GetMyShopsQueryHandler.HandleAsync	Authentication	M01	-
 handler	Intelibill.Application.Features.Shops.Queries.GetShopDetails.GetShopDetailsQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Shops.Setup.GetShopSetupPreferencesQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Shops.Setup.GetShopSetupQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Shops.Setup.GetShopSetupSampleQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Shops.Setup.UpdateShopSetupPreferencesCommandHandler.HandleAsync	BasicShopSetup	M02	-
+handler	Intelibill.Application.Features.Shops.TallySettings.GetShopTallySettingsQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Shops.TallySettings.UpdateShopTallySettingsCommandHandler.HandleAsync	BasicShopSetup	M02	-
 handler	Intelibill.Application.Features.Shops.TillSettings.GetShopTillSettingsQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Shops.TillSettings.UpdateShopTillSettingsCommandHandler.HandleAsync	OperationalCapacity	M04	-
+handler	Intelibill.Application.Features.SupplierBills.Commands.RecordSupplierBillCommandHandler.HandleAsync	NewTrading	M03	-
+handler	Intelibill.Application.Features.SupplierBills.Commands.VoidSupplierBillCommandHandler.HandleAsync	SourceCorrection	M09	-
+handler	Intelibill.Application.Features.SupplierBills.Queries.GetSupplierBillsQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.SupplierBills.Queries.GetSupplierBillDetailQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.SupplierBills.Queries.GetUnbilledReceiptLotsQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.SupplierBills.Queries.PreviewSupplierBillQueryHandler.HandleAsync	NewTrading	M03	-
 handler	Intelibill.Application.Features.SupplierLedger.Commands.MakeSupplierPayment.MakeSupplierPaymentCommandHandler.HandleAsync	DueSettlement	M07	-
 handler	Intelibill.Application.Features.SupplierLedger.Queries.GetSupplierEntries.GetSupplierEntriesQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Suppliers.Commands.AddSupplier.AddSupplierCommandHandler.HandleAsync	OperationalCapacity	M04	-
@@ -225,7 +267,29 @@ route	GET api/expiry-policies/items/{id:guid}	History	M05	protected/request
 route	GET api/expiry-policies/readiness	History	M05	protected/request
 route	GET api/exports/profit-loss	History	M05	protected/request
 route	GET api/exports/sales	History	M05	protected/request
+route	GET api/shops/{shopId:guid}/tally-profile	History	M05	protected/request
+route	GET api/exports/tally/batches/{id:guid}/file	History	M05	protected/request
+route	GET api/exports/tally/batches	History	M05	protected/request
+route	GET api/exports/tally	History	M05	protected/request
 route	GET api/financial-operations/{operationType}/{operationKey}	Recovery	M12	protected/request
+route	GET api/gst-returns/gstr2b/cases	History	M05	protected/request
+route	GET api/gst-returns/gstr2b/cases/{caseId:guid}	History	M05	protected/request
+route	GET api/gst-returns/gstr2b/export	History	M05	protected/request
+route	GET api/gst-returns/gstr2b/imports	History	M05	protected/request
+route	GET api/gst-returns/gstr2b/matches	History	M05	protected/request
+route	GET api/gst-returns/gstr2b/summary	History	M05	protected/request
+route	POST api/gst-returns/gstr2b/cases/{caseId:guid}/actions	SourceCorrection	M09	protected/recover-then-source
+route	POST api/gst-returns/gstr2b/imports	SourceCorrection	M09	protected/recover-then-source
+route	POST api/gst-returns/gstr2b/{period}/rematch	SourceCorrection	M09	protected/recover-then-source
+route	GET api/gst-returns/gstr3b	History	M05	protected/request
+route	GET api/gst-returns/gstr3b/export	History	M05	protected/request
+route	POST api/gst-returns/gstr3b/adjustments/{adjustmentId:guid}/reverse	SourceCorrection	M09	protected/request
+route	POST api/gst-returns/gstr3b/{period}/adjustments	SourceCorrection	M09	protected/request
+route	GET api/gst-returns/periods	History	M05	protected/request
+route	GET api/gst-returns/{returnType}/{period}	History	M05	protected/request
+route	GET api/gst-returns/{returnType}/{period}/gstr1	History	M05	protected/request
+route	GET api/gst-returns/{returnType}/{period}/gstr1/export	History	M05	protected/request
+route	GET api/gst/outward-ledger/gaps	History	M05	protected/request
 route	GET api/inventory/adjustments	History	M05	protected/request
 route	GET api/inventory/batches	History	M05	protected/request
 route	GET api/inventory/batches/available	History	M05	protected/request
@@ -255,18 +319,27 @@ route	GET api/sales/by-idempotency-key/{idempotencyKey}	Recovery	M12	protected/r
 route	GET api/sales/offline-snapshot/stream	NewTrading	M03	protected/request
 route	GET api/sales/profit-loss	History	M05	protected/request
 route	GET api/sales/returns/{returnNumber}	History	M05	protected/request
+route	GET api/sales/returns/{saleReturnId:guid}/credit-note	History	M05	protected/request
 route	GET api/sales/sellables	History	M05	protected/request
 route	GET api/sales/{saleId:guid}	History	M05	protected/request
 route	GET api/services	History	M05	protected/request
+route	GET api/shops/current/purchase-basis	History	M05	protected/request
 route	GET api/shops/me	Authentication	M01	protected/request
 route	GET api/shops/{shopId:guid}	History	M05	protected/request
+route	GET api/shops/{shopId:guid}/gst-filing-profile	History	M05	protected/request
 route	GET api/shops/{shopId:guid}/invitations	History	M05	protected/request
 route	GET api/shops/{shopId:guid}/setup	History	M05	protected/request
 route	GET api/shops/{shopId:guid}/setup/preferences	History	M05	protected/request
 route	GET api/shops/{shopId:guid}/setup/sample	History	M05	protected/request
+route	GET api/shops/{shopId:guid}/tally-settings	History	M05	protected/request
 route	GET api/shops/{shopId:guid}/till-settings	History	M05	protected/request
+route	GET api/supplier-bills	History	M05	protected/request
+route	GET api/supplier-bills/{id:guid}	History	M05	protected/request
+route	GET api/supplier-bills/unbilled-lots	History	M05	protected/request
+route	GET api/supplier-bills/unbilled-lots/page	History	M05	protected/request
 route	GET api/supplier-returns	History	M05	protected/request
 route	GET api/supplier-returns/page	History	M05	protected/request
+route	GET api/supplier-returns/{id:guid}/debit-note	History	M05	protected/request
 route	GET api/supplier-returns/{id:guid}	History	M05	protected/request
 route	GET api/suppliers	History	M05	protected/request
 route	GET api/suppliers/directory	History	M05	protected/request
@@ -351,6 +424,9 @@ route	POST api/discounts/preview	History	M05	protected/request
 route	POST api/discounts/{id:guid}/disable	SourceCorrection	M09	protected/request
 route	POST api/expenses	NewTrading	M03	protected/recover-then-source
 route	POST api/expenses/{id:guid}/correct	SourceCorrection	M09	protected/request
+route	POST api/gst-returns/{returnType}/{period}/file	SourceCorrection	M09	protected/request
+route	POST api/gst-returns/{returnType}/{period}/prepare	SourceCorrection	M09	protected/request
+route	POST api/gst/outward-ledger/backfill	OperationalCapacity	M04	protected/source
 route	POST api/hsn/lookup	BasicShopSetup	M02	protected/request
 route	POST api/inventory/adjustments/{adjustmentId:guid}/void	SourceCorrection	M09	protected/request
 route	POST api/inventory/batches/{batchId:guid}/adjust	GeneralStock	M10	protected/request
@@ -400,6 +476,9 @@ route	POST api/shops	OperationalCapacity	M04	protected/source
 route	POST api/shops/default	Authentication	M01	protected/request
 route	POST api/shops/switch	Authentication	M01	protected/request
 route	POST api/shops/{shopId:guid}/invitations	OperationalCapacity	M04	protected/request
+route	POST api/supplier-bills	NewTrading	M03	protected/recover-then-source
+route	POST api/supplier-bills/preview	NewTrading	M03	protected/request
+route	POST api/supplier-bills/{id:guid}/void	SourceCorrection	M09	protected/recover-then-source
 route	POST api/supplier-returns	SourceCorrection	M09	protected/request
 route	POST api/supplier-returns/preview	SourceCorrection	M09	protected/request
 route	POST api/supplier-returns/{id:guid}/credit	SourceCorrection	M09	protected/request
@@ -419,9 +498,13 @@ route	PUT api/expiry-policies	OperationalCapacity	M04	protected/source
 route	PUT api/expiry-policies/items/{id:guid}	OperationalCapacity	M04	protected/source
 route	PUT api/inventory/batches/{batchId:guid}/prices	OperationalCapacity	M04	protected/request
 route	PUT api/purchase-orders/{purchaseOrderId:guid}	NewTrading	M03	protected/request
+route	PUT api/shops/current/inventory-cost-basis	OperationalCapacity	M04	protected/source
+route	PUT api/shops/current/supplier-payable-basis	OperationalCapacity	M04	protected/source
 route	PUT api/shops/{shopId:guid}	BasicShopSetup	M02	protected/source
 route	PUT api/shops/{shopId:guid}/bank-details	OperationalCapacity	M04	protected/source
+route	PUT api/shops/{shopId:guid}/gst-filing-profile	BasicShopSetup	M02	protected/source
 route	PUT api/shops/{shopId:guid}/setup/preferences	BasicShopSetup	M02	protected/source
+route	PUT api/shops/{shopId:guid}/tally-settings	BasicShopSetup	M02	protected/source
 route	PUT api/shops/{shopId:guid}/tax-profile	BasicShopSetup	M02	protected/source
 route	PUT api/shops/{shopId:guid}/till-settings	OperationalCapacity	M04	protected/source
 route	PUT api/suppliers/{supplierId:guid}	OperationalCapacity	M04	protected/request
@@ -463,3 +546,8 @@ writer	Intelibill.Infrastructure.Services.Auth.IdentitySmsWorker	InternalService
 writer	Intelibill.Infrastructure.Services.Auth.PendingInvitationUserCleanupWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.RateLimiting.RateLimitBucketCleanupWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.StockIntake.InboundRowExecutor	NewTrading	M03	-
+route	POST api/exports/tally/batches	History	M05	protected/request
+route	POST api/exports/tally/opening-balances	History	M05	protected/request
+route	PUT api/shops/{shopId:guid}/tally-profile	BasicShopSetup	M02	protected/source
+route	PUT api/shops/{shopId:guid}/tally-profile/ledger-mappings	BasicShopSetup	M02	protected/source
+writer	Intelibill.Infrastructure.Services.Exports.TallyExportRetentionWorker	InternalService	internal	-

@@ -28,7 +28,11 @@ Boundaries:
 |---|---|
 | Web server | Serves the built files and proxies `/api` and `/hubs` to the merchant API on the page's origin. |
 | Shell | Signed-in layout, navigation and the routes of every feature. |
-| Features | One area each (sales, stock, purchasing, parties, tills, reports, shops, billing): routes, state, pages. |
+| Features | One area each (sales, stock, purchasing, parties, tills, reports, shops, billing, gst-returns): routes, state, pages. Shop settings hosts tax profile and GST filing profile declarations (for Regular GST shops) on the tax tab, and till sessions, TallyPrime export company settings, and expiry policy on the operations tab. The `gst-returns` feature (`reports/gst` and `reports/gst/gstr1`, NgRx slice `gstReturns`) serves owner/manager GST return period tracking, prepare/file transitions using idempotent operation keys (filed returns are terminal in phase 1), GSTR-1 / IFF section inspection, pre-export checklist (including legacy pre-v3 0% `NeedsClassReview` notices and owner outward-ledger backfill), and portal JSON / offline-tool Excel downloads. |
+| Party GST profiles | Supplier add and edit share the OnPush `SupplierGstFieldsComponent` and form validation. The directory and details show GSTIN and registration type. Customer add and edit use the same customer identifier validation for GSTIN and UIN. |
+| Supplier bills | The lazy Supplier Bills routes share an NgRx slice for cursor-paged history and receipt lots, details and the latest debounced tax preview. Receipt links fetch their lot IDs independently. Bill inputs are local to the entry page. Record and void freeze their exact requests in the owner-scoped financial draft store. A read-only status check or replay resolves lost answers. |
+| Purchase return GST | Supplier return drafts capture separate received credit notes keyed by current original invoice. The standalone commercial debit note prints the immutable shipment snapshot. |
+| Expense GST | Record and correction dialogs collect optional supplier tax details and show the calculated expense amount. The scoped expense operation keeps the GST data in the frozen source request for recovery. |
 | Session and shop context | Sign-in, renewal and the tab's current user and shop. |
 | Browser storage | Drafts, pending writes and the offline sales data. |
 | Service worker | Offline copy of the app's own files. |
@@ -39,7 +43,7 @@ Boundaries:
 |---|---|
 | Sign-in, enrolment, password reset, invitation acceptance | Public |
 | The app, inside the shell | Signed in; some areas also need a role or an enabled feature. |
-| Printouts of issued documents | Signed in. An offline invoice also opens without the API, for the device and person that issued it. |
+| Printouts of issued documents | Signed in. Standalone print routes render tax invoices (`sales/:saleId/print`), GST credit notes (`sales/returns/:saleReturnId/credit-note/print`), store credit vouchers (`sales/credit-notes/:code/print`), purchase orders and till close summaries outside the shell. An offline invoice also opens without the API, for the device and person that issued it. |
 
 ## Request pipeline
 
@@ -61,13 +65,17 @@ Boundaries:
   stored. A lost answer leaves it uncertain until the server confirms it; a retry repeats it exactly, and only the
   server can say it never happened.
 - **Documents print as issued.** A printout shows the document recorded when it was issued, never current shop or
-  customer details.
+  customer details. Statutory GST credit notes issued on sale returns print exclusively from their frozen snapshot at
+  `sales/returns/:saleReturnId/credit-note/print` (sharing seller/buyer and tax-summary components with the A4
+  invoice) and display a translated cancelled watermark when voided; customer store credit is labelled **store credit
+  voucher** across all nine locales to distinguish it from a GST credit note.
 - **Exact amounts.** Money and quantities that are compared, capped or issued are computed exactly, never in binary
   floating point, and are never rounded without telling the user.
 - **Offline sales stay inside signed limits.** A device sells offline only for a shop enabled while online, under
   a valid permit from the merchant API and a fresh catalogue snapshot. It prices and documents a sale by the
-  server's own rules, pinned by shared contract files, and the person who issued an invoice is the one who submits
-  it. How the server posts them is in the
+  server's own rules (offline invoice snapshot `version: 3`, including `supplyClass` and AATO HSN length checks),
+  pinned by shared contract files (`tests/contracts/offline-invoice-document-v3.json`), and the person who issued
+  an invoice is the one who submits it. How the server posts them is in the
   [merchant architecture](../../../backend/intelibill/architecture_doc/architecture.md#offline-selling).
 - **One language at a time, every language complete.** Every user-visible text exists in all shipped locales.
 
@@ -153,3 +161,42 @@ Unit specs sit beside the code. Browser suites cover screens against a mocked AP
 with its service worker, onboarding against a fixture API, scoped palette/mode coverage across desktop and phone, and
 a smoke run against a real API. Contract files in `tests/contracts/` are shared with the merchant API. Commands are
 in the [README](../README.md#ui-audits).
+
+## GSTR-2B reconciliation
+
+Case deep links pair a month with a case ID. The detail response must belong to the selected month before
+the store displays its evidence and actions.
+
+The lazy owner/manager route `/reports/gst/gstr2b` uses the `gstr2b` NgRx slice for summary, import history,
+paged matches and cases, and case details. Scoped reads discard stale responses and reset on shop changes.
+The browser sends the original JSON document text. The import operation ID includes the shop, user, month,
+document fingerprint and the import version observed when submitting. The browser stores only an opaque
+fingerprint and the pending operation ID until the response is confirmed. Reselecting the file after a lost
+response recovers the same ID without storing the source file. Rematch and case actions use stable intent IDs. The supplier bill entry form owns bill booking
+and returns the recorded bill ID via a scope-bound in-memory handoff. Saving the case action links that bill.
+Filed GSTR-3B months permit review and workbook downloads.
+
+## GSTR-3B worksheet
+
+The lazy route `/reports/gst/gstr3b` combines the GST Returns overview's fiscal periods with a scoped `gstr3b`
+NgRx slice for worksheet reads, snapshot selection, adjustment feedback and downloads. The worksheet API uses
+calendar quarter identifiers, while the shared prepare and external-filing flows use the quarter's first month.
+The page shows available statement sources, readiness warnings, state and recipient breakdowns, and the audited
+adjustment history. An unavailable comparison is distinct from zero. Prepared and filed figures are returned
+by the API with their hashes. The page opens filed figures by default when a filed snapshot exists.
+
+## Tally exports
+
+The lazy `reports/tally` route hosts the `features/tally` workspace for owners
+and managers. The page owns its profile, mapping, export and cursor-based history
+state for the active shop epoch. Owners update company settings and replace
+ledger mappings using the profile version. The workspace reads bank and
+expense-category names for the corresponding ledger roles. The Sales export
+menu links to this route.
+
+A tracked download records the batch and shows the counts returned with the
+file. History re-downloads the stored file. Separate actions download an
+untracked full date range and generate opening balances for a selected date. Opening balances are a POST with
+the date as a query parameter, because the API records the export as a batch.
+The browser downloads the scoped API files and leaves voucher generation and
+accounting calculations to the merchant API.

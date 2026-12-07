@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.SupplierLedger.Commands.MakeSupplierPayment;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Features.Auth.Services;
 using Intelibill.Application.Features.CreditNotes.Services;
@@ -54,15 +55,50 @@ public static class DependencyInjection
         services.AddScoped<Features.PurchaseOrders.Services.PurchaseOrderHistory>();
         services.AddScoped<IAuthSessionService, AuthSessionService>();
         services.AddScoped<SaleReturnStockPoster>();
+        services.AddScoped<Intelibill.Application.Features.Sales.Commands.RecordSaleReturn.SaleReturnPreparation>();
         services.AddScoped<Intelibill.Application.Features.Sales.Commands.RecordSaleReturn.SaleReturnCreditIssuer>();
+        services.AddScoped<Intelibill.Application.Features.Sales.Commands.RecordSaleReturn.SaleReturnCreditStaging>();
         services.AddScoped<Features.Tills.ITillPostingService, Features.Tills.Services.TillPostingService>();
         services.AddScoped<Features.Tills.Services.TillDtoBuilder>();
         services.AddScoped<Features.Shops.TillSettings.ShopTillSettingsService>();
+        services.AddScoped<Features.GstReturns.Periods.Services.GstReturnTransitionRunner>();
+        services.AddOptions<Features.GstReturns.Gstr3b.Gstr3bOptions>()
+            .BindConfiguration("GstReturns:Gstr3b")
+            .Validate(options => options.DifferenceThreshold >= 0, "The GSTR-3B difference threshold must be nonnegative.")
+            .ValidateOnStart();
+        services.AddScoped<Features.Exports.Tally.TallyExportAccess>();
+        services.AddScoped<Features.GstReturns.Gstr3b.Gstr3bWorksheetService>();
+        services.AddScoped<Features.GstReturns.Gstr3b.Gstr3bWorksheetBuilder>();
+        services.AddScoped<Common.Gst.IGstReturnFiguresSource, Features.GstReturns.Gstr3b.Gstr3bFiguresSource>();
+        Features.GstReturns.Gstr3b.Gstr3bWriteRegistration.AddGstr3bWrites(services);
+        services.AddScoped<Features.GstReturns.Gstr2b.Services.Gstr2bAccess>();
+        services.AddScoped<Features.GstReturns.Gstr2b.Commands.Gstr2bWriteScope>();
+        services.AddScoped<Features.GstReturns.Gstr2b.Commands.Gstr2bCaseActionVerifier>();
+        services.AddScoped<Features.GstReturns.Gstr2b.Services.Gstr2bCaseSync>();
+        services.AddScoped<Features.GstReturns.Gstr2b.Services.Gstr2bPeriodSynchronizer>();
+        services.AddScoped<Features.GstReturns.Gstr2b.Queries.Gstr2bReadService>();
+        services.AddOptions<Features.GstReturns.Gstr2b.Matching.Gstr2bMatchingOptions>()
+            .BindConfiguration("GstReturns:Gstr2b")
+            .Validate(options => options.AmountTolerance is >= 0m and <= 100m && options.DateToleranceDays is >= 0 and <= 31,
+                "GSTR-2B matching tolerances are outside the supported range.")
+            .ValidateOnStart();
+        services.AddScoped<Features.GstReturns.Gstr1.Services.Gstr1ReportLoader>();
+        services.AddScoped<Features.GstReturns.Gstr1.Services.IGstr1SummaryProvider,
+            Features.GstReturns.Gstr1.Services.Gstr1SummaryProvider>();
+        services.AddScoped<Common.Gst.IGstReturnFiguresSource>(sp =>
+            new Features.GstReturns.Gstr1.Services.Gstr1FiguresSource(
+                Domain.Enums.GstReturnType.Gstr1,
+                sp.GetRequiredService<Features.GstReturns.Gstr1.Services.Gstr1ReportLoader>()));
+        services.AddScoped<Common.Gst.IGstReturnFiguresSource>(sp =>
+            new Features.GstReturns.Gstr1.Services.Gstr1FiguresSource(
+                Domain.Enums.GstReturnType.Iff,
+                sp.GetRequiredService<Features.GstReturns.Gstr1.Services.Gstr1ReportLoader>()));
         services.AddScoped<Features.Shops.Setup.ShopSetupService>();
         services.AddScoped<Features.Shops.Setup.ShopSetupAccess>();
         services.AddScoped<Features.Shops.Setup.ShopSetupSampleBuilder>();
         services.AddScoped<Features.Tills.Services.TillLifecycleService>();
         services.AddScoped<Features.Tills.Services.TillSourceSettlementService>();
+        services.AddScoped<Features.Expenses.ExpenseGstStager>();
         services.AddScoped<Features.Tills.Services.TillReadService>();
         services.AddScoped<Features.OfflineReconciliation.Commands.ResolveReconciliationCase.ReconciliationCaseAuthorizer>();
         services.AddScoped<Features.OfflineReconciliation.Commands.ResolveReconciliationCase.ReconciliationExpiryReviewVerifier>();
@@ -73,12 +109,16 @@ public static class DependencyInjection
         services.AddScoped<IItemCatalogStreamingService, ItemCatalogStreamingService>();
         services.AddScoped<IOfflineSalesSnapshotStreamingService, OfflineSalesSnapshotStreamingService>();
 
+        services.AddScoped<Features.SupplierBills.Services.SupplierBillDraftLoader>();
+        services.AddScoped<Features.SupplierBills.Services.SupplierBillPoster>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.SupplierReturnService>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.SupplierReturnHistoryReader>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.SupplierReturnAccess>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.PurchaseReceiptReversalPolicy>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.PurchaseReceiptReversalService>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.SupplierReturnCreditPoster>();
+        services.AddScoped<Features.SupplierReturns.Services.SupplierReturnDebitNotes>();
+        services.AddScoped<Features.SupplierReturns.Services.SupplierReturnCreditNotes>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.SupplierReturnShipper>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.PurchaseReceiptDetailReader>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.PurchaseReceiptLotReverser>();
@@ -116,6 +156,8 @@ public static class DependencyInjection
         services.AddScoped<PaymentCompletionPolicy>();
         services.AddScoped<PaymentReceiptPoster>();
         services.AddScoped<SupplierPaymentExpensePoster>();
+        services.AddScoped<SupplierPaymentSubjectReader>();
+        services.AddScoped<Features.SupplierBills.Services.SupplierBillCostUpdater>();
         services.AddScoped<ReversalLedgerEntryPoster>();
 
         services.AddScoped<Features.Sales.Services.Cancellations.SaleCancellationPolicy>();
@@ -136,6 +178,7 @@ public static class DependencyInjection
         services.AddScoped<ReconciliationCaseMapper>();
         services.AddScoped<OfflineSaleTillSettler>();
         services.AddScoped<OfflineSaleCustomerReviewer>();
+        services.AddScoped<OfflineSaleIssuingContextReader>();
         services.AddScoped<OfflineSaleStockAndDuePoster>();
         services.AddScoped<OfflineSaleReceiptReader>();
         services.AddScoped<Features.OfflineReconciliation.Commands.SubmitRecoveryBundle.RecoveryOperatorAuthorizer>();

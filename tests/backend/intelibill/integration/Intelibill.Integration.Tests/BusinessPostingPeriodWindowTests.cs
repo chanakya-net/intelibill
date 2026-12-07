@@ -13,6 +13,7 @@ public sealed class BusinessPostingPeriodWindowTests(PostgreSqlTestFixture fixtu
     public async Task IstEarlyMorning_BelongsToLocalDay()
     {
         using var shop = await OpenShopAsync();
+        await ConfigureTallyAsync(shop);
         var stock = await StockAsync(shop);
 
         Clock.Set(Utc(2026, 10, 20, 20, 30));
@@ -86,6 +87,7 @@ public sealed class BusinessPostingPeriodWindowTests(PostgreSqlTestFixture fixtu
     public async Task TimezoneChange_DoesNotRewritePostedDates()
     {
         using var shop = await OpenShopAsync();
+        await ConfigureTallyAsync(shop);
         var stock = await StockAsync(shop);
         Clock.Set(Utc(2026, 10, 20, 20, 30));
         var invoice = await SellAsync(shop, stock);
@@ -163,5 +165,12 @@ public sealed class BusinessPostingPeriodWindowTests(PostgreSqlTestFixture fixtu
         Assert.Equal(("Void reversal", invoice), (august.Entry, august.Invoice));
         Assert.Empty(await XlsxAdjustmentRowsAsync(shop, June1, June30));
         Assert.Equal([invoice], (await XlsxSaleNumbersAsync(shop, June1, June30)).ToArray());
+    }
+
+    private static async Task ConfigureTallyAsync(Shop shop)
+    {
+        using var configured = await SendAsync(shop, HttpMethod.Put, $"/api/shops/{shop.ShopId}/tally-settings",
+            new { companyName = "Business Period QA", expectedVersion = 0 });
+        configured.EnsureSuccessStatusCode();
     }
 }

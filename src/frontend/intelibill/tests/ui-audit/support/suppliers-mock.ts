@@ -8,9 +8,13 @@ export interface MockSupplier {
   readonly contactPersonPhone: string | null;
   readonly address: string;
   readonly city: string;
-  readonly state: string;
+  readonly stateCode: string;
+  readonly stateName: string;
+  readonly registrationType: 'Regular';
+  readonly pan: string | null;
+  readonly legalName: string | null;
   readonly pin: string;
-  readonly gstNumber?: string | null;
+  readonly gstin?: string | null;
   readonly isSystem: boolean;
   readonly isActive: boolean;
   readonly isPreferred: boolean;
@@ -44,9 +48,9 @@ const DEFAULT_SUPPLIERS: readonly MockSupplier[] = [
     contactPersonPhone: '+919876543210',
     address: '123 Supplier St, Bengaluru',
     city: 'Bengaluru',
-    state: 'Karnataka',
+    stateCode: '29', stateName: 'Karnataka', registrationType: 'Regular', pan: null, legalName: null,
     pin: '560001',
-    gstNumber: '29SUPPLIER1234F1Z5',
+    gstin: '29ABCDE1234F1ZW',
     isSystem: false,
     isActive: true,
     isPreferred: false,
@@ -59,9 +63,9 @@ const DEFAULT_SUPPLIERS: readonly MockSupplier[] = [
     contactPersonPhone: '+919123456789',
     address: '456 Supplier Avenue, Pune',
     city: 'Pune',
-    state: 'Maharashtra',
+    stateCode: '27', stateName: 'Maharashtra', registrationType: 'Regular', pan: null, legalName: null,
     pin: '411001',
-    gstNumber: '27SUPPLIER2234F1Z5',
+    gstin: '27ABCDD1234F1Z1',
     isSystem: false,
     isActive: true,
     isPreferred: true,

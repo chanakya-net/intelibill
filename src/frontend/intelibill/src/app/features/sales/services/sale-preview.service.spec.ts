@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { of, Subject } from 'rxjs';
 
 import { NetworkStatusService } from '../../../core/services/network-status.service';
-import { CartItem } from './sale-cart-state.service';
+import { CartItem, SaleCartStateService } from './sale-cart-state.service';
 import type { SalePreviewDto } from './sale.models';
 import { SaleService } from './sale.service';
 import { SalePreviewService } from './sale-preview.service';
@@ -16,6 +16,9 @@ describe('SalePreviewService', () => {
   };
   const networkStatus = {
     canReachApi,
+  };
+  const cartState = {
+    resetHsnCodes: vi.fn<SaleCartStateService['resetHsnCodes']>(),
   };
 
   class TestDestroyRef implements DestroyRef {
@@ -53,6 +56,7 @@ describe('SalePreviewService', () => {
         SalePreviewService,
         { provide: SaleService, useValue: saleService },
         { provide: NetworkStatusService, useValue: networkStatus },
+        { provide: SaleCartStateService, useValue: cartState },
       ],
     });
 
@@ -239,6 +243,19 @@ describe('SalePreviewService', () => {
 
     expect(service.extractPreviewErrorMessage(handlerError)).toBe('sales.newSale.quantityPrecisionExceeded');
     expect(service.extractPreviewErrorMessage(validatorError)).toBe('sales.newSale.quantityPrecisionExceeded');
+  });
+
+  it('resets the HSN of the lines a Sale.HsnCodeMismatch refusal names', () => {
+    const service = setup();
+    const refusal = {
+      error: {
+        code: 'Sale.HsnCodeMismatch',
+        affectedItems: [{ lineNumber: 2, itemName: 'Tea', barcode: 'BC-2' }],
+      },
+    };
+
+    expect(service.extractPreviewErrorMessage(refusal)).toBe('errors.sale.hsnCodeMismatch');
+    expect(cartState.resetHsnCodes).toHaveBeenCalledWith([{ lineNumber: 2, itemName: 'Tea', barcode: 'BC-2' }]);
   });
 
   function makePreview(): SalePreviewDto {

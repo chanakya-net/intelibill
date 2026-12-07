@@ -228,7 +228,7 @@ describe('AddCustomerOverlayComponent', () => {
 
     component.onSubmit();
 
-    expect(component.form.controls.gstin.hasError('gstinChecksum')).toBe(true);
+    expect(component.form.hasError('gstinInvalid')).toBe(true);
     expect(facade.addCustomer).not.toHaveBeenCalled();
   });
 

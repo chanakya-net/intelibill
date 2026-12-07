@@ -25,6 +25,21 @@ internal sealed class SupplierReturnRepository(ApplicationDbContext context)
         CancellationToken cancellationToken) => await Details(shopId)
         .Where(x=>x.Lines.Any(l=>ids.Contains(l.ReceiptValueId)))
         .ToListAsync(cancellationToken);
+    public async Task<IReadOnlyDictionary<Guid, decimal>> GetShippedQuantitiesAsync(
+        Guid shopId,
+        IReadOnlyCollection<Guid> receiptIds,
+        CancellationToken cancellationToken)
+    {
+        if (receiptIds.Count == 0)
+            return new Dictionary<Guid, decimal>();
+
+        return await Context.SupplierReturnLines.AsNoTracking()
+            .Where(line => line.ShopId == shopId && receiptIds.Contains(line.ReceiptValueId))
+            .GroupBy(line => line.ReceiptValueId)
+            .Select(group => new { ReceiptId = group.Key, Quantity = group.Sum(line => line.Quantity) })
+            .ToDictionaryAsync(row => row.ReceiptId, row => row.Quantity, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<SupplierReturn>> ListAsync(
         Guid shopId,
         SupplierReturnHistoryFilter filter,

@@ -1,4 +1,5 @@
 using Intelibill.Domain.Common;
+using Intelibill.Domain.Enums;
 using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Domain.Entities;
@@ -16,13 +17,21 @@ public sealed class InvoiceSequence : BaseEntity
     /// <summary>The registration the series is unique for: the GSTIN, or <c>shop:{id}</c> when unregistered.</summary>
     public string SellerRegistrationKey { get; private set; } = string.Empty;
 
+    /// <summary>Document nature this sequence numbers (invoice or credit note).</summary>
+    public DocumentNature Nature { get; private set; } = DocumentNature.Invoice;
+
     private InvoiceSequence() { }
 
     /// <summary>
     /// A fresh counter for one series in one fiscal year. Postings open it with the same values through
     /// <c>InvoiceNumberAllocator</c>, which inserts it under the series lock.
     /// </summary>
-    public static InvoiceSequence Open(Guid shopId, string sellerRegistrationKey, string seriesCode, FiscalYear fiscalYear)
+    public static InvoiceSequence Open(
+        Guid shopId,
+        string sellerRegistrationKey,
+        string seriesCode,
+        FiscalYear fiscalYear,
+        DocumentNature nature = DocumentNature.Invoice)
     {
         return new InvoiceSequence
         {
@@ -32,6 +41,7 @@ public sealed class InvoiceSequence : BaseEntity
             Prefix = InvoiceNumberFormat.Prefix(seriesCode, fiscalYear),
             SeriesCode = seriesCode,
             SellerRegistrationKey = sellerRegistrationKey,
+            Nature = nature,
         };
     }
 

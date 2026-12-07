@@ -93,10 +93,10 @@ export async function openServices(
         return;
       }
       const search = url.searchParams.get('search')?.toLowerCase() ?? '';
-      await fulfillServices(
-        route,
-        services.filter((service) => service.name.toLowerCase().includes(search)),
-      );
+      await fulfillServices(route, {
+        services: services.filter((service) => service.name.toLowerCase().includes(search)),
+        gstGaps: { missingHsn: 0, shortHsn: 0, classRequired: 0 },
+      });
       return;
     }
 

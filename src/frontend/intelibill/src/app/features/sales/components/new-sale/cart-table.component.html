@@ -40,7 +40,11 @@
                         line: lineNumber(item),
                         cart: cartInstance,
                       };
-              <tr [class.highlight-row]="highlightedRowKeys.has(item.clientLineKey)">
+              <tr
+                [attr.data-cart-line-key]="item.clientLineKey"
+                [class.highlight-row]="highlightedRowKeys.has(item.clientLineKey)"
+                [class.cart-row--error]="errorRowKeys.has(item.clientLineKey)"
+              >
                 <td class="cart-item-cell">
                   <div class="cart-item-header">
                     <div class="cart-item-copy">
@@ -186,28 +190,9 @@
                 <td colspan="4">
                   <div class="advanced-line-edit">
                     <div class="line-override">
-                      <label class="ib-label" [for]="controlId(item, 'hsn')">
-                        {{ 'sales.newSale.hsnCode' | transloco }}
-                      </label>
-                      <input
-                        class="ib-input"
-                        type="text"
-                        [ngModel]="item.hsnCode ?? ''"
-                        [ngModelOptions]="{ standalone: true }"
-                        [id]="controlId(item, 'hsn')"
-                        [attr.aria-label]="
-                          'sales.newSale.hsnCodeOf' | transloco: { item: goodsContext }
-                        "
-                        [attr.aria-invalid]="
-                          getCartItemHsnError(item.clientLineKey) ? 'true' : null
-                        "
-                        [attr.aria-describedby]="
-                          getCartItemHsnError(item.clientLineKey)
-                            ? controlId(item, 'hsn-error')
-                            : null
-                        "
-                        (ngModelChange)="emitHsnCode(item.clientLineKey, $event)"
-                      />
+                      <!-- Display only: the server refuses an HSN that differs from the item master. -->
+                      <span class="ib-label">{{ 'sales.newSale.hsnCode' | transloco }}</span>
+                      <p>{{ item.hsnCode }}</p>
                       @if (getCartItemHsnError(item.clientLineKey)) {
                         <p class="error-hint" [id]="controlId(item, 'hsn-error')">
                           {{ getCartItemHsnError(item.clientLineKey) | transloco }}
@@ -353,7 +338,11 @@
                         line: lineNumber(item),
                         cart: cartInstance,
                       };
-              <tr [class.highlight-row]="highlightedRowKeys.has(item.clientLineKey)">
+              <tr
+                [attr.data-cart-line-key]="item.clientLineKey"
+                [class.highlight-row]="highlightedRowKeys.has(item.clientLineKey)"
+                [class.cart-row--error]="errorRowKeys.has(item.clientLineKey)"
+              >
                 <td class="cart-item-cell">
                   <div class="cart-item-header">
                     <div class="cart-item-copy">

@@ -408,7 +408,7 @@ public sealed class FinancialOperationTests(PostgreSqlTestFixture fixture) : IAs
             contactPersonPhone = "+919999999999",
             address = "42 MG Road",
             city = "Bengaluru",
-            state = "Karnataka",
+            stateCode = "29",
             pin = "560001",
             isActive = true,
             isPreferred = false,

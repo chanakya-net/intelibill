@@ -1,0 +1,153 @@
+{
+  "id": "G1-CDNUR-1",
+  "fixtureVersion": 1,
+  "title": "9B, return against B2CL.",
+  "review": 1,
+  "rules": [
+    "R-B2CL-2",
+    "R-CN-1"
+  ],
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "G1-CDNUR-1"
+  },
+  "statutoryAsOf": "2026-12-06",
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "id": "c6a6bbe3-8bce-5d64-8213-feddecfda427",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/001301",
+      "series": "A",
+      "date": "2026-11-01",
+      "buyer": {
+        "registrationType": "Unregistered",
+        "stateCode": "33",
+        "name": "Sample Buyer",
+        "gstin": null
+      },
+      "placeOfSupply": "33",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "120000.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "0.00",
+          "sgst": "0.00",
+          "utgst": "0.00",
+          "igst": "21600.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "141600.00"
+    },
+    {
+      "id": "a6d703f1-7faf-5150-9f16-5bc88a92e64a",
+      "kind": "CreditNote",
+      "type": "CreditNote",
+      "number": "CN/2627/001302",
+      "series": "CN",
+      "date": "2026-11-19",
+      "buyer": {
+        "registrationType": "Unregistered",
+        "stateCode": "33",
+        "name": "Sample Buyer",
+        "gstin": null
+      },
+      "placeOfSupply": "33",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "120000.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "0.00",
+          "sgst": "0.00",
+          "utgst": "0.00",
+          "igst": "21600.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "141600.00",
+      "original": {
+        "number": "A/2627/001301",
+        "date": "2026-11-01"
+      },
+      "reason": "Goods returned"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr1": {
+      "cdnur": [
+        {
+          "typ": "B2CL",
+          "ntty": "C",
+          "nt_num": "CN/2627/001302",
+          "nt_dt": "19-11-2026",
+          "val": "141600.00",
+          "pos": "33",
+          "itms": [
+            {
+              "num": 1,
+              "itm_det": {
+                "rt": "18",
+                "txval": "120000.00",
+                "iamt": "21600.00",
+                "camt": "0.00",
+                "samt": "0.00",
+                "csamt": "0.00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "sectionScope": "Selected credit-note section and any indicated B2CS netting.",
+    "outwardLines": [
+      {
+        "number": "A/2627/001301",
+        "line": 1,
+        "documentDate": "2026-11-01",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "120000.00",
+        "iamt": "21600.00",
+        "camt": "0.00",
+        "samt": "0.00",
+        "csamt": "0.00"
+      },
+      {
+        "number": "CN/2627/001302",
+        "line": 1,
+        "documentDate": "2026-11-19",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "-120000.00",
+        "iamt": "-21600.00",
+        "camt": "0.00",
+        "samt": "0.00",
+        "csamt": "0.00"
+      }
+    ]
+  }
+}

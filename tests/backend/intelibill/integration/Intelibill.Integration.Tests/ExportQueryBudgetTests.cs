@@ -1,11 +1,14 @@
 using System.Data.Common;
 using Intelibill.Application.Features.Exports.Sales;
 using Intelibill.Application.Features.Exports.Sales.Services;
+using Intelibill.Application.Features.GstReturns.Gstr1.Services;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.ValueObjects;
 using Intelibill.Infrastructure.Data;
 using Intelibill.Infrastructure.Services.Exports;
+using Intelibill.Infrastructure.Services.GstLedger;
+using Intelibill.Infrastructure.Services.GstReturns;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
@@ -133,6 +136,68 @@ public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture
         Assert.Equal("FullyReturned", line.ReturnStatus);
         Assert.Equal("RET-001", line.ReturnNumbers);
         Assert.Contains(commands.Sql, sql => sql.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase) && sql.Contains("sum(", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task GstOutwardLedgerGaps_UsesOneQueryPerSection_WithNoTracking()
+    {
+        var seed = await SeedAsync(2);
+        var commands = new Commands();
+        await using var db = await RuntimeAsync(seed.Shop.Id, seed.User.Id, commands);
+        var month = GstReturnMonth.Of(new DateOnly(2026, 6, 1));
+
+        var gaps = await new GstOutwardLedgerReader(db).ReadGapsAsync(seed.Shop.Id, month, month, CancellationToken.None);
+
+        Assert.Empty(gaps.Undocumented);
+        Assert.Equal(0, gaps.UnprojectedSales);
+        Assert.Empty(db.ChangeTracker.Entries());
+        var selects = commands.Sql
+            .Where(sql => sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        Assert.Equal(2, selects.Length);
+    }
+
+    [Fact]
+    public async Task GstReturnReadStore_UsesRepeatableReadOnlySnapshot_KeysetLimitAndZeroTracking()
+    {
+        var seed = await SeedAsync(2);
+        var other = await SeedAsync(1);
+        var commands = new Commands();
+        await using var db = await RuntimeAsync(seed.Shop.Id, seed.User.Id, commands);
+
+        await using var snapshot = await new GstReturnReadStore(db).OpenSnapshotAsync(CancellationToken.None);
+        var readOnly = await db.Database.SqlQueryRaw<string>("SHOW transaction_read_only").ToListAsync();
+        Assert.Equal("on", readOnly.Single());
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => new GstReturnReadStore(db).OpenSnapshotAsync(CancellationToken.None));
+
+        commands.Sql.Clear();
+        var months = new[] { 202606 };
+        var count = await snapshot.CountOutwardRowsAsync(seed.Shop.Id, months, CancellationToken.None);
+        Assert.Equal(0L, count);
+        var page = await snapshot.ReadOutwardRowsPageAsync(seed.Shop.Id, months, null, ExportReadLimits.PageSize, CancellationToken.None);
+        Assert.Empty(page);
+        var otherCount = await snapshot.CountOutwardRowsAsync(other.Shop.Id, months, CancellationToken.None);
+        Assert.Equal(0L, otherCount);
+
+        var key = new GstReturnPeriodKey(
+            seed.Shop.Id,
+            "29ZZZZZ1001Q1Z1",
+            GstReturnType.Gstr1,
+            GstPeriodKind.Month,
+            new DateOnly(2026, 6, 1),
+            new DateOnly(2026, 6, 30));
+        var facts = await snapshot.ReadChecklistFactsAsync(key, GstFilingFrequency.Monthly, page, CancellationToken.None);
+        Assert.Equal(0, facts.UnprojectedSalesCount);
+        Assert.Empty(db.ChangeTracker.Entries());
+
+        var detailSelects = commands.Sql
+            .Where(sql => sql.Contains("gst_outward_lines", StringComparison.OrdinalIgnoreCase)
+                && !sql.Contains("count(", StringComparison.OrdinalIgnoreCase)
+                && !sql.Contains("EXISTS", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        Assert.NotEmpty(detailSelects);
+        Assert.All(detailSelects, sql => Assert.Contains("LIMIT", sql, StringComparison.OrdinalIgnoreCase));
     }
 
     private ApplicationDbContext Owner() => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(_database!.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);

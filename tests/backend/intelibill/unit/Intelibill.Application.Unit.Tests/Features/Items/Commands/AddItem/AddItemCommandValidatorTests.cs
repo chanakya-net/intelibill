@@ -1,5 +1,6 @@
 using FluentValidation.TestHelper;
 using Intelibill.Application.Features.Items.Commands.AddItem;
+using Intelibill.Domain.Enums;
 
 namespace Intelibill.Application.Unit.Tests.Features.Items.Commands.AddItem;
 
@@ -48,6 +49,8 @@ public class AddItemCommandValidatorTests
 
     [Theory]
     [InlineData("123")]
+    [InlineData("12345")]
+    [InlineData("1234567")]
     [InlineData("ABC123")]
     [InlineData("123456789")]
     public void Validate_WhenHsnCodeInvalid_ReturnsError(string hsnCode)
@@ -56,7 +59,8 @@ public class AddItemCommandValidatorTests
 
         var result = _validator.TestValidate(command);
 
-        result.ShouldHaveValidationErrorFor(x => x.HsnCode);
+        result.ShouldHaveValidationErrorFor(x => x.HsnCode)
+            .WithErrorCode("Item.HsnCodeInvalid");
     }
 
     [Theory]
@@ -101,6 +105,15 @@ public class AddItemCommandValidatorTests
         var result = _validator.TestValidate(CreateValidCommand() with { Uom = "Bundle", QuantityScale = 2 });
 
         result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void Validate_WhenSupplyClassInvalid_ReturnsSupplyClassInvalid()
+    {
+        var result = _validator.TestValidate(CreateValidCommand() with { SupplyClass = (GstSupplyClass)99 });
+
+        result.ShouldHaveValidationErrorFor(x => x.SupplyClass)
+            .WithErrorCode("Item.SupplyClassInvalid");
     }
 
     private static AddItemCommand CreateValidCommand() =>

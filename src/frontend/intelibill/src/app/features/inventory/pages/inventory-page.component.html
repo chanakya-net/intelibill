@@ -71,6 +71,13 @@
           </button>
         }
       </div>
+      @if (gstContext.isRegularShop()) {
+        <app-gst-gap-chips
+          [counts]="gstGaps()"
+          [activeGap]="gstGapFilter()"
+          (gapChange)="onGstGapChange($event)"
+        />
+      }
     }
 
     @if (isLoadingItems()) {

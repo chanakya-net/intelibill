@@ -54,7 +54,7 @@ public sealed class InvoiceLeaseReservationTests(PostgreSqlTestFixture fixture) 
         });
 
     private static InvoiceSeriesKey Series(Shop shop, string seriesCode = "A", FiscalYear? year = null) =>
-        new(shop.Id, shop.SellerRegistrationKey, seriesCode, year ?? Year);
+        new(shop.Id, shop.SellerRegistrationKey, seriesCode, year ?? Year, DocumentNature.Invoice);
 
     [Fact]
     public async Task online_and_offline_ranges_do_not_overlap()

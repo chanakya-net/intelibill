@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
-using System.Xml.Linq;
 using ClosedXML.Excel;
 using ErrorOr;
 using Intelibill.Application.Common.Interfaces;
@@ -27,13 +27,16 @@ namespace Intelibill.Integration.Tests;
 /// list, dashboard, P&amp;L and every export read the stored business date, and a later change of the
 /// shop's time zone leaves posted dates alone.
 /// </summary>
-public abstract class BusinessPostingPeriodTestBase(PostgreSqlTestFixture fixture) : IAsyncLifetime, IDisposable
+public abstract class BusinessPostingPeriodTestBase(
+    PostgreSqlTestFixture fixture,
+    Action<IServiceCollection>? extraServices = null) : IAsyncLifetime, IDisposable
 {
     private protected readonly ApiWebApplicationFactory _factory = new(fixture, services =>
     {
         services.RemoveAll<TimeProvider>();
         services.AddSingleton<SettableClock>();
         services.AddSingleton<TimeProvider>(sp => sp.GetRequiredService<SettableClock>());
+        extraServices?.Invoke(services);
     }, productionLockBudgets: true);
 
     private protected SettableClock Clock => _factory.Services.GetRequiredService<SettableClock>();
@@ -365,7 +368,7 @@ public abstract class BusinessPostingPeriodTestBase(PostgreSqlTestFixture fixtur
     private protected sealed record TallyVoucher(string Number, string Type, string Date);
 
     // Sign-in runs on the real clock; the clock only moves once the token exists.
-    private protected async Task<Shop> OpenShopAsync()
+    private protected async Task<Shop> OpenShopAsync(string? gstin = null, string? invoiceSeriesCode = null)
     {
         var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
         {
@@ -394,8 +397,10 @@ public abstract class BusinessPostingPeriodTestBase(PostgreSqlTestFixture fixtur
             city = "Bengaluru",
             state = "Karnataka",
             pincode = "560001",
-            gstNumber = TestTaxProfile.NewGstin(),
-            taxProfile = TestTaxProfile.Regular,
+            gstNumber = gstin ?? TestTaxProfile.NewGstin(),
+            taxProfile = invoiceSeriesCode is null
+                ? TestTaxProfile.Regular
+                : new { stateCode = "29", taxRegime = "Regular", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode },
         });
         using var created = await client.SendAsync(request);
         created.EnsureSuccessStatusCode();
@@ -449,7 +454,7 @@ public abstract class BusinessPostingPeriodTestBase(PostgreSqlTestFixture fixtur
             itemName,
             barcode,
             itemDescription = (string?)null,
-            hsnCode = (string?)null,
+            hsnCode = "1006",
             uom = "pcs",
             batchNumber = "B-001",
             quantity = 100m,
@@ -554,11 +559,12 @@ public abstract class BusinessPostingPeriodTestBase(PostgreSqlTestFixture fixtur
 
     private protected static async Task<IReadOnlyList<TallyVoucher>> TallyVouchersAsync(Shop shop, DateOnly from, DateOnly to)
     {
-        using var response = await ExportAsync(shop, "tallyXml", from, to);
-        var content = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == HttpStatusCode.OK, content);
-        return XDocument.Parse(content).Descendants("VOUCHER")
-            .Select(v => new TallyVoucher((string)v.Element("VOUCHERNUMBER")!, (string)v.Element("VOUCHERTYPE")!, (string)v.Element("DATE")!))
+        using var response = await SendAsync(shop, HttpMethod.Get,
+            $"/api/exports/tally?scope=All&from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}");
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, Encoding.UTF8.GetString(bytes));
+        return TallyImportXml.ReadVouchers(bytes).Descendants("VOUCHER")
+            .Select(v => new TallyVoucher((string)v.Element("VOUCHERNUMBER")!, (string)v.Attribute("VCHTYPE")!, (string)v.Element("DATE")!))
             .ToList();
     }
 

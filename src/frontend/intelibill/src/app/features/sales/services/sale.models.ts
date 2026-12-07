@@ -1,5 +1,8 @@
+import type { GstSupplyClass, GstTurnoverBand } from '../../../shared/gst/gst-supply-class';
 import type { TillSourceFields } from '../../tills/services/till-source.service';
+import type { GstCreditNoteSummary } from './gst-credit-note.models';
 import type { SaleCancellationDto } from './sale-cancellation.models';
+export * from './gst-credit-note.models';
 // ─── Sellable DTOs (GET /api/sales/sellables) ───────────────────────────────
 
 export interface SellableGoodsDto {
@@ -27,6 +30,7 @@ export interface SellableGoodsDto {
   readonly quantityScale?: number | null;
   /** Unit code its documents print, known for offline snapshot rows only; absent means NOS. */
   readonly documentUnit?: string;
+  readonly supplyClass?: GstSupplyClass;
 }
 
 export interface SellableServiceDto {
@@ -39,6 +43,7 @@ export interface SellableServiceDto {
   readonly hsnCode: string | null;
   readonly taxRatePercent: number;
   readonly taxIncluded: boolean;
+  readonly supplyClass?: GstSupplyClass;
 }
 
 export type SellableDto = SellableGoodsDto | SellableServiceDto;
@@ -56,6 +61,7 @@ export interface ServiceCartLine {
   readonly taxRatePercent: number;
   readonly taxIncluded: boolean;
   readonly hsnCode: string | null;
+  readonly supplyClass?: GstSupplyClass;
 }
 
 // ─── Payment ─────────────────────────────────────────────────────────────────
@@ -397,6 +403,7 @@ export interface SaleReturnDto {
   readonly totalTaxableAmount?: number;
   readonly totalTaxAmount?: number;
   readonly creditNote?: SaleReturnCreditNoteSummaryDto | null;
+  readonly gstCreditNote?: GstCreditNoteSummary | null;
   readonly isVoided: boolean;
   readonly voidedAt: string | null;
   readonly voidReason: string | null;
@@ -472,6 +479,7 @@ export interface InvoiceSellerProfile {
   readonly seller: InvoiceDocumentSeller;
   readonly eInvoiceStatus: InvoiceEInvoiceStatus;
   readonly seriesCode: string;
+  readonly turnoverBand?: GstTurnoverBand | null;
 }
 
 export interface InvoiceDocumentBuyer {
@@ -496,6 +504,8 @@ export interface InvoiceDocumentLine {
   readonly isExempt: boolean;
   readonly taxComponents: readonly TaxComponent[];
   readonly lineTotal: number;
+  readonly supplyClass?: GstSupplyClass | null;
+  readonly saleItemId?: string | null;
 }
 
 export interface InvoiceDocumentTotals {
@@ -508,7 +518,7 @@ export interface InvoiceDocumentTotals {
 }
 
 export interface InvoiceDocument {
-  readonly version: 2;
+  readonly version: 2 | 3;
   readonly documentType: InvoiceDocumentType;
   readonly issuedAt: string;
   /** India business date, YYYY-MM-DD. */

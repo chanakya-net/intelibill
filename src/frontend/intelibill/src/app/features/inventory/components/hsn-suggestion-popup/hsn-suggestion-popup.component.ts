@@ -33,7 +33,7 @@ export class HsnSuggestionPopupComponent {
   private readonly document = inject(DOCUMENT);
 
   /** The field the popup hangs from, normally the HSN input. */
-  readonly anchor = input.required<HTMLElement>();
+  readonly anchor = input.required<HTMLElement | null>();
   readonly focusTarget = input<'anchor' | 'listbox'>('listbox');
   /** A new array opens the popup when it holds more than one pair. */
   readonly suggestions = input<readonly HsnSuggestion[]>([]);
@@ -124,7 +124,7 @@ export class HsnSuggestionPopupComponent {
 
   private revealAnchor(): void {
     const anchor = this.anchor();
-    if (typeof anchor.scrollIntoView === 'function') {
+    if (anchor && typeof anchor.scrollIntoView === 'function') {
       anchor.scrollIntoView({ block: 'center' });
     }
   }
@@ -140,7 +140,7 @@ export class HsnSuggestionPopupComponent {
     const target = this.returnFocusTo?.isConnected ? this.returnFocusTo : this.anchor();
     this.returnFocusTo = null;
     this.isOpen.set(false);
-    target.focus();
+    target?.focus();
   }
 
   // Enter would submit the form behind the popup and Escape would close the dialog that holds it.

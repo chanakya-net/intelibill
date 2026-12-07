@@ -13,7 +13,8 @@ public sealed class PurchaseReceiptDetailReader(
     IPaymentReceiptRepository payments,
     ISupplierReturnRepository returns,
     IPurchaseReceiptReversalRepository reversals,
-    PurchaseReceiptReversalPolicy reversalPolicy)
+    PurchaseReceiptReversalPolicy reversalPolicy,
+    ISupplierBillRepository bills)
 {
     internal async Task<PurchaseReceiptDetailDto> ReceiptDetail(PurchaseReceiptValue receipt,CancellationToken ct)
     {
@@ -33,7 +34,8 @@ public sealed class PurchaseReceiptDetailReader(
                 PaymentAllocationTargetType.SupplierReceipt,
                 [receipt.Id],
                 ct)).GetValueOrDefault(receipt.Id);
-        var net=batch.IsVoided || reversed.Count>0 ? 0m : Math.Max(0,receipt.EffectiveTotalCost-credited);
+        var returnValue=batch.IsVoided || reversed.Count>0 ? 0m : Math.Max(0,receipt.EffectiveTotalCost-credited);
+        var net = receipt.PayableBasis == SupplierPayableBasis.ReceiptLots ? returnValue : 0m;
         var ceiling=SupplierReturnPolicy.ReturnableQuantity(batch.UnquarantinedQuantity,receipt.ReceivedQuantity,shipped);
         var reasons=await reversalPolicy.GetReasonsAsync(receipt,batch,allocated,ct);
         var supplier=receipt.SupplierId.HasValue?await suppliers.GetByIdAsync(receipt.SupplierId.Value,ct):null;
@@ -64,13 +66,27 @@ public sealed class PurchaseReceiptDetailReader(
             net,
             Math.Max(0,net-allocated),
             Math.Max(0,allocated-net),
-            Math.Min(net,decimal.Round(receipt.EffectiveTotalCost*ceiling/receipt.ReceivedQuantity,2,MidpointRounding.AwayFromZero)),
+            Math.Min(returnValue,decimal.Round(receipt.EffectiveTotalCost*ceiling/receipt.ReceivedQuantity,2,MidpointRounding.AwayFromZero)),
             batch.IsVoided,
             reasons,
             history.Select(Map).ToArray(),
-            reversed.Select(MapReversal).ToArray());
+            reversed.Select(MapReversal).ToArray(),
+            receipt.SupplierBillId);
     }
-    internal static SupplierReturnDetailDto Map(SupplierReturn document)
+    internal async Task<SupplierReturnDetailDto> ReadReturnAsync(SupplierReturn document, CancellationToken ct)
+    {
+        var rows = await bills.GetReceiptLotsAsync(document.ShopId, document.Lines.Select(line => line.ReceiptValueId).ToArray(), ct);
+        var originals = rows.ToDictionary(row => row.Receipt.Id, row => row.Receipt.SupplierBillId);
+        var notes = document.Credit is null ? [] : await bills.GetReturnCreditNotesAsync(document.ShopId, document.Id, ct);
+        return Map(document, originals, notes.Select(SupplierReturnCreditNotes.ToDto).ToArray());
+    }
+
+    internal static SupplierReturnDetailDto Map(SupplierReturn document) => Map(document, null, null);
+
+    internal static SupplierReturnDetailDto Map(
+        SupplierReturn document,
+        IReadOnlyDictionary<Guid, Guid?>? originals,
+        IReadOnlyList<SupplierReturnCreditNoteDto>? notes)
     {
         var credit=document.Credit;
         return new(
@@ -104,7 +120,8 @@ public sealed class PurchaseReceiptDetailReader(
                     x.StockTransactionId,
                     accepted?.AcceptedAmount,
                     accepted?.SupplierLedgerEntryId,
-                    x.BatchNumberSnapshot);
+                    x.BatchNumberSnapshot,
+                    originals?.GetValueOrDefault(x.ReceiptValueId));
             }).ToArray(),
             credit is null
                 ?null
@@ -114,7 +131,9 @@ public sealed class PurchaseReceiptDetailReader(
                     credit.BusinessDate,
                     credit.CreatedBy,
                     credit.Reason,
-                    credit.SupplierReference));
+                    credit.SupplierReference),
+            document.DebitNoteDocument,
+            notes);
     }
     private static PurchaseReceiptReversalLotDto MapReversal(PurchaseReceiptReversal x) => new(
         x.Id,

@@ -130,7 +130,7 @@ describe('SuppliersEffects', () => {
             contactPersonPhone: '+919999999999',
             address: 'Address',
             city: 'City',
-            state: 'State',
+            stateCode: '29', registrationType: 'Unregistered', gstin: null, pan: null, legalName: null, stateName: 'Karnataka',
             pin: '560001',
             isSystem: false,
             isActive: true,
@@ -163,7 +163,7 @@ describe('SuppliersEffects', () => {
             contactPersonPhone: '+919999999999',
             address: 'Address',
             city: 'City',
-            state: 'State',
+            stateCode: '29', registrationType: 'Unregistered', gstin: null, pan: null, legalName: null, stateName: 'Karnataka',
             pin: '560001',
             isSystem: false,
             isActive: true,
@@ -189,7 +189,7 @@ describe('SuppliersEffects', () => {
           contactPersonPhone: null,
           address: 'Address',
           city: 'City',
-          state: 'State',
+          stateCode: '29', registrationType: 'Unregistered', gstin: null, pan: null, legalName: null,
           pin: '560001',
           isActive: true,
           isPreferred: false,
@@ -272,6 +272,26 @@ describe('SuppliersEffects', () => {
         errorMessage: 'errors.suppliers.unableToMakePayment',
       }),
     );
+  });
+
+  it.each([
+    ['Payment.AllocationAmountInvalid', 'paymentSettlement.allocationAmountInvalid'],
+    ['Payment.AllocationTargetRequired', 'paymentSettlement.allocationTargetRequired'],
+    ['Payment.AllocationTargetTypeInvalid', 'paymentSettlement.allocationTargetTypeInvalid'],
+  ])('explains a refused allocation %s on make payment failure', async (code, errorMessage) => {
+    ledgerService.makePayment.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 400, error: { code, title: code } })),
+    );
+
+    const output = firstValueFrom(effects.makePayment$.pipe(take(1)));
+    actions$.next(
+      SuppliersActions.makePaymentRequested({
+        supplierId: 's1',
+        payload: { amount: 500, paymentDate: '2026-04-07', notes: null },
+      }),
+    );
+
+    await expect(output).resolves.toEqual(SuppliersActions.makePaymentFailed({ errorMessage }));
   });
 
   it('sends a new payment with a durable operation key', async () => {

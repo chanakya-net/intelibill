@@ -205,6 +205,10 @@ export class SupplierDetailComponent {
         return this.transloco.translate('suppliers.entryTypes.recordAdjusted');
       case 'Reversal':
         return this.transloco.translate('suppliers.entryTypes.reversal');
+      case 'BillRecorded':
+        return this.transloco.translate('purchaseGst.billRecorded');
+      case 'BillVoided':
+        return this.transloco.translate('purchaseGst.billVoided');
       case 'SupplierReturnCredit':
         return this.transloco.translate('supplierReturns.acceptedCredit');
       case 'CostAdjusted':

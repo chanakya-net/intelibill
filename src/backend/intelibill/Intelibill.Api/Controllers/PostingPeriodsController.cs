@@ -83,7 +83,9 @@ public sealed class PostingPeriodsController(IMessageBus bus) : AuthenticatedCon
                 UserId!.Value,
                 start,
                 request.Reason ?? string.Empty,
-                request.OperationKey ?? string.Empty, SessionClaims.TryRead(User)),
+                request.OperationKey ?? string.Empty,
+                SessionClaims.TryRead(User),
+                request.AcknowledgeFiledReturn),
             cancellationToken);
 
         return result.ToActionResult(Ok);
@@ -101,4 +103,8 @@ public sealed class PostingPeriodsController(IMessageBus bus) : AuthenticatedCon
 
 /// <param name="Reason">Why the month is closed or reopened; up to 500 characters.</param>
 /// <param name="OperationKey">Required: a retry with the same key replays the committed outcome.</param>
-public sealed record PostingPeriodTransitionRequest(string? Reason, string? OperationKey);
+/// <param name="AcknowledgeFiledReturn">Reopen only: must be true when the month is covered by a filed GST return.</param>
+public sealed record PostingPeriodTransitionRequest(
+    string? Reason,
+    string? OperationKey,
+    bool AcknowledgeFiledReturn = false);

@@ -8,6 +8,7 @@ using Intelibill.Application.Common.Posting;
 using Intelibill.Application.Features.Sales.Commands.SyncOfflineSales;
 using Intelibill.Application.Features.Sales.Commands.RecordSale;
 using Intelibill.Application.Features.Sales.Services;
+using Intelibill.Application.Features.Shops.GstFilingProfile;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces;
@@ -33,6 +34,7 @@ public class SyncOfflineSalesCommandHandlerTests
     private readonly IOfflineSaleVarianceAnalyzer _varianceAnalyzer;
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>().ClassifiesFailuresLikeEf();
     private readonly IShopRepository _shopRepository = Substitute.For<IShopRepository>();
+    private readonly IGstFilingProfileReader _filingProfileReader = Substitute.For<IGstFilingProfileReader>();
     private readonly IOfflineSubmissionRepository _offlineSubmissionRepository = Substitute.For<IOfflineSubmissionRepository>();
     private readonly List<OfflineSubmission> _recordedSubmissions = [];
     private readonly IPostingPeriodPolicy _postingPeriods = Substitute.For<IPostingPeriodPolicy>();
@@ -86,8 +88,7 @@ public class SyncOfflineSalesCommandHandlerTests
                 _saleLineValidator,
                 new OfflineSaleCustomerReviewer(_customerResolver, _customerLedgerEntryRepository),
                 new OfflineSaleStockAndDuePoster(new SaleStockOutPoster(_stockTransactionRepository), _saleRepository, _varianceAnalyzer, _customerLedgerEntryRepository),
-                _shopRepository,
-                new BusinessClock(_clock),
+                new OfflineSaleIssuingContextReader(_shopRepository, new BusinessClock(_clock), _filingProfileReader),
                 _postingPeriods, new OfflineSaleTillSettler(BusinessTestDoubles.DisabledTillPosting(), Substitute.For<ITillRepository>(), Substitute.For<IBankAccountRepository>(), new BusinessClock(_clock)), _expiryFence, _expiryAuthority, Substitute.For<Intelibill.Application.Common.Licensing.IShopLicenceFence>(), Substitute.For<IOfflineLicenceHistoryAuthority>()),
             _unitOfWork,
             _clock);
@@ -118,8 +119,8 @@ public class SyncOfflineSalesCommandHandlerTests
             reservedAt ?? Now.AddDays(-1),
             expiresAt ?? Now.AddDays(6));
 
-    private static Item CreateItem(Guid shopId, string barcode = "BC-001", string name = "Rice") =>
-        Item.Create(shopId, name, "desc", "kg", barcode, true, Guid.NewGuid());
+    private static Item CreateItem(Guid shopId, string barcode = "BC-001", string name = "Rice", string? hsnCode = "1006") =>
+        Item.Create(shopId, name, "desc", "kg", barcode, true, Guid.NewGuid(), hsnCode: hsnCode);
 
     private static InventoryBatch CreateBatch(
         Guid shopId,
@@ -152,7 +153,8 @@ public class SyncOfflineSalesCommandHandlerTests
         Guid? inventoryBatchId = null,
         string barcode = "BC-001",
         string batchNumber = "B-01",
-        decimal quantity = 1m) =>
+        decimal quantity = 1m,
+        string? hsnCode = "1006") =>
         new(
             barcode,
             batchNumber,
@@ -174,7 +176,7 @@ public class SyncOfflineSalesCommandHandlerTests
             null,
             InstantDiscountType.None,
             0m,
-            null);
+            hsnCode);
 
     private static OfflineSaleSyncCommand CreateSale(
         string clientSaleId,
@@ -1680,8 +1682,7 @@ public class SyncOfflineSalesCommandHandlerTests
         _customerResolver.ResolveAsync(shopId, customer.Id, sale.CustomerPhone, true, PaymentMethod.Credit, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr<Customer?>>(customer));
         SetupSuccessfulLineValidation(_saleLineValidator, shopId, item, batch, inventory);
-        var poster = new OfflineSalePoster(
-            _saleLineValidator, new OfflineSaleCustomerReviewer(_customerResolver, _customerLedgerEntryRepository), new OfflineSaleStockAndDuePoster(new SaleStockOutPoster(_stockTransactionRepository), _saleRepository, _varianceAnalyzer, _customerLedgerEntryRepository), _shopRepository, new BusinessClock(_clock), _postingPeriods, new OfflineSaleTillSettler(BusinessTestDoubles.DisabledTillPosting(), Substitute.For<ITillRepository>(), Substitute.For<IBankAccountRepository>(), new BusinessClock(_clock)), _expiryFence, _expiryAuthority, Substitute.For<Intelibill.Application.Common.Licensing.IShopLicenceFence>(), Substitute.For<IOfflineLicenceHistoryAuthority>());
+        var poster = Poster();
 
         var outcome = await poster.StageAsync(
             new OfflineSalePostingRequest(
@@ -1724,6 +1725,33 @@ public class SyncOfflineSalesCommandHandlerTests
         Assert.Equal("Main Shop Pvt Ltd", document.Seller.LegalName);
         Assert.Equal([TaxComponentKind.Cgst, TaxComponentKind.Sgst], document.Totals.Components.Select(c => c.Kind));
         Assert.DoesNotContain(issues, i => i.IssueType == ReconciliationIssueType.DocumentReview);
+    }
+
+    [Fact]
+    public async Task StageAsync_WithoutAFrozenProfile_AppliesTheSixDigitHsnRuleOfAShopAboveFiveCrore()
+    {
+        var shopId = Guid.NewGuid();
+        var (sale, item, batch, inventory) = ArrangeStagedSale(shopId, "A/2526/000201");
+        var lease = InvoiceLease.Create(shopId, Guid.NewGuid(), "device-1", 2025, "A/2526/", 201, 400, 6, Now.AddDays(-1), Now.AddDays(6));
+        var shop = Shop.Create("Main", "42 MG Road", "Bengaluru", "Karnataka", "560001", null, null, "29AAPFU0939F1ZR");
+        Assert.False(shop.DeclareTaxProfile("Main Pvt Ltd", "29", TaxRegime.Regular, "29AAPFU0939F1ZR", null,
+            EInvoiceStatus.BelowThreshold, Guid.NewGuid(), Now).IsError);
+        _shopRepository.GetByIdAsync(shopId, Arg.Any<CancellationToken>()).Returns(shop);
+        _filingProfileReader.InForceOnAsync(shop.Id, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+            .Returns(new GstFilingProfileInForce(1, new DateOnly(2025, 4, 1), GstFilingFrequency.Monthly,
+                AggregateTurnoverBand.AboveFiveCrore));
+        SetupSuccessfulLineValidation(_saleLineValidator, shopId, item, batch, inventory);
+        Sale? staged = null;
+        _saleRepository.When(r => r.AddAsync(Arg.Any<Sale>(), Arg.Any<CancellationToken>())).Do(call => staged = call.Arg<Sale>());
+        var issues = CaptureReconciliationIssues();
+
+        var outcome = await Poster().StageAsync(PostingRequest(shopId, sale, lease), CancellationToken.None);
+
+        // The line's four-digit HSN meets the default rule but not the six digits a shop above ₹5 crore must print.
+        Assert.IsType<OfflineSalePostingOutcome.Staged>(outcome);
+        Assert.Null(staged!.InvoiceDocument);
+        var review = Assert.Single(issues, i => i.IssueType == ReconciliationIssueType.DocumentReview);
+        Assert.Equal(Errors.Invoice.HsnRequired.Code, review.Code);
     }
 
     [Fact]
@@ -1832,7 +1860,25 @@ public class SyncOfflineSalesCommandHandlerTests
     }
 
     private OfflineSalePoster Poster() =>
-        new(_saleLineValidator, new OfflineSaleCustomerReviewer(_customerResolver, _customerLedgerEntryRepository), new OfflineSaleStockAndDuePoster(new SaleStockOutPoster(_stockTransactionRepository), _saleRepository, _varianceAnalyzer, _customerLedgerEntryRepository), _shopRepository, new BusinessClock(_clock), _postingPeriods, new OfflineSaleTillSettler(BusinessTestDoubles.DisabledTillPosting(), Substitute.For<ITillRepository>(), Substitute.For<IBankAccountRepository>(), new BusinessClock(_clock)), _expiryFence, _expiryAuthority, Substitute.For<Intelibill.Application.Common.Licensing.IShopLicenceFence>(), Substitute.For<IOfflineLicenceHistoryAuthority>());
+        new(
+            _saleLineValidator,
+            new OfflineSaleCustomerReviewer(_customerResolver, _customerLedgerEntryRepository),
+            new OfflineSaleStockAndDuePoster(
+                new SaleStockOutPoster(_stockTransactionRepository),
+                _saleRepository,
+                _varianceAnalyzer,
+                _customerLedgerEntryRepository),
+            new OfflineSaleIssuingContextReader(_shopRepository, new BusinessClock(_clock), _filingProfileReader),
+            _postingPeriods,
+            new OfflineSaleTillSettler(
+                BusinessTestDoubles.DisabledTillPosting(),
+                Substitute.For<ITillRepository>(),
+                Substitute.For<IBankAccountRepository>(),
+                new BusinessClock(_clock)),
+            _expiryFence,
+            _expiryAuthority,
+            Substitute.For<Intelibill.Application.Common.Licensing.IShopLicenceFence>(),
+            Substitute.For<IOfflineLicenceHistoryAuthority>());
 
     private static OfflineSalePostingRequest PostingRequest(Guid shopId, OfflineSaleSyncCommand sale, InvoiceLease lease) =>
         new(shopId, "device-1", sale.ClientSaleId, sale, "hash", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Now, new Dictionary<Guid, DiscountRule>(), lease);
@@ -1850,7 +1896,7 @@ public class SyncOfflineSalesCommandHandlerTests
     {
         var shop = Shop.Create("Main", "42 MG Road", "Bengaluru", "Karnataka", "560001", null, null, "29AAPFU0939F1ZR");
         Assert.False(shop.DeclareTaxProfile(legalName, "29", regime, "29AAPFU0939F1ZR", null, EInvoiceStatus.BelowThreshold, Guid.NewGuid(), Now).IsError);
-        return InvoiceDocumentBuilder.CaptureSellerProfile(shop).Value;
+        return InvoiceSellerProfileCapture.Capture(shop).Value;
     }
 
     [Fact]
@@ -2451,9 +2497,13 @@ public class SyncOfflineSalesCommandHandlerTests
             _saleRepository, _discountRuleRepository, _varianceAnalyzer, _reconciliationIssueRepository,
             new OfflineSalePoster(_saleLineValidator, new OfflineSaleCustomerReviewer(_customerResolver, _customerLedgerEntryRepository),
                 new OfflineSaleStockAndDuePoster(new SaleStockOutPoster(_stockTransactionRepository), _saleRepository, _varianceAnalyzer, _customerLedgerEntryRepository),
-                _shopRepository, new BusinessClock(_clock),
-                _postingPeriods, new OfflineSaleTillSettler(BusinessTestDoubles.DisabledTillPosting(), Substitute.For<ITillRepository>(),
-                Substitute.For<IBankAccountRepository>(), new BusinessClock(_clock)), _expiryFence, _expiryAuthority, enforcedFence,
+                new OfflineSaleIssuingContextReader(_shopRepository, new BusinessClock(_clock), _filingProfileReader),
+                _postingPeriods,
+                new OfflineSaleTillSettler(
+                    BusinessTestDoubles.DisabledTillPosting(),
+                    Substitute.For<ITillRepository>(),
+                    Substitute.For<IBankAccountRepository>(),
+                    new BusinessClock(_clock)), _expiryFence, _expiryAuthority, enforcedFence,
                 Substitute.For<IOfflineLicenceHistoryAuthority>()),
             _unitOfWork, _clock, enforcedFence);
 

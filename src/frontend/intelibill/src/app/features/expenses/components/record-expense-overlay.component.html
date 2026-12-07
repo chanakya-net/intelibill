@@ -143,6 +143,8 @@
           ></textarea>
         </label>
       </div>
+      <app-expense-gst-fields [value]="gstDraft()" [allowed]="gstAllowed()" [error]="gstError()"
+        [disabled]="tillLocked() || isSubmitting()" (changed)="changeGst($event)" />
     </div>
 
     <div class="ib-dialog-split__rail">

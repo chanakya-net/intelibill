@@ -31,7 +31,7 @@ public class AddSupplierCommandHandlerTests
     public async Task HandleAsync_WhenActorIsNotOwner_ReturnsForbidden()
     {
         var actor = User.CreateWithEmail("manager@test.com", "hash", "Manager", "User");
-        var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
+        var shop = Shop.Create("Main", "Address", "City", "29", "560001", null, null, null);
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Manager, true));
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
@@ -44,7 +44,7 @@ public class AddSupplierCommandHandlerTests
             "+919999999999",
             "Address",
             "City",
-            "State",
+            "29",
             "560001",
             true,
             false), CancellationToken.None);
@@ -57,7 +57,7 @@ public class AddSupplierCommandHandlerTests
     public async Task HandleAsync_WhenValid_AddsSupplier()
     {
         var actor = User.CreateWithEmail("owner@test.com", "hash", "Owner", "User");
-        var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
+        var shop = Shop.Create("Main", "Address", "City", "29", "560001", null, null, null);
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
@@ -70,7 +70,7 @@ public class AddSupplierCommandHandlerTests
             "+919999999999",
             "  42 MG Road  ",
             "  Bengaluru  ",
-            "  Karnataka  ",
+            "  29  ",
             "  560001  ",
             true,
             true), CancellationToken.None);
@@ -87,5 +87,5 @@ public class AddSupplierCommandHandlerTests
         await _unitOfWork.Received(1).SaveChangesAndCommitAsync(Arg.Any<CancellationToken>());
     }
     private AddSupplierCommandHandler CreateHandler() =>
-        new(_userRepository, _supplierRepository, new DefinitionCreationTransaction(_unitOfWork, _authority, _fence));
+        new(_userRepository, _supplierRepository, new DefinitionCreationTransaction(_unitOfWork, _authority, _fence), _unitOfWork);
 }

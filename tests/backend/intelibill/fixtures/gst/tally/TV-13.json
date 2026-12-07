@@ -1,0 +1,127 @@
+{
+  "id": "TV-13",
+  "fixtureVersion": 1,
+  "title": "Payment against TV-10 and expense with GST.",
+  "review": 2,
+  "rules": [
+    "R-TLY-1",
+    "R-TLY-2",
+    "R-TLY-3",
+    "R-TLY-4",
+    "R-TLY-5"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "kind": "Payment",
+      "id": "b4e5cce5-475a-5e12-a794-343575f8311f",
+      "number": "TV/13/1",
+      "date": "2026-11-16",
+      "reference": "GW/1187",
+      "referenceDate": "2026-11-03",
+      "amount": "9440.00",
+      "tender": "Sample Bank",
+      "allocations": [
+        {
+          "number": "GW/1187",
+          "amount": "9440.00"
+        }
+      ]
+    },
+    {
+      "kind": "Expense",
+      "id": "3e2e10a5-ba6e-59e8-a621-8d9bcb4dd8f7",
+      "number": "TV/13/2",
+      "date": "2026-11-16",
+      "reference": "TV/13/2",
+      "referenceDate": "2026-11-16",
+      "tender": "Cash",
+      "taxable": "100.00",
+      "cgst": "9.00",
+      "sgst": "9.00",
+      "itcClass": "Eligible"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "tally": {
+      "xml": "TV-13.xml",
+      "vouchers": [
+        {
+          "type": "Payment",
+          "party": "Sample Wholesale",
+          "sourceId": "b4e5cce5-475a-5e12-a794-343575f8311f",
+          "remoteId": "b4e5cce5-475a-5e12-a794-343575f8311f",
+          "number": "TV/13/1",
+          "date": "2026-11-16",
+          "reference": "GW/1187",
+          "referenceDate": "2026-11-03",
+          "entries": [
+            {
+              "ledger": "Sample Wholesale",
+              "debit": "9440.00",
+              "credit": "0.00",
+              "billAllocation": {
+                "type": "Agst Ref",
+                "name": "GW/1187",
+                "amount": "-9440.00"
+              }
+            },
+            {
+              "ledger": "Sample Bank",
+              "debit": "0.00",
+              "credit": "9440.00"
+            }
+          ],
+          "narration": null
+        },
+        {
+          "type": "Payment",
+          "party": null,
+          "sourceId": "3e2e10a5-ba6e-59e8-a621-8d9bcb4dd8f7",
+          "remoteId": "3e2e10a5-ba6e-59e8-a621-8d9bcb4dd8f7",
+          "number": "TV/13/2",
+          "date": "2026-11-16",
+          "reference": "TV/13/2",
+          "referenceDate": "2026-11-16",
+          "entries": [
+            {
+              "ledger": "Shop Supplies",
+              "debit": "100.00",
+              "credit": "0.00"
+            },
+            {
+              "ledger": "Input CGST 9%",
+              "debit": "9.00",
+              "credit": "0.00"
+            },
+            {
+              "ledger": "Input SGST 9%",
+              "debit": "9.00",
+              "credit": "0.00"
+            },
+            {
+              "ledger": "Cash",
+              "debit": "0.00",
+              "credit": "118.00"
+            }
+          ],
+          "narration": null
+        }
+      ]
+    }
+  },
+  "sourceFacts": "Pay 9440.00 against TV-10 by bank after TV-11. Separately pay cash 118.00 for supplies costing 100.00 plus GST 18.00."
+}

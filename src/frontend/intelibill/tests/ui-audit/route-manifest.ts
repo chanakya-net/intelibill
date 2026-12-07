@@ -36,6 +36,10 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   })),
   shellRoute('supplier-returns/:returnId', MANAGEMENT_ROLES, () => ({ returnId: 'return-001' })),
   shellRoute('supplier-returns', MANAGEMENT_ROLES),
+  printRoute('supplier-returns/:returnId/debit-note/print', 'supplier-debit-note', () => ({ returnId: 'return-001' })),
+  shellRoute('supplier-bills', MANAGEMENT_ROLES),
+  shellRoute('supplier-bills/new', MANAGEMENT_ROLES),
+  shellRoute('supplier-bills/:billId', MANAGEMENT_ROLES, () => ({ billId: 'ab000000-0000-0000-0000-000000000001' })),
   publicRoute('auth/verify-email', 'form'),
   // Phone sign-in and enrollment. Reachable without a session, and it renders its own unavailable
   // state when the deployment has phone authentication switched off.
@@ -47,6 +51,9 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   publicRoute('register', 'form'),
   publicRoute('reset-password', 'form'),
   printRoute('sales/:saleId/print', 'sale-invoice', () => ({ saleId: 'sale-001' })),
+  printRoute('sales/returns/:saleReturnId/credit-note/print', 'credit-note', () => ({
+    saleReturnId: 'return-001',
+  })),
   printRoute('sales/credit-notes/:code/print', 'credit-note', () => ({ code: 'credit-note-001' })),
   printRoute('inventory/purchase-orders/:purchaseOrderId/print', 'purchase-order', () => ({
     purchaseOrderId: 'purchase-order-001',
@@ -136,6 +143,11 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   shellRoute('dashboard', MANAGEMENT_ROLES),
   shellRoute('sales/new'),
   shellRoute('sales/profit-loss', MANAGEMENT_ROLES),
+  shellRoute('reports/tally', MANAGEMENT_ROLES),
+  shellRoute('reports/gst', MANAGEMENT_ROLES),
+  shellRoute('reports/gst/gstr1', MANAGEMENT_ROLES),
+  shellRoute('reports/gst/gstr2b', MANAGEMENT_ROLES),
+  shellRoute('reports/gst/gstr3b', MANAGEMENT_ROLES),
   shellRoute('sales/credit-notes'),
   shellRoute('sales/offline-reconciliation'),
   shellRoute('sales'),

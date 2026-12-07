@@ -33,5 +33,6 @@ public sealed class DeclareShopTaxProfileCommandHandler(ShopSetupAccess access, 
             profile.InvoiceSeriesCode,
             profile.EInvoiceStatus ?? EInvoiceStatus.NotAttested,
             actorUserId,
-            now);
+            now,
+            profile.CreditNoteSeriesCode);
 }

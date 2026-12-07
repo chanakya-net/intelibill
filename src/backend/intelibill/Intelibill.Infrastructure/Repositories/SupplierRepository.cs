@@ -18,10 +18,12 @@ internal sealed class SupplierRepository(ApplicationDbContext context)
         if (!string.IsNullOrEmpty(search))
         {
             var pattern = PartyDirectorySearch.Pattern(search);
+            var gstinPrefix = search.ToUpperInvariant();
             parties = parties.Where(p => EF.Functions.ILike((p.IsSystem ? "Unassigned" : p.Name), pattern, "\\")
                 || EF.Functions.ILike((p.ContactPersonName ?? ""), pattern, "\\")
                 || EF.Functions.ILike((p.ContactPersonPhone ?? ""), pattern, "\\")
-                || EF.Functions.ILike((p.City ?? ""), pattern, "\\"));
+                || EF.Functions.ILike((p.City ?? ""), pattern, "\\")
+                || (p.Gstin != null && p.Gstin.StartsWith(gstinPrefix)));
         }
         var status = query.Status.Trim().ToLowerInvariant();
         if (status != "all") parties = parties.Where(p => p.IsActive == (status == "active"));
@@ -48,6 +50,11 @@ internal sealed class SupplierRepository(ApplicationDbContext context)
             .Where(s => s.ShopId == shopId && (includeSystem || !s.IsSystem))
             .OrderBy(s => s.Name)
             .ToListAsync(cancellationToken);
+
+    public Task<Supplier?> FindByGstinAsync(Guid shopId, string gstin, Guid? excludeId, CancellationToken cancellationToken) =>
+        DbSet.AsNoTracking().SingleOrDefaultAsync(
+            supplier => supplier.ShopId == shopId && supplier.Gstin == gstin && supplier.Id != excludeId,
+            cancellationToken);
 
     public async Task<Supplier?> GetCurrentForEditAsync(Guid shopId, Guid supplierId, CancellationToken cancellationToken)
     {

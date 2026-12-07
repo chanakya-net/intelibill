@@ -7,13 +7,31 @@ import { API_BASE_URL } from '../auth/auth.constants';
 import { ShopContextService } from '../context/shop-context.service';
 import { scopedRequestContext } from '../context/scoped-request';
 
+export interface SupplierAllocationTarget {
+  readonly id: string;
+  readonly label: string;
+  readonly open: number;
+  readonly type: 'SupplierBill' | 'SupplierReceipt';
+}
+
+interface SupplierPaymentBalances {
+  readonly remainingSettlementDue?: number;
+  readonly supplierBills?: readonly { supplierBillId: string; supplierDocumentNumber: string; outstandingAmount: number }[];
+  readonly purchaseReceipts?: readonly { purchaseReceiptValueId: string; batchNumber: string; outstandingAmount: number }[];
+  readonly unbilledReceiptValue?: number;
+  readonly unallocatedCredit?: number;
+}
+
 type SettlementPreview =
   | { status: 'loading' | 'unavailable' }
-  | { status: 'ready'; limit: number | null };
+  | { status: 'ready'; limit: number | null; targets?: readonly SupplierAllocationTarget[]; unbilled?: number; credit?: number };
 
 export const SETTLEMENT_ERROR_KEYS: Readonly<Record<string, string>> = {
   'Payment.SettlementLimitExceeded': 'paymentSettlement.changed',
   'Payment.SettlementSourceIneligible': 'paymentSettlement.sourceIneligible',
+  'Payment.AllocationAmountInvalid': 'paymentSettlement.allocationAmountInvalid',
+  'Payment.AllocationTargetRequired': 'paymentSettlement.allocationTargetRequired',
+  'Payment.AllocationTargetTypeInvalid': 'paymentSettlement.allocationTargetTypeInvalid',
 };
 
 @Injectable({ providedIn: 'root' })
@@ -38,14 +56,18 @@ export class PaymentSettlementPreviewService {
       params: request,
       stream: ({ params }) =>
         this.http
-          .get<{ remainingSettlementDue?: number | null }>(`${API_BASE_URL}/payments/balances`, {
+          .get<SupplierPaymentBalances>(`${API_BASE_URL}/payments/balances`, {
             params: { partyType, partyId: params.partyId, paymentDate: params.paymentDate },
             context: scopedRequestContext(params.scope),
           })
           .pipe(
             map((response) => ({
               request: params,
-              result: { status: 'ready', limit: response.remainingSettlementDue ?? null } as const,
+              result: {
+                status: 'ready',
+                limit: response.remainingSettlementDue ?? null,
+                ...(partyType === 'Supplier' ? supplierTargets(response) : {}),
+              } as const,
             })),
             catchError(() => of({ request: params, result: { status: 'unavailable' } as const })),
           ),
@@ -68,4 +90,20 @@ export function canSubmitPayment(preview: SettlementPreview, amount: number): bo
 /** The merchant API uses Asia/Kolkata as the shop business zone. */
 export function shopPaymentDate(date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(date);
+}
+
+function supplierTargets(response: SupplierPaymentBalances) {
+  const bills: SupplierAllocationTarget[] = (response.supplierBills ?? []).map(b => ({
+    id: b.supplierBillId,
+    label: b.supplierDocumentNumber,
+    open: b.outstandingAmount,
+    type: 'SupplierBill',
+  }));
+  const receipts: SupplierAllocationTarget[] = (response.purchaseReceipts ?? []).map(r => ({
+    id: r.purchaseReceiptValueId,
+    label: r.batchNumber,
+    open: r.outstandingAmount,
+    type: 'SupplierReceipt',
+  }));
+  return { targets: [...bills, ...receipts].filter(t => t.open > 0), unbilled: response.unbilledReceiptValue ?? 0, credit: response.unallocatedCredit ?? 0 };
 }

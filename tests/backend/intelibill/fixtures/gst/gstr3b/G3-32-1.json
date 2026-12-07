@@ -1,0 +1,103 @@
+{
+  "id": "G3-32-1",
+  "fixtureVersion": 1,
+  "title": "Interstate supplies to unregistered recipients by POS.",
+  "review": 2,
+  "rules": [
+    "R-RND-1",
+    "R-RND-2",
+    "R-PRF-3",
+    "R-B2CL-1"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "id": "d65fa454-0751-5a9a-a9d4-93ca86bf929e",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/000001",
+      "series": "A",
+      "date": "2026-11-03",
+      "buyer": {
+        "registrationType": "Unregistered",
+        "stateCode": "33",
+        "name": "Sample Buyer",
+        "gstin": null
+      },
+      "placeOfSupply": "33",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "1000.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "0.00",
+          "sgst": "0.00",
+          "utgst": "0.00",
+          "igst": "180.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "1180.00"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr3b": {
+      "3.2": {
+        "books": {
+          "txval": "1000.00",
+          "iamt": "180.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "comparison": {
+          "txval": "1000.00",
+          "iamt": "180.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        },
+        "difference": {
+          "txval": "0.00",
+          "iamt": "0.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        }
+      }
+    },
+    "allocation": {
+      "pos": "33",
+      "buyer": "Unregistered"
+    }
+  },
+  "gstr1ComparisonSource": {
+    "status": "Filed",
+    "period": "2026-11",
+    "reportedAmounts": {
+      "3.2": {
+        "txval": "1000.00",
+        "iamt": "180.00",
+        "camt": "0.00",
+        "samt": "0.00",
+        "csamt": "0.00"
+      }
+    }
+  }
+}

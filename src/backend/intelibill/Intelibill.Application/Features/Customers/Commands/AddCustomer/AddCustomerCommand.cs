@@ -15,7 +15,9 @@ public sealed record AddCustomerCommand(
     CreditPolicyMode CreditPolicyMode,
     string? Gstin = null,
     string? StateCode = null,
-    int? CreditTermsDays = null)
+    int? CreditTermsDays = null,
+    CustomerRegistrationType? RegistrationType = null,
+    string? Uin = null)
 {
     public Guid ShopId => Session.ActiveShopId.GetValueOrDefault();
     public Guid ActorUserId => Session.UserId;

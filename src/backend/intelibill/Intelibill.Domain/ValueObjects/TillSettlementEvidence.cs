@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
 
 namespace Intelibill.Domain.ValueObjects;
@@ -8,9 +9,9 @@ public sealed record TillSettlementEvidence(TillSettlementDisposition Dispositio
     public ErrorOr<Success> Validate()
     {
         if (!Enum.IsDefined(Disposition) || string.IsNullOrWhiteSpace(Reason) || Reason.Trim().Length > 500)
-            return Error.Validation("Till.SettlementEvidenceInvalid", "A settlement disposition and reason are required.");
+            return Errors.Till.SettlementEvidenceInvalid;
         if (Disposition == TillSettlementDisposition.NoPhysicalMovement)
-            return Tender is null ? Result.Success : Error.Validation("Till.SettlementEvidenceInvalid", "No physical movement cannot contain a tender.");
-        return Tender is null ? Error.Validation("Till.TenderRequired", "Physical settlement requires concrete tender evidence.") : Tender.Validate();
+            return Tender is null ? Result.Success : Errors.Till.SettlementEvidenceInvalid;
+        return Tender is null ? Errors.Till.TenderRequired : Tender.Validate();
     }
 }

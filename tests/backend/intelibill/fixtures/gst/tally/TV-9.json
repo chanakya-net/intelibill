@@ -1,0 +1,87 @@
+{
+  "id": "TV-9",
+  "fixtureVersion": 1,
+  "title": "SC- receipt cancellation, cash and due.",
+  "review": 1,
+  "rules": [
+    "R-TLY-1",
+    "R-TLY-2",
+    "R-TLY-3",
+    "R-TLY-4",
+    "R-TLY-5"
+  ],
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "TV-9"
+  },
+  "statutoryAsOf": "2026-12-06",
+  "shop": {
+    "gstin": null,
+    "stateCode": "29",
+    "taxRegime": "NotRegistered",
+    "filingFrequency": null,
+    "aatoBand": null
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "kind": "Journal",
+      "id": "57ff7a20-f279-5c5c-b790-643af1b6d7cf",
+      "number": "SC-20261116-0001",
+      "date": "2026-11-16",
+      "reference": "R/2627/000001",
+      "referenceDate": "2026-11-03",
+      "originalReceipt": "R/2627/000001",
+      "reversedSales": "100.00",
+      "cashRefund": "40.00",
+      "receivableReduction": "60.00",
+      "gst": "0.00"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "tally": {
+      "xml": "TV-9.xml",
+      "vouchers": [
+        {
+          "type": "Journal",
+          "party": "Sample Retail Customer",
+          "sourceId": "57ff7a20-f279-5c5c-b790-643af1b6d7cf",
+          "remoteId": "57ff7a20-f279-5c5c-b790-643af1b6d7cf",
+          "number": "SC-20261116-0001",
+          "date": "2026-11-16",
+          "reference": "R/2627/000001",
+          "referenceDate": "2026-11-03",
+          "entries": [
+            {
+              "ledger": "Sample Retail Customer",
+              "debit": "0.00",
+              "credit": "60.00",
+              "billAllocation": {
+                "type": "Agst Ref",
+                "name": "R/2627/000001",
+                "amount": "60.00"
+              }
+            },
+            {
+              "ledger": "Cash",
+              "debit": "0.00",
+              "credit": "40.00"
+            },
+            {
+              "ledger": "Sales",
+              "debit": "100.00",
+              "credit": "0.00"
+            }
+          ],
+          "narration": null
+        }
+      ]
+    }
+  },
+  "sourceFacts": "Cancel a non-GST receipt for 100.00, split 40.00 cash and 60.00 due."
+}

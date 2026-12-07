@@ -1,0 +1,116 @@
+:host {
+  display: block;
+}
+
+.invoice__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 20px;
+  border-bottom: 2px solid var(--p-ink);
+  padding-bottom: 10px;
+  break-inside: avoid;
+}
+
+.invoice__shop-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.invoice__shop-name {
+  font-family: var(--ib-font-display);
+  font-size: 18pt;
+  font-weight: 700;
+  margin: 0 0 5px;
+}
+
+.invoice__shop-address,
+.invoice__shop-gst,
+.invoice__shop-trade-name {
+  margin: 2px 0;
+  font-size: 10pt;
+}
+
+.invoice__shop-trade-name,
+.invoice__meta-label,
+.invoice__customer-label {
+  font-weight: 700;
+}
+
+.invoice__document-title {
+  margin: 0 0 8px;
+  font-size: 14pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.invoice__meta {
+  text-align: right;
+  min-width: 0;
+}
+
+.invoice__meta-item {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 5px;
+  min-width: 0;
+}
+
+.invoice__meta-value {
+  min-width: 100px;
+  overflow-wrap: anywhere;
+}
+
+.invoice__customer {
+  margin: 15px 0;
+  padding: 10px 12px;
+  background: var(--p-tint);
+  border: 1px solid var(--p-border);
+  break-inside: avoid;
+}
+
+.invoice__customer-label {
+  margin-bottom: 5px;
+}
+
+.invoice__customer-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.invoice__customer-phone {
+  font-size: 9pt;
+  color: var(--p-ink-2);
+}
+
+@media print {
+  .invoice__shop-name {
+    font-family: Georgia, 'Times New Roman', serif;
+  }
+}
+
+@media screen and (max-width: 600px) {
+  .invoice__header {
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .invoice__shop-info,
+  .invoice__meta {
+    width: 100%;
+  }
+
+  .invoice__meta {
+    text-align: left;
+  }
+
+  .invoice__meta-item {
+    flex-wrap: wrap;
+  }
+
+  .invoice__meta-value {
+    min-width: 0;
+  }
+}

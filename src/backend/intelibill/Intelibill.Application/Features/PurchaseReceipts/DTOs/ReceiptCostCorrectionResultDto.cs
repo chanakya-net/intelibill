@@ -9,6 +9,6 @@ public sealed record ReceiptCostCorrectionResultDto(
     decimal PriorTotalCost,
     decimal RevisedTotalCost,
     decimal Delta,
-    Guid SupplierLedgerEntryId,
+    Guid? SupplierLedgerEntryId,
     uint ReceiptVersion,
     DateTimeOffset PerformedAt);

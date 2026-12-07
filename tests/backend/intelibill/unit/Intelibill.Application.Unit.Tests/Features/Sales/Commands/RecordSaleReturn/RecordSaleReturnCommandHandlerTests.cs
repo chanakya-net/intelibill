@@ -5,6 +5,7 @@ using Intelibill.Application.Features.Tills;
 using Intelibill.Application.Common.Operations;
 using Intelibill.Application.Common.Posting;
 using Intelibill.Application.Common.Errors;
+using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Features.CreditNotes.Services;
 using Intelibill.Application.Features.Sales.Commands.RecordSaleReturn;
 using Intelibill.Application.Features.Sales.Services;
@@ -38,6 +39,7 @@ public sealed class RecordSaleReturnCommandHandlerTests
     private readonly IFinancialOperationExecutor _executor = Substitute.For<IFinancialOperationExecutor>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IItemRepository _itemRepository = Substitute.For<IItemRepository>();
+    private readonly IInvoiceNumberAllocator _invoiceNumberAllocator = Substitute.For<IInvoiceNumberAllocator>();
     private readonly ISaleReturnCalculator _calculator = new SaleReturnCalculator();
     private IReturnAccountingPolicy _accountingPolicy = new ProportionalLineTaxReturnAccountingPolicy();
 
@@ -46,32 +48,54 @@ public sealed class RecordSaleReturnCommandHandlerTests
         _returnNumberGenerator.Generate(Arg.Any<DateOnly>()).Returns("RET-TEST-DEFAULT");
         _saleRepository.LockForReturnMutationAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(RowLockOutcome.Acquired);
+        _invoiceNumberAllocator.AllocateAsync(Arg.Any<InvoiceSeriesKey>(), Arg.Any<CancellationToken>())
+            .Returns("CN/2627/000001");
     }
 
     private RecordSaleReturnCommandHandler CreateHandler()
     {
-        var dispositions = ExpiryDispositionTestServices.Create(_inventoryBatchRepository, new BusinessClock(_time));
-        return new(
-            new SaleReturnValidator(
-                _userRepository,
-                _shopRepository,
-                _saleRepository,
-                _saleReturnRepository,
-                _inventoryBatchRepository,
-                _customerLedgerEntryRepository,
-                _paymentReceiptRepository,
-                _calculator,
-                _itemRepository,
-                new BusinessClock(_time), ExpiryDispositionTestServices.Create(_inventoryBatchRepository, new BusinessClock(_time))),
-            _returnNumberGenerator,
-            new SaleReturnCreditIssuer(_creditNoteCodeGenerator, _creditNoteRepository, _customerLedgerEntryRepository),
-            new SaleReturnStockPoster(_inventoryRepository, _inventoryBatchRepository, _stockTransactionRepository, dispositions),
+        var clock = new BusinessClock(_time);
+        var dispositions = ExpiryDispositionTestServices.Create(_inventoryBatchRepository, clock);
+        var validator = new SaleReturnValidator(
+            _userRepository,
+            _shopRepository,
+            _saleRepository,
             _saleReturnRepository,
+            _inventoryBatchRepository,
+            _customerLedgerEntryRepository,
+            _paymentReceiptRepository,
+            _calculator,
+            _itemRepository,
+            clock,
+            ExpiryDispositionTestServices.Create(_inventoryBatchRepository, clock));
+        var preparation = new SaleReturnPreparation(
+            _saleRepository,
+            validator,
             _accountingPolicy,
-            new SaleReturnMutationCoordinator(_saleRepository, _shopRepository, _postingPeriods, new BusinessClock(_time), _unitOfWork, Substitute.For<IExpiryPolicyFence>(), Substitute.For<IShopLicenceFence>()),
+            _returnNumberGenerator,
+            clock);
+        var creditStaging = new SaleReturnCreditStaging(
+            new SaleReturnCreditIssuer(_creditNoteCodeGenerator, _creditNoteRepository, _customerLedgerEntryRepository),
+            _saleReturnRepository);
+        return new(
+            preparation,
+            creditStaging,
+            new SaleReturnStockPoster(_inventoryRepository, _inventoryBatchRepository, _stockTransactionRepository, dispositions),
+            new SaleReturnMutationCoordinator(
+                _saleRepository,
+                _shopRepository,
+                _postingPeriods,
+                clock,
+                _unitOfWork,
+                Substitute.For<IExpiryPolicyFence>(),
+                Substitute.For<IShopLicenceFence>()),
             _unitOfWork,
-            new BusinessClock(_time), _shopRepository, _saleRepository,
-            BusinessTestDoubles.DisabledTillPosting(), _executor, dispositions);
+            clock,
+            _shopRepository,
+            BusinessTestDoubles.DisabledTillPosting(),
+            _executor,
+            dispositions,
+            _invoiceNumberAllocator);
     }
 
     private readonly MutableTimeProvider _time = new();

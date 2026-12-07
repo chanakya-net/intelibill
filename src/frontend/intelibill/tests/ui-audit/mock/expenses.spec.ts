@@ -244,6 +244,43 @@ test.describe('expenses', () => {
     await expect(page.locator('.empty-state .ib-empty__title')).toHaveText('No expenses found');
   });
 
+  test('records an operating expense with an external reverse-charge self-invoice', async ({ page }) => {
+    await openExpenses(page);
+    await page.getByRole('button', { name: 'Record Expense' }).click();
+    const record = page.getByRole('dialog', { name: 'Record Expense' });
+    await fillExpenseForm(page, record, 'Travel');
+    await record.getByTestId('expense-treatment').selectOption('Operating');
+    await record.getByRole('checkbox', { name: 'Add GST bill details' }).check();
+    await record.getByLabel('Supplier name', { exact: true }).fill('Manual supplier');
+    await record.getByRole('combobox', { name: 'State', exact: true }).selectOption('29');
+    await record.getByLabel('Supplier document number', { exact: true }).fill('EXP-017');
+    await record.getByLabel('Document date', { exact: true }).fill('2026-07-01');
+    await record.getByLabel('HSN/SAC', { exact: true }).fill('998313');
+    await record.getByLabel('Taxable Value', { exact: true }).fill('1250');
+    await record.getByLabel('Purchase GST rate (%)', { exact: true }).fill('18');
+    await record.getByRole('checkbox', { name: 'Reverse charge applies' }).check();
+    await record.getByLabel('External self-invoice number').fill('SELF-017');
+    await expect(record.getByText('Calculated expense amount')).toBeVisible();
+    const write = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/expenses'));
+    await record.getByRole('button', { name: 'Record Expense' }).click();
+    const request = (await write).postDataJSON();
+    expect(request).toMatchObject({
+      treatment: 'Operating',
+      amount: 1250,
+      gst: {
+        supplierName: 'Manual supplier',
+        supplierStateCode: '29',
+        billNumber: 'EXP-017',
+        reverseCharge: true,
+        taxableValue: 1250,
+        ratePercent: 18,
+        externalSelfInvoiceNumber: 'SELF-017',
+      },
+    });
+    expect(request.operationKey).toBeTruthy();
+    await expect(record).toBeHidden();
+  });
+
   test('validates, records, and corrects expenses with translated overlay values', async ({
     page,
   }) => {

@@ -1,4 +1,5 @@
 using Intelibill.Domain.Entities;
+using Intelibill.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -8,7 +9,8 @@ internal sealed class ServiceConfiguration : IEntityTypeConfiguration<Service>
 {
     public void Configure(EntityTypeBuilder<Service> builder)
     {
-        builder.ToTable("services");
+        builder.ToTable("services", t =>
+            t.HasCheckConstraint("ck_services_supply_class", "supply_class BETWEEN 1 AND 4"));
 
         builder.HasKey(s => s.Id);
 
@@ -41,6 +43,11 @@ internal sealed class ServiceConfiguration : IEntityTypeConfiguration<Service>
         builder.Property(s => s.TaxIncluded)
             .IsRequired()
             .HasDefaultValue(false);
+
+        builder.Property(s => s.SupplyClass)
+            .IsRequired()
+            .HasDefaultValue(GstSupplyClass.Taxable)
+            .HasSentinel((GstSupplyClass)0);
 
         builder.Property(s => s.IsActive)
             .IsRequired();

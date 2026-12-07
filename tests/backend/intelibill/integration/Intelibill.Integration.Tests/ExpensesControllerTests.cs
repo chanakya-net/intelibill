@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Intelibill.Integration.Tests;
 
 [Collection("Integration Tests")]
-public sealed class ExpensesControllerTests(PostgreSqlTestFixture fixture) : IAsyncLifetime, IDisposable
+public sealed partial class ExpensesControllerTests(PostgreSqlTestFixture fixture) : IAsyncLifetime, IDisposable
 {
     private readonly ApiWebApplicationFactory _factory = new(fixture);
 

@@ -1,40 +1,62 @@
-using System.Text;
-using System.Xml.Linq;
 using ClosedXML.Excel;
 using Intelibill.Application.Features.Exports.Accounting;
 using Intelibill.Application.Features.Exports.Sales;
 using Intelibill.Application.Features.Exports.Sales.DTOs;
+using Intelibill.Application.Features.Exports.Tally;
 using Intelibill.Domain.Enums;
-using Intelibill.Domain.ValueObjects;
 using Intelibill.Infrastructure.Services.Exports;
 
 namespace Intelibill.Api.Unit.Tests.Infrastructure.Exports;
 
 public sealed class SaleCancellationExportRendererTests
 {
-    private static SalesExportDatasetDto Dataset() => new(new("Current shop", "Address", null, "Owner", new(2026, 11, 9, 10, 0, 0, TimeSpan.Zero), new(2026, 11, 9), new(2026, 11, 9), SalesExportLevel.Summary), [], [],
-        [new(0m, 0m, 0m, 0m, 0m) { CancellationTaxableAmount = 200m }], [])
-    { CancellationAdjustments = [new(Guid.NewGuid(), Guid.NewGuid(), "SC-FROZEN", "A/2627/000001", new(2026, 11, 8), new(2026, 11, 9), new(2026, 11, 9, 10, 0, 0, TimeSpan.Zero), "Asia/Kolkata", "Mistaken entry", "receipt-cash-due/1",
-        new("Frozen seller", "Frozen shop", "Original address", "29", "Karnataka", null, TaxRegime.Unregistered), new("Frozen buyer", null, null, null, null, null), 200m, 200m, 120m, 120m, 120m, 80m, [])] };
+    private static readonly DateTimeOffset SoldAt = new(2026, 11, 8, 10, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset CancelledAt = SoldAt.AddDays(1);
+    private static readonly DateOnly SoldOn = new(2026, 11, 8);
+    private static readonly DateOnly CancelledOn = new(2026, 11, 9);
+
+    private static SalesExportDatasetDto Dataset() =>
+        new(new("Current shop", "Address", null, "Owner", CancelledAt, CancelledOn, CancelledOn, SalesExportLevel.Summary),
+            [], [], [new(0m, 0m, 0m, 0m, 0m) { CancellationTaxableAmount = 200m }], [])
+        {
+            CancellationAdjustments = [Cancellation(Guid.NewGuid())],
+        };
+
+    private static SaleCancellationAdjustmentEntry Cancellation(Guid saleId) =>
+        new(Guid.NewGuid(), saleId, "SC-FROZEN", "A/2627/000001", SoldOn, CancelledOn, CancelledAt, "Asia/Kolkata",
+            "Mistaken entry", "receipt-cash-due/1",
+            new("Frozen seller", "Frozen shop", "Original address", "29", "Karnataka", null, TaxRegime.Unregistered),
+            new("Frozen buyer", null, null, null, null, null), 200m, 200m, 120m, 120m, 120m, 80m, []);
 
     [Fact]
-    public async Task Tally_CancellationOnlyPeriod_IsBalancedJournalWithOriginalReferencesAndFrozenBuyer()
+    public void Tally_CancellationOnlyPeriod_IsBalancedJournalWithOriginalReferencesAndBuyer()
     {
-        var result = await new SalesTallyXmlExportRenderer(new AccountingVoucherValidator()).RenderAsync(Dataset(), CancellationToken.None);
-        Assert.False(result.IsError);
-        var xml = XDocument.Parse(Encoding.UTF8.GetString(result.Value.Content));
-        var voucher = Assert.Single(xml.Descendants("VOUCHER"));
-        Assert.Equal("Journal", voucher.Element("VOUCHERTYPE")!.Value);
-        Assert.Equal("SC-FROZEN", voucher.Element("VOUCHERNUMBER")!.Value);
-        Assert.Equal("20261109", voucher.Element("DATE")!.Value);
-        Assert.Equal("A/2627/000001", voucher.Descendants("REFERENCENUMBER").Single().Value);
-        Assert.Equal("20261108", voucher.Descendants("REFERENCEDATE").Single().Value);
-        var lines = voucher.Elements("VOUCHERLINE").ToArray();
-        Assert.Equal(3, lines.Length);
-        Assert.Contains(lines, l => l.Element("LEDGER")!.Value == "Sales" && l.Element("ISDEBIT")!.Value == "Yes" && l.Element("AMOUNT")!.Value == "200.00");
-        Assert.Contains(lines, l => l.Element("LEDGER")!.Value == "Cash" && l.Element("ISDEBIT")!.Value == "No" && l.Element("AMOUNT")!.Value == "80.00");
-        Assert.Contains(lines, l => l.Element("LEDGER")!.Value == "Frozen buyer" && l.Element("ISDEBIT")!.Value == "No" && l.Element("AMOUNT")!.Value == "120.00");
-        Assert.Contains(xml.Descendants("MASTER"), m => m.Element("NAME")!.Value == "Frozen buyer");
+        var partyId = Guid.Parse("BCDE0000-0000-4000-8000-000000000001");
+        var sale = TestSales.Create(Guid.NewGuid(), "A/2627/000001", partyId, "Frozen buyer", null,
+            PaymentMethod.Cash, SoldAt, 80m, 120m, 200m, 0m, []);
+        var resolver = new TallyLedgerResolver(new TallyProfileDto("Shop", "AccountsOnly", "CashLedger", "Single",
+            "Main Location", new Dictionary<string, string>(), 1, []), []);
+        var entry = Cancellation(sale.Id);
+
+        var journal = TallySalesVoucherBuilder.Cancellation(entry, sale, resolver);
+        Assert.False(new AccountingVoucherValidator().Validate(journal).IsError);
+        var voucher = TallyVoucherXmlWriter.ToXml(journal);
+
+        Assert.Equal(entry.CancellationId.ToString("D"), voucher.Attribute("REMOTEID")?.Value);
+        Assert.Equal("Journal", voucher.Attribute("VCHTYPE")?.Value);
+        Assert.Equal("SC-FROZEN", voucher.Element("VOUCHERNUMBER")?.Value);
+        Assert.Equal("20261109", voucher.Element("DATE")?.Value);
+        Assert.Equal("A/2627/000001", voucher.Element("REFERENCE")?.Value);
+        Assert.Equal("20261108", voucher.Element("REFERENCEDATE")?.Value);
+        Assert.Equal("Frozen buyer (BCDE)", voucher.Element("PARTYLEDGERNAME")?.Value);
+
+        Assert.Equal(
+            [("Frozen buyer (BCDE)", 120m, false), ("Sales", 200m, true), ("Cash", 80m, false)],
+            TallyImportXml.ReadVoucherLines(voucher));
+        var party = voucher.Elements("ALLLEDGERENTRIES.LIST").First();
+        Assert.Equal("Yes", party.Element("ISPARTYLEDGER")?.Value);
+        TallySalesVoucherExportTests.AssertBill(party, "A/2627/000001", "Agst Ref", "120.00");
+        Assert.Contains(resolver.Masters, master => master.Name == "Frozen buyer (BCDE)" && master.Group == "Sundry Debtors");
     }
 
     [Fact]

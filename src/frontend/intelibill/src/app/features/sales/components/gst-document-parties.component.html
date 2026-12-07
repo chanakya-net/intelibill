@@ -1,0 +1,67 @@
+<header class="invoice__header">
+  <div class="invoice__shop-info">
+    <h1 class="invoice__shop-name">{{ seller().legalName }}</h1>
+    @if (showTradeName()) {
+      <p class="invoice__shop-trade-name">{{ seller().tradeName }}</p>
+    }
+    @if (seller().address) {
+      <p class="invoice__shop-address">{{ seller().address }}</p>
+    }
+    @if (seller().gstin) {
+      <p class="invoice__shop-gst">
+        {{ 'sales.invoice.gstin' | transloco }}: {{ seller().gstin }}
+      </p>
+    }
+    <p class="invoice__shop-address">
+      {{ 'sales.invoice.state' | transloco }}: {{ seller().stateName }} ({{ seller().stateCode }})
+    </p>
+  </div>
+
+  <div class="invoice__meta">
+    <h2 class="invoice__document-title">{{ titleKey() | transloco }}</h2>
+    @if (documentNumber(); as docNumber) {
+      <div class="invoice__meta-item">
+        <span class="invoice__meta-label">{{ numberLabelKey() | transloco }}</span>
+        <span class="invoice__meta-value">{{ docNumber }}</span>
+      </div>
+    }
+    <div class="invoice__meta-item">
+      <span class="invoice__meta-label">{{ dateLabelKey() | transloco }}</span>
+      <time class="invoice__meta-value" [attr.datetime]="businessDate()">{{
+        businessDate() | localeBusinessDate
+      }}</time>
+    </div>
+    <div class="invoice__meta-item">
+      <span class="invoice__meta-label">{{ 'sales.invoice.placeOfSupply' | transloco }}</span>
+      <span class="invoice__meta-value"
+        >{{ placeOfSupplyStateName() }} ({{ placeOfSupplyStateCode() }})</span
+      >
+    </div>
+    <div class="invoice__meta-item">
+      <span class="invoice__meta-value">{{ reverseChargeKey() | transloco }}</span>
+    </div>
+  </div>
+</header>
+
+<section class="invoice__customer">
+  <div class="invoice__customer-label">{{ 'sales.invoice.billTo' | transloco }}:</div>
+  <div class="invoice__customer-info">
+    <span>{{ buyer().name || ('sales.history.walkIn' | transloco) }}</span>
+    @if (buyer().phone) {
+      <span class="invoice__customer-phone">{{ buyer().phone }}</span>
+    }
+    @if (buyer().address) {
+      <span>{{ buyer().address }}</span>
+    }
+    @if (buyer().gstin) {
+      <span>{{ 'sales.invoice.gstin' | transloco }}: {{ buyer().gstin }}</span>
+    }
+    @if (buyer().stateCode) {
+      <span
+        >{{ 'sales.invoice.state' | transloco }}: {{ buyer().stateName }} ({{
+          buyer().stateCode
+        }})</span
+      >
+    }
+  </div>
+</section>

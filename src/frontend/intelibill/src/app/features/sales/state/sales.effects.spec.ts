@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Actions } from '@ngrx/effects';
 import { Action } from '@ngrx/store';
@@ -10,7 +11,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { CheckoutIntentService } from '../services/checkout-intent.service';
 import { StaleScopeError } from '../../../core/context/scoped-request';
 import { ShopContextService } from '../../../core/context/shop-context.service';
+import type { ScopeOwner } from '../../../core/context/shop-scope';
 import { AppReloadService } from '../../../core/services/app-reload.service';
+import { SaleCartStateService } from '../services/sale-cart-state.service';
 import { SaleService } from '../services/sale.service';
 import type {
   ProfitLossReportQueryParams,
@@ -90,6 +93,7 @@ describe('SalesEffects', () => {
   };
 
   const intentOwner = { userId: 'user-1', shopId: 'shop-1' };
+  const mismatchedLine = { lineNumber: 1, itemName: 'Tea', barcode: 'BC-1' };
   let shopContext: ShopContextService;
   const intentPayload = {
     idempotencyKey: 'intent-key',
@@ -103,8 +107,12 @@ describe('SalesEffects', () => {
     saleDiscount: null,
   };
 
+  const cartState = { owner: signal<ScopeOwner | null>(null), resetHsnCodes: vi.fn() };
+
   beforeEach(() => {
     actions$ = new Subject<Action>();
+    cartState.resetHsnCodes.mockReset();
+    cartState.owner.set(intentOwner);
     for (const mock of Object.values(checkoutIntents)) mock.mockReset();
     checkoutIntents.claimForSend.mockResolvedValue({
       ...intentOwner,
@@ -127,6 +135,7 @@ describe('SalesEffects', () => {
         SalesEffects,
         { provide: SaleService, useValue: saleService },
         { provide: CheckoutIntentService, useValue: checkoutIntents },
+        { provide: SaleCartStateService, useValue: cartState },
         { provide: AppReloadService, useValue: { restartAtAppRoot: vi.fn() } },
         {
           provide: Actions,
@@ -528,6 +537,25 @@ describe('SalesEffects', () => {
     );
   });
 
+  it('resets the HSN of the refused lines and explains Sale.HsnCodeMismatch', async () => {
+    saleService.recordSale.mockReturnValue(
+      throwError(() => ({
+        error: { code: 'Sale.HsnCodeMismatch', title: 'Sale.HsnCodeMismatch', affectedItems: [mismatchedLine] },
+      })),
+    );
+
+    const output = firstValueFrom(effects.recordSale$.pipe(take(1)));
+    actions$.next(SalesActions.recordSaleRequested({ payload: intentPayload }));
+
+    await expect(output).resolves.toEqual(
+      SalesActions.recordSaleFailed({
+        errorMessage: 'errors.sale.hsnCodeMismatch',
+        localizedError: expect.objectContaining({ affectedItems: [mismatchedLine] }),
+      }),
+    );
+    expect(cartState.resetHsnCodes).toHaveBeenCalledWith([mismatchedLine]);
+  });
+
   it('dispatches loadProfitLossReportSucceeded on success', async () => {
     const queryParams: ProfitLossReportQueryParams = {
       from: '2026-05-01',
@@ -667,6 +695,29 @@ describe('SalesEffects', () => {
       );
       expect(checkoutIntents.markUncertain).toHaveBeenCalledWith('intent-1');
       expect(checkoutIntents.reject).not.toHaveBeenCalled();
+    });
+
+    it('resets the HSN of the refused lines only in the cart of the intent owner', async () => {
+      const refusal = new HttpErrorResponse({
+        status: 422,
+        error: { code: 'Sale.HsnCodeMismatch', affectedItems: [mismatchedLine] },
+      });
+      checkoutIntents.send.mockReturnValue(throwError(() => refusal));
+
+      const output = firstValueFrom(effects.recordSale$.pipe(take(1)));
+      actions$.next(SalesActions.recordSaleRequested({ payload: intentPayload, intentId: 'intent-1' }));
+
+      await expect(output).resolves.toMatchObject({ errorMessage: 'errors.sale.hsnCodeMismatch' });
+      expect(cartState.resetHsnCodes).toHaveBeenCalledWith([mismatchedLine]);
+
+      cartState.resetHsnCodes.mockReset();
+      cartState.owner.set({ userId: 'user-1', shopId: 'other-shop' });
+      checkoutIntents.claimForSend.mockResolvedValue({ ...intentOwner, intentId: 'intent-2', request: intentPayload });
+      const second = firstValueFrom(effects.recordSale$.pipe(take(1)));
+      actions$.next(SalesActions.recordSaleRequested({ payload: intentPayload, intentId: 'intent-2' }));
+
+      await expect(second).resolves.toMatchObject({ errorMessage: 'errors.sale.hsnCodeMismatch' });
+      expect(cartState.resetHsnCodes).not.toHaveBeenCalled();
     });
 
     it('rejects the intent only on a definitive refusal', async () => {
@@ -829,6 +880,33 @@ describe('SalesEffects', () => {
         'intent-1',
         'intent-2',
       ]);
+    });
+
+    it('preserves affectedItems on localizedError when checkout fails on specific lines', async () => {
+      saleService.recordSale.mockReturnValue(
+        throwError(() => ({
+          status: 400,
+          error: {
+            title: 'Invoice.HsnRequired',
+            affectedItems: [{ lineNumber: 2, itemName: 'Sample No HSN', barcode: 'IB-000003' }],
+          },
+        })),
+      );
+
+      const output = firstValueFrom(effects.recordSale$.pipe(take(1)));
+      actions$.next(SalesActions.recordSaleRequested({ payload: intentPayload }));
+
+      await expect(output).resolves.toEqual(
+        SalesActions.recordSaleFailed({
+          errorMessage: 'errors.invoice.hsnRequired',
+          localizedError: {
+            messageKey: 'errors.invoice.hsnRequired',
+            params: {},
+            fieldErrors: [],
+            affectedItems: [{ lineNumber: 2, itemName: 'Sample No HSN', barcode: 'IB-000003' }],
+          },
+        }),
+      );
     });
   });
 });

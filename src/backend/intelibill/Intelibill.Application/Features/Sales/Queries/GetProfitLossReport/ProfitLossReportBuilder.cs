@@ -16,6 +16,16 @@ public sealed class ProfitLossReportBuilder(
     IExpenseRepository expenseRepository,
     SaleCancellationAdjustmentReader cancellationAdjustmentReader)
 {
+    public Task<ProfitLossReportBuildResult> BuildAsync(
+        Guid shopId,
+        string timeZoneId,
+        DateOnly from,
+        DateOnly to,
+        string? type,
+        string? search,
+        CancellationToken cancellationToken) =>
+        BuildAsync(shopId, timeZoneId, from, to, type, search, null, cancellationToken);
+
     public async Task<ProfitLossReportBuildResult> BuildAsync(
         Guid shopId,
         string timeZoneId,
@@ -23,6 +33,7 @@ public sealed class ProfitLossReportBuilder(
         DateOnly to,
         string? type,
         string? search,
+        DateOnly? costBasisSince,
         CancellationToken cancellationToken)
     {
         var normalizedType = NormalizeType(type);
@@ -59,7 +70,10 @@ public sealed class ProfitLossReportBuilder(
             .ThenByDescending(row => row.ReferenceNumber)
             .ToList();
 
-        var summary = BuildSummary(filtered, expenses, normalizedType, search);
+        var costLimitation = costBasisSince is null || costBasisSince > to
+            ? "purchase-tax-recoverability-unmodeled"
+            : costBasisSince > from ? "cost-basis-switched-mid-period" : null;
+        var summary = BuildSummary(filtered, expenses, normalizedType, search, costLimitation);
 
         return new ProfitLossReportBuildResult(filtered, summary, from, to, normalizedType, search);
     }
@@ -128,7 +142,8 @@ public sealed class ProfitLossReportBuilder(
         List<ProfitLossReportItemDto> filtered,
         IReadOnlyList<Domain.Entities.Expense> expenses,
         string normalizedType,
-        string? search)
+        string? search,
+        string? costLimitation)
     {
         var totalCost = filtered.Sum(row => row.TotalCost);
         var revenueIncludingTax = filtered.Sum(row => row.RevenueAfterTax);
@@ -143,7 +158,7 @@ public sealed class ProfitLossReportBuilder(
             InvoiceCount: filtered.Count(row => row.RowType == ProfitLossReportRowTypes.Sale),
             ReturnCount: filtered.Count(row => row.RowType == ProfitLossReportRowTypes.SaleReturn && !row.IsReversal),
             AdjustmentCount: filtered.Count(row => row.RowType == ProfitLossReportRowTypes.InventoryAdjustment),
-            Economics: SummaryEconomics(filtered, expenses, normalizedType != "all" || !string.IsNullOrWhiteSpace(search)),
+            Economics: SummaryEconomics(filtered, expenses, normalizedType != "all" || !string.IsNullOrWhiteSpace(search), costLimitation),
             CancellationAmount: -filtered.Where(r => r.RowType == ProfitLossReportRowTypes.SaleCancellation).Sum(r => r.RevenueAfterTax),
             CancellationCount: filtered.Count(r => r.RowType == ProfitLossReportRowTypes.SaleCancellation));
     }
@@ -197,7 +212,11 @@ public sealed class ProfitLossReportBuilder(
         return new(2, line.NetRevenue, cost, loss, wastage, line.GrossProfit, line.GrossMarginPercent, markup, service);
     }
 
-    private static ProfitLossEconomicsDto SummaryEconomics(IReadOnlyList<ProfitLossReportItemDto> rows, IReadOnlyList<Domain.Entities.Expense> expenses, bool filtered)
+    private static ProfitLossEconomicsDto SummaryEconomics(
+        IReadOnlyList<ProfitLossReportItemDto> rows,
+        IReadOnlyList<Domain.Entities.Expense> expenses,
+        bool filtered,
+        string? costLimitation)
     {
         var revenue = rows.Sum(r => r.Economics.NetSalesExcludingTax);
         var cost = rows.Sum(r => r.Economics.Cogs);
@@ -206,7 +225,9 @@ public sealed class ProfitLossReportBuilder(
         var active = expenses.Where(e => !e.IsVoided).ToList();
         var unclassified = active.Where(e => e.Treatment == ExpenseTreatment.Unclassified).ToList();
         var service = rows.Any(r => r.Economics.HasUnmodeledServiceCost);
-        var limitations = new List<string> { "purchase-tax-recoverability-unmodeled", "historical-cost-snapshots-preserved", "receipt-cost-corrections-not-revalued" };
+        var limitations = new List<string> { "historical-cost-snapshots-preserved", "receipt-cost-corrections-not-revalued" };
+        if (costLimitation is not null)
+            limitations.Insert(0, costLimitation);
         if (filtered) limitations.Add("filtered-activity");
         if (unclassified.Count > 0) limitations.Add("unclassified-expenses");
         if (service) limitations.Add("service-costs-unmodeled");

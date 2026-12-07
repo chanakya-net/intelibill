@@ -125,66 +125,24 @@
       </div>
 
       <div class="ib-form-grid">
-        <div class="ib-field">
-          <label for="edit-service-tax">{{ 'services.taxRatePercent' | transloco }}</label>
-          <input
-            id="edit-service-tax"
-            type="number"
-            class="ib-input ib-num"
-            formControlName="taxRatePercent"
-            min="0"
-            max="100"
-            step="0.01"
-            [attr.aria-invalid]="
-              form.controls.taxRatePercent.invalid && form.controls.taxRatePercent.touched
-                ? 'true'
-                : null
-            "
-            [attr.aria-describedby]="
-              form.controls.taxRatePercent.invalid && form.controls.taxRatePercent.touched
-                ? 'edit-service-tax-error'
-                : null
-            "
-          />
-          @if (form.controls.taxRatePercent.invalid && form.controls.taxRatePercent.touched) {
-            <p id="edit-service-tax-error" class="field-error ib-field__error">
-              @if (form.controls.taxRatePercent.errors?.['required']) {
-                {{ 'common.required' | transloco }}
-              } @else {
-                {{ 'services.validation.taxRateRange' | transloco }}
-              }
-            </p>
-          }
-        </div>
-
-        <div class="ib-field">
-          <label for="edit-service-hsn">{{ 'services.hsnSac' | transloco }}</label>
-          <input
-            #hsnInput
-            id="edit-service-hsn"
-            type="text"
-            class="ib-input"
-            formControlName="hsnCode"
-            [attr.aria-invalid]="
-              form.controls.hsnCode.invalid && form.controls.hsnCode.touched ? 'true' : null
-            "
-            [attr.aria-describedby]="
-              form.controls.hsnCode.invalid && form.controls.hsnCode.touched
-                ? 'edit-service-hsn-error'
-                : null
-            "
-          />
-          @if (form.controls.hsnCode.invalid && form.controls.hsnCode.touched) {
-            <p id="edit-service-hsn-error" class="field-error ib-field__error">
-              {{ 'services.validation.hsnSacPattern' | transloco }}
-            </p>
-          }
+        <app-gst-classification-fields
+          #gstFields
+          [formGroup]="form"
+          idPrefix="edit-service"
+          taxRateControlName="taxRatePercent"
+          hsnLabelKey="services.hsnSac"
+          taxRateLabelKey="services.taxRatePercent"
+          hsnPatternErrorKey="services.validation.hsnSacPattern"
+          [isRegularShop]="gstContext.isRegularShop()"
+          [minHsnDigits]="gstContext.minHsnDigits()"
+        >
           <app-hsn-suggestion-popup
-            [anchor]="hsnInput"
+            gstHsnPopup
+            [anchor]="gstFields.hsnInputEl()?.nativeElement ?? null"
             [suggestions]="hsnLookup.choices()"
             (selected)="onHsnSuggestionPicked($event)"
           />
-        </div>
+        </app-gst-classification-fields>
       </div>
 
       <div class="ib-dialog-split__rail-footer">

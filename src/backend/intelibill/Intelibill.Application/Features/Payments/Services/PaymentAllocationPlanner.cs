@@ -39,17 +39,14 @@ internal sealed class PaymentAllocationPlanner(IInvoiceBalanceReader balanceRead
         if (shapeErrors.Count > 0)
             return shapeErrors;
 
-        var targetIds = requests.Select(r => r.TargetId).ToList();
-        var outstanding = receipt.PartyType == PaymentPartyType.Customer
-            ? (await balanceReader.GetForCustomerAsync(receipt.ShopId, receipt.PartyId, targetIds, cancellationToken))
-                .ToDictionary(b => b.SaleId, b => b.OutstandingAmount)
-            : (await balanceReader.GetForSupplierAsync(receipt.ShopId, receipt.PartyId, targetIds, cancellationToken))
-                .ToDictionary(b => b.PurchaseReceiptValueId, b => b.OutstandingAmount);
+        if (requests.Any(request => !receipt.CanSettle(request.TargetType ?? receipt.AllocationTargetType)))
+            return Domain.Common.Errors.Payment.AllocationTargetTypeInvalid;
+        var outstanding = await ReadOutstandingAsync(receipt, requests, cancellationToken);
 
         var errors = new List<Error>();
         foreach (var request in requests)
         {
-            if (!outstanding.TryGetValue(request.TargetId, out var open))
+            if (!outstanding.TryGetValue((request.TargetType ?? receipt.AllocationTargetType, request.TargetId), out var open))
                 errors.Add(Errors.Payment.AllocationTargetNotFound(request.TargetId));
             else if (request.Amount > open)
                 errors.Add(Errors.Payment.AllocationExceedsOutstanding(request.TargetId, open));
@@ -65,13 +62,41 @@ internal sealed class PaymentAllocationPlanner(IInvoiceBalanceReader balanceRead
         var allocations = new List<PaymentAllocation>(requests.Count);
         foreach (var request in requests)
         {
-            var allocation = PaymentAllocation.Create(receipt, request.TargetId, request.Amount, actorUserId);
+            var allocation = PaymentAllocation.Create(receipt, request.TargetId, request.Amount, actorUserId, request.TargetType);
             if (allocation.IsError)
                 return allocation.Errors;
             allocations.Add(allocation.Value);
         }
 
         return allocations;
+    }
+
+    private async Task<Dictionary<(PaymentAllocationTargetType, Guid), decimal>> ReadOutstandingAsync(
+        PaymentReceipt receipt,
+        IReadOnlyList<PaymentAllocationRequest> requests,
+        CancellationToken ct)
+    {
+        var outstanding = new Dictionary<(PaymentAllocationTargetType, Guid), decimal>();
+        foreach (var group in requests.GroupBy(r => r.TargetType ?? receipt.AllocationTargetType))
+        {
+            var ids = group.Select(r => r.TargetId).ToArray();
+            var shop = receipt.ShopId;
+            var party = receipt.PartyId;
+            IEnumerable<(Guid Id, decimal Amount)> balances = group.Key switch
+            {
+                PaymentAllocationTargetType.CustomerInvoice => (await balanceReader.GetForCustomerAsync(shop, party, ids, ct))
+                    .Select(b => (b.SaleId, b.OutstandingAmount)),
+                PaymentAllocationTargetType.SupplierReceipt => (await balanceReader.GetForSupplierAsync(shop, party, ids, ct))
+                    .Select(b => (b.PurchaseReceiptValueId, b.OutstandingAmount)),
+                PaymentAllocationTargetType.SupplierBill => (await balanceReader.GetSupplierBillBalancesAsync(shop, party, ids, ct))
+                    .Select(b => (b.SupplierBillId, b.OutstandingAmount)),
+                _ => [],
+            };
+            foreach (var balance in balances)
+                outstanding.Add((group.Key, balance.Id), balance.Amount);
+        }
+
+        return outstanding;
     }
 
     internal static List<Error> ValidateShape(IReadOnlyList<PaymentAllocationRequest> requests)

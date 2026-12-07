@@ -2,8 +2,11 @@ import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subject, catchError, debounceTime, map, of, switchMap } from 'rxjs';
 
+import { problemCode } from '@intelibill/api';
+
+import { ApiErrorMessageService } from '../../../core/i18n/api-error-message.service';
 import { NetworkStatusService } from '../../../core/services/network-status.service';
-import { CartItem } from './sale-cart-state.service';
+import { CartItem, SaleCartStateService } from './sale-cart-state.service';
 import type { InstantDiscountRequest, PreviewSaleRequest, SalePreviewDto, ServiceCartLine } from './sale.models';
 import { SaleService } from './sale.service';
 import { saleQuantityErrorKey } from '../utils/sale-quantity-error';
@@ -30,6 +33,8 @@ interface FinishPreviewOptions {
 export class SalePreviewService {
   private readonly saleService = inject(SaleService);
   private readonly networkStatus = inject(NetworkStatusService);
+  private readonly cartState = inject(SaleCartStateService);
+  private readonly apiErrors = inject(ApiErrorMessageService);
   private readonly previewTrigger$ = new Subject<void>();
   private readonly serverUpdateTrigger$ = new Subject<void>();
   private readonly previewRequestState = { latestRequestId: 0 };
@@ -152,6 +157,12 @@ export class SalePreviewService {
   extractPreviewErrorMessage(error: unknown): string {
     if (typeof error !== 'object' || error === null) {
       return 'sales.newSale.previewError';
+    }
+
+    if (problemCode((error as { error?: unknown }).error) === 'Sale.HsnCodeMismatch') {
+      const refusal = this.apiErrors.resolve(error, { fallbackKey: 'errors.sale.hsnCodeMismatch' });
+      this.cartState.resetHsnCodes(refusal.affectedItems ?? []);
+      return 'errors.sale.hsnCodeMismatch';
     }
 
     const quantityKey = saleQuantityErrorKey(error);

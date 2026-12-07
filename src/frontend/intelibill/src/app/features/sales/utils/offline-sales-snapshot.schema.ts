@@ -1,3 +1,4 @@
+import type { GstSupplyClass } from '../../../shared/gst/gst-supply-class';
 import { isExpiryPolicy, type ExpiryPolicy } from '../../expiry/services/expiry.models';
 import type { InvoiceSellerProfile } from '../services/sale.models';
 
@@ -58,6 +59,7 @@ export interface OfflineSellableBatchSnapshot {
   readonly quantityScale?: number;
   /** Unit code its documents print (UQC); absent from snapshots taken before units, which print NOS. */
   readonly documentUnit?: string;
+  readonly supplyClass?: GstSupplyClass;
 }
 
 export interface OfflineCustomerLiteSnapshot {
@@ -133,6 +135,7 @@ export interface OfflineSellableServiceSnapshot {
   readonly taxRatePercent: number;
   readonly taxIncluded: boolean;
   readonly hsnCode?: string | null;
+  readonly supplyClass?: GstSupplyClass;
 }
 
 export const OFFLINE_SALES_SNAPSHOT_DATABASE_NAME = 'intelibill-offline-sales-snapshot';

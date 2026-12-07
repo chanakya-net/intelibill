@@ -144,7 +144,7 @@ public abstract class ExpiryDispositionFixture(PostgreSqlTestFixture fixture) : 
             itemName,
             barcode,
             itemDescription = (string?)null,
-            hsnCode = (string?)null,
+            hsnCode = "1006",
             uom = fractional ? "kg" : "pcs",
             quantityScale = fractional ? 3 : 0,
             batchNumber = "B-001",

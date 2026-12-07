@@ -30,6 +30,7 @@ public sealed class PurchaseReceiptValue : BaseEntity
     public decimal ReceivedQuantity { get; private set; }
     public decimal OriginalTotalCost { get; private set; }
     public decimal EffectiveTotalCost { get; private set; }
+    public SupplierPayableBasis PayableBasis { get; private set; } = SupplierPayableBasis.ReceiptLots;
     public PurchaseReceiptSource Source { get; private set; }
     public string? SourceReference { get; private set; }
     public Guid? PurchaseOrderReceiptLineId { get; private set; }
@@ -38,6 +39,8 @@ public sealed class PurchaseReceiptValue : BaseEntity
 
     /// <summary>Row version; a correction is accepted only against the version it was entered at.</summary>
     public uint Version { get; private set; }
+
+    public Guid? SupplierBillId { get; private set; }
 
     public bool HasSupplierReturns { get; private set; }
 
@@ -54,7 +57,8 @@ public sealed class PurchaseReceiptValue : BaseEntity
         decimal totalCost,
         string? sourceReference,
         DateTimeOffset receivedAt,
-        Guid createdBy)
+        Guid createdBy,
+        SupplierPayableBasis payableBasis = SupplierPayableBasis.ReceiptLots)
     {
         if (receivedQuantity <= 0)
             return Error.Validation("PurchaseReceipt.QuantityInvalid", "Received quantity must be greater than zero.");
@@ -75,6 +79,7 @@ public sealed class PurchaseReceiptValue : BaseEntity
             SourceReference = NormalizeReference(sourceReference),
             ReceivedAt = receivedAt.ToUniversalTime(),
             CreatedBy = createdBy,
+            PayableBasis = payableBasis,
         };
     }
 
@@ -84,6 +89,20 @@ public sealed class PurchaseReceiptValue : BaseEntity
         Source = PurchaseReceiptSource.PurchaseOrder;
         PurchaseOrderReceiptLineId = purchaseOrderReceiptLineId;
     }
+
+    public ErrorOr<Success> LinkBill(Guid billId)
+    {
+        if (billId == Guid.Empty)
+            return Errors.SupplierBill.SourceInvalid;
+
+        if (SupplierBillId.HasValue && SupplierBillId.Value != billId)
+            return Errors.SupplierBill.LotAlreadyBilled;
+
+        SupplierBillId = billId;
+        return Result.Success;
+    }
+
+    public void UnlinkBill() => SupplierBillId = null;
 
     /// <summary>
     /// Moves the effective total to <paramref name="revisedTotalCost"/> and returns the signed

@@ -1,6 +1,7 @@
 using Intelibill.Application.Common.Licensing;
 using ErrorOr;
 using Intelibill.Api.Extensions;
+using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Features.Exports.ProfitLoss;
 using Intelibill.Application.Features.Exports.ProfitLoss.Queries.ExportProfitLoss;
 using Intelibill.Application.Features.Exports.Sales;
@@ -33,15 +34,11 @@ public sealed class ExportsController : AuthenticatedControllerBase
         var auth = CheckAuthAndShop();
         if (auth is not null) return auth;
 
-        var result = await Bus.InvokeAsync<ErrorOr<SalesExportResult>>(
-            new ExportSalesQuery(
-                UserId!.Value,
-                ActiveShopId!.Value,
-                format,
-                level,
-                startDate,
-                endDate),
-            cancellationToken);
+        ErrorOr<SalesExportResult> result = SalesExportFormat.IsSupported(format)
+            ? await Bus.InvokeAsync<ErrorOr<SalesExportResult>>(
+                new ExportSalesQuery(UserId!.Value, ActiveShopId!.Value, format, level, startDate, endDate),
+                cancellationToken)
+            : Errors.Export.UnsupportedFormat;
 
         return result.ToActionResult(export =>
             File(export.Content, export.ContentType, export.FileName));

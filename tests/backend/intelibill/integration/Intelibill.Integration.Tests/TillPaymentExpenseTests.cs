@@ -1,3 +1,4 @@
+using Intelibill.Tests.Fixtures;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -130,7 +131,7 @@ public sealed class TillPaymentExpenseTests(PostgreSqlTestFixture fixture)
     public async Task SupplierPaymentAndExpense_OnlyOneOutflow_AndActualRecoveryUsesNewTender()
     {
         await using var setup = await ArrangeAsync();
-        var supplier = Supplier.Create(setup.Shop, "Supplier", null, null, null, null, null, null, true, false);
+        var supplier = Supplier.Create(setup.Shop, "Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
         setup.App.Db.Suppliers.Add(supplier); await setup.App.Db.SaveChangesAsync();
         using var posted = await setup.Client.PostAsJsonAsync($"/api/suppliers/{supplier.Id}/payments", setup.Payment());
         posted.EnsureSuccessStatusCode();

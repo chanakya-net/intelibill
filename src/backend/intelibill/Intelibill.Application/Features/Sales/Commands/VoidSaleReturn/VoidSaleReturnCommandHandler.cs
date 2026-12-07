@@ -65,7 +65,7 @@ public sealed class VoidSaleReturnCommandHandler(
         return mutationCoordinator.ExecuteAsync(command.ShopId, token => ResolveSaleAsync(command, token), async token =>
         {
             if (command.Till is not null && command.SettlementEvidence?.Disposition == TillSettlementDisposition.NoPhysicalMovement)
-                return Error.Validation("Till.SettlementEvidenceInvalid", "No physical movement must not select a drawer.");
+                return Errors.Till.SettlementEvidenceInvalid;
             var acquired = await settlement.AcquireAsync(command.ShopId, command.ActorUserId, command.Till, command.OperationKey,
                 command.SettlementEvidence, command.SettlementEvidence?.Tender?.AppliedAmount ?? 0m,
                 businessClock.GetBusinessDate(mutationCoordinator.PostingInstant ?? businessClock.UtcNow, shop.BusinessTimeZoneId), token);
@@ -75,11 +75,18 @@ public sealed class VoidSaleReturnCommandHandler(
         }, (licence, token) => VoidAsync(command, shop, session, licence, token), ownsTransaction, ct);
     }
 
-    private async Task<ErrorOr<Guid>> ResolveSaleAsync(VoidSaleReturnCommand command, CancellationToken ct)
+    private async Task<ErrorOr<SaleReturnLockTarget>> ResolveSaleAsync(VoidSaleReturnCommand command, CancellationToken ct)
     {
-        // Only the immutable parent id is read before its lock. The return is reloaded under that lock.
-        var id = await saleReturnRepository.GetSaleIdAsync(command.ShopId, command.SaleReturnId, ct);
-        return id is { } saleId ? saleId : Errors.Sale.ReturnNotFound(command.SaleReturnId);
+        // Only immutable pre-lock facts (parent sale id + credit-note month) are read before locking.
+        // The return itself is reloaded under the sale lock.
+        var target = await saleReturnRepository.GetVoidTargetAsync(command.ShopId, command.SaleReturnId, ct);
+        if (target is null)
+        {
+            return Errors.Sale.ReturnNotFound(command.SaleReturnId);
+        }
+
+        DateOnly[] extraDates = target.CreditNoteMonthStart is { } noteMonth ? [noteMonth] : [];
+        return new SaleReturnLockTarget(target.SaleId, extraDates, target.CreditNote);
     }
 
     private async Task<ErrorOr<SaleReturnOperationOutcome>> VoidAsync(
@@ -208,7 +215,7 @@ public sealed class VoidSaleReturnCommandHandler(
 
         if (creditNote is not null && !creditNote.IsVoided)
         {
-            var noteVoidResult = creditNote.Void(command.Reason);
+            var noteVoidResult = creditNote.Void(command.Reason, processedAt);
             if (noteVoidResult.IsError)
                 return noteVoidResult.Errors;
             creditNoteRepository.Update(creditNote);

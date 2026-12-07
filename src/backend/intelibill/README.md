@@ -10,6 +10,103 @@ Implementation patterns: [architecture_doc/patterns.md](architecture_doc/pattern
 The subscription checkout endpoints relay licensing quotes. A paid plan or billing-cycle switch shows the new package price,
 the credit for the current paid period and the amount due.
 
+The TallyPrime profile is available at `GET/PUT /api/shops/{shopId}/tally-profile`. Owners update the
+profile and replace ledger mappings at `PUT /api/shops/{shopId}/tally-profile/ledger-mappings`.
+Owners and Managers can export masters, vouchers or both at `GET /api/exports/tally`, track a full or
+only-new export at `POST /api/exports/tally/batches`, list batches at `GET /api/exports/tally/batches`,
+re-download one at `GET /api/exports/tally/batches/{id}/file`, and download opening balances at
+`POST /api/exports/tally/opening-balances?asOf=yyyy-MM-dd` (a POST because it records a batch). For both, the ZIP contains `1-masters.xml`
+and `2-vouchers.xml`. The sales endpoint now supports Excel and PDF. See the
+[TallyPrime test guide](../../frontend/intelibill/tests/tally-export-manual.md) for local verification.
+Shop GST filing profiles live at `GET/PUT /api/shops/{shopId}/gst-filing-profile` (Owner declares revisions,
+Owner/Manager reads).
+GST outward ledger diagnostics live at `GET /api/gst/outward-ledger/gaps?from=yyyy-MM&to=yyyy-MM` (Owner/Manager,
+`History`) and `POST /api/gst/outward-ledger/backfill` (Owner only, `OperationalCapacity`; idempotent — projects up to
+1,000 documented GST-registered sales per call that do not yet have `gst_outward_lines` rows).
+Statutory GST credit notes issued from Regular-seller sale returns are read at
+`GET /api/sales/returns/{saleReturnId}/credit-note` (`History`); each shop configures its separate
+`creditNoteSeriesCode` (default `CN`) through `PUT /api/shops/{shopId}/tax-profile` (and `POST /api/shops`).
+GST return periods live at `GET /api/gst-returns/periods?fiscalYear=YYYY` and
+`GET /api/gst-returns/{returnType}/{period}` (Owner/Manager, `History`), with GSTR-1 / IFF report summary and exports
+at `GET /api/gst-returns/{returnType}/{period}/gstr1` and
+`GET /api/gst-returns/{returnType}/{period}/gstr1/export?format=json|xlsx` (returning `X-Gst-Figures-Hash`), and
+Owner-only idempotent transitions at `POST /api/gst-returns/{returnType}/{period}/prepare` and
+`POST /api/gst-returns/{returnType}/{period}/file` (`SourceCorrection`); `POST /api/posting-periods/{period}/reopen`
+accepts `acknowledgeFiledReturn` when reopening a month covered by a filed return.
+
+Supplier create and update at `POST /api/suppliers` and `PUT /api/suppliers/{id}` take `registrationType`,
+`gstin`, `stateCode`, `pan` and `legalName`. The directory searches GSTIN prefixes. Customer create and update at
+`POST /api/customers` and `PUT /api/customers/{id}` accept an optional `registrationType`. Customer reads return the
+stored selection and `effectiveRegistrationType`. For `Uin` registration, use the `uin` field on writes and reads.
+
+### Supplier bills and purchase returns
+
+Owners can view `GET /api/shops/current/purchase-basis` and enable `PUT /api/shops/current/supplier-payable-basis`
+or `PUT /api/shops/current/inventory-cost-basis`. Both writes use an operation key. The inventory cost switch takes
+an effective date of today or later. Supplier balances return open bill and legacy receipt targets, unallocated
+credit and unbilled receipt value. Payment allocations use `targetType: SupplierBill` for bill targets.
+
+- Use `POST /api/supplier-bills/preview` to calculate taxes and the document total and check `totalMatchesEntered`.
+  Submit the same data with an `operationKey` to `POST /api/supplier-bills`. Both take the supplier, document
+  type, printed number and date, optional booking date and place of supply, reverse-charge flag, round-off,
+  printed total and GST lines. Each line specifies HSN/SAC, UQC, quantity, supply class, taxable value, GST and
+  cess rates, ITC treatment and optional receipt lot and printed-tax override. A reverse-charge document can
+  carry an external self-invoice number and date. The request may link a supplier debit or credit note to its
+  original invoice. Preview and detail show `itcTimeBarred` when an otherwise eligible invoice or debit note is
+  booked after the ordinary following 30 November date so users can review the applicable ITC deadline.
+- `GET /api/supplier-bills` filters by supplier, status, booking-date range and document type. Follow
+  `nextCursor` with the same filters. Detail is at `GET /api/supplier-bills/{id}`. The picker at
+  `GET /api/supplier-bills/unbilled-lots?supplierId={id}` can also filter by `purchaseOrderId` or
+  `purchaseOrderReceiptId`. The `unbilled-lots/page` route adds a cursor and an exact `receiptValueIds` filter.
+  Purchase order and receipt detail expose `supplierBillId` on linked lots.
+- Owners void bills through `POST /api/supplier-bills/{id}/void` with a reason and `operationKey`. Recover a
+  recorded operation through `GET /api/financial-operations/{operationType}/{operationKey}` using
+  `supplier-bill-record` or `supplier-bill-void`.
+- `GET /api/supplier-returns/{id}/debit-note` reads the frozen purchase debit note issued when goods ship back.
+  Credit acceptance at `POST /api/supplier-returns/{id}/credit` takes `creditNotes` with one supplier credit
+  note per original bill. Each includes `originalBillId`, supplier document number/date, and every returned
+  line in the group with its taxable value and optional GST and cess overrides. Returns of unbilled legacy
+  receipt lots still take the existing commercial credit fields.
+
+### GSTR-2B reconciliation
+
+Owner and manager requests under `/api/gst-returns/gstr2b` use a GST statement month written `YYYY-MM`.
+Reads use History access. Writes use SourceCorrection with a completed source month and an operation ID.
+
+| Method and path | Input or result |
+|---|---|
+| `POST /imports` | `{ operationId, period, format: "json", document }`. Send the original JSON as the document member. |
+| `GET /imports?period=` | Version history for the current GSTIN. |
+| `GET /summary?period=` | Current version, outcome counts, portal and books totals, and rematch status. |
+| `GET /matches?period=&outcome=&page=&pageSize=` | Paged portal and books comparisons. |
+| `GET /cases?period=&status=&outcome=&supplierGstin=&page=&pageSize=` | Paged cases for the registration and month. |
+| `GET /cases/{caseId}` | Case evidence, available actions and audit events. |
+| `POST /cases/{caseId}/actions` | `operationId`, `expectedVersion`, `action`, `reason`, and evidence IDs when needed. |
+| `POST /{period}/rematch` | Reconcile against the current books with `operationId`. |
+| `GET /export?period=&kind=&format=xlsx` | `kind=reconciliation` or `kind=ims-advice`. |
+
+Set `GstReturns:Gstr2b:AmountTolerance` and `GstReturns:Gstr2b:DateToleranceDays` to override the default
+₹1 inclusive and exact-date comparison. An upload accepts up to 20,000 supported documents with a 16 MiB
+request limit. Upload the portal JSON. Excel is available for both report downloads.
+Uploads that contain populated, unsupported document sections are refused to preserve the current complete import.
+
+### GSTR-3B worksheet
+
+Owner and manager reads use `/api/gst-returns/gstr3b`. Select `period=YYYY-MM` for monthly shops or
+`YYYY-QN` for a calendar-aligned QRMP quarter.
+
+- `GET ?period=` returns current, prepared and filed figures where available.
+- `GET /export?period=&format=xlsx|pdf&view=current|filed` exports the same view and figures hash.
+  A filed return defaults to the filed snapshot.
+- `POST /{period}/adjustments` records an audited adjustment with an operation ID, row, basis, tax amounts
+  and reason. `POST /adjustments/{id}/reverse` offsets it with a new event. Both use SourceCorrection access.
+- Owners record preparation and external filing through the existing GST return endpoints. A changed hash
+  requires a fresh preparation. Filed adjustments are read-only.
+
+`GstReturns:Gstr3b:DifferenceThreshold` defaults to ₹1.00. The worksheet shows exact paise differences
+and highlights amounts above this threshold. For a walkthrough, see the
+[local worksheet testing guide](../../frontend/intelibill/tests/gstr3b-manual.md).
+
 ## Build, run, test
 
 Run from the repository root.

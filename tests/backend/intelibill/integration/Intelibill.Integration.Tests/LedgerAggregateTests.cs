@@ -1,5 +1,7 @@
+using Intelibill.Tests.Fixtures;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.ValueObjects;
 using Intelibill.Infrastructure.Data;
 using Intelibill.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -23,10 +25,10 @@ public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture) : IAsync
         var other = Shop.Create("Foreign", "Road", "City", "State", "560001", null, null, null);
         var customer = Customer.Create(shop.Id, "Positive", "123", null);
         var negative = Customer.Create(shop.Id, "Negative", "124", null);
-        var supplier = Supplier.Create(shop.Id, "Positive", null, null, null, null, null, null, true, false);
-        var supplierCredit = Supplier.Create(shop.Id, "Credit", null, null, null, null, null, null, true, false);
+        var supplier = Supplier.Create(shop.Id, "Positive", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var supplierCredit = Supplier.Create(shop.Id, "Credit", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
         var foreignCustomer = Customer.Create(other.Id, "Foreign", "999", null);
-        var foreignSupplier = Supplier.Create(other.Id, "Foreign", null, null, null, null, null, null, true, false);
+        var foreignSupplier = Supplier.Create(other.Id, "Foreign", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
         owner.AddRange(foreignCustomer, foreignSupplier,
             CustomerLedgerEntry.Create(other.Id, foreignCustomer.Id, null, CustomerLedgerEntryType.ReturnCreditReversal, 1000, new(2026, 6, 1), null, user.Id).Value,
             SupplierLedgerEntry.Create(other.Id, foreignSupplier.Id, null, SupplierLedgerEntryType.RecordAdjusted, 1000, new(2026, 6, 1), null, user.Id).Value);
@@ -41,15 +43,22 @@ public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture) : IAsync
         var item = Item.Create(shop.Id, "Goods", null, "PCS", $"L-{Guid.NewGuid():N}", true, user.Id);
         var batch = InventoryBatch.Create(shop.Id, item.Id, "LOT", 1, 1, 1, 1, 0, false, null, null, supplier.Id, user.Id).Value;
         owner.AddRange(item, batch);
-        var supplierAmounts = new[] { 100m, 40m, -10m, -5m, 20m, -15m };
+        var supplierAmounts = new[] { 100m, 40m, -10m, -5m, 20m, -15m, 25m, -25m };
         var supplierTypes = Enum.GetValues<SupplierLedgerEntryType>();
-        Assert.Equal(6, supplierTypes.Length);
+        Assert.Equal(supplierAmounts.Length, supplierTypes.Length);
+        var date = new DateOnly(2026, 6, 1);
+        var bill = CreateSupplierBill(supplier, user.Id, date);
+        owner.Add(bill);
         for (var i = 0; i < supplierTypes.Length; i++)
         {
-            var entry = SupplierLedgerEntry.Create(shop.Id, supplier.Id,
-                supplierTypes[i] is SupplierLedgerEntryType.GoodsReceived or SupplierLedgerEntryType.CostAdjusted or SupplierLedgerEntryType.SupplierReturnCredit ? batch.Id : null,
-                supplierTypes[i], supplierAmounts[i], new(2026, 6, 1), null, user.Id).Value;
-            owner.Add(entry);
+            var type = supplierTypes[i];
+            var receiptLinked = type is SupplierLedgerEntryType.GoodsReceived or SupplierLedgerEntryType.CostAdjusted
+                or SupplierLedgerEntryType.SupplierReturnCredit;
+            var entry = type is SupplierLedgerEntryType.BillRecorded or SupplierLedgerEntryType.BillVoided
+                ? SupplierLedgerEntry.CreateForBill(shop.Id, supplier.Id, bill.Id, type, supplierAmounts[i], date, user.Id)
+                : SupplierLedgerEntry.Create(shop.Id, supplier.Id, receiptLinked ? batch.Id : null, type, supplierAmounts[i], date, null, user.Id);
+            Assert.False(entry.IsError);
+            owner.Add(entry.Value);
         }
         owner.Add(SupplierLedgerEntry.Create(shop.Id, supplier.Id, batch.Id, SupplierLedgerEntryType.CostAdjusted, -7, new(2026, 6, 1), null, user.Id).Value);
         owner.Add(SupplierLedgerEntry.Create(shop.Id, supplier.Id, null, SupplierLedgerEntryType.Reversal, 3, new(2026, 6, 1), null, user.Id).Value);
@@ -114,6 +123,19 @@ public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture) : IAsync
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => new CustomerRepository(owner).GetDirectorySummaryAsync(shop.Id,
             new Intelibill.Domain.ValueObjects.UtcDateWindow(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1))));
         await transaction.RollbackAsync();
+    }
+
+    private static SupplierBill CreateSupplierBill(Supplier supplier, Guid actor, DateOnly date)
+    {
+        var input = new SupplierBillInput(
+            SupplierBillDocumentType.Invoice, SupplierBillSource.Standalone, "BAL-1", date, date, GstReturnMonth.Of(date),
+            TaxRegime.Unregistered, null, "29", "29", false, 0m, 25m, null, SupplierBillPayableEffect.Posted);
+        var line = new SupplierBillLineInput(
+            null, null, null, "Goods", "1006", "NOS", 1m, GstSupplyClass.Exempt, 25m, 0m, 0m,
+            new GstInwardTaxAmounts(0m, 0m, 0m, 0m), ItcEligibility.IneligibleOther, ItcNature.Inputs);
+        var bill = SupplierBill.Record(supplier, input, [line], null, actor, DateTimeOffset.UtcNow);
+        Assert.False(bill.IsError);
+        return bill.Value;
     }
 
     private ApplicationDbContext Owner() => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(_database!.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);

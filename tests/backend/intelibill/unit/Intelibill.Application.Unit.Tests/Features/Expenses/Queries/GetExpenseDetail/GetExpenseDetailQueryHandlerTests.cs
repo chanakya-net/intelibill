@@ -10,7 +10,7 @@ public class GetExpenseDetailQueryHandlerTests
 {
     private readonly IExpenseRepository _expenseRepository = Substitute.For<IExpenseRepository>();
 
-    private GetExpenseDetailQueryHandler CreateHandler() => new(_expenseRepository);
+    private GetExpenseDetailQueryHandler CreateHandler() => new(_expenseRepository, Substitute.For<IExpenseGstRepository>());
 
     [Fact]
     public async Task Handle_WhenNotFound_ReturnsError()

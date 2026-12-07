@@ -198,6 +198,7 @@ describe('EditItemOverlayComponent', () => {
           description: 'High quality',
           uom: 'kg',
           hsnCode: '10063090',
+          supplyClass: 'Taxable',
           defaultTaxRatePercent: 12,
         },
       }),

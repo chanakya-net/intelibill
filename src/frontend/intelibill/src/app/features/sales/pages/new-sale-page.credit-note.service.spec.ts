@@ -56,7 +56,6 @@ class TestCreditNoteService extends NewSalePageCreditNoteService {
   override getPaymentMethodLabel(): any { return 'Cash'; }
   override onCartItemDiscountTypeChange(): void {}
   override onCartItemDiscountValueChange(): void {}
-  override onCartItemHsnCodeChange(): void {}
   override onCartItemTaxRateChange(): void {}
   override getLineDiscountLimits(): { maxFlat: number; maxPercent: number } { return { maxFlat: 0, maxPercent: 0 }; }
   override getSaleDiscountLimits(): { isEligible: boolean; maxFlat: number; maxPercent: number } { return { isEligible: false, maxFlat: 0, maxPercent: 0 }; }

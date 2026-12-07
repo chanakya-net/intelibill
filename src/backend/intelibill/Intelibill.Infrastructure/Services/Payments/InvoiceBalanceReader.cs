@@ -74,6 +74,7 @@ internal sealed class InvoiceBalanceReader(ApplicationDbContext context) : IInvo
             join i in context.Items.AsNoTracking() on r.ItemId equals i.Id
             where r.ShopId == shopId
                 && r.SupplierId == supplierId
+                && r.PayableBasis == SupplierPayableBasis.ReceiptLots
                 && r.EffectiveTotalCost > 0m
                 && !b.IsVoided
             select new { r.Id, r.InventoryBatchId, b.BatchNumber, ItemName = i.Name, r.ReceivedAt, Payable = r.EffectiveTotalCost };
@@ -114,6 +115,62 @@ internal sealed class InvoiceBalanceReader(ApplicationDbContext context) : IInvo
                     Math.Max(0m,paid-r.Payable+credits.GetValueOrDefault(r.Id)));
             })
             .ToList();
+    }
+
+    public async Task<decimal> GetUnappliedSupplierNoteCreditAsync(Guid shopId, Guid supplierId, CancellationToken cancellationToken) =>
+        -await context.SupplierBills.AsNoTracking()
+            .Where(b => b.ShopId == shopId && b.SupplierId == supplierId && b.Status == SupplierBillStatus.Recorded
+                && b.PayableEffect == SupplierBillPayableEffect.Posted && b.DocumentType == SupplierBillDocumentType.CreditNote
+                && b.OriginalBillId == null)
+            .SumAsync(b => b.PayableAmount, cancellationToken);
+
+    public async Task<decimal> GetUnbilledReceiptValueAsync(Guid shopId, Guid supplierId, CancellationToken cancellationToken) =>
+        await (
+            from receipt in context.PurchaseReceiptValues
+            join batch in context.InventoryBatches on receipt.InventoryBatchId equals batch.Id
+            where receipt.ShopId == shopId && receipt.SupplierId == supplierId && !batch.IsVoided
+                && receipt.PayableBasis == SupplierPayableBasis.SupplierBills && receipt.SupplierBillId == null
+            select (decimal?)receipt.EffectiveTotalCost).SumAsync(cancellationToken) ?? 0m;
+
+    public async Task<IReadOnlyList<SupplierBillBalanceDto>> GetSupplierBillBalancesAsync(
+        Guid shopId,
+        Guid supplierId,
+        IReadOnlyCollection<Guid>? billIds,
+        CancellationToken cancellationToken)
+    {
+        var bills = context.Set<SupplierBill>().AsNoTracking()
+            .Where(b => b.ShopId == shopId && b.SupplierId == supplierId && b.Status == SupplierBillStatus.Recorded
+                && b.PayableEffect == SupplierBillPayableEffect.Posted);
+        var targets = bills.Where(b => b.DocumentType != SupplierBillDocumentType.CreditNote);
+        if (billIds is not null)
+            targets = targets.Where(b => billIds.Contains(b.Id));
+
+        var rows = await targets.OrderBy(b => b.BookingDate).ThenBy(b => b.Id)
+            .Select(b => new
+            {
+                b.Id,
+                b.SupplierDocumentNumber,
+                b.BookingDate,
+                b.CreatedAt,
+                b.PayableAmount,
+                Credit = -bills.Where(c => c.DocumentType == SupplierBillDocumentType.CreditNote && c.OriginalBillId == b.Id)
+                    .Sum(c => (decimal?)c.PayableAmount) ?? 0m,
+            })
+            .ToListAsync(cancellationToken);
+        if (rows.Count == 0)
+            return [];
+
+        var ids = rows.Select(b => b.Id).ToArray();
+        var paid = await ActiveAllocatedAsync(shopId, PaymentAllocationTargetType.SupplierBill, ids, cancellationToken);
+        return rows.Select(b => new SupplierBillBalanceDto(
+            b.Id,
+            b.SupplierDocumentNumber,
+            b.BookingDate,
+            b.CreatedAt,
+            b.PayableAmount,
+            paid.GetValueOrDefault(b.Id),
+            b.Credit,
+            Math.Max(0m, b.PayableAmount - b.Credit - paid.GetValueOrDefault(b.Id)))).ToList();
     }
 
     public async Task<IReadOnlyList<PaymentReceiptSummaryDto>> GetReceiptsAsync(

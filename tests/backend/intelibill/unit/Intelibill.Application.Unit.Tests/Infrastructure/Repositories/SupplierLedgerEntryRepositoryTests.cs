@@ -1,3 +1,4 @@
+using Intelibill.Tests.Fixtures;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Infrastructure.Data;
@@ -17,11 +18,11 @@ public sealed class SupplierLedgerEntryRepositoryTests
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         var otherShop = Shop.Create("Other", "Address", "City", "State", "560002", null, null, null);
 
-        var supplierA = Supplier.Create(shop.Id, "Supplier A", null, null, null, null, null, null, true, false);
-        var supplierB = Supplier.Create(shop.Id, "Supplier B", null, null, null, null, null, null, true, false);
-        var supplierC = Supplier.Create(shop.Id, "Supplier C", null, null, null, null, null, null, true, false);
-        var supplierD = Supplier.Create(shop.Id, "Supplier D", null, null, null, null, null, null, true, false);
-        var otherSupplier = Supplier.Create(otherShop.Id, "Supplier X", null, null, null, null, null, null, true, false);
+        var supplierA = Supplier.Create(shop.Id, "Supplier A", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var supplierB = Supplier.Create(shop.Id, "Supplier B", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var supplierC = Supplier.Create(shop.Id, "Supplier C", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var supplierD = Supplier.Create(shop.Id, "Supplier D", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var otherSupplier = Supplier.Create(otherShop.Id, "Supplier X", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
 
         var entries = new[]
         {
@@ -52,7 +53,7 @@ public sealed class SupplierLedgerEntryRepositoryTests
 
         var actorId = Guid.NewGuid();
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
-        var supplier = Supplier.Create(shop.Id, "Supplier A", null, null, null, null, null, null, true, false);
+        var supplier = Supplier.Create(shop.Id, "Supplier A", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
 
         var entries = new[]
         {

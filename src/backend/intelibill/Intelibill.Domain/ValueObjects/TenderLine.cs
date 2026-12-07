@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
 
 namespace Intelibill.Domain.ValueObjects;
@@ -9,7 +10,7 @@ public sealed record TenderLine(ReceiptTenderMethod Method, decimal AppliedAmoun
     public ErrorOr<Success> Validate()
     {
         if (!Enum.IsDefined(Method) || Method == ReceiptTenderMethod.UnknownRecordedMethod)
-            return Error.Validation("Till.TenderRequired", "A known external tender is required.");
+            return Errors.Till.TenderRequired;
         if (!TillMoney.IsValid(AppliedAmount) || AppliedAmount <= 0)
             return Error.Validation("Till.AmountInvalid", "Tender amount must be positive INR with at most two decimal places.");
         if (BankAccountId == Guid.Empty || ExternalReference is { Length: > 255 })

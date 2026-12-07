@@ -28,6 +28,16 @@ public interface IInvoiceBalanceReader
         IReadOnlyCollection<Guid>? receiptValueIds,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<SupplierBillBalanceDto>> GetSupplierBillBalancesAsync(
+        Guid shopId,
+        Guid supplierId,
+        IReadOnlyCollection<Guid>? billIds,
+        CancellationToken cancellationToken);
+
+    Task<decimal> GetUnappliedSupplierNoteCreditAsync(Guid shopId, Guid supplierId, CancellationToken cancellationToken);
+
+    Task<decimal> GetUnbilledReceiptValueAsync(Guid shopId, Guid supplierId, CancellationToken cancellationToken);
+
     /// <summary>Every receipt of the party with its allocated and unallocated amount, newest first.</summary>
     Task<IReadOnlyList<PaymentReceiptSummaryDto>> GetReceiptsAsync(
         Guid shopId,

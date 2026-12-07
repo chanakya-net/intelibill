@@ -6,6 +6,7 @@ import {
   LucideClipboardList,
   LucideClock,
   LucideCreditCard,
+  LucideFileSpreadsheet,
   LucideFileText,
   LucideKeyRound,
   LucideLandmark,
@@ -160,6 +161,12 @@ export class ShellMenuService {
     }
     if (this.permissions.canManageExpenses()) {
       items.push(this.menuLink('shell.manageExpenses', 'pi pi-wallet', '/expenses'));
+    }
+    if (this.permissions.isOwnerOrManagerOfActiveShop()) {
+      items.push(
+        this.menuLink('nav.gstReturns', 'pi pi-file', '/reports/gst'),
+        this.menuLink('tally.title', 'pi pi-file-export', '/reports/tally'),
+      );
     }
     items.push(this.menuLink('tills.title', 'pi pi-money-bill', '/tills'));
     items.push(this.menuLink('shell.subscription', 'pi pi-credit-card', '/billing'));
@@ -355,6 +362,14 @@ export class ShellMenuService {
         },
       );
     }
+    if (this.permissions.isOwnerOrManagerOfActiveShop()) {
+      items.push({
+        id: 'supplier-bills',
+        label: this.t('supplierBills.title'),
+        route: '/supplier-bills',
+        icon: LucideClipboardList.icon,
+      });
+    }
     if (this.permissions.canManageSuppliers()) {
       items.push(
         {
@@ -410,6 +425,22 @@ export class ShellMenuService {
         icon: LucideTrendingUp.icon,
       });
     }
+    if (this.permissions.isOwnerOrManagerOfActiveShop()) {
+      items.push(
+        {
+          id: 'gst-returns',
+          label: this.t('nav.gstReturns'),
+          route: '/reports/gst',
+          icon: LucideFileSpreadsheet.icon,
+        },
+        {
+          id: 'tally',
+          label: this.t('tally.title'),
+          route: '/reports/tally',
+          icon: LucideFileText.icon,
+        },
+      );
+    }
     return items;
   }
 
@@ -448,6 +479,9 @@ export class ShellMenuService {
     }
     if (this.permissions.canViewInventory()) {
       items.push(this.menuLink('shell.purchaseOrders', 'pi pi-list', '/inventory/purchase-orders'));
+    }
+    if (this.permissions.isOwnerOrManagerOfActiveShop()) {
+      items.push(this.menuLink('supplierBills.title', 'pi pi-file', '/supplier-bills'));
     }
     return items;
   }

@@ -1,5 +1,6 @@
 using FluentValidation.TestHelper;
 using Intelibill.Application.Features.Services.Commands.AddService;
+using Intelibill.Domain.Enums;
 
 namespace Intelibill.Application.Unit.Tests.Features.Services.Commands.AddService;
 
@@ -46,13 +47,16 @@ public class AddServiceCommandValidatorTests
     [Theory]
     [InlineData("ABC")]
     [InlineData("123")]
+    [InlineData("12345")]
+    [InlineData("1234567")]
     public void Validate_WhenHsnCodeInvalid_ReturnsError(string hsnCode)
     {
         var command = CreateValidCommand() with { HsnCode = hsnCode };
 
         var result = _validator.TestValidate(command);
 
-        result.ShouldHaveValidationErrorFor(x => x.HsnCode);
+        result.ShouldHaveValidationErrorFor(x => x.HsnCode)
+            .WithErrorCode("Service.HsnCodeInvalid");
     }
 
     [Theory]
@@ -65,6 +69,15 @@ public class AddServiceCommandValidatorTests
         var result = _validator.TestValidate(command);
 
         result.ShouldHaveValidationErrorFor(x => x.TaxRatePercent);
+    }
+
+    [Fact]
+    public void Validate_WhenSupplyClassInvalid_ReturnsSupplyClassInvalid()
+    {
+        var result = _validator.TestValidate(CreateValidCommand() with { SupplyClass = (GstSupplyClass)99 });
+
+        result.ShouldHaveValidationErrorFor(x => x.SupplyClass)
+            .WithErrorCode("Service.SupplyClassInvalid");
     }
 
     private static AddServiceCommand CreateValidCommand() =>

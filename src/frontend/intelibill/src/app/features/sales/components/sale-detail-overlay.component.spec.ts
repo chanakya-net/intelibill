@@ -247,4 +247,49 @@ describe('SaleDetailOverlayComponent', () => {
     expect(component.canPreviewReturns()).toBe(false);
     expect(component.canCancel()).toBe(false);
   });
+
+  it('displays GST credit note summary badge and opens credit note print view', async () => {
+    const issuedReturn = makeReturn({
+      saleReturnId: 'return-cn-1',
+      returnNumber: 'RET-CN-1',
+      gstCreditNote: {
+        number: 'CN/2627/000012',
+        businessDate: '2026-11-05',
+        status: 'Issued',
+        noteValue: 118,
+      },
+    });
+    const cancelledReturn = makeReturn({
+      saleReturnId: 'return-cn-2',
+      returnNumber: 'RET-CN-2',
+      isVoided: true,
+      gstCreditNote: {
+        number: 'CN/2627/000013',
+        businessDate: '2026-11-06',
+        status: 'Cancelled',
+        noteValue: 59,
+      },
+    });
+    const { component, fixture } = await setup({ returns: [issuedReturn, cancelledReturn] });
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+
+    component.visible = true;
+    fixture.detectChanges();
+
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialog.textContent).toContain('Credit note CN/2627/000012 · Issued');
+    expect(dialog.textContent).toContain('Credit note CN/2627/000013 · Cancelled');
+
+    const printBtn = dialog.querySelector(
+      '[aria-label="Print GST credit note CN/2627/000012"]',
+    ) as HTMLButtonElement | null;
+    expect(printBtn).not.toBeNull();
+    printBtn?.click();
+
+    expect(openSpy).toHaveBeenCalledWith(
+      '/sales/returns/return-cn-1/credit-note/print',
+      '_blank',
+    );
+    openSpy.mockRestore();
+  });
 });

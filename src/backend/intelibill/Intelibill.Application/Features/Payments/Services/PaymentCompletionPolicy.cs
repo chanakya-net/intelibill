@@ -53,7 +53,15 @@ public sealed class PaymentCompletionPolicy(
         var receipts = await balances.GetReceiptsAsync(shop, type, party, ct);
         var invoices = type == PaymentPartyType.Customer ? await balances.GetForCustomerAsync(shop, party, null, ct) : [];
         var purchases = type == PaymentPartyType.Supplier ? await balances.GetForSupplierAsync(shop, party, null, ct) : [];
-        return new PartyBalancesDto(type, party, receipts.Sum(r => r.UnallocatedAmount), invoices, purchases, receipts);
+        var credit = receipts.Sum(r => r.UnallocatedAmount);
+        if (type == PaymentPartyType.Supplier)
+            credit += await balances.GetUnappliedSupplierNoteCreditAsync(shop, party, ct);
+
+        return new PartyBalancesDto(type, party, credit, invoices, purchases, receipts)
+        {
+            SupplierBills = type == PaymentPartyType.Supplier ? await balances.GetSupplierBillBalancesAsync(shop, party, null, ct) : [],
+            UnbilledReceiptValue = type == PaymentPartyType.Supplier ? await balances.GetUnbilledReceiptValueAsync(shop, party, ct) : 0m,
+        };
     }
 
     internal async Task<ErrorOr<SettlementCapacity>> RemainingDueAsync(Guid shopId, PartyBalancesDto projected,
@@ -74,12 +82,16 @@ public sealed class PaymentCompletionPolicy(
         var invoices = projected.Invoices.Where(i => IsEligible(i.SoldAt)).ToList();
         var purchases = projected.PurchaseReceipts.Where(p => IsEligible(p.ReceivedAt)).ToList();
 
+        var bills = projected.SupplierBills.Where(b => b.RecordedAt <= now && b.BookingDate <= through).ToList();
+
         // Allocations and document corrections already reduce the document balances. Deduct
         // credit that those balances have not absorbed, without deducting it again from the ledger.
         var documentDue = invoices.Sum(i => i.OutstandingAmount) + purchases.Sum(p => p.OutstandingAmount)
+            + bills.Sum(b => b.PayableAmount - b.CreditNoteAmount - b.AllocatedPaymentAmount)
             - projected.UnallocatedCredit - projected.PurchaseReceipts.Sum(p => p.SupplierCreditAmount);
         var eligible = invoices.Where(i => i.OutstandingAmount > 0m).Select(i => i.SaleId)
-            .Concat(purchases.Where(p => p.OutstandingAmount > 0m).Select(p => p.PurchaseReceiptValueId)).ToHashSet();
+            .Concat(purchases.Where(p => p.OutstandingAmount > 0m).Select(p => p.PurchaseReceiptValueId))
+            .Concat(bills.Where(b => b.OutstandingAmount > 0m).Select(b => b.SupplierBillId)).ToHashSet();
         return new SettlementCapacity(Math.Max(0m, Math.Min(signedBalance, documentDue)), eligible);
     }
 

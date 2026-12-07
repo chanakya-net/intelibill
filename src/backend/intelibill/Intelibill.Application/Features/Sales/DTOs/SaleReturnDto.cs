@@ -16,7 +16,25 @@ public sealed record SaleReturnDto(
     decimal TotalTaxableAmount,
     decimal TotalTaxAmount,
     SaleReturnCreditNoteSummaryDto? CreditNote,
-    IReadOnlyList<SaleReturnItemDto> Items, TenderLine? RefundTender = null, bool? RefundConfirmed = null, TillSettlementEvidence? VoidSettlementEvidence = null);
+    IReadOnlyList<SaleReturnItemDto> Items,
+    TenderLine? RefundTender = null,
+    bool? RefundConfirmed = null,
+    TillSettlementEvidence? VoidSettlementEvidence = null,
+    GstCreditNoteSummaryDto? GstCreditNote = null);
+
+public sealed record GstCreditNoteSummaryDto(
+    string Number,
+    DateOnly BusinessDate,
+    GstCreditNoteStatus Status,
+    decimal NoteValue);
+
+public sealed record GstCreditNoteDocumentDto(
+    Guid SaleReturnId,
+    string ReturnNumber,
+    GstCreditNoteStatus Status,
+    DateTimeOffset? VoidedAt,
+    string? VoidReason,
+    IssuedCreditNoteSnapshot Document);
 
 public sealed record SaleReturnItemDto(
     Guid SaleReturnItemId,

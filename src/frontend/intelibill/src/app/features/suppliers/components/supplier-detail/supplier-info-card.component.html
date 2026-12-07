@@ -30,7 +30,19 @@
     </div>
     <div class="info-row">
       <span class="label">{{ 'shops.taxProfile.gstin' | transloco }}</span>
-      <span class="value ib-num">{{ supplier.gstNumber || '-' }}</span>
+      <span class="value ib-num">{{ supplier.gstin || '-' }}</span>
+    </div>
+    <div class="info-row">
+      <span class="label">{{ 'suppliers.gst.registrationType' | transloco }}</span>
+      <span class="value">{{ ('suppliers.gst.types.' + supplier.registrationType) | transloco }}</span>
+    </div>
+    <div class="info-row">
+      <span class="label">{{ 'suppliers.gst.pan' | transloco }}</span>
+      <span class="value ib-num">{{ supplier.pan || '-' }}</span>
+    </div>
+    <div class="info-row">
+      <span class="label">{{ 'suppliers.gst.legalName' | transloco }}</span>
+      <span class="value">{{ supplier.legalName || '-' }}</span>
     </div>
     <div class="info-row">
       <span class="label">{{ 'suppliers.city' | transloco }}</span>
@@ -38,7 +50,11 @@
     </div>
     <div class="info-row">
       <span class="label">{{ 'suppliers.state' | transloco }}</span>
-      <span class="value">{{ supplier.state || '-' }}</span>
+      <span class="value">@if (supplier.registrationType === 'Overseas') {
+        {{ 'suppliers.gst.foreignCountry' | transloco }}
+      } @else {
+        {{ supplier.stateName || '-' }}
+      }</span>
     </div>
     <div class="info-row">
       <span class="label">{{ 'suppliers.pin' | transloco }}</span>

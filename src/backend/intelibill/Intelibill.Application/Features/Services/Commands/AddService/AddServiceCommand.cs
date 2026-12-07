@@ -1,4 +1,5 @@
 using Intelibill.Application.Common.Security;
+using Intelibill.Domain.Enums;
 
 namespace Intelibill.Application.Features.Services.Commands.AddService;
 
@@ -10,7 +11,8 @@ public sealed record AddServiceCommand(
     string? HsnCode,
     decimal TaxRatePercent,
     bool TaxIncluded,
-    bool IsActive)
+    bool IsActive,
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable)
 {
     public Guid ActorUserId => Session.UserId;
     public Guid ActiveShopId => Session.ActiveShopId.GetValueOrDefault();

@@ -1,0 +1,216 @@
+<section class="gst-filing-profile ib-form-section" aria-labelledby="shop-gst-filing-title">
+  @if (!isActive()) {
+    <p class="ib-field__hint" role="status">
+      {{ 'shops.settings.gstFiling.switchShop' | transloco }}
+    </p>
+  } @else if (loading()) {
+    <p class="ib-field__hint" role="status">
+      {{ 'shops.settings.gstFiling.loading' | transloco }}
+    </p>
+  } @else {
+    <div class="gst-filing-profile__summary" data-testid="gst-filing-in-force">
+      <h3 id="shop-gst-filing-title" class="gst-filing-profile__subheading">
+        {{ 'shops.settings.gstFiling.inForce' | transloco }}
+      </h3>
+      @if (inForceSummary(); as summary) {
+        <dl class="gst-filing-profile__facts">
+          <div>
+            <dt>{{ 'shops.settings.gstFiling.frequency' | transloco }}</dt>
+            <dd data-testid="gst-filing-summary-frequency">
+              {{ summary.frequencyKey | transloco }}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'shops.settings.gstFiling.turnoverBand' | transloco }}</dt>
+            <dd data-testid="gst-filing-summary-band">{{ summary.bandKey | transloco }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'shops.settings.gstFiling.effectiveFrom' | transloco }}</dt>
+            <dd data-testid="gst-filing-summary-effective">{{ summary.effectiveMonth }}</dd>
+          </div>
+          @if (state()?.registrationDate; as regDate) {
+            <div>
+              <dt>{{ 'shops.settings.gstFiling.registrationDate' | transloco }}</dt>
+              <dd data-testid="gst-filing-summary-registration">{{ regDate }}</dd>
+            </div>
+          }
+        </dl>
+      } @else {
+        <p class="ib-field__hint" data-testid="gst-filing-none">
+          {{ 'shops.settings.gstFiling.none' | transloco }}
+        </p>
+      }
+    </div>
+
+    @if (isOwner()) {
+      <div class="gst-filing-profile__form" data-testid="gst-filing-form">
+        <div class="ib-field">
+          <span class="gst-filing-profile__label">
+            {{ 'shops.settings.gstFiling.turnoverBand' | transloco }}
+          </span>
+          <ib-segmented-control
+            [options]="bandOptions()"
+            [value]="turnoverBand()"
+            [ariaLabel]="'shops.settings.gstFiling.turnoverBand' | transloco"
+            (valueChange)="onBandChange($event)"
+          />
+        </div>
+
+        <div class="ib-field">
+          <span class="gst-filing-profile__label">
+            {{ 'shops.settings.gstFiling.frequency' | transloco }}
+          </span>
+          <div
+            role="radiogroup"
+            class="ib-segmented"
+            [attr.aria-label]="'shops.settings.gstFiling.frequency' | transloco"
+          >
+            <button
+              type="button"
+              role="radio"
+              class="ib-segmented__item"
+              data-testid="gst-filing-frequency-Monthly"
+              [attr.aria-checked]="filingFrequency() === 'Monthly'"
+              [attr.data-state]="filingFrequency() === 'Monthly' ? 'on' : 'off'"
+              [disabled]="formDisabled()"
+              (click)="onFrequencySelect('Monthly')"
+            >
+              <span>{{ 'shops.settings.gstFiling.frequencyMonthly' | transloco }}</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              class="ib-segmented__item"
+              data-testid="gst-filing-frequency-Quarterly"
+              [attr.aria-checked]="filingFrequency() === 'Quarterly'"
+              [attr.data-state]="filingFrequency() === 'Quarterly' ? 'on' : 'off'"
+              [disabled]="formDisabled() || quarterlyDisabled()"
+              (click)="onFrequencySelect('Quarterly')"
+            >
+              <span>{{ 'shops.settings.gstFiling.frequencyQuarterly' | transloco }}</span>
+            </button>
+          </div>
+          @if (quarterlyDisabled()) {
+            <p class="ib-field__hint" data-testid="gst-filing-quarterly-hint">
+              {{ 'shops.settings.gstFiling.quarterlyNeedsSmallTurnover' | transloco }}
+            </p>
+          }
+        </div>
+
+        <div class="gst-filing-profile__date-row">
+          <div class="ib-field">
+            <label for="gst-filing-effective-month">
+              {{ 'shops.settings.gstFiling.effectiveFrom' | transloco }}
+            </label>
+            <input
+              id="gst-filing-effective-month"
+              type="month"
+              class="ib-input"
+              data-testid="gst-filing-effective-month"
+              [value]="effectiveMonth()"
+              [disabled]="formDisabled()"
+              (input)="onMonthInput($event)"
+            />
+            @if (showQuarterHint()) {
+              <p class="ib-field__hint">
+                {{ 'shops.settings.gstFiling.quarterStartHint' | transloco }}
+              </p>
+            }
+          </div>
+
+          <div class="ib-field">
+            <label for="gst-filing-registration-date">
+              {{ 'shops.settings.gstFiling.registrationDate' | transloco }}
+            </label>
+            <input
+              id="gst-filing-registration-date"
+              type="date"
+              class="ib-input"
+              data-testid="gst-filing-registration-date"
+              [min]="minRegistrationDate"
+              [value]="registrationDate()"
+              [disabled]="formDisabled()"
+              (input)="onRegistrationDateInput($event)"
+            />
+          </div>
+        </div>
+
+        <div class="ib-field">
+          <label for="gst-filing-reason">
+            {{ 'shops.settings.gstFiling.reason' | transloco }}
+          </label>
+          <textarea
+            id="gst-filing-reason"
+            class="ib-input"
+            rows="2"
+            data-testid="gst-filing-reason"
+            [attr.maxlength]="maxReasonLength"
+            [value]="reason()"
+            [disabled]="formDisabled()"
+            (input)="onReasonInput($event)"
+          ></textarea>
+        </div>
+
+        <label class="gst-filing-profile__confirm" for="gst-filing-confirm">
+          <input
+            id="gst-filing-confirm"
+            type="checkbox"
+            data-testid="gst-filing-confirm"
+            [checked]="confirmed()"
+            [disabled]="formDisabled()"
+            (change)="onConfirmChange($event)"
+          />
+          <span>{{ 'shops.settings.gstFiling.confirm' | transloco }}</span>
+        </label>
+
+        @if (errorKey()) {
+          <ib-error-banner [message]="errorKey() | transloco" />
+        }
+
+        @if (saved()) {
+          <p class="ib-field__hint" role="status" data-testid="gst-filing-saved">
+            {{ 'shops.settings.gstFiling.saved' | transloco }}
+          </p>
+        }
+
+        <div class="flex justify-end">
+          <button
+            ibButton
+            variant="primary"
+            type="button"
+            data-testid="gst-filing-save"
+            [loading]="saving()"
+            [disabled]="!canSave()"
+            (click)="save()"
+          >
+            {{
+              (saving() ? 'shops.settings.gstFiling.saving' : 'shops.settings.gstFiling.save')
+                | transloco
+            }}
+          </button>
+        </div>
+      </div>
+    } @else {
+      <p class="ib-field__hint" data-testid="gst-filing-owner-only">
+        {{ 'shops.settings.gstFiling.ownerOnly' | transloco }}
+      </p>
+      @if (errorKey()) {
+        <ib-error-banner [message]="errorKey() | transloco" />
+      }
+    }
+
+    @if (state()?.revisions?.length) {
+      <div class="gst-filing-profile__history" data-testid="gst-filing-history">
+        <h3 class="gst-filing-profile__subheading">
+          {{ 'shops.settings.gstFiling.history' | transloco }}
+        </h3>
+        <ib-data-table
+          [rows]="state()?.revisions ?? []"
+          [columns]="historyColumns()"
+          [trackBy]="trackRevision"
+          [ariaLabel]="'shops.settings.gstFiling.history' | transloco"
+        />
+      </div>
+    }
+  }
+</section>

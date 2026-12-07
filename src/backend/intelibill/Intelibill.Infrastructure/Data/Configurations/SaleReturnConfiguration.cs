@@ -19,6 +19,14 @@ internal sealed class SaleReturnConfiguration : IEntityTypeConfiguration<SaleRet
                 "ck_sale_returns_accounting_balanced",
                 "accounting_status IS DISTINCT FROM 'BALANCED' OR (accounting_policy_version IS NOT NULL AND adjustment_taxable_amount IS NOT NULL AND adjustment_tax_amount IS NOT NULL AND adjustment_non_tax_amount IS NOT NULL AND adjustment_taxable_amount >= 0 AND adjustment_tax_amount >= 0 AND adjustment_non_tax_amount >= 0 AND adjustment_taxable_amount + adjustment_tax_amount + adjustment_non_tax_amount = total_refund_amount)");
             tableBuilder.HasCheckConstraint("ck_sale_returns_void_audit", "(is_voided = false AND voided_at IS NULL AND voided_by IS NULL AND void_reason IS NULL) OR (is_voided = true AND voided_at IS NOT NULL AND voided_by IS NOT NULL AND void_reason IS NOT NULL)");
+            tableBuilder.HasCheckConstraint(
+                "ck_sale_returns_gst_credit_note",
+                "(credit_note_number IS NULL AND credit_note_fiscal_year_start IS NULL " +
+                "AND credit_note_document IS NULL AND credit_note_status IS NULL AND credit_note_return_period IS NULL) " +
+                "OR (credit_note_number IS NOT NULL AND credit_note_fiscal_year_start IS NOT NULL " +
+                "AND credit_note_document IS NOT NULL AND credit_note_status IN ('Issued', 'Cancelled') " +
+                "AND credit_note_return_period IS NOT NULL AND credit_note_return_period % 100 BETWEEN 1 AND 12 " +
+                "AND credit_note_return_period >= 201707)");
         });
 
         builder.HasKey(r => r.Id);
@@ -110,6 +118,23 @@ internal sealed class SaleReturnConfiguration : IEntityTypeConfiguration<SaleRet
         builder.Property(r => r.AdjustmentNonTaxAmount)
             .HasPrecision(18, 2);
 
+        builder.Property(r => r.CreditNoteNumber)
+            .HasMaxLength(16);
+
+        builder.Property(r => r.CreditNoteFiscalYearStart);
+
+        builder.Property(r => r.CreditNoteDocument)
+            .HasColumnType("jsonb")
+            .HasConversion(
+                InvoiceDocumentJson.Converter<IssuedCreditNoteSnapshot>(),
+                InvoiceDocumentJson.Comparer<IssuedCreditNoteSnapshot>());
+
+        builder.Property(r => r.CreditNoteStatus)
+            .HasConversion<string>()
+            .HasMaxLength(16);
+
+        builder.Property(r => r.CreditNoteReturnPeriod);
+
         builder.Ignore(r => r.OriginalReturnedGross);
 
         builder.HasIndex(r => new { r.ShopId, r.ReturnNumber })
@@ -121,6 +146,10 @@ internal sealed class SaleReturnConfiguration : IEntityTypeConfiguration<SaleRet
         builder.HasIndex(r => new { r.ShopId, r.VoidedAt });
         builder.HasIndex(r => new { r.ShopId, r.BusinessDate });
         builder.HasIndex(r => new { r.ShopId, r.VoidedBusinessDate });
+        builder.HasIndex(r => new { r.ShopId, r.CreditNoteFiscalYearStart, r.CreditNoteNumber })
+            .HasDatabaseName("ux_sale_returns_shop_fy_credit_note_number")
+            .IsUnique()
+            .HasFilter("credit_note_number IS NOT NULL");
 
         builder.HasOne<Shop>()
             .WithMany()
@@ -141,6 +170,13 @@ internal sealed class SaleReturnConfiguration : IEntityTypeConfiguration<SaleRet
             .WithOne()
             .HasForeignKey(s => s.SaleReturnId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(r => r.GstOutwardLines)
+            .WithOne()
+            .HasForeignKey(line => line.SaleReturnId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Navigation(r => r.GstOutwardLines)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 
     private static string? ToProviderValue(ReturnAccountingStatus? status) =>

@@ -93,4 +93,75 @@ describe('ApiErrorMessageService', () => {
     resolve(problem);
     expect(JSON.stringify(problem)).toBe(before);
   });
+
+  it('extracts valid affectedItems and drops malformed entries', () => {
+    const resolved = resolve({
+      error: {
+        title: 'Invoice.HsnRequired',
+        affectedItems: [
+          { lineNumber: 2, itemName: ' Sample No HSN ', barcode: ' IB-000003 ' },
+          { lineNumber: 0, itemName: 'Invalid Line', barcode: 'X' },
+          { lineNumber: 4, itemName: '', barcode: 'Y' },
+          'bad',
+        ],
+      },
+    });
+    expect(resolved.affectedItems).toEqual([
+      { lineNumber: 2, itemName: 'Sample No HSN', barcode: 'IB-000003' },
+    ]);
+  });
+
+  it.each([
+    ['GstLedger.PeriodInvalid', 'apiErrors.gstLedgerPeriodInvalid'],
+    ['GstLedger.BackfillConflict', 'apiErrors.gstLedgerBackfillConflict'],
+    ['GstCreditNote.TimeLimitExpired', 'apiErrors.gstCreditNoteTimeLimitExpired'],
+    ['GstCreditNote.OriginalPeriodClosed', 'apiErrors.gstCreditNoteOriginalPeriodClosed'],
+    ['GstCreditNote.NotFound', 'apiErrors.gstCreditNoteNotFound'],
+    ['Sale.CreditNoteAlreadyIssued', 'apiErrors.saleCreditNoteAlreadyIssued'],
+    ['Sale.CreditNoteDoesNotMatchReturn', 'apiErrors.saleCreditNoteDoesNotMatchReturn'],
+    ['Invoice.SeriesNatureConflict', 'apiErrors.invoiceSeriesNatureConflict'],
+    ['TaxProfile.CreditNoteSeriesCodeInvalid', 'apiErrors.taxProfileCreditNoteSeriesInvalid'],
+    ['TaxProfile.SeriesCodesMustDiffer', 'apiErrors.taxProfileSeriesCodesMustDiffer'],
+    ['GstReturn.OwnerRequired', 'apiErrors.gstReturnOwnerRequired'],
+    ['GstReturn.OwnerOrManagerRequired', 'apiErrors.gstReturnOwnerOrManagerRequired'],
+    ['GstReturn.PeriodInvalid', 'apiErrors.gstReturnPeriodInvalid'],
+    ['GstReturn.ReturnTypeInvalid', 'apiErrors.gstReturnReturnTypeInvalid'],
+    ['GstReturn.NotApplicable', 'apiErrors.gstReturnNotApplicable'],
+    ['GstReturn.FiguresUnavailable', 'apiErrors.gstReturnFiguresUnavailable'],
+    ['GstReturn.Busy', 'apiErrors.gstReturnBusy'],
+    ['GstReturn.DocumentInFiledReturn', 'apiErrors.gstReturnDocumentInFiledReturn'],
+    ['GstReturn.PostingMonthFiled', 'apiErrors.gstReturnPostingMonthFiled'],
+    ['GstReturn.OperationKeyRequired', 'apiErrors.gstReturnOperationKeyRequired'],
+    ['GstReturn.AlreadyFiled', 'apiErrors.gstReturnAlreadyFiled'],
+    ['GstReturn.PeriodNotEnded', 'apiErrors.gstReturnPeriodNotEnded'],
+    ['GstReturn.NotPrepared', 'apiErrors.gstReturnNotPrepared'],
+    ['GstReturn.FiguresChanged', 'apiErrors.gstReturnFiguresChanged'],
+    ['GstReturn.ArnInvalid', 'apiErrors.gstReturnArnInvalid'],
+    ['GstReturn.FiledOnInvalid', 'apiErrors.gstReturnFiledOnInvalid'],
+    ['GstReturn.Gstr1BlockingIssues', 'apiErrors.gstReturnGstr1BlockingIssues'],
+    ['GstReturn.PeriodTooLong', 'apiErrors.gstReturnPeriodTooLong'],
+    ['GstReturn.NotRegularTaxpayer', 'apiErrors.gstReturnNotRegularTaxpayer'],
+    ['Export.ReadLimitExceeded', 'apiErrors.exportReadLimitExceeded'],
+    ['Export.RowLimitExceeded', 'apiErrors.exportRowLimitExceeded'],
+    ['Export.UnsupportedFormat', 'apiErrors.exportUnsupportedFormat'],
+  ])('maps GST error code %s to %s', (code, expectedKey) => {
+    expect(resolve({ error: { code } }).messageKey).toBe(expectedKey);
+  });
+
+  it.each([
+    ['SupplierBill.HasAllocations', 'supplierBills.errors.hasAllocations'],
+    ['SupplierBill.HasLinkedNotes', 'supplierBills.errors.hasLinkedNotes'],
+    ['SupplierBill.ReturnCreditCannotVoid', 'supplierBills.errors.returnCreditCannotVoid'],
+    ['SupplierBill.NotFound', 'supplierBills.errors.notFound'],
+    ['SupplierBill.LotOnBill', 'supplierBills.errors.lotOnBill'],
+    ['SupplierBill.LotSupplierMismatch', 'supplierBills.errors.lotSupplierMismatch'],
+    ['SupplierBill.LotPayableBasisMismatch', 'supplierBills.errors.lotPayableBasisMismatch'],
+    ['Expense.GstAmountOutOfRange', 'expenseGst.amountOutOfRange'],
+    ['Expense.InvalidTreatment', 'expenses.errors.treatmentInvalid'],
+    ['Till.SettlementEvidenceInvalid', 'tills.settlementEvidenceInvalid'],
+    ['Export.InvalidDateRange', 'apiErrors.exportInvalidDateRange'],
+    ['Export.DateRangeTooLong', 'apiErrors.exportDateRangeTooLong'],
+  ])('maps purchase, expense, till and export code %s to %s', (code, expectedKey) => {
+    expect(resolve({ error: { code } }).messageKey).toBe(expectedKey);
+  });
 });

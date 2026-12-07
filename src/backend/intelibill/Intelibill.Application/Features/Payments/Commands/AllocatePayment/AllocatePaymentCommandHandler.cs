@@ -47,7 +47,7 @@ public sealed class AllocatePaymentCommandHandler(
                 receipt.Id,
                 command.Allocations
                     .OrderBy(a => a.TargetId)
-                    .Select(a => new PaymentAllocationRequest(a.TargetId, FinancialOperationHasher.NormalizeAmount(a.Amount)))
+                    .Select(a => a.ForHash(receipt.AllocationTargetType))
                     .ToList()));
 
         return await transactionRunner.RunAsync<PaymentReceiptDto>(
@@ -65,7 +65,8 @@ public sealed class AllocatePaymentCommandHandler(
                     receipt.ShopId,
                     receipt.PartyType,
                     receipt.PartyId,
-                    command.Allocations.Select(a => a.TargetId).ToList(),
+                    command.Allocations.Where(a => a.TargetType != PaymentAllocationTargetType.SupplierBill).Select(a => a.TargetId).ToList(),
+                    PaymentAllocationTargets.BillIds(command.Allocations),
                     ct));
                 if (locked.IsError)
                     return locked.Errors;

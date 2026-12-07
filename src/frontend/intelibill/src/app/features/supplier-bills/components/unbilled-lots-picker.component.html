@@ -1,0 +1,59 @@
+<ib-dialog [open]="true" size="lg" [title]="'supplierBills.lots.title' | transloco"
+  [closeLabel]="'common.close' | transloco" (closed)="closed.emit()">
+  @if (filtered()) {
+    <button ibButton variant="secondary" type="button" class="mb-3" (click)="clearFilter()">
+      {{ 'supplierBills.lots.showAll' | transloco }}
+    </button>
+  }
+  @if (error(); as key) {
+    <ib-error-banner [message]="key | transloco" [retryLabel]="'supplierBills.actions.retry' | transloco" (retry)="retry.emit()" />
+  }
+  @if (lots().length) {
+    <div class="ib-table-viewport" tabindex="0" [attr.aria-label]="'supplierBills.lots.title' | transloco">
+      <table class="ib-table">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'supplierBills.lots.select' | transloco }}</th>
+            <th scope="col">{{ 'supplierBills.fields.description' | transloco }}</th>
+            <th scope="col">{{ 'supplierBills.lots.batch' | transloco }}</th>
+            <th scope="col">{{ 'supplierBills.lots.receiptDate' | transloco }}</th>
+            <th scope="col" class="text-right">{{ 'supplierBills.fields.quantity' | transloco }}</th>
+            <th scope="col" class="text-right">{{ 'supplierBills.lots.receiptCost' | transloco }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (lot of lots(); track lot.receiptValueId) {
+            @let selected = selection().has(lot.receiptValueId);
+            <tr>
+              <td>
+                <input type="checkbox" [checked]="selected" [disabled]="full() && !selected"
+                  [attr.aria-label]="'supplierBills.lots.selectLot' | transloco: { description: lot.description, quantity: lot.quantity }"
+                  (change)="changeSelection(lot.receiptValueId, $event)" />
+              </td>
+              <td>{{ lot.description }}</td>
+              <td>{{ lot.batchNumber }}</td>
+              <td>{{ lot.receiptDate | localeBusinessDate }}</td>
+              <td class="text-right ib-num">{{ lot.quantity }} {{ lot.uqc }}</td>
+              <td class="text-right ib-num">{{ lot.totalCost | localeMoney }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (busy()) {
+    <p role="status">{{ 'supplierBills.list.loading' | transloco }}</p>
+  } @else if (!error()) {
+    <p>{{ 'supplierBills.lots.empty' | transloco }}</p>
+  }
+  @if (hasMore() && !error()) {
+    <button ibButton type="button" variant="secondary" class="mt-3" [disabled]="busy()" (click)="more.emit()">
+      {{ 'supplierBills.actions.moreLots' | transloco }}
+    </button>
+  }
+  <div ibDialogFooter class="flex flex-wrap justify-end gap-2">
+    <button ibButton type="button" variant="secondary" (click)="closed.emit()">{{ 'common.cancel' | transloco }}</button>
+    <button ibButton type="button" variant="primary" [disabled]="!pickedLots().length" (click)="added.emit(pickedLots())">
+      {{ 'supplierBills.lots.addSelected' | transloco: { count: pickedLots().length } }}
+    </button>
+  </div>
+</ib-dialog>

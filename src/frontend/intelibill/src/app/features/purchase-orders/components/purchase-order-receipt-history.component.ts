@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -24,12 +24,13 @@ import { PurchaseOrderReceipt } from '../services/purchase-order.service';
   styleUrl: './purchase-order-receipt-history.component.scss',
 })
 export class PurchaseOrderReceiptHistoryComponent {
-  @Input() receipts: readonly PurchaseOrderReceipt[] = [];
+  readonly receipts = input<readonly PurchaseOrderReceipt[]>([]);
+  readonly billSupplierId = input<string | null>(null);
 
-  receiptIds(receipt: PurchaseOrderReceipt): string {
-    return receipt.lines
-      .map((line) => line.receiptValueId)
-      .filter(Boolean)
-      .join(',');
-  }
+  protected readonly rows = computed(() => this.receipts().map((receipt) => ({
+    ...receipt,
+    receiptLotIds: receipt.lines.map((line) => line.receiptValueId).filter(Boolean).join(','),
+    billLotIds: receipt.lines.filter((line) => !line.batchVoided && !line.supplierBillId)
+      .map((line) => line.receiptValueId).filter(Boolean).join(','),
+  })));
 }

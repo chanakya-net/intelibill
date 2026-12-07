@@ -119,7 +119,7 @@ public sealed partial class DefinitionCreationGateLicensingTests
     private static async Task AssertExistingServiceOperationsAsync(HttpClient client)
     {
         using var history = await client.GetAsync("/api/services", Ct);
-        var existing = (await ReadSuccessAsync(history)).EnumerateArray().Single(x => x.GetProperty("name").GetString() == "Repair");
+        var existing = (await ReadSuccessAsync(history)).GetProperty("services").EnumerateArray().Single(x => x.GetProperty("name").GetString() == "Repair");
         var id = existing.GetProperty("serviceId").GetGuid();
         using var updated = await client.PatchAsJsonAsync($"/api/services/{id}", ServiceRequest("Repair updated"), Ct);
         Assert.Equal(HttpStatusCode.NoContent, updated.StatusCode);

@@ -16,7 +16,10 @@ public sealed record CustomerDto(
     decimal CurrentMonthRevenue = 0m)
 {
     public string? Gstin { get; init; }
+    public string? Uin { get; init; }
     public string? StateCode { get; init; }
+    public CustomerRegistrationType? RegistrationType { get; init; }
+    public CustomerRegistrationType EffectiveRegistrationType { get; init; }
 
     /// <summary>How new due is judged against <see cref="CreditLimit"/>.</summary>
     public CreditPolicyMode CreditPolicyMode { get; init; }
@@ -28,7 +31,10 @@ public sealed record CustomerDto(
         new(customer.Id, customer.Name, customer.PhoneNumber, customer.Address, customer.IsActive, 0m, customer.CreditLimit)
         {
             Gstin = customer.Gstin,
+            Uin = customer.Uin,
             StateCode = customer.StateCode,
+            RegistrationType = customer.RegistrationType,
+            EffectiveRegistrationType = customer.EffectiveRegistrationType,
             CreditPolicyMode = customer.CreditPolicyMode,
             CreditTermsDays = customer.CreditTermsDays,
         };

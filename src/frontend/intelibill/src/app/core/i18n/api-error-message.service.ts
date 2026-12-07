@@ -6,10 +6,17 @@ export interface LocalizedFieldError {
   readonly params: Readonly<Record<string, string | number>>;
 }
 
+export interface AffectedSaleItem {
+  readonly lineNumber: number;
+  readonly itemName: string;
+  readonly barcode: string;
+}
+
 export interface LocalizedError {
   readonly messageKey: string;
   readonly params: Readonly<Record<string, string | number>>;
   readonly fieldErrors: readonly LocalizedFieldError[];
+  readonly affectedItems?: readonly AffectedSaleItem[];
   readonly correlationId?: string;
 }
 
@@ -19,7 +26,55 @@ export interface ApiErrorContext {
   readonly fieldMap?: Readonly<Record<string, string>>;
 }
 
+export const SUPPLIER_GST_ERROR_KEYS: Readonly<Record<string, string>> = {
+  'Supplier.GstinInvalid': 'errors.suppliers.gstinInvalid',
+  'Supplier.GstinRequired': 'errors.suppliers.gstinRequired',
+  'Supplier.GstinNotAllowed': 'errors.suppliers.gstinNotAllowed',
+  'Supplier.StateRequired': 'errors.suppliers.stateRequired',
+  'Supplier.StateCodeInvalid': 'errors.suppliers.stateCodeInvalid',
+  'Supplier.GstinStateMismatch': 'errors.suppliers.gstinStateMismatch',
+  'Supplier.GstinAlreadyUsed': 'errors.suppliers.gstinAlreadyUsed',
+  'Supplier.PanInvalid': 'errors.suppliers.panInvalid',
+  'Supplier.PanGstinMismatch': 'errors.suppliers.panGstinMismatch',
+  'Supplier.PanNotAllowed': 'errors.suppliers.panNotAllowed',
+  'Supplier.OverseasStateInvalid': 'errors.suppliers.overseasStateInvalid',
+  'Supplier.RegistrationTypeInvalid': 'errors.suppliers.registrationTypeInvalid',
+  'Supplier.LegalNameTooLong': 'errors.suppliers.legalNameTooLong',
+};
+
 const COMMON_CODES: Readonly<Record<string, string>> = {
+  ...SUPPLIER_GST_ERROR_KEYS,
+  'SupplierBill.DuplicateDocument': 'supplierBills.errors.duplicate',
+  'SupplierBill.LotAlreadyBilled': 'supplierBills.errors.lotUnavailable',
+  'SupplierBill.LotNotFound': 'supplierBills.errors.lotUnavailable',
+  'SupplierBill.LotOnBill': 'supplierBills.errors.lotOnBill',
+  'SupplierBill.LotSupplierMismatch': 'supplierBills.errors.lotSupplierMismatch',
+  'SupplierBill.LotPayableBasisMismatch': 'supplierBills.errors.lotPayableBasisMismatch',
+  'SupplierBill.NotFound': 'supplierBills.errors.notFound',
+  'SupplierBill.HasAllocations': 'supplierBills.errors.hasAllocations',
+  'SupplierBill.HasLinkedNotes': 'supplierBills.errors.hasLinkedNotes',
+  'SupplierBill.ReturnCreditCannotVoid': 'supplierBills.errors.returnCreditCannotVoid',
+  'Expense.GstAmountMismatch': 'expenseGst.amountMismatch',
+  'Expense.GstNotAllowedForTreatment': 'expenseGst.treatmentHint',
+  'Expense.GstDetailInvalid': 'expenseGst.detailsInvalid',
+  'Expense.GstBillDuplicate': 'supplierBills.errors.duplicate',
+  'Expense.GstAmountOutOfRange': 'expenseGst.amountOutOfRange',
+  'Expense.InvalidTreatment': 'expenses.errors.treatmentInvalid',
+  'Till.SettlementEvidenceInvalid': 'tills.settlementEvidenceInvalid',
+  'SupplierBill.TotalMismatch': 'supplierBills.errors.totalMismatch',
+  'SupplierBill.PlaceOfSupplyMismatch': 'supplierBills.errors.placeOfSupplyMismatch',
+  'SupplierBill.ListInvalid': 'apiErrors.invalidRequest',
+  'SupplierBill.Forbidden': 'apiErrors.unauthorized',
+  'SupplierBill.VoidForbidden': 'apiErrors.unauthorized',
+  'SupplierBill.AlreadyVoided': 'apiErrors.conflict',
+  'SupplierBill.DocumentNumberInvalid': 'apiErrors.validationFailed',
+  'SupplierBill.DocumentDateInvalid': 'apiErrors.validationFailed',
+  'SupplierBill.LineInvalid': 'apiErrors.validationFailed',
+  'SupplierBill.LinesInvalid': 'apiErrors.validationFailed',
+  'SupplierBill.RateInvalid': 'apiErrors.validationFailed',
+  'SupplierBill.TaxOverrideOutOfTolerance': 'apiErrors.validationFailed',
+  'SupplierBill.TaxComponentsInvalid': 'apiErrors.validationFailed',
+  'SupplierBill.ExternalSelfInvoiceInvalid': 'apiErrors.validationFailed',
   'Validation.Failed': 'apiErrors.validationFailed',
   'Request.Invalid': 'apiErrors.invalidRequest',
   'Auth.Unauthorized': 'apiErrors.unauthorized',
@@ -29,6 +84,77 @@ const COMMON_CODES: Readonly<Record<string, string>> = {
   'PostingPeriod.Closed': 'apiErrors.postingPeriodClosed',
   'PostingPeriod.Busy': 'apiErrors.postingPeriodBusy',
   'PostingPeriod.NotEnded': 'apiErrors.postingPeriodNotEnded',
+  'TallySettings.CompanyNameTooLong': 'apiErrors.tallyCompanyNameTooLong',
+  'TallySettings.CompanyNameInvalid': 'apiErrors.tallyCompanyNameInvalid',
+  'TallySettings.VersionConflict': 'apiErrors.tallyVersionConflict',
+  'GstFilingProfile.RegularRegimeRequired': 'errors.gstFilingProfile.regularRegimeRequired',
+  'GstFilingProfile.FrequencyRequired': 'errors.gstFilingProfile.frequencyRequired',
+  'GstFilingProfile.TurnoverBandRequired': 'errors.gstFilingProfile.turnoverBandRequired',
+  'GstFilingProfile.EffectiveFromNotMonthStart':
+    'errors.gstFilingProfile.effectiveFromNotMonthStart',
+  'GstFilingProfile.QuarterlyRequiresSmallTurnover':
+    'errors.gstFilingProfile.quarterlyRequiresSmallTurnover',
+  'GstFilingProfile.FrequencyChangeNotAtQuarterStart':
+    'errors.gstFilingProfile.frequencyChangeNotAtQuarterStart',
+  'GstFilingProfile.TurnoverBandChangeNotAtYearStart':
+    'errors.gstFilingProfile.turnoverBandChangeNotAtYearStart',
+  'GstFilingProfile.EffectiveFromBeforeRegistration':
+    'errors.gstFilingProfile.effectiveFromBeforeRegistration',
+  'GstFilingProfile.EffectiveFromTooFarAhead': 'errors.gstFilingProfile.effectiveFromTooFarAhead',
+  'GstFilingProfile.EffectiveFromBeforeGst': 'errors.gstFilingProfile.effectiveFromBeforeGst',
+  'GstFilingProfile.EffectiveFromCoversLockedReturn':
+    'errors.gstFilingProfile.effectiveFromCoversLockedReturn',
+  'GstFilingProfile.ReasonRequired': 'errors.gstFilingProfile.reasonRequired',
+  'GstFilingProfile.Unchanged': 'errors.gstFilingProfile.unchanged',
+  'GstFilingProfile.RevisionConflict': 'errors.gstFilingProfile.revisionConflict',
+  'GstFilingProfile.RegistrationDateInFuture': 'errors.gstFilingProfile.registrationDateInFuture',
+  'GstFilingProfile.RegistrationDateInvalid': 'errors.gstFilingProfile.registrationDateInvalid',
+  'GstFilingProfile.RegistrationDateNotApplicable':
+    'errors.gstFilingProfile.registrationDateNotApplicable',
+  'Invoice.SupplyClassRequired': 'errors.invoice.supplyClassRequired',
+  'Invoice.SupplyClassRateMismatch': 'errors.invoice.supplyClassRateMismatch',
+  'Invoice.CreditNoteSeriesRegisteredToAnotherShop':
+    'errors.invoice.creditNoteSeriesRegisteredToAnotherShop',
+  'Sale.HsnCodeMismatch': 'errors.sale.hsnCodeMismatch',
+  'Item.SupplyClassInvalid': 'errors.item.supplyClassInvalid',
+  'Item.SupplyClassRateMismatch': 'errors.invoice.supplyClassRateMismatch',
+  'Item.HsnCodeInvalid': 'errors.item.hsnCodeInvalid',
+  'Service.SupplyClassInvalid': 'errors.service.supplyClassInvalid',
+  'Service.SupplyClassRateMismatch': 'errors.invoice.supplyClassRateMismatch',
+  'GstLedger.PeriodInvalid': 'apiErrors.gstLedgerPeriodInvalid',
+  'GstLedger.BackfillConflict': 'apiErrors.gstLedgerBackfillConflict',
+  'GstCreditNote.TimeLimitExpired': 'apiErrors.gstCreditNoteTimeLimitExpired',
+  'GstCreditNote.OriginalPeriodClosed': 'apiErrors.gstCreditNoteOriginalPeriodClosed',
+  'GstCreditNote.NotFound': 'apiErrors.gstCreditNoteNotFound',
+  'Sale.CreditNoteAlreadyIssued': 'apiErrors.saleCreditNoteAlreadyIssued',
+  'Sale.CreditNoteDoesNotMatchReturn': 'apiErrors.saleCreditNoteDoesNotMatchReturn',
+  'Invoice.SeriesNatureConflict': 'apiErrors.invoiceSeriesNatureConflict',
+  'TaxProfile.CreditNoteSeriesCodeInvalid': 'apiErrors.taxProfileCreditNoteSeriesInvalid',
+  'TaxProfile.SeriesCodesMustDiffer': 'apiErrors.taxProfileSeriesCodesMustDiffer',
+  'GstReturn.OwnerRequired': 'apiErrors.gstReturnOwnerRequired',
+  'GstReturn.OwnerOrManagerRequired': 'apiErrors.gstReturnOwnerOrManagerRequired',
+  'GstReturn.PeriodInvalid': 'apiErrors.gstReturnPeriodInvalid',
+  'GstReturn.ReturnTypeInvalid': 'apiErrors.gstReturnReturnTypeInvalid',
+  'GstReturn.NotApplicable': 'apiErrors.gstReturnNotApplicable',
+  'GstReturn.FiguresUnavailable': 'apiErrors.gstReturnFiguresUnavailable',
+  'GstReturn.Busy': 'apiErrors.gstReturnBusy',
+  'GstReturn.DocumentInFiledReturn': 'apiErrors.gstReturnDocumentInFiledReturn',
+  'GstReturn.PostingMonthFiled': 'apiErrors.gstReturnPostingMonthFiled',
+  'GstReturn.OperationKeyRequired': 'apiErrors.gstReturnOperationKeyRequired',
+  'GstReturn.AlreadyFiled': 'apiErrors.gstReturnAlreadyFiled',
+  'GstReturn.PeriodNotEnded': 'apiErrors.gstReturnPeriodNotEnded',
+  'GstReturn.NotPrepared': 'apiErrors.gstReturnNotPrepared',
+  'GstReturn.FiguresChanged': 'apiErrors.gstReturnFiguresChanged',
+  'GstReturn.ArnInvalid': 'apiErrors.gstReturnArnInvalid',
+  'GstReturn.FiledOnInvalid': 'apiErrors.gstReturnFiledOnInvalid',
+  'GstReturn.Gstr1BlockingIssues': 'apiErrors.gstReturnGstr1BlockingIssues',
+  'GstReturn.PeriodTooLong': 'apiErrors.gstReturnPeriodTooLong',
+  'GstReturn.NotRegularTaxpayer': 'apiErrors.gstReturnNotRegularTaxpayer',
+  'Export.ReadLimitExceeded': 'apiErrors.exportReadLimitExceeded',
+  'Export.RowLimitExceeded': 'apiErrors.exportRowLimitExceeded',
+  'Export.UnsupportedFormat': 'apiErrors.exportUnsupportedFormat',
+  'Export.InvalidDateRange': 'apiErrors.exportInvalidDateRange',
+  'Export.DateRangeTooLong': 'apiErrors.exportDateRangeTooLong',
 };
 
 const SAFE_REFERENCE = /^[A-Za-z0-9._:-]{1,128}$/;
@@ -62,6 +188,7 @@ export class ApiErrorMessageService {
         context.fallbackKey);
 
     const fieldErrors = this.fields(body?.['errors'], context);
+    const affectedItems = this.affectedItems(body?.['affectedItems']);
     const reference =
       body?.['traceId'] ??
       body?.['correlationId'] ??
@@ -74,6 +201,7 @@ export class ApiErrorMessageService {
       messageKey,
       params: {},
       fieldErrors,
+      ...(affectedItems.length > 0 ? { affectedItems } : {}),
       ...(correlationId ? { correlationId } : {}),
     };
   }
@@ -100,5 +228,30 @@ export class ApiErrorMessageService {
       result.push({ field, messageKey: 'apiErrors.invalidField', params: {} });
     }
     return result;
+  }
+
+  private affectedItems(value: unknown): AffectedSaleItem[] {
+    if (!Array.isArray(value)) return [];
+    const items: AffectedSaleItem[] = [];
+    for (const entry of value) {
+      const obj = record(entry);
+      const lineNumber = obj?.['lineNumber'];
+      const itemName = obj?.['itemName'];
+      const barcode = obj?.['barcode'];
+      if (
+        typeof lineNumber === 'number' &&
+        Number.isInteger(lineNumber) &&
+        lineNumber > 0 &&
+        typeof itemName === 'string' &&
+        itemName.trim().length > 0
+      ) {
+        items.push({
+          lineNumber,
+          itemName: itemName.trim(),
+          barcode: typeof barcode === 'string' ? barcode.trim() : '',
+        });
+      }
+    }
+    return items;
   }
 }

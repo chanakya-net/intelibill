@@ -1,0 +1,113 @@
+{
+  "id": "TV-4",
+  "fixtureVersion": 1,
+  "title": "Store credit plus cash.",
+  "review": 1,
+  "rules": [
+    "R-TLY-1",
+    "R-TLY-2",
+    "R-TLY-3",
+    "R-TLY-4",
+    "R-TLY-5"
+  ],
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "TV-4"
+  },
+  "statutoryAsOf": "2026-12-06",
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "kind": "Sales",
+      "id": "7016678e-5414-5e74-98c7-246d301f271d",
+      "number": "A/2627/000004",
+      "date": "2026-11-03",
+      "reference": "A/2627/000004",
+      "referenceDate": "2026-11-03",
+      "taxable": "100.00",
+      "gstRate": "18",
+      "placeOfSupply": "29",
+      "settlement": [
+        {
+          "ledger": "Cash",
+          "amount": "78.00"
+        },
+        {
+          "ledger": "Credit Note Liability",
+          "amount": "40.00"
+        }
+      ],
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "100.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable"
+        }
+      ],
+      "buyer": {
+        "registrationType": "Unregistered",
+        "name": null
+      }
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "tally": {
+      "xml": "TV-4.xml",
+      "vouchers": [
+        {
+          "type": "Sales",
+          "party": "Cash",
+          "sourceId": "7016678e-5414-5e74-98c7-246d301f271d",
+          "remoteId": "7016678e-5414-5e74-98c7-246d301f271d",
+          "number": "A/2627/000004",
+          "date": "2026-11-03",
+          "reference": "A/2627/000004",
+          "referenceDate": "2026-11-03",
+          "entries": [
+            {
+              "ledger": "Cash",
+              "debit": "78.00",
+              "credit": "0.00"
+            },
+            {
+              "ledger": "Credit Note Liability",
+              "debit": "40.00",
+              "credit": "0.00"
+            },
+            {
+              "ledger": "Sales",
+              "debit": "0.00",
+              "credit": "100.00"
+            },
+            {
+              "ledger": "Output CGST 9%",
+              "debit": "0.00",
+              "credit": "9.00"
+            },
+            {
+              "ledger": "Output SGST 9%",
+              "debit": "0.00",
+              "credit": "9.00"
+            }
+          ],
+          "narration": null
+        }
+      ]
+    }
+  }
+}

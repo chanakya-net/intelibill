@@ -3,6 +3,8 @@ using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Time;
 using Intelibill.Application.Features.Sales.Services;
+using Intelibill.Application.Features.Shops.GstFilingProfile;
+using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
 using Intelibill.Domain.ValueObjects;
 
@@ -11,7 +13,8 @@ namespace Intelibill.Application.Features.Sales.Commands.RecordSale;
 /// <summary>Captures the seller profile, sale instant, business day and invoice series a sale is posted under.</summary>
 public sealed class SalePostingContextReader(
     IShopRepository shopRepository,
-    IBusinessClock businessClock)
+    IBusinessClock businessClock,
+    IGstFilingProfileReader gstFilingProfileReader)
 {
     internal sealed record SalePostingContext(
         InvoiceSellerProfile SellerProfile,
@@ -29,15 +32,24 @@ public sealed class SalePostingContextReader(
         if (shop is null)
             return Errors.Shop.ShopNotFound;
 
-        var sellerProfileOrError = InvoiceDocumentBuilder.CaptureSellerProfile(shop);
+        var soldAt = businessClock.UtcNow;
+        var businessDay = businessClock.GetBusinessDay(soldAt, shop.BusinessTimeZoneId);
+        var filingProfile = shop.TaxRegime == TaxRegime.Regular
+            ? await gstFilingProfileReader.InForceOnAsync(shop.Id, businessDay.Date, cancellationToken)
+            : null;
+
+        var sellerProfileOrError = InvoiceSellerProfileCapture.Capture(shop, filingProfile?.TurnoverBand);
         if (sellerProfileOrError.IsError)
             return sellerProfileOrError.Errors;
 
         var sellerProfile = sellerProfileOrError.Value;
-        var soldAt = businessClock.UtcNow;
-        var businessDay = businessClock.GetBusinessDay(soldAt, shop.BusinessTimeZoneId);
         var fiscalYear = FiscalYear.ForBusinessDate(businessDay.Date);
-        var series = new InvoiceSeriesKey(shop.Id, shop.SellerRegistrationKey, sellerProfile.SeriesCode, fiscalYear);
+        var series = new InvoiceSeriesKey(
+            shop.Id,
+            shop.SellerRegistrationKey,
+            sellerProfile.SeriesCode,
+            fiscalYear,
+            DocumentNature.Invoice);
         return new SalePostingContext(sellerProfile, soldAt, businessDay, fiscalYear, series);
     }
 }

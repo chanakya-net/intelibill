@@ -8,6 +8,7 @@ namespace Intelibill.Application.Features.Payments.Services;
 public sealed class SupplierPaymentExpensePoster(
     IExpenseCategoryRepository expenseCategoryRepository,
     IExpenseRepository expenseRepository,
+    ISupplierLedgerEntryRepository ledgerRepository,
     IBusinessClock businessClock)
 {
     internal async Task<(ExpenseCategory Category, bool IsNew)> ResolveExpenseCategoryAsync(
@@ -39,12 +40,16 @@ public sealed class SupplierPaymentExpensePoster(
             actorUserId,
             ledgerEntryId);
 
-    internal async Task StageCategoryAsync(ExpenseCategory category, bool newCategory, CancellationToken cancellationToken)
+    internal async Task StageAsync(
+        ExpenseCategory category,
+        bool newCategory,
+        SupplierLedgerEntry entry,
+        Expense expense,
+        CancellationToken cancellationToken)
     {
         if (newCategory)
             await expenseCategoryRepository.AddAsync(category, cancellationToken);
-    }
-
-    internal async Task StageExpenseAsync(Expense expense, CancellationToken cancellationToken) =>
+        await ledgerRepository.AddAsync(entry, cancellationToken);
         await expenseRepository.AddAsync(expense, cancellationToken);
+    }
 }

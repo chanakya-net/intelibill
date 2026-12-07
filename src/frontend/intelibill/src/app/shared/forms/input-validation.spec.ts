@@ -43,6 +43,22 @@ describe('InputValidators', () => {
     expect(control.valid).toBe(true);
   });
 
+  it.each([
+    { value: '8471', valid: true },
+    { value: '847130', valid: true },
+    { value: '84713010', valid: true },
+    { value: ' 9987 ', valid: true },
+    { value: '847', valid: false },
+    { value: '84713', valid: false },
+    { value: '8471301', valid: false },
+    { value: '847130109', valid: false },
+    { value: '84AB', valid: false },
+  ])('validates HSN/SAC 4, 6, or 8 digit length for $value', ({ value, valid }) => {
+    const control = new FormControl(value, InputValidators.hsnSacCode());
+
+    expect(control.valid).toBe(valid);
+  });
+
   it('preserves default limits when validator options are partial', () => {
     const control = new FormControl('a'.repeat(101), InputValidators.password({ required: false }));
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { billingRoutes } from '../../features/billing/billing.routes';
+import { gstReturnsGuard, gstReturnsRoutes } from '../../features/gst-returns/gst-returns.routes';
+import { profitLossGuard } from '../guards/profit-loss.guard';
 import { shellRoutes } from './shell.routes';
 
 describe('shell routes', () => {
@@ -66,5 +68,30 @@ describe('shell routes', () => {
       expect(route?.loadComponent).toBeDefined();
       expect(route?.component).toBeUndefined();
     }
+  });
+
+  it('guards the lazy Tally reports route for owners and managers', () => {
+    const children = shellRoutes.find(route => route.path === '')?.children ?? [];
+    const tally = children.find(route => route.path === 'reports/tally');
+
+    expect(tally?.loadComponent).toBeDefined();
+    expect(tally?.canActivate).toContain(profitLossGuard);
+  });
+
+  it('registers GST returns area lazily under reports/gst with guarded GSTR-2B reconciliation', () => {
+    const childRoutes = shellRoutes.find((route) => route.path === '')?.children ?? [];
+    const gstRoute = childRoutes.find((route) => route.path === 'reports/gst');
+
+    expect(gstRoute?.loadChildren).toBeDefined();
+    expect(gstRoute?.component).toBeUndefined();
+
+    const overview = gstReturnsRoutes.find((candidate) => candidate.path === '');
+    const gstr1 = gstReturnsRoutes.find((candidate) => candidate.path === 'gstr1');
+    expect(overview?.loadComponent).toBeDefined();
+    expect(gstr1?.loadComponent).toBeDefined();
+
+    const gstr2b = gstReturnsRoutes.find((candidate) => candidate.path === 'gstr2b');
+    expect(gstr2b?.loadComponent).toBeDefined();
+    expect(gstr2b?.canActivate).toContain(gstReturnsGuard);
   });
 });

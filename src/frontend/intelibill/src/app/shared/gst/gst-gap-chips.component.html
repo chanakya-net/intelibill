@@ -1,0 +1,21 @@
+<div class="gst-gap-bar" role="region" [attr.aria-label]="'gst.gaps.title' | transloco">
+  <span class="gst-gap-bar__title">{{ 'gst.gaps.title' | transloco }}</span>
+
+  @if (hasAnyGap() || activeGap() !== null) {
+    <div class="ib-seg-filter gst-gap-bar__chips" role="group" [attr.aria-label]="'gst.gaps.title' | transloco">
+      @for (chip of chips(); track chip.value) {
+        <button
+          type="button"
+          class="ib-seg-filter__item gst-gap-bar__chip"
+          [attr.aria-pressed]="activeGap() === chip.value"
+          (click)="onToggle(chip.value)"
+        >
+          <span>{{ chip.labelKey | transloco }}</span>
+          <span class="gst-gap-bar__count ib-num">{{ chip.count }}</span>
+        </button>
+      }
+    </div>
+  } @else {
+    <span class="gst-gap-bar__empty">{{ 'gst.gaps.none' | transloco }}</span>
+  }
+</div>

@@ -19,7 +19,8 @@ import { AuthService } from '../../../core/auth/auth.service';
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { GST_STATE_OPTIONS } from '../../../shared/gst/gst-state-codes';
-import { CreditPolicyMode, Customer } from '../services/customer.service';
+import { CreditPolicyMode, Customer, CustomerRegistrationType } from '../services/customer.service';
+import { CUSTOMER_GST_REGISTRATION_TYPES, customerGstIdentifier } from '../utils/customer-gst-registration';
 import { CustomersFacade } from '../state/customers.facade';
 import {
   MAX_CREDIT_TERMS_DAYS,
@@ -56,6 +57,7 @@ export class EditCustomerOverlayComponent implements OnInit {
 
   @Output() readonly closeRequested = new EventEmitter<void>();
 
+  readonly registrationTypes = CUSTOMER_GST_REGISTRATION_TYPES;
   readonly stateOptions = [...GST_STATE_OPTIONS];
   readonly creditPolicyOptions = computed(() =>
     SELECTABLE_CREDIT_POLICIES.map((value) => ({
@@ -69,7 +71,8 @@ export class EditCustomerOverlayComponent implements OnInit {
       name: ['', InputValidators.requiredText(180)],
       phoneNumber: ['', InputValidators.phoneNumber()],
       address: ['', InputValidators.optionalText(320)],
-      gstin: ['', InputValidators.gstin()],
+      gstin: [''],
+      registrationType: ['' as CustomerRegistrationType | ''],
       stateCode: [''],
       isActive: [true],
       creditLimit: [
@@ -88,11 +91,17 @@ export class EditCustomerOverlayComponent implements OnInit {
     },
     {
       validators: [
+        customerGstIdentifier,
         InputValidators.gstinMatchesState('gstin', 'stateCode'),
         enforcedPolicyNeedsLimit('creditPolicyMode', 'creditLimit'),
       ],
     },
   );
+
+  private readonly gstIdentifier = toSignal(this.form.controls.gstin.valueChanges, { initialValue: '' });
+  private readonly registrationType = toSignal(this.form.controls.registrationType.valueChanges, { initialValue: '' });
+  readonly hasGstIdentifier = computed(() => this.gstIdentifier().trim().length > 0);
+  readonly usesUin = computed(() => this.registrationType() === 'Uin');
 
   readonly maxTermsDays = MAX_CREDIT_TERMS_DAYS;
   /** Credit limit, policy and terms are an owner's or manager's decision; the server refuses staff too. */
@@ -131,7 +140,8 @@ export class EditCustomerOverlayComponent implements OnInit {
       creditLimit: c.creditLimit,
       creditPolicyMode: c.creditPolicyMode,
       creditTermsDays: c.creditTermsDays ?? null,
-      gstin: c.gstin ?? '',
+      gstin: c.uin ?? c.gstin ?? '',
+      registrationType: c.registrationType ?? '',
       stateCode: c.stateCode ?? '',
     });
   }
@@ -162,7 +172,11 @@ export class EditCustomerOverlayComponent implements OnInit {
       creditLimit: Number(raw.creditLimit ?? 0),
       creditPolicyMode: raw.creditPolicyMode,
       creditTermsDays: raw.creditTermsDays ?? null,
-      gstin: this.nullableTrimmed(raw.gstin)?.toUpperCase() ?? null,
+      gstin: this.usesUin() ? null : this.nullableTrimmed(raw.gstin)?.toUpperCase() ?? null,
+      ...(this.usesUin() && raw.gstin.trim() ? { uin: raw.gstin.trim().toUpperCase() } : {}),
+      ...(raw.registrationType && (raw.gstin.trim() || raw.registrationType === 'Unregistered')
+        ? { registrationType: raw.registrationType }
+        : {}),
       stateCode: raw.stateCode || null,
     });
   }

@@ -1,5 +1,6 @@
 using FluentValidation.TestHelper;
 using Intelibill.Application.Features.Items.Commands.UpdateItem;
+using Intelibill.Domain.Enums;
 
 namespace Intelibill.Application.Unit.Tests.Features.Items.Commands.UpdateItem;
 
@@ -169,6 +170,8 @@ public class UpdateItemCommandValidatorTests
 
     [Theory]
     [InlineData("123")]
+    [InlineData("12345")]
+    [InlineData("1234567")]
     [InlineData("ABC123")]
     [InlineData("123456789")]
     public void Validate_WhenHsnCodeInvalid_ReturnsError(string hsnCode)
@@ -177,7 +180,8 @@ public class UpdateItemCommandValidatorTests
 
         var result = _validator.TestValidate(command);
 
-        result.ShouldHaveValidationErrorFor(x => x.HsnCode);
+        result.ShouldHaveValidationErrorFor(x => x.HsnCode)
+            .WithErrorCode("Item.HsnCodeInvalid");
     }
 
     [Theory]
@@ -206,6 +210,15 @@ public class UpdateItemCommandValidatorTests
         var result = _validator.TestValidate(CreateValidCommand() with { Uom = "kg", QuantityScale = 0 });
 
         Assert.Contains(result.Errors, e => e.ErrorCode == "Item.QuantityScaleMismatch");
+    }
+
+    [Fact]
+    public void Validate_WhenSupplyClassInvalid_ReturnsSupplyClassInvalid()
+    {
+        var result = _validator.TestValidate(CreateValidCommand() with { SupplyClass = (GstSupplyClass)0 });
+
+        result.ShouldHaveValidationErrorFor(x => x.SupplyClass)
+            .WithErrorCode("Item.SupplyClassInvalid");
     }
 
     [Fact]

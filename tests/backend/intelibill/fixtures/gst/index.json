@@ -1,0 +1,465 @@
+{
+  "indexVersion": 1,
+  "reviews": [
+    {
+      "review": 1,
+      "status": "approved",
+      "approval": {
+        "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+        "on": "2026-12-06",
+        "evidenceReference": "AI-REVIEW-1-2026-12-06"
+      },
+      "statutoryAsOf": "2026-12-06",
+      "evidenceReference": "AI-REVIEW-1-2026-12-06"
+    },
+    {
+      "review": 2,
+      "status": "pending",
+      "approval": null,
+      "statutoryAsOf": null,
+      "evidenceReference": null
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "G1-B2B-1",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-B2B-1.json",
+      "matrixRow": "G1-B2B-1"
+    },
+    {
+      "id": "G1-B2B-2",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-B2B-2.json",
+      "matrixRow": "G1-B2B-2"
+    },
+    {
+      "id": "G1-B2B-3",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-B2B-3.json",
+      "matrixRow": "G1-B2B-3"
+    },
+    {
+      "id": "G1-B2B-4",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-B2B-4.json",
+      "matrixRow": "G1-B2B-4"
+    },
+    {
+      "id": "G1-B2CL-1",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-B2CL-1.json",
+      "matrixRow": "G1-B2CL-1"
+    },
+    {
+      "id": "G1-B2CL-2",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-B2CL-2.json",
+      "matrixRow": "G1-B2CL-2"
+    },
+    {
+      "id": "G1-B2CS-1",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-B2CS-1.json",
+      "matrixRow": "G1-B2CS-1"
+    },
+    {
+      "id": "G1-B2CS-2",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-B2CS-2.json",
+      "matrixRow": "G1-B2CS-2"
+    },
+    {
+      "id": "G1-B2CS-3",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-B2CS-3.json",
+      "matrixRow": "G1-B2CS-3"
+    },
+    {
+      "id": "G1-CDNR-1",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-CDNR-1.json",
+      "matrixRow": "G1-CDNR-1"
+    },
+    {
+      "id": "G1-CDNR-2",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-CDNR-2.json",
+      "matrixRow": "G1-CDNR-2"
+    },
+    {
+      "id": "G1-CDNR-3",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-CDNR-3.json",
+      "matrixRow": "G1-CDNR-3"
+    },
+    {
+      "id": "G1-CDNUR-1",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-CDNUR-1.json",
+      "matrixRow": "G1-CDNUR-1"
+    },
+    {
+      "id": "G1-CDNUR-2",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-CDNUR-2.json",
+      "matrixRow": "G1-CDNUR-2"
+    },
+    {
+      "id": "G1-EXEMP-1",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-EXEMP-1.json",
+      "matrixRow": "G1-EXEMP-1"
+    },
+    {
+      "id": "G1-EXEMP-2",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-EXEMP-2.json",
+      "matrixRow": "G1-EXEMP-2"
+    },
+    {
+      "id": "G1-EXEMP-3",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-EXEMP-3.json",
+      "matrixRow": "G1-EXEMP-3"
+    },
+    {
+      "id": "G1-HSN-1",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-HSN-1.json",
+      "matrixRow": "G1-HSN-1"
+    },
+    {
+      "id": "G1-HSN-2",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-HSN-2.json",
+      "matrixRow": "G1-HSN-2"
+    },
+    {
+      "id": "G1-HSN-3",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-HSN-3.json",
+      "matrixRow": "G1-HSN-3"
+    },
+    {
+      "id": "G1-DOC-1",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-DOC-1.json",
+      "matrixRow": "G1-DOC-1"
+    },
+    {
+      "id": "G1-DOC-2",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-DOC-2.json",
+      "matrixRow": "G1-DOC-2"
+    },
+    {
+      "id": "G1-DOC-3",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-DOC-3.json",
+      "matrixRow": "G1-DOC-3"
+    },
+    {
+      "id": "G1-DOC-4",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-DOC-4.json",
+      "matrixRow": "G1-DOC-4"
+    },
+    {
+      "id": "G1-QRMP-1",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-QRMP-1.json",
+      "matrixRow": "G1-QRMP-1"
+    },
+    {
+      "id": "G1-PER-1",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "gstr1/G1-PER-1.json",
+      "matrixRow": "G1-PER-1"
+    },
+    {
+      "id": "G3-31A-1",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "gstr3b/G3-31A-1.json",
+      "matrixRow": "G3-31A-1"
+    },
+    {
+      "id": "G3-31C-1",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "gstr3b/G3-31C-1.json",
+      "matrixRow": "G3-31C-1"
+    },
+    {
+      "id": "G3-31D-1",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "gstr3b/G3-31D-1.json",
+      "matrixRow": "G3-31D-1"
+    },
+    {
+      "id": "G3-31E-1",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "gstr3b/G3-31E-1.json",
+      "matrixRow": "G3-31E-1"
+    },
+    {
+      "id": "G3-32-1",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "gstr3b/G3-32-1.json",
+      "matrixRow": "G3-32-1"
+    },
+    {
+      "id": "G3-32-2",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "gstr3b/G3-32-2.json",
+      "matrixRow": "G3-32-2"
+    },
+    {
+      "id": "G3-4A3-1",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "gstr3b/G3-4A3-1.json",
+      "matrixRow": "G3-4A3-1"
+    },
+    {
+      "id": "G3-4A5-1",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "gstr3b/G3-4A5-1.json",
+      "matrixRow": "G3-4A5-1"
+    },
+    {
+      "id": "G3-4A5-2",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "gstr3b/G3-4A5-2.json",
+      "matrixRow": "G3-4A5-2"
+    },
+    {
+      "id": "G3-4B-1",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "gstr3b/G3-4B-1.json",
+      "matrixRow": "G3-4B-1"
+    },
+    {
+      "id": "G3-4D-1",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "gstr3b/G3-4D-1.json",
+      "matrixRow": "G3-4D-1"
+    },
+    {
+      "id": "G3-5-1",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "gstr3b/G3-5-1.json",
+      "matrixRow": "G3-5-1"
+    },
+    {
+      "id": "TV-1",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "tally/TV-1.json",
+      "matrixRow": "TV-1"
+    },
+    {
+      "id": "TV-2",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "tally/TV-2.json",
+      "matrixRow": "TV-2"
+    },
+    {
+      "id": "TV-3",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "tally/TV-3.json",
+      "matrixRow": "TV-3"
+    },
+    {
+      "id": "TV-4",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "tally/TV-4.json",
+      "matrixRow": "TV-4"
+    },
+    {
+      "id": "TV-5",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "tally/TV-5.json",
+      "matrixRow": "TV-5"
+    },
+    {
+      "id": "TV-6",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "tally/TV-6.json",
+      "matrixRow": "TV-6"
+    },
+    {
+      "id": "TV-7",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "tally/TV-7.json",
+      "matrixRow": "TV-7"
+    },
+    {
+      "id": "TV-8",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "tally/TV-8.json",
+      "matrixRow": "TV-8"
+    },
+    {
+      "id": "TV-9",
+      "fixtureVersion": 1,
+      "review": 1,
+      "status": "approved",
+      "file": "tally/TV-9.json",
+      "matrixRow": "TV-9"
+    },
+    {
+      "id": "TV-10",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "tally/TV-10.json",
+      "matrixRow": "TV-10"
+    },
+    {
+      "id": "TV-11",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "tally/TV-11.json",
+      "matrixRow": "TV-11"
+    },
+    {
+      "id": "TV-12",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "tally/TV-12.json",
+      "matrixRow": "TV-12"
+    },
+    {
+      "id": "TV-13",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "tally/TV-13.json",
+      "matrixRow": "TV-13"
+    },
+    {
+      "id": "TV-14",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "tally/TV-14.json",
+      "matrixRow": "TV-14"
+    },
+    {
+      "id": "TV-15",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "tally/TV-15.json",
+      "matrixRow": "TV-15"
+    },
+    {
+      "id": "IN-ITC180-1",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "inward/IN-ITC180-1.json",
+      "matrixRow": "IN-ITC180-1"
+    },
+    {
+      "id": "IN-COST-1",
+      "fixtureVersion": 1,
+      "review": 2,
+      "status": "draft",
+      "file": "inward/IN-COST-1.json",
+      "matrixRow": "IN-COST-1"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 using Intelibill.Domain.Entities;
+using Intelibill.Domain.Enums;
 using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Unit.Tests.Entities;
@@ -142,5 +143,19 @@ public class ItemTests
         Assert.Null(item.HsnCode);
         Assert.Equal(18m, item.DefaultTaxRatePercent);
         Assert.False(item.DefaultTaxIncluded);
+    }
+
+    [Fact]
+    public void Create_DefaultsSupplyClassToTaxable_AndUpdateChangesIt()
+    {
+        var item = Item.Create(Guid.NewGuid(), "Fresh Milk", null, "L", "BAR002", true, Guid.NewGuid());
+        Assert.Equal(GstSupplyClass.Taxable, item.SupplyClass);
+
+        item.Update("Fresh Milk", null, "BAR002", true, Guid.NewGuid(), "0401", 0m, false, GstSupplyClass.Exempt);
+        Assert.Equal(GstSupplyClass.Exempt, item.SupplyClass);
+
+        // Intake tax default refresh without explicit supply class preserves the chosen class.
+        item.UpdateTaxDefaults("0401", 0m, false);
+        Assert.Equal(GstSupplyClass.Exempt, item.SupplyClass);
     }
 }

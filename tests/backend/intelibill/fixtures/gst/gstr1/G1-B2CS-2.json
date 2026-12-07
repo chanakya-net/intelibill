@@ -1,0 +1,95 @@
+{
+  "id": "G1-B2CS-2",
+  "fixtureVersion": 1,
+  "title": "7, small interstate sale, POS 33 and IGST.",
+  "review": 1,
+  "rules": [
+    "R-B2CL-1",
+    "R-B2CL-2",
+    "R-RND-1"
+  ],
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "G1-B2CS-2"
+  },
+  "statutoryAsOf": "2026-12-06",
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "id": "62351259-39b6-5b20-8986-d73b244398bf",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/000801",
+      "series": "A",
+      "date": "2026-11-03",
+      "buyer": {
+        "registrationType": "Unregistered",
+        "stateCode": "33",
+        "name": "Sample Buyer",
+        "gstin": null
+      },
+      "placeOfSupply": "33",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "100.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "0.00",
+          "sgst": "0.00",
+          "utgst": "0.00",
+          "igst": "18.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "118.00"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr1": {
+      "b2cs": [
+        {
+          "sply_ty": "INTER",
+          "typ": "OE",
+          "pos": "33",
+          "rt": "18",
+          "txval": "100.00",
+          "iamt": "18.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        }
+      ]
+    },
+    "outwardLines": [
+      {
+        "number": "A/2627/000801",
+        "line": 1,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "100.00",
+        "iamt": "18.00",
+        "camt": "0.00",
+        "samt": "0.00",
+        "csamt": "0.00"
+      }
+    ],
+    "sectionScope": "Only the GSTR-1 sections shown are asserted for this example."
+  }
+}

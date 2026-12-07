@@ -106,6 +106,9 @@ internal static class EdgeExtensions
                     .WithOrigins([.. origins])
                     .AllowAnyHeader()
                     .AllowAnyMethod()
+                    .WithExposedHeaders(
+                        "Content-Disposition", "X-Gst-Figures-Hash", "X-Tally-Batch-Id",
+                        "X-Tally-Master-Count", "X-Tally-Voucher-Count", "X-Tally-Alter-Count", "X-Tally-Cancel-Count")
                     .AllowCredentials();
             });
         });

@@ -27,9 +27,37 @@ public sealed class BatchPriceRevision : BaseEntity
     public bool NewTaxIncluded { get; private set; }
     public string? Reason { get; private set; }
     public DateTimeOffset PerformedAt { get; private set; }
+    public Guid? SupplierBillId { get; private set; }
+    public decimal? PreviousRecoverableTaxPerUnit { get; private set; }
+    public decimal? NewRecoverableTaxPerUnit { get; private set; }
     public Guid PerformedBy { get; private set; }
 
     private BatchPriceRevision() { }
+
+    public static BatchPriceRevision FromBillCostUpdate(
+        InventoryBatch batch,
+        Guid supplierBillId,
+        decimal previousTax,
+        Guid actor,
+        DateTimeOffset at) => new()
+        {
+            ShopId = batch.ShopId,
+            ItemId = batch.ItemId,
+            InventoryBatchId = batch.Id,
+            SupplierBillId = supplierBillId,
+            PreviousRecoverableTaxPerUnit = previousTax,
+            NewRecoverableTaxPerUnit = batch.RecoverableTaxPerUnit,
+            PreviousMrp = batch.Mrp,
+            NewMrp = batch.Mrp,
+            PreviousSalesPrice = batch.SalesPrice,
+            NewSalesPrice = batch.SalesPrice,
+            PreviousTaxRatePercent = batch.TaxRatePercent,
+            NewTaxRatePercent = batch.TaxRatePercent,
+            PreviousTaxIncluded = batch.TaxIncluded,
+            NewTaxIncluded = batch.TaxIncluded,
+            PerformedAt = at,
+            PerformedBy = actor,
+        };
 
     public static ErrorOr<BatchPriceRevision> Create(
         InventoryBatch batch,

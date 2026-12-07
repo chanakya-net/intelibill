@@ -88,7 +88,7 @@ describe('SalesExportService', () => {
 
     it('supports different export formats', () => {
       const { service, http } = setup();
-      const formats = ['xlsx', 'pdf', 'tallyXml'] as const;
+      const formats = ['xlsx', 'pdf'] as const;
 
       formats.forEach((format) => {
         const params: SalesExportParams = {

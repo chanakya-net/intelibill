@@ -363,20 +363,53 @@
 
             <details class="create-advanced-details" [attr.open]="isSeriesExpanded() ? '' : null">
               <summary class="create-advanced-summary">{{ 'shops.taxProfile.advancedNumbering' | transloco }}</summary>
-              <div class="ib-field mt-3 max-w-xs">
-                <label for="create-shop-series">{{ 'shops.taxProfile.seriesCodeOptional' | transloco }}</label>
-                <input
-                  id="create-shop-series"
-                  type="text"
-                  class="ib-input ib-num uppercase"
-                  formControlName="invoiceSeriesCode"
-                  maxlength="4"
-                />
-                <p class="ib-field__hint">{{ 'shops.taxProfile.seriesCodeHint' | transloco }}</p>
-                @if (shopForm.controls.invoiceSeriesCode.invalid && shopForm.controls.invoiceSeriesCode.touched) {
-                  <p class="ib-field__error">{{ 'shops.taxProfile.validation.seriesCodeInvalid' | transloco }}</p>
-                }
+              <div class="ib-form-grid mt-3">
+                <div class="ib-field">
+                  <label for="create-shop-series">{{ 'shops.taxProfile.seriesCodeOptional' | transloco }}</label>
+                  <input
+                    id="create-shop-series"
+                    type="text"
+                    class="ib-input ib-num uppercase"
+                    formControlName="invoiceSeriesCode"
+                    maxlength="4"
+                  />
+                  <p class="ib-field__hint">{{ 'shops.taxProfile.seriesCodeHint' | transloco }}</p>
+                  @if (shopForm.controls.invoiceSeriesCode.invalid && shopForm.controls.invoiceSeriesCode.touched) {
+                    <p class="ib-field__error">{{ 'shops.taxProfile.validation.seriesCodeInvalid' | transloco }}</p>
+                  }
+                </div>
+
+                <div class="ib-field">
+                  <label for="create-shop-credit-note-series">{{
+                    'shops.taxProfile.creditNoteSeriesCode' | transloco
+                  }}</label>
+                  <input
+                    id="create-shop-credit-note-series"
+                    type="text"
+                    class="ib-input ib-num uppercase"
+                    formControlName="creditNoteSeriesCode"
+                    maxlength="4"
+                  />
+                  <p class="ib-field__hint">{{ 'shops.taxProfile.creditNoteSeriesCodeHint' | transloco }}</p>
+                  @if (
+                    shopForm.controls.creditNoteSeriesCode.invalid &&
+                    shopForm.controls.creditNoteSeriesCode.touched
+                  ) {
+                    <p class="ib-field__error">
+                      {{ 'shops.taxProfile.validation.creditNoteSeriesCodeInvalid' | transloco }}
+                    </p>
+                  }
+                </div>
               </div>
+              @if (
+                shopForm.hasError('seriesCodesMustDiffer') &&
+                (shopForm.controls.invoiceSeriesCode.touched ||
+                  shopForm.controls.creditNoteSeriesCode.touched)
+              ) {
+                <p class="ib-field__error mt-2">
+                  {{ 'shops.taxProfile.validation.seriesCodesMustDiffer' | transloco }}
+                </p>
+              }
             </details>
           </div>
         </form>

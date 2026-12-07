@@ -51,6 +51,16 @@ public static partial class Errors
         public static Error HsnRequired =>
             Error.Validation("Invoice.HsnRequired", "Every line on this invoice needs a valid HSN or SAC code.");
 
+        public static Error SupplyClassRequired =>
+            Error.Validation(
+                "Invoice.SupplyClassRequired",
+                "A 0% line must be marked nil-rated, exempt or non-GST on its item or service.");
+
+        public static Error SupplyClassRateMismatch =>
+            Error.Validation(
+                "Invoice.SupplyClassRateMismatch",
+                "A nil-rated, exempt or non-GST line cannot carry tax.");
+
         public static Error AmountsDoNotReconcile =>
             Error.Conflict(
                 "Invoice.AmountsDoNotReconcile",
@@ -61,6 +71,12 @@ public static partial class Errors
                 "Invoice.SeriesRegisteredToAnotherShop",
                 "Another shop under this GSTIN already uses this invoice series this year; choose a different series code.");
 
+        public static Error CreditNoteSeriesRegisteredToAnotherShop =>
+            Error.Conflict(
+                "Invoice.CreditNoteSeriesRegisteredToAnotherShop",
+                "Another shop under this GSTIN already uses this credit note series this year; "
+                + "choose a different credit note series code.");
+
         public static Error SeriesRegistrationChanged =>
             Error.Conflict(
                 "Invoice.SeriesRegistrationChanged",
@@ -68,5 +84,10 @@ public static partial class Errors
 
         public static Error SeriesExhausted =>
             Error.Conflict("Invoice.SeriesExhausted", "The invoice series has no numbers left this year; choose a new series code.");
+
+        public static Error SeriesNatureConflict =>
+            Error.Conflict(
+                "Invoice.SeriesNatureConflict",
+                "This series code is already used for another kind of document this fiscal year. Choose another series.");
     }
 }

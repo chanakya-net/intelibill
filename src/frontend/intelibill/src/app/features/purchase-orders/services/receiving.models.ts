@@ -1,6 +1,7 @@
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
 import type {
+  PurchaseOrderDetail,
   ReceivePurchaseOrderLineRequest,
   ReceivePurchaseOrderRequest,
 } from './purchase-order.service';
@@ -54,7 +55,15 @@ export interface ReceivingCommand {
   readonly payload: ReceivePurchaseOrderRequest;
   readonly recovery: boolean;
 }
+export interface ReceiptBillEntry {
+  readonly supplierId: string;
+  readonly lotIds: string;
+  readonly purchaseOrderReceiptId: string;
+  readonly purchaseOrderId: string;
+}
+
 export interface ReceivingOperationState {
+  readonly billEntry?: ReceiptBillEntry;
   readonly correlation: ReceivingCorrelation;
   readonly status: 'sending' | 'checking' | 'confirmed' | 'rejected' | 'unknown';
   readonly localizedError?: LocalizedError;
@@ -69,4 +78,20 @@ export function receivingKey(c: ReceivingCorrelation): string {
     c.purchaseOrderId,
     c.operationId,
   ]);
+}
+
+export function receiptBillEntry(order: PurchaseOrderDetail, request: ReceivePurchaseOrderRequest): ReceiptBillEntry | undefined {
+  if (!order.supplierId || !request.lines.length) return;
+  const clientIds = new Set(request.lines.map((line) => line.clientLineId));
+  const receipt = order.receipts?.find((item) =>
+    item.lines.length === clientIds.size && item.lines.every((line) => line.clientLineId && clientIds.has(line.clientLineId)),
+  );
+  const lotIds = receipt?.lines
+    .filter((line) => !line.supplierBillId && !line.batchVoided)
+    .map((line) => line.receiptValueId)
+    .filter(Boolean)
+    .join(',');
+  return lotIds && receipt
+    ? { supplierId: order.supplierId, lotIds, purchaseOrderId: order.purchaseOrderId, purchaseOrderReceiptId: receipt.receiptId }
+    : undefined;
 }

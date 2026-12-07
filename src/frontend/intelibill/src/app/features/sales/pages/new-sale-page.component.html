@@ -61,20 +61,6 @@
     </div>
   }
 
-  @if (vm.serverError() && vm.serverError() !== licenceMessage) {
-    @let serverMessage = vm.serverErrorMessage();
-    <p
-      class="error"
-      [attr.role]="vm.pendingCheckouts().length || checkoutValidationMessage ? null : 'alert'"
-    >
-      {{ serverMessage.key | transloco: serverMessage.params ?? vm.localizedError()?.params ?? {} }}
-    </p>
-  }
-
-  @if (vm.serverError() && vm.localizedError()?.correlationId; as reference) {
-    <p class="error-reference">{{ 'apiErrors.supportReference' | transloco: { reference } }}</p>
-  }
-
   @if (vm.pendingCheckouts().length > 0) {
     <section class="pending-checkouts" role="status" aria-labelledby="pending-checkouts-title">
       <h2 id="pending-checkouts-title" class="pending-checkouts__title">
@@ -254,6 +240,7 @@
           [serviceCartItems]="vm.serviceCart()"
           [showGroupedSections]="vm.isMixedCart()"
           [highlightedRowKeys]="vm.highlightedRowKeys()"
+          [errorRowKeys]="vm.serverErrorRowKeys()"
           [checkoutPreview]="vm.checkoutPreview()"
           [saleDiscountType]="vm.saleDiscountType()"
           [saleDiscountError]="vm.saleDiscountError()"
@@ -276,7 +263,6 @@
           (quantityChanged)="onCartTableQuantityChanged($event)"
           (itemRemoved)="onCartTableItemRemoved($event)"
           (serviceUnitPriceChanged)="onCartTableServiceUnitPriceChanged($event)"
-          (cartItemHsnCodeChange)="onCartTableHsnCodeChange($event)"
           (cartItemTaxRateChange)="onCartTableTaxRateChange($event)"
           (cartItemDiscountTypeChange)="onCartTableDiscountTypeChange($event)"
           (cartItemDiscountValueChange)="onCartTableDiscountValueChange($event)"
@@ -426,7 +412,59 @@
           (saleDiscountTypeChanged)="onSaleDiscountTypeChange($event)"
           (saleDiscountValueChanged)="onSaleDiscountValueChange($event)"
           (submitRequested)="onPaymentSubmitRequested()"
-        />
+        >
+          @if (vm.serverError() && vm.serverError() !== licenceMessage) {
+            @let serverMessage = vm.serverErrorMessage();
+            <div
+              checkoutServerError
+              class="error checkout-error-summary"
+              data-checkout-server-error
+              [attr.role]="
+                vm.pendingCheckouts().length || checkoutValidationMessage ? null : 'alert'
+              "
+            >
+              <p>
+                {{
+                  serverMessage.key
+                    | transloco: serverMessage.params ?? vm.localizedError()?.params ?? {}
+                }}
+              </p>
+              @let affectedItems = vm.serverErrorItems();
+              @if (affectedItems.length > 0) {
+                <ul class="checkout-error-items" data-checkout-error-items>
+                  @for (item of affectedItems.slice(0, 5); track item.lineNumber) {
+                    <li>
+                      <button
+                        type="button"
+                        class="checkout-error-item-link"
+                        (click)="onJumpToCartLine(item)"
+                      >
+                        <span class="ib-num">#{{ item.lineNumber }}</span>
+                        <span>{{ item.itemName }}</span>
+                        @if (item.barcode) {
+                          <span class="checkout-error-item-code ib-num">({{ item.barcode }})</span>
+                        }
+                      </button>
+                    </li>
+                  }
+                  @if (affectedItems.length > 5) {
+                    <li class="checkout-error-items-more">
+                      {{
+                        'sales.newSale.affectedItemsMore'
+                          | transloco: { count: affectedItems.length - 5 }
+                      }}
+                    </li>
+                  }
+                </ul>
+              }
+              @if (vm.localizedError()?.correlationId; as reference) {
+                <p class="error-reference">
+                  {{ 'apiErrors.supportReference' | transloco: { reference } }}
+                </p>
+              }
+            </div>
+          }
+        </app-cart-checkout-summary>
       </section>
 
       @if (vm.offlinePermitEndedAt()) {

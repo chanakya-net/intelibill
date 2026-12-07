@@ -41,6 +41,8 @@ export { IbKpiStripComponent } from './kit/ib-kpi-strip.component';
 export type { IbKpiItem, IbKpiTone } from './kit/ib-kpi-strip.component';
 export { IbPageHeaderComponent } from './kit/ib-page-header.component';
 export { IbPaginationComponent } from './kit/ib-pagination.component';
+export { IbPeriodPickerComponent } from './kit/ib-period-picker.component';
+export type { IbPeriodPickerCell, IbPeriodPickerMode } from './kit/ib-period-picker.component';
 export { IbSegmentedControlComponent } from './kit/ib-segmented-control.component';
 export type { IbSegmentedOption } from './kit/ib-segmented-control.component';
 export { IbSelectComponent } from './kit/ib-select.component';

@@ -4,6 +4,7 @@ using Intelibill.Application.Common.Licensing.Offline;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Security;
 using Intelibill.Application.Features.Sales.Commands.ReserveInvoiceLease;
+using Intelibill.Application.Features.Shops.GstFilingProfile;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
@@ -24,6 +25,7 @@ public class ReserveInvoiceLeaseCommandHandlerTests
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IShopLicenceFence _licenceFence = Substitute.For<IShopLicenceFence>();
     private readonly IOfflineLicencePermitIssuer _permitIssuer = Substitute.For<IOfflineLicencePermitIssuer>();
+    private readonly IGstFilingProfileReader _gstFilingProfileReader = Substitute.For<IGstFilingProfileReader>();
     private readonly Guid _sequenceId = Guid.NewGuid();
     private InvoiceSeriesKey? _reservedSeries;
     private int? _reservedCount;
@@ -41,7 +43,16 @@ public class ReserveInvoiceLeaseCommandHandlerTests
     }
 
     private ReserveInvoiceLeaseCommandHandler CreateHandler(TimeProvider? clock = null) =>
-        new(_userRepository, _shopRepository, _invoiceLeaseRepository, _allocator, _unitOfWork, clock ?? TimeProvider.System, _licenceFence, _permitIssuer);
+        new(
+            _userRepository,
+            _shopRepository,
+            _invoiceLeaseRepository,
+            _allocator,
+            _unitOfWork,
+            clock ?? TimeProvider.System,
+            _licenceFence,
+            _permitIssuer,
+            _gstFilingProfileReader);
 
     private (User Actor, Shop Shop) Arrange(ShopRole role = ShopRole.Owner, bool declared = true, EInvoiceStatus eInvoice = EInvoiceStatus.BelowThreshold)
     {
@@ -118,7 +129,9 @@ public class ReserveInvoiceLeaseCommandHandlerTests
         var result = await CreateHandler(clock).HandleAsync(new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", null, sessionId), CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Equal(new InvoiceSeriesKey(shop.Id, Gstin, "A", new Domain.ValueObjects.FiscalYear(2026)), _reservedSeries);
+        Assert.Equal(
+            new InvoiceSeriesKey(shop.Id, Gstin, "A", new Domain.ValueObjects.FiscalYear(2026), DocumentNature.Invoice),
+            _reservedSeries);
         Assert.Equal(InvoiceLeaseDefaults.DefaultBlockSize, _reservedCount);
         Assert.NotNull(added);
         Assert.Equal(_sequenceId, added!.InvoiceSequenceId);
@@ -301,6 +314,29 @@ public class ReserveInvoiceLeaseCommandHandlerTests
         Assert.Equal(Errors.Licence.VerificationUnavailableCode, result.FirstError.Code);
         await _unitOfWork.Received(1).RollbackTransactionAsync(Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().CommitTransactionAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task HandleAsync_FreezesActiveTurnoverBandIntoLeaseSellerProfile()
+    {
+        var (actor, shop) = Arrange();
+        var clock = new FixedClock(new DateTimeOffset(2026, 11, 3, 10, 0, 0, TimeSpan.Zero));
+        _gstFilingProfileReader.InForceOnAsync(shop.Id, new DateOnly(2026, 11, 3), Arg.Any<CancellationToken>())
+            .Returns(new GstFilingProfileInForce(
+                1,
+                new DateOnly(2026, 4, 1),
+                GstFilingFrequency.Monthly,
+                AggregateTurnoverBand.AboveFiveCrore));
+        InvoiceLease? saved = null;
+        await _invoiceLeaseRepository.AddAsync(Arg.Do<InvoiceLease>(lease => saved = lease), Arg.Any<CancellationToken>());
+
+        var result = await CreateHandler(clock).HandleAsync(
+            new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", 50),
+            CancellationToken.None);
+
+        Assert.False(result.IsError, result.IsError ? result.FirstError.Code : null);
+        Assert.NotNull(saved?.SellerProfile);
+        Assert.Equal(AggregateTurnoverBand.AboveFiveCrore, saved.SellerProfile.TurnoverBand);
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider

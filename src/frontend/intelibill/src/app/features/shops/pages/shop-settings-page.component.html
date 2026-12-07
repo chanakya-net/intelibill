@@ -170,29 +170,49 @@
       }
     </div>
   } @else if (activeTab() === 'tax') {
-    <section class="settings-row-card">
-      <div class="settings-row-meta">
-        <h2 class="ib-panel__title">{{ 'shops.taxProfile.title' | transloco }}</h2>
-        <p class="ib-field__hint">{{ 'shops.taxProfile.description' | transloco }}</p>
-      </div>
+    <div class="grid gap-4">
+      <section class="settings-row-card">
+        <div class="settings-row-meta">
+          <h2 class="ib-panel__title">{{ 'shops.taxProfile.title' | transloco }}</h2>
+          <p class="ib-field__hint">{{ 'shops.taxProfile.description' | transloco }}</p>
+        </div>
 
-      <div class="settings-row-body">
-        @if (showTaxProfile()) {
-          <app-shop-tax-profile-form
-            [details]="details()"
-            [canEdit]="canEditTax()"
-            [disabled]="isSubmitting() || isLoadingDetails()"
-            [submitting]="isTaxProfilePending()"
-            [errorMessage]="taxProfileError()"
-            [saved]="taxProfileSaved()"
-            [showHeader]="false"
-            (saveRequested)="onSaveTaxProfile($event)"
-          />
-        } @else if (details()) {
-          <p class="shop-settings-notice">{{ 'shopSetup.contactRecovery' | transloco }}</p>
-        }
-      </div>
-    </section>
+        <div class="settings-row-body">
+          @if (showTaxProfile()) {
+            <app-shop-tax-profile-form
+              [details]="details()"
+              [canEdit]="canEditTax()"
+              [disabled]="isSubmitting() || isLoadingDetails()"
+              [submitting]="isTaxProfilePending()"
+              [errorMessage]="taxProfileError()"
+              [saved]="taxProfileSaved()"
+              [showHeader]="false"
+              (saveRequested)="onSaveTaxProfile($event)"
+            />
+          } @else if (details()) {
+            <p class="shop-settings-notice">{{ 'shopSetup.contactRecovery' | transloco }}</p>
+          }
+        </div>
+      </section>
+
+      @if (details()?.taxProfile?.taxRegime === 'Regular' && isSelectedShopOwnerOrManager()) {
+        <section class="settings-row-card">
+          <div class="settings-row-meta">
+            <h2 class="ib-panel__title">{{ 'shops.settings.gstFiling.title' | transloco }}</h2>
+            <p class="ib-field__hint">{{ 'shops.settings.gstFiling.description' | transloco }}</p>
+          </div>
+
+          <div class="settings-row-body">
+            <app-shop-gst-filing-profile
+              [shopId]="selectedShopId()"
+              [canEdit]="canEditTax()"
+              [disabled]="isSubmitting() || isLoadingDetails()"
+              (licenceRefused)="onOperatingSettingsRefused($event)"
+            />
+          </div>
+        </section>
+      }
+    </div>
   } @else if (activeTab() === 'bank') {
     <section class="settings-row-card">
       <div class="settings-row-meta">
@@ -246,6 +266,33 @@
             />
           </div>
         </section>
+
+        <section class="settings-row-card">
+          <div class="settings-row-meta">
+            <h2 class="ib-panel__title">{{ 'shops.settings.sections.tallyTitle' | transloco }}</h2>
+            <p class="ib-field__hint">{{ 'shops.settings.sections.tallyDescription' | transloco }}</p>
+          </div>
+          <div class="settings-row-body">
+            @if (activePurchaseSettings() && isSelectedShopOwnerOrManager()) {
+              <a ibButton variant="secondary" size="sm" routerLink="/reports/tally" [queryParams]="{ tab: 'settings' }">
+                {{ 'tally.profile.openSettings' | transloco }}
+              </a>
+            }
+            <app-shop-tally-settings
+              [shopId]="selectedShopId()"
+              [canEdit]="canEditOperating()"
+              [disabled]="isSubmitting() || isLoadingDetails()"
+              (licenceRefused)="onOperatingSettingsRefused($event)"
+            />
+          </div>
+        </section>
+
+        @if (activePurchaseSettings()) {
+          <section class="settings-row-card">
+            <h2 class="ib-panel__title">{{ 'purchaseGst.title' | transloco }}</h2>
+            <app-shop-purchase-basis [shopId]="selectedShopId()" [canEdit]="canEditOperating()" [regular]="regularShop()" />
+          </section>
+        }
 
         <section class="settings-row-card">
           <div class="settings-row-meta">

@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   IbButtonDirective,
@@ -26,8 +27,21 @@ import { merge, startWith } from 'rxjs';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
-import type { Service, ServiceStatusFilter, ServiceSummary } from '../services/service.models';
+import {
+  normalizeServiceCatalogResponse,
+  type Service,
+  type ServiceStatusFilter,
+  type ServiceSummary,
+} from '../services/service.models';
 import { ServiceService } from '../services/service.service';
+import { GstGapChipsComponent } from '../../../shared/gst/gst-gap-chips.component';
+import {
+  EMPTY_GST_GAP_COUNTS,
+  type GstCatalogueGap,
+  type GstGapCounts,
+  parseGstCatalogueGap,
+} from '../../../shared/gst/gst-supply-class';
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { AddServiceOverlayComponent } from '../components/add-service-overlay.component';
 import { EditServiceOverlayComponent } from '../components/edit-service-overlay.component';
 import { ServicesTableComponent } from '../components/services-table.component';
@@ -64,6 +78,7 @@ const rupeeFormatter = new Intl.NumberFormat('en-IN', {
     LucideSearch,
     AddServiceOverlayComponent,
     EditServiceOverlayComponent,
+    GstGapChipsComponent,
     ServicesTableComponent,
     TranslocoPipe,
   ],
@@ -73,8 +88,11 @@ const rupeeFormatter = new Intl.NumberFormat('en-IN', {
 })
 export class ServicesPageComponent {
   readonly definitionAccess = inject(OperatingAccessHintService);
+  readonly gstContext = inject(ShopGstCatalogueContextService);
   private readonly serviceService = inject(ServiceService);
   private readonly permissions = inject(ShopPermissionsService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
   private readonly transloco = inject(TranslocoService);
   private readonly shortcuts = inject(IbShortcutRegistryService);
   private readonly destroyRef = inject(DestroyRef);
@@ -88,9 +106,13 @@ export class ServicesPageComponent {
 
   readonly searchValue = signal('');
   readonly statusFilter = signal<ServiceStatusFilter>('all');
+  readonly gstGapFilter = signal<GstCatalogueGap | null>(
+    parseGstCatalogueGap(this.route?.snapshot.queryParamMap.get('gstGap')),
+  );
   readonly pageNumber = signal(1);
   readonly pageSize = signal(20);
   readonly services = signal<readonly Service[]>([]);
+  readonly gstGaps = signal<GstGapCounts>(EMPTY_GST_GAP_COUNTS);
   readonly isLoading = signal(false);
   readonly loadErrorMessage = signal('');
   readonly actionErrorMessage = signal('');
@@ -199,16 +221,20 @@ export class ServicesPageComponent {
   loadServices(): void {
     this.isLoading.set(true);
     this.loadErrorMessage.set('');
+    const gstGap = this.gstGapFilter();
 
     this.serviceService
       .getServices({
         search: this.searchValue(),
         includeInactive: this.statusFilter() !== 'active',
+        ...(gstGap ? { gstGap } : {}),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (services) => {
-          this.services.set(services);
+        next: (response) => {
+          const catalog = normalizeServiceCatalogResponse(response);
+          this.services.set(catalog.services);
+          this.gstGaps.set(catalog.gstGaps);
           this.isLoading.set(false);
           this.pageNumber.set(1);
         },
@@ -217,6 +243,18 @@ export class ServicesPageComponent {
           this.isLoading.set(false);
         },
       });
+  }
+
+  onGstGapChange(gstGap: GstCatalogueGap | null): void {
+    this.gstGapFilter.set(gstGap);
+    this.pageNumber.set(1);
+    void this.router?.navigate([], {
+      relativeTo: this.route ?? undefined,
+      queryParams: { gstGap: gstGap ?? null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    this.loadServices();
   }
 
   onSearchInput(event: Event): void {

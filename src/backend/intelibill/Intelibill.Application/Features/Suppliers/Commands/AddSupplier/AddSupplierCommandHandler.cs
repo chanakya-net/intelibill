@@ -4,14 +4,17 @@ using Intelibill.Application.Features.Suppliers.DTOs;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Application.Common.Licensing;
+using Intelibill.Domain.Interfaces;
 using Intelibill.Domain.Interfaces.Repositories;
+using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Application.Features.Suppliers.Commands.AddSupplier;
 
 public sealed class AddSupplierCommandHandler(
     IUserRepository userRepository,
     ISupplierRepository supplierRepository,
-    DefinitionCreationTransaction transaction)
+    DefinitionCreationTransaction transaction,
+    IUnitOfWork unitOfWork)
 {
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<SupplierDto>> HandleAsync(AddSupplierCommand command, CancellationToken cancellationToken)
@@ -27,8 +30,15 @@ public sealed class AddSupplierCommandHandler(
         if (actorMembership.Role != ShopRole.Owner)
             return Errors.Supplier.UserIsNotOwner;
 
-        return await transaction.RunAsync<SupplierDto>(command.Session,
-            (lease, ct) => CreateAsync(command, lease, ct), cancellationToken);
+        try
+        {
+            return await transaction.RunAsync<SupplierDto>(command.Session,
+                (lease, ct) => CreateAsync(command, lease, ct), cancellationToken);
+        }
+        catch (Exception ex) when (unitOfWork.IsUniqueViolation(ex, Intelibill.Domain.Common.SupplierConstraints.GstinUnique))
+        {
+            return Errors.Supplier.GstinAlreadyUsed;
+        }
     }
 
     private async Task<ErrorOr<SupplierDto>> CreateAsync(AddSupplierCommand command, ShopLicenceLease lease, CancellationToken ct)
@@ -36,36 +46,26 @@ public sealed class AddSupplierCommandHandler(
         if (lease.Decision.EnforcedDenial() is { } denial)
             return denial;
 
+        var profile = SupplierGstProfile.Create(
+            command.RegistrationType, command.Gstin, command.StateCode, command.Pan, command.LegalName);
+        if (profile.IsError)
+            return profile.Errors;
+        if (profile.Value.Gstin is { } gstin
+            && await supplierRepository.FindByGstinAsync(command.ActiveShopId, gstin, null, ct) is not null)
+            return Errors.Supplier.GstinAlreadyUsed;
+
         var supplier = Supplier.Create(
             command.ActiveShopId,
             command.Name,
             command.ContactPersonName,
             command.ContactPersonPhone,
-            command.Address,
-            command.City,
-            command.State,
-            command.Pin,
+            new(command.Address, command.City, command.Pin),
+            profile.Value,
             command.IsActive,
-            command.IsPreferred,
-            isSystem: false);
+            command.IsPreferred);
 
         await supplierRepository.AddAsync(supplier, ct);
 
-        return ToDto(supplier);
+        return SupplierReadMapping.ToDto(supplier);
     }
-
-    private static SupplierDto ToDto(Supplier supplier) =>
-        new(
-            supplier.Id,
-            supplier.Name,
-            supplier.ContactPersonName,
-            supplier.ContactPersonPhone,
-            supplier.Address,
-            supplier.City,
-            supplier.State,
-            supplier.Pin,
-            supplier.IsSystem,
-            supplier.IsActive,
-            supplier.IsPreferred,
-            0m);
 }

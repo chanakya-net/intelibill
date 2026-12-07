@@ -1,5 +1,6 @@
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
+using Intelibill.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -9,7 +10,10 @@ internal sealed class InvoiceSequenceConfiguration : IEntityTypeConfiguration<In
 {
     public void Configure(EntityTypeBuilder<InvoiceSequence> builder)
     {
-        builder.ToTable("invoice_sequences");
+        builder.ToTable("invoice_sequences", table =>
+            table.HasCheckConstraint(
+                "ck_invoice_sequences_document_nature",
+                "document_nature IN ('Invoice', 'CreditNote', 'DebitNote')"));
 
         builder.HasKey(sequence => sequence.Id);
 
@@ -32,6 +36,13 @@ internal sealed class InvoiceSequenceConfiguration : IEntityTypeConfiguration<In
 
         builder.Property(sequence => sequence.SellerRegistrationKey)
             .HasMaxLength(64)
+            .IsRequired();
+
+        builder.Property(sequence => sequence.Nature)
+            .HasColumnName("document_nature")
+            .HasConversion<string>()
+            .HasMaxLength(16)
+            .HasDefaultValue(DocumentNature.Invoice)
             .IsRequired();
 
         // One counter per shop, year and series; and a series belongs to one shop per registration,

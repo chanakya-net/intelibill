@@ -38,6 +38,13 @@ import { InventoryService } from '../services/inventory.service';
 import type { Item } from '../services/inventory.models';
 import type { BarcodeDetection } from '../../../core/services/barcode-detector.service';
 import { InputValidators } from '../../../shared/forms/input-validation';
+import { GstClassificationFieldsComponent } from '../../../shared/gst/gst-classification-fields.component';
+import {
+  bindGstClassificationControls,
+  gstClassificationValidator,
+} from '../../../shared/gst/gst-classification-form';
+import { type GstSupplyClass, normalizeSupplyClass } from '../../../shared/gst/gst-supply-class';
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import {
   ITEM_QUANTITY_SCALE_OPTIONS,
   bindQuantityScaleToUnit,
@@ -58,10 +65,11 @@ import {
     LucideCheck,
     InventoryBarcodeFieldComponent,
     BarcodeScannerDialogComponent,
+    GstClassificationFieldsComponent,
     TranslocoPipe,
   ],
   templateUrl: './edit-item-overlay.component.html',
-  styleUrl: './edit-item-overlay.component.scss',
+  styleUrls: ['./product-form-dialog.scss', './edit-item-overlay.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditItemOverlayComponent implements OnInit {
@@ -71,6 +79,7 @@ export class EditItemOverlayComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
   readonly expiryPolicies = inject(ExpiryPolicyService);
+  readonly gstContext = inject(ShopGstCatalogueContextService);
   readonly scaleOptions = ITEM_QUANTITY_SCALE_OPTIONS;
 
   @Input({ required: true }) item!: Item;
@@ -86,17 +95,34 @@ export class EditItemOverlayComponent implements OnInit {
   readonly barcodeSuggestions: string[] = [];
   private pendingGeneratedBarcode: string | null = null;
 
-  readonly form = this.formBuilder.nonNullable.group({
-    name: ['', InputValidators.requiredText(180)],
-    barcode: ['', InputValidators.requiredText(128)],
-    description: ['', InputValidators.optionalText(1000)],
-    uom: ['', InputValidators.requiredText(32)],
-    quantityScale: [0],
-    hsnCode: ['', InputValidators.hsnSacCode()],
-    defaultTaxRatePercent: [0, InputValidators.percentage()],
-  });
+  readonly form = this.formBuilder.nonNullable.group(
+    {
+      name: ['', InputValidators.requiredText(180)],
+      barcode: ['', InputValidators.requiredText(128)],
+      description: ['', InputValidators.optionalText(1000)],
+      uom: ['', InputValidators.requiredText(32)],
+      quantityScale: [0],
+      supplyClass: ['Taxable' as GstSupplyClass],
+      hsnCode: ['', InputValidators.hsnSacCode()],
+      defaultTaxRatePercent: [0, InputValidators.percentage()],
+    },
+    {
+      validators: gstClassificationValidator(
+        this.gstContext.isRegularShop,
+        'defaultTaxRatePercent',
+      ),
+    },
+  );
 
   constructor() {
+    bindGstClassificationControls({
+      form: this.form,
+      supplyClass: this.form.controls.supplyClass,
+      taxRate: this.form.controls.defaultTaxRatePercent,
+      hsnCode: this.form.controls.hsnCode,
+      isRegularShop: this.gstContext.isRegularShop,
+      destroyRef: this.destroyRef,
+    });
     this.form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.cdr.markForCheck();
     });
@@ -118,6 +144,7 @@ export class EditItemOverlayComponent implements OnInit {
     );
     this.form.controls.hsnCode.setValue(this.item.hsnCode ?? '');
     this.form.controls.defaultTaxRatePercent.setValue(this.item.defaultTaxRatePercent);
+    this.form.controls.supplyClass.setValue(normalizeSupplyClass(this.item.supplyClass));
   }
 
   onFilterBarcode(_event: BarcodeFilterEvent): void {
@@ -202,6 +229,7 @@ export class EditItemOverlayComponent implements OnInit {
           uom: this.form.controls.uom.value.trim(),
           ...this.scalePayload(),
           hsnCode: this.nullableTrimmed(this.form.controls.hsnCode.value),
+          supplyClass: this.form.controls.supplyClass.value,
           defaultTaxRatePercent: Number(this.form.controls.defaultTaxRatePercent.value),
         },
       }),

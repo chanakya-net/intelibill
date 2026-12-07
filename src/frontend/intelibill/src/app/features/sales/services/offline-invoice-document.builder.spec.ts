@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import contract from '../../../../../../../../tests/contracts/offline-invoice-document-v2.json';
+import contract from '../../../../../../../../tests/contracts/offline-invoice-document-v3.json';
+import type { GstSupplyClass } from '../../../shared/gst/gst-supply-class';
 import type { OfflineCustomerLiteSnapshot } from '../utils/offline-sales-snapshot.schema';
 import type { OfflineFrozenSaleLine, OfflineFrozenSalePricing } from './offline-sale-core.types';
 import { buildOfflineInvoiceDocument, fiscalYearStartOf, indiaBusinessDate, splitTax } from './offline-invoice-document.builder';
@@ -10,6 +11,7 @@ interface ContractLine {
   readonly lineType: string;
   readonly description: string;
   readonly hsn: string | null;
+  readonly supplyClass?: GstSupplyClass;
   readonly documentUnit?: string;
   readonly quantity: number;
   readonly unitPrice: number;
@@ -37,7 +39,12 @@ interface ContractExpected {
   readonly placeOfSupplyStateName: string;
   readonly buyer: Record<string, string | null>;
   readonly declarations: readonly string[];
-  readonly lines: readonly { readonly uom: string; readonly isExempt: boolean; readonly components: readonly ContractComponent[] }[];
+  readonly lines: readonly {
+    readonly uom: string;
+    readonly isExempt: boolean;
+    readonly supplyClass: GstSupplyClass;
+    readonly components: readonly ContractComponent[];
+  }[];
   readonly totals: {
     readonly taxableValue: number;
     readonly exemptValue: number;
@@ -76,6 +83,7 @@ function frozenLine(line: ContractLine, index: number): OfflineFrozenSaleLine {
     taxRatePercent: line.taxRatePercent,
     taxIncluded: false,
     hsnCode: line.hsn,
+    ...(line.supplyClass ? { supplyClass: line.supplyClass } : {}),
     preTaxAmount: line.quantity * line.unitPrice,
     itemDiscountAmount: line.discountAmount,
     saleDiscountAmount: 0,
@@ -146,7 +154,7 @@ describe('buildOfflineInvoiceDocument', () => {
     const expected = testCase.expected!;
     const profile = sellers[testCase.seller];
 
-    expect(draft.version).toBe(2);
+    expect(draft.version).toBe(3);
     expect(draft.issuedAt).toBe(contract.issuedAt);
     expect(draft.businessDate).toBe(contract.businessDate);
     expect(draft.fiscalYearStart).toBe(contract.fiscalYearStart);
@@ -176,6 +184,7 @@ describe('buildOfflineInvoiceDocument', () => {
         taxableValue: input.taxableAmount,
         taxRatePercent: input.taxRatePercent,
         isExempt: expected.lines[index].isExempt,
+        supplyClass: expected.lines[index].supplyClass,
         lineTotal: input.lineTotal,
       });
       expect(components(line.taxComponents)).toEqual(expected.lines[index].components);
@@ -205,6 +214,26 @@ describe('buildOfflineInvoiceDocument', () => {
     expect(buildOfflineInvoiceDocument({ ...input, sellerProfile: { ...regular, eInvoiceStatus: 'Required' } })).toEqual({
       ok: false,
       errorCode: 'Invoice.EInvoiceUnsupported',
+    });
+  });
+
+  it('refuses a non-taxable line carrying tax for a regular seller', () => {
+    const regular = sellers['regularKarnataka'];
+    expect(
+      buildOfflineInvoiceDocument({
+        sellerProfile: regular,
+        fiscalYearStart: 2026,
+        soldAt: contract.issuedAt,
+        customer: null,
+        customerName: null,
+        customerPhone: null,
+        pricing: pricingOf([
+          { ...cases[0].lines[0], supplyClass: 'Exempt' },
+        ]),
+      }),
+    ).toEqual({
+      ok: false,
+      errorCode: 'Invoice.SupplyClassRateMismatch',
     });
   });
 });

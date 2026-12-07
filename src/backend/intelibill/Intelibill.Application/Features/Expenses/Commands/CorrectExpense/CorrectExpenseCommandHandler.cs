@@ -1,3 +1,4 @@
+using Intelibill.Application.Common.Gst;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Common.Operations;
 using Intelibill.Application.Features.Payments.Services;
@@ -22,7 +23,9 @@ public sealed class CorrectExpenseCommandHandler(
     IUnitOfWork unitOfWork,
     IPaymentTransactionRunner transactionRunner,
     TillSourceSettlementService settlement,
-    IShopLicenceFence licenceFence)
+    IShopLicenceFence licenceFence,
+    ExpenseGstStager gst,
+    ISupplierGstDocumentGuard gstDocuments)
 {
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<ExpenseDto>> HandleAsync(
@@ -44,18 +47,27 @@ public sealed class CorrectExpenseCommandHandler(
         if (original is null || original.ShopId != command.ShopId)
             return Errors.Expense.NotFound;
 
-        if (command.Treatment.HasValue && (!Enum.IsDefined(command.Treatment.Value)
-            || (command.Treatment == ExpenseTreatment.SupplierSettlement && original.Treatment != ExpenseTreatment.SupplierSettlement)
-            || (original.Treatment == ExpenseTreatment.SupplierSettlement && command.Treatment != original.Treatment)))
-            return Error.Validation("Expense.InvalidTreatment", "Supplier settlements retain their source treatment; other expenses require a valid treatment.");
+        if (!IsTreatmentValid(command.Treatment, original.Treatment))
+            return Errors.Expense.InvalidTreatment;
 
         if (original.Treatment == ExpenseTreatment.SupplierSettlement || original.SupplierLedgerEntryId.HasValue)
             return Errors.Expense.SupplierSettlementCorrectionRefused;
 
         var key = FinancialOperationHasher.NormalizeKey(command.OperationKey);
-        return await transactionRunner.RunAsync<ExpenseDto>(key is null ? null : new(command.ShopId, FinancialOperationType.ExpenseCorrection, key) { SuspensionAction = LicenceAction.SourceCorrection },
-            command.UserId, command.OriginalExpenseId, key is null ? null : ComputeRequestHash(command),
-            ct => CorrectAsync(command, original, ct), cancellationToken);
+        if (command.Gst is not null && key is null)
+            return Errors.Expense.GstOperationKeyRequired;
+
+        var scope = key is null ? null : new FinancialOperationScope(command.ShopId, FinancialOperationType.ExpenseCorrection, key)
+        {
+            SuspensionAction = LicenceAction.SourceCorrection,
+        };
+        return await transactionRunner.RunAsync(
+            scope,
+            command.UserId,
+            command.OriginalExpenseId,
+            key is null ? null : ComputeRequestHash(command),
+            ct => CorrectAsync(command, original, ct),
+            cancellationToken);
     }
 
     private async Task<ErrorOr<ExpenseDto>> CorrectAsync(
@@ -71,42 +83,114 @@ public sealed class CorrectExpenseCommandHandler(
         // must be open, taken lowest month first.
         var physical = command.SettlementEvidence is { Disposition: not TillSettlementDisposition.NoPhysicalMovement };
         var postingDate = physical ? await settlement.TodayAsync(command.ShopId, cancellationToken) : command.ExpenseDate;
-        var fence = await postingPeriodPolicy.AuthorizeForWriteAsync(
-            command.ShopId, new[] { original.ExpenseDate, command.ExpenseDate, postingDate }.Distinct().Order().ToArray(), cancellationToken);
-        if (fence.IsError)
-            return fence.Errors;
+        var dates = new[] { original.ExpenseDate, command.ExpenseDate, postingDate }.Distinct().Order().ToArray();
+        var originalGst = await gst.LoadReversalSourceAsync(original, command.OperationKey, cancellationToken);
+        if (originalGst.IsError)
+            return originalGst.Errors;
 
-        if ((await settlement.IsEnabledAsync(command.ShopId, cancellationToken) || command.SettlementEvidence is not null) &&
-            (command.Amount <= 0 || !TillMoney.IsValid(command.Amount)))
+        var reporting = await AuthorizePeriodsAsync(command, dates, originalGst.Value, cancellationToken);
+        if (reporting.IsError)
+            return reporting.Errors;
+
+        var tillEnabled = await settlement.IsEnabledAsync(command.ShopId, cancellationToken);
+        if ((tillEnabled || command.SettlementEvidence is not null) && (command.Amount <= 0 || !TillMoney.IsValid(command.Amount)))
             return Errors.Till.AmountInvalid;
-        var acquired = await settlement.AcquireAsync(command.ShopId, command.UserId, command.Till, command.OperationKey,
-            command.SettlementEvidence, original.Amount - command.Amount, postingDate, cancellationToken);
-        if (acquired.IsError) return acquired.Errors;
+
+        var acquired = await settlement.AcquireAsync(
+            command.ShopId, command.UserId, command.Till, command.OperationKey, command.SettlementEvidence,
+            original.Amount - command.Amount, postingDate, cancellationToken);
+        if (acquired.IsError)
+            return acquired.Errors;
+
         var locked = await expenseRepository.LockForCorrectionAsync(command.ShopId, original.Id, cancellationToken);
-        if (locked == RowLockOutcome.TimedOut) return Errors.Payment.Busy;
-        if (locked == RowLockOutcome.NotFound) return Errors.Expense.NotFound;
-        if (original.IsVoided) return Errors.Expense.AlreadyVoided;
-        var decision = restricted.Value.CurrentDecision();
+        if (LockedCorrectionDenial(locked, original) is { } lockedDenial)
+            return lockedDenial;
+
+        if (CorrectionDenial(restricted.Value.CurrentDecision(), original, command) is { } denied)
+            return denied;
+
+        var prepared = await PrepareCorrectionAsync(command, original, reporting.Value, cancellationToken);
+        if (prepared.IsError)
+            return prepared.Errors;
+
+        var correction = prepared.Value;
+        if (correction.GstDetail is { } detail && await gstDocuments.LockAndCheckExpenseAsync(
+                detail.ShopId, detail.SupplierGstin, detail.FiscalYearStart, detail.BillNumberKey, original.Id, cancellationToken))
+        {
+            return Errors.Expense.GstBillDuplicate;
+        }
+
+        var posted = await StageCorrectionAsync(
+            command, original, correction, originalGst.Value, acquired.Value, restricted.Value.CurrentDecision(), cancellationToken);
+        if (posted.IsError)
+            return posted.Errors;
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return ExpenseDtoMapper.Map(correction.Expense, correction.CategoryName, correction.GstDetail);
+    }
+
+    private async Task<ErrorOr<InwardGstReporting>> AuthorizePeriodsAsync(
+        CorrectExpenseCommand command, DateOnly[] dates, GstInwardLine? original, CancellationToken ct)
+    {
+        if (command.Gst is null && original is null)
+        {
+            var financial = await postingPeriodPolicy.AuthorizeForWriteAsync(command.ShopId, dates, ct);
+            return financial.IsError ? financial.Errors : InwardGstReporting.Natural(command.ExpenseDate);
+        }
+
+        var reversal = original is null ? null : new InwardGstReversal(original.RecipientGstin, original.GetReturnMonth());
+        var request = new InwardPostingRequest(command.ExpenseDate, dates, command.Gst is null ? [] : null, reversal);
+        var gstLease = await postingPeriodPolicy.AuthorizeForInwardWriteAsync(command.ShopId, request, ct);
+        return gstLease.IsError ? gstLease.Errors : gstLease.Value.Inward;
+    }
+
+    private static Error? LockedCorrectionDenial(RowLockOutcome outcome, Expense original) =>
+        outcome switch
+        {
+            RowLockOutcome.TimedOut => Errors.Payment.Busy,
+            RowLockOutcome.NotFound => Errors.Expense.NotFound,
+            _ => original.IsVoided ? Errors.Expense.AlreadyVoided : null,
+        };
+
+    private static Error? CorrectionDenial(LicenceDecision decision, Expense original, CorrectExpenseCommand command)
+    {
         if (decision is { Enforced: true, Outcome: LicenceOutcome.Blocked })
             return decision.Denial ?? Errors.Licence.VerificationUnavailable;
-        if (decision is { Enforced: true, Outcome: LicenceOutcome.RequiresProvenSource } &&
-            ExpenseLicenceGuard.ProveSource(original, command.Amount, command.ExpenseDate, command.PaidTo, command.Description) is { } ineligible)
-            return ineligible;
 
-        // Void original
-        original.MarkVoided();
-        expenseRepository.Update(original);
+        return decision is { Enforced: true, Outcome: LicenceOutcome.RequiresProvenSource }
+            ? ExpenseLicenceGuard.ProveSource(original, command.Amount, command.ExpenseDate, command.PaidTo, command.Description)
+            : null;
+    }
 
-        // Upsert category
+    private static Error? WriteDenial(
+        LicenceDecision decision,
+        Expense original,
+        CorrectExpenseCommand command,
+        GstInwardLine? gstSource,
+        ExpenseGstDetail? replacement)
+    {
+        if (CorrectionDenial(decision, original, command) is { } denied)
+            return denied;
+
+        return decision is { Enforced: true, Outcome: LicenceOutcome.RequiresProvenSource }
+            ? ExpenseLicenceGuard.ProveGstSource(gstSource, replacement)
+            : null;
+    }
+
+    private async Task<ErrorOr<PreparedExpenseCorrection>> PrepareCorrectionAsync(
+        CorrectExpenseCommand command,
+        Expense original,
+        InwardGstReporting reporting,
+        CancellationToken ct)
+    {
         var categoryName = command.CategoryName.Trim();
-        var category = await expenseCategoryRepository.GetByNameAsync(command.ShopId, categoryName, cancellationToken);
+        var category = await expenseCategoryRepository.GetByNameAsync(command.ShopId, categoryName, ct);
         if (category is null)
         {
             category = ExpenseCategory.Create(command.ShopId, categoryName, DateTimeOffset.UtcNow);
-            await expenseCategoryRepository.AddAsync(category, cancellationToken);
+            await expenseCategoryRepository.AddAsync(category, ct);
         }
 
-        // Create corrected expense
         var corrected = Expense.CreateCorrection(
             command.ShopId,
             category.Id,
@@ -115,35 +199,63 @@ public sealed class CorrectExpenseCommandHandler(
             command.Description,
             command.ExpenseDate,
             command.UserId,
-            command.OriginalExpenseId, command.Treatment ?? original.Treatment, original.SupplierLedgerEntryId, command.SettlementEvidence);
+            command.OriginalExpenseId,
+            command.Treatment ?? original.Treatment,
+            original.SupplierLedgerEntryId,
+            command.SettlementEvidence);
+        var detail = await gst.BuildAsync(corrected, command.Gst, reporting, ct);
+        if (detail.IsError)
+            return detail.Errors;
 
-        var appended = await settlement.AppendAsync(acquired.Value, TillMovementSource.ExpenseCorrection, corrected.Id,
-            command.UserId, command.OperationKey, command.SettlementEvidence, cancellationToken);
-        if (appended.IsError) return appended.Errors;
-        await expenseRepository.AddAsync(corrected, cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        return ToDto(corrected, category.Name);
+        return new PreparedExpenseCorrection(corrected, category.Name, detail.Value);
     }
 
-    internal static string ComputeRequestHash(CorrectExpenseCommand command) => FinancialOperationHasher.Compute(new {
-        command.UserId, command.OriginalExpenseId, CategoryName = command.CategoryName.Trim(), Amount = FinancialOperationHasher.NormalizeAmount(command.Amount),
-        PaidTo = command.PaidTo.Trim(), Description = (string.IsNullOrWhiteSpace(command.Description) ? null : command.Description.Trim()),
-        command.ExpenseDate, command.Treatment, command.Till, command.SettlementEvidence });
+    private async Task<ErrorOr<Success>> StageCorrectionAsync(
+        CorrectExpenseCommand command,
+        Expense original,
+        PreparedExpenseCorrection correction,
+        GstInwardLine? reversalSource,
+        TillSession? till,
+        LicenceDecision decision,
+        CancellationToken ct)
+    {
+        if (WriteDenial(decision, original, command, reversalSource, correction.GstDetail) is { } denied)
+            return denied;
 
-    private static ExpenseDto ToDto(Domain.Entities.Expense e, string categoryName) =>
-        new(
-            e.Id,
-            e.ShopId,
-            e.CategoryId,
-            categoryName,
-            e.Amount,
-            e.PaidTo,
-            e.Description,
-            e.ExpenseDate,
-            e.ActorUserId,
-            e.IsVoided,
-            e.OriginalExpenseId,
-            e.SupplierLedgerEntryId,
-            e.CreatedAt, e.Treatment, e.SettlementEvidence);
+        await gst.StageReversalAsync(reversalSource, correction.Expense, ct);
+
+        original.MarkVoided();
+        expenseRepository.Update(original);
+        await gst.StageAsync(correction.GstDetail, ct);
+
+        var appended = await settlement.AppendAsync(
+            till, TillMovementSource.ExpenseCorrection, correction.Expense.Id, command.UserId,
+            command.OperationKey, command.SettlementEvidence, ct);
+        if (appended.IsError)
+            return appended.Errors;
+
+        await expenseRepository.AddAsync(correction.Expense, ct);
+        return Result.Success;
+    }
+
+    private sealed record PreparedExpenseCorrection(Expense Expense, string CategoryName, ExpenseGstDetail? GstDetail);
+
+    private static bool IsTreatmentValid(ExpenseTreatment? requested, ExpenseTreatment original) =>
+        requested is null || (Enum.IsDefined(requested.Value)
+            && (requested.Value == ExpenseTreatment.SupplierSettlement) == (original == ExpenseTreatment.SupplierSettlement));
+
+    internal static string ComputeRequestHash(CorrectExpenseCommand command) =>
+        ExpenseIntentHash.Compute(new
+        {
+            command.UserId,
+            command.OriginalExpenseId,
+            CategoryName = command.CategoryName.Trim(),
+            Amount = FinancialOperationHasher.NormalizeAmount(command.Amount),
+            PaidTo = command.PaidTo.Trim(),
+            Description = string.IsNullOrWhiteSpace(command.Description) ? null : command.Description.Trim(),
+            command.ExpenseDate,
+            command.Treatment,
+            command.Till,
+            command.SettlementEvidence,
+        }, command.Gst);
 }

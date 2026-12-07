@@ -1,0 +1,320 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+}
+
+.tally-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tally-panel__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.9rem 1.15rem;
+  border-bottom: 1px solid var(--ib-border);
+  background: var(--ib-surface);
+}
+
+.tally-section-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1 1 16rem;
+
+  .ib-field__hint {
+    margin: 0;
+  }
+}
+
+.tally-panel__badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.tally-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+.tally-panel__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1rem 1.15rem;
+  min-width: 0;
+}
+
+.tally-panel__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  padding: 0.75rem 1.15rem;
+  border-top: 1px solid var(--ib-border);
+  background: var(--ib-surface-2);
+}
+
+.tally-panel__footer-note {
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 16rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--ib-muted);
+}
+
+.tally-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+  gap: 0.85rem 1rem;
+  min-width: 0;
+}
+
+.tally-fields--profile,
+.tally-fields--export {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tally-actions,
+.tally-checkbox {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tally-actions--end {
+  margin-inline-start: auto;
+  justify-content: flex-end;
+}
+
+.tally-file-name {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--ib-success-border);
+  border-radius: var(--ib-radius-sm);
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  font-family: var(--ib-font-mono);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.tally-fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.tally-details {
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
+  overflow: hidden;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+
+  &[open] > .tally-details__summary {
+    border-bottom: 1px solid var(--ib-border);
+  }
+
+  &[open] > .tally-details__summary .tally-details__chevron {
+    transform: rotate(180deg);
+  }
+}
+
+.tally-details__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.65rem 0.9rem;
+  background: var(--ib-surface-2);
+  color: var(--ib-ink);
+  font-family: var(--ib-font-display);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 140ms ease;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:hover {
+    background: var(--ib-surface-3);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ib-primary);
+    outline-offset: -2px;
+  }
+}
+
+.tally-details__summary-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.tally-details__summary-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.tally-details__chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ib-muted);
+  flex-shrink: 0;
+  transition: transform 160ms ease;
+}
+
+.tally-details__content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+  padding: 0.9rem;
+  min-width: 0;
+
+  .ib-field__hint {
+    margin: 0;
+  }
+}
+
+.tally-export-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(18rem, 1fr);
+  align-items: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.tally-checkbox-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface-2);
+
+  .ib-field__hint {
+    margin: 0;
+    padding-inline-start: 1.55rem;
+  }
+}
+
+.tally-checkbox {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ib-ink);
+  cursor: pointer;
+
+  input[type='checkbox'] {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--ib-primary);
+    cursor: pointer;
+  }
+}
+
+.tally-done-panel {
+  border-color: var(--ib-success-border);
+  border-inline-start: 3px solid var(--ib-success);
+  background: var(--ib-success-bg);
+  padding: 0.85rem 1.1rem;
+  gap: 0.45rem;
+}
+
+.tally-done-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ib-success-fg);
+
+  .ib-panel__title {
+    color: var(--ib-success-fg);
+    font-size: 0.95rem;
+  }
+}
+
+.tally-done-panel__summary {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ib-ink-2);
+}
+
+.tally-history-table-wrap {
+  .ib-table-wrap {
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+ib-data-table,
+.ib-table-viewport {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tally-details__summary,
+  .tally-details__chevron {
+    transition: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  .tally-fields--profile,
+  .tally-fields--export {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tally-export-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .tally-panel__header,
+  .tally-panel__body,
+  .tally-panel__footer {
+    padding-inline: 0.85rem;
+  }
+
+  .tally-fields--profile,
+  .tally-fields--export {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

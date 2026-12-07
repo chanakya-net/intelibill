@@ -4,6 +4,7 @@ using ErrorOr;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Features.Sales.DTOs;
 using Intelibill.Application.Features.Sales.Services;
+using Intelibill.Application.Features.Shops.GstFilingProfile;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
@@ -22,7 +23,8 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
     IShopLicenceFence licenceFence,
-    IOfflineLicencePermitIssuer permitIssuer)
+    IOfflineLicencePermitIssuer permitIssuer,
+    IGstFilingProfileReader gstFilingProfileReader)
 {
     [LicenceAction(LicenceAction.NewTrading)]
     public async Task<ErrorOr<InvoiceLeaseDto>> HandleAsync(ReserveInvoiceLeaseCommand command, CancellationToken cancellationToken)
@@ -48,13 +50,19 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
         if (shop is null)
             return Errors.Shop.ShopNotFound;
 
+        var reservedAt = OfflinePermitContractV1.Instant(timeProvider.GetUtcNow());
+        var businessDate = BusinessCalendar.DateOf(reservedAt);
+        var filingProfile = shop.TaxRegime == TaxRegime.Regular
+            ? await gstFilingProfileReader.InForceOnAsync(shop.Id, businessDate, cancellationToken)
+            : null;
+
         // A device issues documents offline under the identity frozen here, so a shop that could
         // not issue one online cannot reserve numbers either.
-        var profileOrError = InvoiceDocumentBuilder.CaptureSellerProfile(shop);
+        var profileOrError = InvoiceSellerProfileCapture.Capture(shop, filingProfile?.TurnoverBand);
         if (profileOrError.IsError)
             return profileOrError.Errors;
 
-        var terms = BuildLeaseTerms(shop, profileOrError.Value, blockSize);
+        var terms = BuildLeaseTerms(shop, profileOrError.Value, blockSize, reservedAt);
 
         var reservation = await ReserveInTransactionAsync(command, shop, terms, cancellationToken);
         if (reservation.IsError)
@@ -63,9 +71,8 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
         return ToDto(reservation.Value, terms.FiscalYear);
     }
 
-    private LeaseTerms BuildLeaseTerms(Shop shop, InvoiceSellerProfile profile, int blockSize)
+    private static LeaseTerms BuildLeaseTerms(Shop shop, InvoiceSellerProfile profile, int blockSize, DateTimeOffset reservedAt)
     {
-        var reservedAt = OfflinePermitContractV1.Instant(timeProvider.GetUtcNow());
         var fiscalYear = FiscalYear.ForDate(reservedAt);
 
         // A lease never straddles two fiscal years: its numbers carry this year's series, so it stops
@@ -73,7 +80,12 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
         var fullTerm = reservedAt.AddDays(InvoiceLeaseDefaults.LeaseDurationDays);
         var expiresAt = fullTerm < fiscalYear.NextStartsAt ? fullTerm : fiscalYear.NextStartsAt;
 
-        var series = new InvoiceSeriesKey(shop.Id, shop.SellerRegistrationKey, profile.SeriesCode, fiscalYear);
+        var series = new InvoiceSeriesKey(
+            shop.Id,
+            shop.SellerRegistrationKey,
+            profile.SeriesCode,
+            fiscalYear,
+            DocumentNature.Invoice);
 
         return new LeaseTerms(series, fiscalYear, blockSize, profile, reservedAt, expiresAt);
     }

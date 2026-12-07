@@ -1,0 +1,108 @@
+{
+  "id": "IN-ITC180-1",
+  "fixtureVersion": 1,
+  "title": "Report of bills unpaid 180 days after the invoice date with ITC claimed. Unpaid, part-paid and paid-in-full bills, and the day-180 boundary.",
+  "review": 2,
+  "rules": [
+    "R-ITC-3"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [],
+  "inward": [
+    {
+      "kind": "SupplierBill",
+      "id": "adcc7c49-08fa-5d7a-9e41-a08785421c61",
+      "number": "UNPAID-1",
+      "date": "2026-06-01",
+      "supplierGstin": "29ZZZZZ3003Q1ZV",
+      "supplierName": "Sample Wholesale",
+      "placeOfSupply": "29",
+      "reverseCharge": false,
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "1000.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "90.00",
+          "sgst": "90.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00",
+          "itcClass": "Eligible"
+        }
+      ],
+      "gross": "1180.00",
+      "itcClaimedInPeriod": "2026-06"
+    }
+  ],
+  "gstr2b": null,
+  "expected": {
+    "itc180Report": {
+      "dayCount": "The invoice date is day 0; day 180 is 2026-11-28, so a bill is first listed on 2026-11-29.",
+      "columns": [
+        "supplier",
+        "invoiceNumber",
+        "invoiceDate",
+        "unpaidBalance",
+        "itcClaimed",
+        "itcOnUnpaidShare"
+      ]
+    }
+  },
+  "variants": [
+    {
+      "asOf": "2026-11-29",
+      "paid": "0.00",
+      "expected": {
+        "listed": true,
+        "unpaid": "1180.00",
+        "itcClaimed": "180.00",
+        "itcOnUnpaidShare": "180.00",
+        "gstr3bChange": "0.00"
+      }
+    },
+    {
+      "asOf": "2026-11-29",
+      "paid": "590.00",
+      "expected": {
+        "listed": true,
+        "unpaid": "590.00",
+        "itcClaimed": "180.00",
+        "itcOnUnpaidShare": "90.00",
+        "gstr3bChange": "0.00"
+      }
+    },
+    {
+      "asOf": "2026-11-29",
+      "paid": "1180.00",
+      "expected": {
+        "listed": false,
+        "unpaid": "0.00",
+        "gstr3bChange": "0.00"
+      }
+    },
+    {
+      "asOf": "2026-11-28",
+      "paid": "0.00",
+      "expected": {
+        "listed": false,
+        "unpaid": "1180.00",
+        "gstr3bChange": "0.00"
+      }
+    }
+  ]
+}

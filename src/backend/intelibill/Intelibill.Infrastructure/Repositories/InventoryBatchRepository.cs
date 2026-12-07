@@ -8,6 +8,9 @@ namespace Intelibill.Infrastructure.Repositories;
 internal sealed class InventoryBatchRepository(ApplicationDbContext context)
     : RepositoryBase<InventoryBatch>(context), IInventoryBatchRepository
 {
+    public async Task<IReadOnlyList<InventoryBatch>> GetForCostUpdateAsync(Guid shopId, IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+        await DbSet.Where(batch => batch.ShopId == shopId && ids.Contains(batch.Id)).ToListAsync(ct);
+
     public async Task<IReadOnlyList<ExpiringBatchAlertReadModel>> GetExpiringBatchAlertsAsync(
         Guid shopId,
         DateOnly today,

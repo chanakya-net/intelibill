@@ -1,9 +1,12 @@
 import { TillSourceService, TillSourceFields } from '../../tills/services/till-source.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of } from 'rxjs';
 
-import { EXPENSE_ENDPOINTS } from '../../../core/auth/auth.constants';
+import type { ExpenseGstDto, ExpenseGstRequest, ExpenseGstSupplierOption } from './expense-gst.models';
+import type { ScopeOwner } from '../../../core/context/shop-scope';
+import { scopedRequestContext } from '../../../core/context/scoped-request';
+import { EXPENSE_ENDPOINTS, SHOP_ENDPOINTS, SUPPLIER_ENDPOINTS } from '../../../core/auth/auth.constants';
 
 export type ExpenseStatusFilter = 'all' | 'active' | 'voided';
 
@@ -32,6 +35,7 @@ export const EXPENSE_TREATMENT_CHOICES = [
 ] as const;
 
 export interface RecordExpenseRequest extends TillSourceFields {
+  readonly gst?: ExpenseGstRequest | null;
   readonly treatment?: ExpenseTreatment;
   readonly categoryName: string;
   readonly amount: number;
@@ -41,6 +45,7 @@ export interface RecordExpenseRequest extends TillSourceFields {
 }
 
 export interface ExpenseDto {
+  readonly gst?: ExpenseGstDto | null;
   readonly settlementEvidence?:
     | import('../../tills/services/till.models').TillSettlementEvidence
     | null;
@@ -95,6 +100,20 @@ export class ExpenseService {
 
   getExpenseById(expenseId: string): Observable<ExpenseDto> {
     return this.http.get<ExpenseDto>(EXPENSE_ENDPOINTS.detail(expenseId));
+  }
+
+  gstOptions(scope: ScopeOwner) {
+    const request = { context: scopedRequestContext(scope) };
+    return forkJoin({
+      suppliers: this.http.get<readonly ExpenseGstSupplierOption[]>(SUPPLIER_ENDPOINTS.list, {
+        ...request,
+        params: new HttpParams().set('include_system', false),
+      }).pipe(catchError(() => of([]))),
+      shopState: this.http.get<{ taxProfile?: { stateCode?: string } }>(SHOP_ENDPOINTS.details(scope.shopId), request).pipe(
+        map((shop) => shop.taxProfile?.stateCode ?? ''),
+        catchError(() => of('')),
+      ),
+    });
   }
 
   recordExpense(request: RecordExpenseRequest): Observable<ExpenseDto> {

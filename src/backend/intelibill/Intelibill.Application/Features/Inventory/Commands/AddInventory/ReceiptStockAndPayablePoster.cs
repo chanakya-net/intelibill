@@ -76,6 +76,7 @@ public sealed class ReceiptStockAndPayablePoster(
 
     internal async Task<ErrorOr<Success>> StageReceiptValueAsync(
         AddInventoryCommand command,
+        Shop shop,
         Item item,
         InventoryBatch batch,
         Supplier effectiveSupplier,
@@ -94,7 +95,8 @@ public sealed class ReceiptStockAndPayablePoster(
             ledgerAmount,
             command.ReferenceNumber,
             performedAt,
-            command.ActorUserId);
+            command.ActorUserId,
+            shop.SupplierPayableBasis);
 
         if (receiptValueResult.IsError)
             return receiptValueResult.Errors;
@@ -116,7 +118,7 @@ public sealed class ReceiptStockAndPayablePoster(
         var isSystemSupplier = command.SupplierId is null;
 
         // A free receipt (sample, bonus stock) owes the supplier nothing: no zero-value payable.
-        if (ledgerAmount != 0)
+        if (ledgerAmount != 0 && shop.SupplierPayableBasis == SupplierPayableBasis.ReceiptLots)
         {
             var ledgerResult = SupplierLedgerEntry.Create(
                 command.ActiveShopId,

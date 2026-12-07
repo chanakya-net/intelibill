@@ -10,6 +10,8 @@ public static class FinancialOperationTypes
     public const string ReceiptCostCorrection = "receipt-cost-correction";
     public const string CustomerPayment = "customer-payment";
     public const string SupplierPayment = "supplier-payment";
+    public const string SupplierBillRecord = "supplier-bill-record";
+    public const string SupplierBillVoid = "supplier-bill-void";
 
     public static FinancialOperationType? FromSlug(string slug) => slug switch
     {
@@ -26,6 +28,10 @@ public static class FinancialOperationTypes
         ReceiptCostCorrection => FinancialOperationType.ReceiptCostCorrection,
         CustomerPayment => FinancialOperationType.CustomerPayment,
         SupplierPayment => FinancialOperationType.SupplierPayment,
+        SupplierBillRecord => FinancialOperationType.SupplierBillRecord,
+        SupplierBillVoid => FinancialOperationType.SupplierBillVoid,
+        "supplier-payable-basis-switch" => FinancialOperationType.SupplierPayableBasisSwitch,
+        "inventory-cost-basis-switch" => FinancialOperationType.InventoryCostBasisSwitch,
         _ => null,
     };
 
@@ -44,6 +50,10 @@ public static class FinancialOperationTypes
         FinancialOperationType.ReceiptCostCorrection => ReceiptCostCorrection,
         FinancialOperationType.CustomerPayment => CustomerPayment,
         FinancialOperationType.SupplierPayment => SupplierPayment,
+        FinancialOperationType.SupplierBillRecord => SupplierBillRecord,
+        FinancialOperationType.SupplierBillVoid => SupplierBillVoid,
+        FinancialOperationType.SupplierPayableBasisSwitch => "supplier-payable-basis-switch",
+        FinancialOperationType.InventoryCostBasisSwitch => "inventory-cost-basis-switch",
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
     };
 }

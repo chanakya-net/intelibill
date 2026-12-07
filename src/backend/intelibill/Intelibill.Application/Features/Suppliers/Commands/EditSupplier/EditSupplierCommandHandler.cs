@@ -6,7 +6,9 @@ using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Features.SupplierReturns.Services;
 using Intelibill.Domain.Entities;
+using Intelibill.Domain.Interfaces;
 using Intelibill.Domain.Interfaces.Repositories;
+using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Application.Features.Suppliers.Commands.EditSupplier;
 
@@ -15,7 +17,8 @@ public sealed class EditSupplierCommandHandler(
     ISupplierRepository supplierRepository,
     DefinitionCreationTransaction transaction,
     ISupplierReturnMutationLock supplierLock,
-    ILiveSessionAuthority authority)
+    ILiveSessionAuthority authority,
+    IUnitOfWork unitOfWork)
 {
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<SupplierDto>> HandleAsync(EditSupplierCommand command, CancellationToken cancellationToken)
@@ -31,8 +34,15 @@ public sealed class EditSupplierCommandHandler(
         if (actorMembership.Role != ShopRole.Owner)
             return Errors.Supplier.UserIsNotOwner;
 
-        return await transaction.RunAsync<SupplierDto>(command.Session,
-            (lease, ct) => EditAsync(command, lease, ct), cancellationToken);
+        try
+        {
+            return await transaction.RunAsync<SupplierDto>(command.Session,
+                (lease, ct) => EditAsync(command, lease, ct), cancellationToken);
+        }
+        catch (Exception ex) when (unitOfWork.IsUniqueViolation(ex, Intelibill.Domain.Common.SupplierConstraints.GstinUnique))
+        {
+            return Errors.Supplier.GstinAlreadyUsed;
+        }
     }
 
     private async Task<ErrorOr<SupplierDto>> EditAsync(EditSupplierCommand command, ShopLicenceLease lease, CancellationToken ct)
@@ -51,10 +61,18 @@ public sealed class EditSupplierCommandHandler(
         var supplier = source.Value;
         if (supplier.IsSystem)
             return Errors.Supplier.CannotModifySystemSupplier;
-        if (requiresActiveSource && !supplier.IsActive)
-            return denial!.Value;
+        if (denial is { } activationDenial && command.IsActive && !supplier.IsActive)
+            return activationDenial;
 
-        return Update(supplier, command);
+        var profile = SupplierGstProfile.Create(
+            command.RegistrationType, command.Gstin, command.StateCode, command.Pan, command.LegalName);
+        if (profile.IsError)
+            return profile.Errors;
+        if (profile.Value.Gstin is { } gstin
+            && await supplierRepository.FindByGstinAsync(command.ActiveShopId, gstin, supplier.Id, ct) is not null)
+            return Errors.Supplier.GstinAlreadyUsed;
+
+        return Update(supplier, command, profile.Value);
     }
 
     private async Task<ErrorOr<Supplier>> LoadSourceAsync(EditSupplierCommand command, bool lockSource, CancellationToken ct)
@@ -83,33 +101,19 @@ public sealed class EditSupplierCommandHandler(
         return supplier;
     }
 
-    private SupplierDto Update(Supplier supplier, EditSupplierCommand command)
+    private SupplierDto Update(Supplier supplier, EditSupplierCommand command, SupplierGstProfile profile)
     {
         supplier.Update(
             command.Name,
             command.ContactPersonName,
             command.ContactPersonPhone,
-            command.Address,
-            command.City,
-            command.State,
-            command.Pin,
+            new(command.Address, command.City, command.Pin),
+            profile,
             command.IsActive,
             command.IsPreferred);
 
         supplierRepository.Update(supplier);
 
-        return new SupplierDto(
-            supplier.Id,
-            supplier.Name,
-            supplier.ContactPersonName,
-            supplier.ContactPersonPhone,
-            supplier.Address,
-            supplier.City,
-            supplier.State,
-            supplier.Pin,
-            supplier.IsSystem,
-            supplier.IsActive,
-            supplier.IsPreferred,
-            0m);
+        return SupplierReadMapping.ToDto(supplier);
     }
 }

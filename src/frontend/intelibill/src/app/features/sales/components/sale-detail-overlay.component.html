@@ -98,6 +98,24 @@
                         <td>
                           <div class="return-number-cell">
                             <span class="return-number">{{ returnRecord.returnNumber }}</span>
+                            @if (returnRecord.gstCreditNote; as creditNote) {
+                              <span
+                                class="return-gst-credit-note"
+                                [class.return-gst-credit-note--cancelled]="
+                                  creditNote.status === 'Cancelled'
+                                "
+                              >
+                                {{
+                                  'sales.gstCreditNote.summaryBadge'
+                                    | transloco
+                                      : {
+                                          number: creditNote.number,
+                                          status: (gstCreditNoteStatusKeys[creditNote.status]
+                                            | transloco),
+                                        }
+                                }}
+                              </span>
+                            }
                             @if (returnRecord.isVoided && returnRecord.voidReason) {
                               <span class="return-void-reason">
                                 {{ 'sales.returns.col.voidReason' | transloco }}
@@ -118,18 +136,36 @@
                           </ib-tag>
                         </td>
                         <td>
-                          @if (canSubmitReturns() && !returnRecord.isVoided) {
-                            <button
-                              type="button"
-                              ibButton
-                              variant="danger-soft"
-                              size="icon"
-                              [attr.aria-label]="'Void ' + returnRecord.returnNumber"
-                              (click)="openVoidReturn(returnRecord)"
-                            >
-                              <svg lucideBan [size]="15" aria-hidden="true" />
-                            </button>
-                          }
+                          <div class="return-row-actions">
+                            @if (returnRecord.gstCreditNote; as creditNote) {
+                              <button
+                                type="button"
+                                ibButton
+                                variant="outline"
+                                size="icon"
+                                [attr.aria-label]="
+                                  'sales.gstCreditNote.printFor'
+                                    | transloco: { number: creditNote.number }
+                                "
+                                [attr.title]="'sales.gstCreditNote.print' | transloco"
+                                (click)="printGstCreditNote(returnRecord)"
+                              >
+                                <svg lucidePrinter [size]="15" aria-hidden="true" />
+                              </button>
+                            }
+                            @if (canSubmitReturns() && !returnRecord.isVoided) {
+                              <button
+                                type="button"
+                                ibButton
+                                variant="danger-soft"
+                                size="icon"
+                                [attr.aria-label]="'Void ' + returnRecord.returnNumber"
+                                (click)="openVoidReturn(returnRecord)"
+                              >
+                                <svg lucideBan [size]="15" aria-hidden="true" />
+                              </button>
+                            }
+                          </div>
                         </td>
                       </tr>
                     }

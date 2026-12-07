@@ -39,6 +39,8 @@ internal sealed class CreditNoteConfiguration : IEntityTypeConfiguration<CreditN
         builder.Property(c => c.LinkedCustomerId)
             .HasColumnName("linked_customer_id");
 
+        builder.Property(c => c.VoidedAt).HasColumnName("voided_at");
+
         builder.Property(c => c.VoidReason)
             .HasMaxLength(500);
 

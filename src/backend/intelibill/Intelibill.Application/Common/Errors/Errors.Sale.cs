@@ -38,7 +38,12 @@ public static partial class Errors
             Error.Validation("Sale.InvalidTaxRatePercent", "Tax rate must be between 0 and 100 with up to 2 decimal places.");
 
         public static Error InvalidHsnCode =>
-            Error.Validation("Sale.InvalidHsnCode", "HSN code must be 4 to 8 digits.");
+            Error.Validation("Sale.InvalidHsnCode", "HSN or SAC code must be 4, 6 or 8 digits.");
+
+        public static Error HsnCodeMismatch =>
+            Error.Conflict(
+                "Sale.HsnCodeMismatch",
+                "A line's HSN or SAC code does not match its item or service. Refresh and try again.");
 
         public static Error ServiceNotFound =>
             Error.NotFound("Sale.ServiceNotFound", "Service was not found.");

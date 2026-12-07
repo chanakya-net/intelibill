@@ -4,6 +4,7 @@ namespace Intelibill.Application.Unit.Tests.Features.Exports.Accounting;
 
 public class AccountingVoucherValidatorTests
 {
+    private const string DefaultRemoteId = "3f2c8b1e-1111-4444-8888-111111111111";
     private readonly AccountingVoucherValidator _validator = new();
 
     [Fact]
@@ -73,6 +74,56 @@ public class AccountingVoucherValidatorTests
         Assert.Equal("Export.VoucherInvalid", result.FirstError.Code);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void BlankRemoteId_Refused(string remoteId)
+    {
+        var voucher = Voucher(
+            new AccountingVoucherLine("Sales", 10m, IsDebit: true),
+            new AccountingVoucherLine("Cash", 10m, IsDebit: false)) with
+        {
+            RemoteId = remoteId
+        };
+
+        var result = _validator.Validate(voucher);
+
+        Assert.True(result.IsError);
+        Assert.Equal("Export.VoucherInvalid", result.FirstError.Code);
+    }
+
+    [Fact]
+    public void PartyLedgerMissingFromLines_Refused()
+    {
+        var voucher = Voucher(
+            new AccountingVoucherLine("Sales", 10m, IsDebit: true),
+            new AccountingVoucherLine("Cash", 10m, IsDebit: false)) with
+        {
+            PartyLedger = "Ravi Stores"
+        };
+
+        var result = _validator.Validate(voucher);
+
+        Assert.True(result.IsError);
+        Assert.Equal("Export.VoucherInvalid", result.FirstError.Code);
+    }
+
+    [Fact]
+    public void BillAllocationWithBlankName_Refused()
+    {
+        var voucher = Voucher(
+            new AccountingVoucherLine("Ravi Stores", 10m, IsDebit: true)
+            {
+                Bill = new AccountingBillAllocation("   ", AccountingBillKind.NewReference)
+            },
+            new AccountingVoucherLine("Sales", 10m, IsDebit: false));
+
+        var result = _validator.Validate(voucher);
+
+        Assert.True(result.IsError);
+        Assert.Equal("Export.VoucherInvalid", result.FirstError.Code);
+    }
+
     private static AccountingVoucher Voucher(params AccountingVoucherLine[] lines) =>
-        new("RET-1", "Credit Note", new DateOnly(2026, 6, 12), "INV-1", new DateOnly(2026, 6, 10), null, lines);
+        new(DefaultRemoteId, "RET-1", "Credit Note", new DateOnly(2026, 6, 12), "INV-1", new DateOnly(2026, 6, 10), null, lines);
 }

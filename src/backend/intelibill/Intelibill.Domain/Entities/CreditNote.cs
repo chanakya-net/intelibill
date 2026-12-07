@@ -14,6 +14,7 @@ public sealed class CreditNote : BaseEntity
     public string Reason { get; private set; } = null!;
     public DateTimeOffset? ExpiresAt { get; private set; }
     public bool IsVoided { get; private set; }
+    public DateTimeOffset? VoidedAt { get; private set; }
     public string? VoidReason { get; private set; }
     public Guid? LinkedCustomerId { get; private set; }
 
@@ -100,7 +101,7 @@ public sealed class CreditNote : BaseEntity
         return redemption;
     }
 
-    public ErrorOr<Success> Void(string reason)
+    public ErrorOr<Success> Void(string reason, DateTimeOffset now)
     {
         if (IsVoided)
         {
@@ -118,6 +119,7 @@ public sealed class CreditNote : BaseEntity
         }
 
         IsVoided = true;
+        VoidedAt = now.ToUniversalTime();
         VoidReason = reason.Trim();
         return Result.Success;
     }

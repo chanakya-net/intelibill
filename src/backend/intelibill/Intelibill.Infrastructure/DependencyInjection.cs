@@ -1,3 +1,6 @@
+using Intelibill.Application.Features.Exports.Tally;
+using Intelibill.Application.Features.GstReturns.Gstr2b.ReadModels;
+using Intelibill.Infrastructure.Services.GstReturns;
 using Intelibill.Shared.Web.Persistence;
 using Intelibill.Infrastructure.Billing;
 using Intelibill.Application.Common.Interfaces;
@@ -20,6 +23,8 @@ using Intelibill.Infrastructure.Services.Auth;
 using Intelibill.Infrastructure.Services.Exports;
 using Intelibill.Infrastructure.Services.Barcodes;
 using Intelibill.Application.Features.Exports.Sales;
+using Intelibill.Application.Features.GstLedger;
+using Intelibill.Infrastructure.Services.GstLedger;
 using Intelibill.Infrastructure.Services.ProductLookup;
 using Intelibill.Infrastructure.Services.PurchaseOrders;
 using Intelibill.Infrastructure.Services.Operations;
@@ -87,6 +92,8 @@ public static class DependencyInjection
         // dropped would leave app.active_shop_id unset and every policy inert.
         // One covers statements outside a transaction and the other the start of each
         // transaction; neither writes anything that outlives the transaction.
+        services.AddScoped<Application.Features.GstReturns.Gstr2b.Queries.IGstr2bWorkbookRenderer,
+            Services.Exports.Gstr2bWorkbookRenderer>();
         services.AddScoped<IInterceptor, TenantContextCommandInterceptor>();
         services.AddScoped<IInterceptor, TenantContextTransactionInterceptor>();
         services.AddSingleton<RequestDatabaseTelemetryAccessor>();
@@ -150,8 +157,32 @@ public static class DependencyInjection
         services.AddScoped<IShopRepository, ShopRepository>();
         services.AddScoped<IMembershipAuthorityRepository, MembershipAuthorityRepository>();
         services.AddScoped<IShopSetupPreferencesRepository, ShopSetupPreferencesRepository>();
+        services.AddScoped<IShopTallySettingsRepository, ShopTallySettingsRepository>();
+        services.AddScoped<ITallyProfileStore, TallyProfileStore>();
+        services.AddScoped<ITallyExports, TallyExports>();
+        services.AddScoped<TallyExportCatalog>();
+        services.AddScoped<TallyExportTracking>();
+        services.AddScoped<TallyExportFileRetention>();
+        services.AddHostedService<TallyExportRetentionWorker>();
+        services.AddScoped<TallyExportSnapshotSource>();
+        services.AddScoped<TallyExportXml>();
+        services.AddScoped<ITallySupplementalVouchers, TallySupplementalVouchers>();
+        services.AddScoped<ITallyInventoryExport, TallyInventoryExport>();
+        services.AddScoped<ITallyOpeningBalancesExport, TallyOpeningBalancesExport>();
+        services.AddScoped<IShopGstFilingProfileRepository, ShopGstFilingProfileRepository>();
+        services.AddScoped<Application.Features.Shops.GstFilingProfile.IGstFilingProfileReader, GstFilingProfileReader>();
+        services.AddScoped<IGstOutwardLineRepository, GstOutwardLineRepository>();
+        services.AddScoped<IGstOutwardLedgerReader, GstOutwardLedgerReader>();
+        services.AddScoped<IGstReturnPeriodRepository, GstReturnPeriodRepository>();
+        services.AddScoped<Application.Features.GstReturns.Gstr3b.IGstr3bSourceReader, Gstr3bSourceReader>();
+        services.AddScoped<IGstr3bAdjustmentRepository, Gstr3bAdjustmentRepository>();
         services.AddScoped<Application.Features.Shops.Setup.IShopSetupReadRepository, ShopSetupReadRepository>();
         services.AddScoped<ISupplierRepository, SupplierRepository>();
+        services.AddScoped<ISupplierBillRepository, SupplierBillRepository>();
+        services.AddScoped<IGstInwardLineRepository, GstInwardLineRepository>();
+        services.AddScoped<IGstr2bRepository, Gstr2bRepository>();
+        services.AddScoped<IGstr2bItcReadModel, Gstr2bItcReadModel>();
+        services.AddScoped<Application.Features.SupplierBills.Services.ISupplierBillLock, Services.SupplierBills.SupplierBillLock>();
         services.AddScoped<ICustomerRepository, CustomerRepository>();
         services.AddScoped<ICustomerLedgerEntryRepository, CustomerLedgerEntryRepository>();
         services.AddScoped<IBankAccountRepository, BankAccountRepository>();
@@ -169,6 +200,7 @@ public static class DependencyInjection
         services.AddScoped<IPurchaseReceiptValueRepository, PurchaseReceiptValueRepository>();
         services.AddScoped<IPaymentReceiptRepository, PaymentReceiptRepository>();
         services.AddScoped<IPostingPeriodRepository, PostingPeriodRepository>();
+        services.AddScoped<Services.Posting.GstReportingResolver>();
         services.AddScoped<Application.Common.Posting.IPostingPeriodPolicy, Services.Posting.PostingPeriodPolicy>();
         services.AddScoped<IInvoiceBalanceReader, InvoiceBalanceReader>();
         services.AddScoped<IPurchaseReceiptCostAdjustmentRepository, PurchaseReceiptCostAdjustmentRepository>();
@@ -190,6 +222,8 @@ public static class DependencyInjection
         services.AddScoped<IAuthSessionRepository, AuthSessionRepository>();
         services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
+        services.AddScoped<IExpenseGstRepository, ExpenseGstRepository>();
+        services.AddScoped<Application.Common.Gst.ISupplierGstDocumentGuard, SupplierGstDocumentGuard>();
         services.AddScoped<IExpenseCategoryRepository, ExpenseCategoryRepository>();
         services.AddScoped<IDiscountRuleRepository, DiscountRuleRepository>();
         services.AddScoped<IHsnCacheRepository, HsnCacheRepository>();
@@ -282,9 +316,16 @@ public static class DependencyInjection
         services.AddScoped<IExportFileNameBuilder, ExportFileNameBuilder>();
         services.AddScoped<ISalesExcelExportRenderer, Services.Exports.SalesExcelExportRenderer>();
         services.AddScoped<ISalesPdfExportRenderer, Services.Exports.SalesPdfExportRenderer>();
-        services.AddScoped<ISalesTallyXmlExportRenderer, Services.Exports.SalesTallyXmlExportRenderer>();
         services.AddScoped<IProfitLossExcelExportRenderer, Services.Exports.ProfitLossExcelExportRenderer>();
         services.AddScoped<IBarcodeLabelPdfRenderer, BarcodeLabelPdfRenderer>();
+        services.AddSingleton<Application.Features.GstReturns.Gstr3b.IGstr3bExcelRenderer, Gstr3bExcelRenderer>();
+        services.AddSingleton<Application.Features.GstReturns.Gstr3b.IGstr3bPdfRenderer, Gstr3bPdfExportRenderer>();
+        services.AddScoped<Application.Features.GstReturns.Gstr1.Services.IGstReturnReadStore,
+            Services.GstReturns.GstReturnReadStore>();
+        services.AddSingleton<Application.Features.GstReturns.Gstr1.Services.IGstr1JsonRenderer,
+            Services.GstReturns.Gstr1JsonRenderer>();
+        services.AddSingleton<Application.Features.GstReturns.Gstr1.Services.IGstr1ExcelRenderer,
+            Services.GstReturns.Gstr1ExcelRenderer>();
     }
 
     private static void AddSharedCaches(IServiceCollection services, IConfiguration configuration)

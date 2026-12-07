@@ -14,7 +14,14 @@ internal sealed class SupplierLedgerEntryConfiguration : IEntityTypeConfiguratio
             tableBuilder.HasCheckConstraint("ck_supplier_ledger_entries_amount_non_zero", "amount <> 0");
             tableBuilder.HasCheckConstraint(
                 "ck_supplier_ledger_entries_batch_by_type",
-                "((entry_type IN ('GOODS_RECEIVED', 'COST_ADJUSTED', 'SUPPLIER_RETURN_CREDIT') AND batch_id IS NOT NULL) OR (entry_type IN ('PAYMENT_MADE', 'RECORD_ADJUSTED') AND batch_id IS NULL) OR (entry_type = 'REVERSAL'))");
+                """
+                (entry_type IN ('GOODS_RECEIVED', 'COST_ADJUSTED', 'SUPPLIER_RETURN_CREDIT') AND batch_id IS NOT NULL)
+                OR (entry_type IN ('PAYMENT_MADE', 'RECORD_ADJUSTED', 'BILL_RECORDED', 'BILL_VOIDED') AND batch_id IS NULL)
+                OR entry_type = 'REVERSAL'
+                """);
+            tableBuilder.HasCheckConstraint(
+                "ck_supplier_ledger_entries_bill",
+                "(entry_type IN ('BILL_RECORDED', 'BILL_VOIDED')) = (supplier_bill_id IS NOT NULL)");
         });
 
         builder.HasKey(e => e.Id);
@@ -33,7 +40,7 @@ internal sealed class SupplierLedgerEntryConfiguration : IEntityTypeConfiguratio
             .IsRequired();
 
         builder.Property(e => e.Amount)
-            .HasPrecision(10, 2)
+            .HasPrecision(14, 2)
             .IsRequired();
 
         builder.Property(e => e.EntryDate)
@@ -58,6 +65,11 @@ internal sealed class SupplierLedgerEntryConfiguration : IEntityTypeConfiguratio
             .HasForeignKey(e => e.SupplierId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<SupplierBill>()
+            .WithMany()
+            .HasForeignKey(e => e.SupplierBillId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasOne<InventoryBatch>()
             .WithMany()
             .HasForeignKey(e => e.BatchId)
@@ -74,6 +86,8 @@ internal sealed class SupplierLedgerEntryConfiguration : IEntityTypeConfiguratio
             SupplierLedgerEntryType.Reversal => "REVERSAL",
             SupplierLedgerEntryType.CostAdjusted => "COST_ADJUSTED",
             SupplierLedgerEntryType.SupplierReturnCredit => "SUPPLIER_RETURN_CREDIT",
+            SupplierLedgerEntryType.BillRecorded => "BILL_RECORDED",
+            SupplierLedgerEntryType.BillVoided => "BILL_VOIDED",
             _ => throw new ArgumentOutOfRangeException(nameof(entryType), entryType, null)
         };
     }
@@ -88,6 +102,8 @@ internal sealed class SupplierLedgerEntryConfiguration : IEntityTypeConfiguratio
             "REVERSAL" => SupplierLedgerEntryType.Reversal,
             "COST_ADJUSTED" => SupplierLedgerEntryType.CostAdjusted,
             "SUPPLIER_RETURN_CREDIT" => SupplierLedgerEntryType.SupplierReturnCredit,
+            "BILL_RECORDED" => SupplierLedgerEntryType.BillRecorded,
+            "BILL_VOIDED" => SupplierLedgerEntryType.BillVoided,
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
         };
     }

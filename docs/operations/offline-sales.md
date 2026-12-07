@@ -68,9 +68,18 @@ Cases are in the reconciliation console (`/sales/offline-reconciliation`).
 - Stock shortage: the invoice posts, the server consumes the stock it has and opens a stock variance case. Check
   physical stock, later sales, wastage and returns, record a stock increase for the missing quantity on that
   batch, then link it to the case.
-- An invoice issued in a month that is now closed waits until an Owner reopens the month.
+- An invoice issued in a month that is now closed waits (`ClosedPeriodReview`) until an Owner reopens the month. When
+  that month was closed by a filed GST return, reopening requires `acknowledgeFiledReturn: true` (audited on the filed
+  return); the late offline invoice keeps its original `doc_date` and its GST outward ledger lines carry forward to the
+  next open GST return period (`return_period`) so the filed figures never change. Under QRMP, filing an IFF leaves the
+  posting month open: late offline B2B invoices for that month carry forward to the next month while late B2C invoices
+  stay in the open quarter.
 - An invoice whose GST document the tax profile refuses posts without one and opens an informational case
-  ([GST matrix](../gst-invoice-capability-matrix.md)).
+  ([GST matrix](../gst-invoice-capability-matrix.md)). Because no GST document was issued, it has no GST outward
+  ledger rows and appears in GST ledger gaps (`GET /api/gst/outward-ledger/gaps`) until resolved.
+- Device-printed HSN/SAC codes are preserved as issued on the synced document. If the item master's HSN/SAC
+  changed after the snapshot was downloaded, the invoice still posts with the printed code and records the
+  warning `HSN on device differs from item master` (no blocking review case).
 - Give support the device ID, the client sale ID and the invoice number.
 
 ## Recovery and retiring a device

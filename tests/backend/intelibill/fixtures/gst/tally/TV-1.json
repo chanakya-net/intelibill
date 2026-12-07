@@ -1,0 +1,104 @@
+{
+  "id": "TV-1",
+  "fixtureVersion": 1,
+  "title": "Fully paid walk-in Sales, Cash as party, CGST/SGST.",
+  "review": 1,
+  "rules": [
+    "R-TLY-1",
+    "R-TLY-2",
+    "R-TLY-3",
+    "R-TLY-4",
+    "R-TLY-5"
+  ],
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "TV-1"
+  },
+  "statutoryAsOf": "2026-12-06",
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "kind": "Sales",
+      "id": "9d19dd1e-01e5-57e2-892e-9f86670d5c2f",
+      "number": "A/2627/000001",
+      "date": "2026-11-03",
+      "reference": "A/2627/000001",
+      "referenceDate": "2026-11-03",
+      "taxable": "100.00",
+      "gstRate": "18",
+      "placeOfSupply": "29",
+      "settlement": [
+        {
+          "ledger": "Cash",
+          "amount": "118.00"
+        }
+      ],
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "100.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable"
+        }
+      ],
+      "buyer": {
+        "registrationType": "Unregistered",
+        "name": null
+      }
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "tally": {
+      "xml": "TV-1.xml",
+      "vouchers": [
+        {
+          "type": "Sales",
+          "party": "Cash",
+          "sourceId": "9d19dd1e-01e5-57e2-892e-9f86670d5c2f",
+          "remoteId": "9d19dd1e-01e5-57e2-892e-9f86670d5c2f",
+          "number": "A/2627/000001",
+          "date": "2026-11-03",
+          "reference": "A/2627/000001",
+          "referenceDate": "2026-11-03",
+          "entries": [
+            {
+              "ledger": "Cash",
+              "debit": "118.00",
+              "credit": "0.00"
+            },
+            {
+              "ledger": "Sales",
+              "debit": "0.00",
+              "credit": "100.00"
+            },
+            {
+              "ledger": "Output CGST 9%",
+              "debit": "0.00",
+              "credit": "9.00"
+            },
+            {
+              "ledger": "Output SGST 9%",
+              "debit": "0.00",
+              "credit": "9.00"
+            }
+          ],
+          "narration": null
+        }
+      ]
+    }
+  }
+}

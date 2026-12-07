@@ -15,13 +15,37 @@ production error by granting `BYPASSRLS`.
 | `TenantSecurityClassification` | Meaning | Required database state |
 |---|---|---|
 | `TenantBusinessData` | Merchant data with its own `shop_id`. | RLS enabled and forced, one `<table>_shop_isolation` policy, an index led by the predicate column. |
-| `TenantChildData` | A line table with no `shop_id`; its parent decides ownership. | The same, on the parent key. |
+| `TenantChildData` | A child whose policy checks its parent. A child may also carry a shop key for foreign-key consistency. | The same, on the parent key. |
 | `GlobalIdentityData` | Accounts, sessions, credentials, shop identity and delivery outboxes, read with no shop context. | No RLS, no policy: one would break login, shop switching or invitation acceptance. |
 | `GlobalReferenceData` | Data shared by every shop. | No RLS, no policy. |
 
 A tenant policy states both `USING` and `WITH CHECK` and compares against
 `NULLIF(current_setting('app.active_shop_id', true), '')::uuid`, so an absent context sees and writes nothing
 instead of raising a cast error. `FORCE` is needed because the migrator owns the tables.
+
+Supplier bill headers and inward GST entries use the direct shop policy. Supplier bill lines and GST expense
+details use the parent bill and expense policies. The inward journal also has database triggers that reject
+updates, deletes and truncation. Corrections append new facts.
+
+GSTR-2B imports, lines, matches, match cases and case events use the direct shop policy. Composite foreign
+keys retain the shop and GST registration across statement, line and case references. The shop policy on
+its own does not select a GST registration. Queries and mutation locks also scope by the recipient GSTIN.
+Portal lines and case events reject updates, deletes and truncation.
+
+The five GSTR-2B tables use direct shop isolation. Their period and evidence foreign keys also include the
+shop and recipient registration. PostgreSQL prevents changing or truncating imported lines and case events.
+
+GSTR-3B adjustments use direct shop isolation and a composite foreign key to the shop's return period.
+Reversals reference an adjustment in the same shop and period. The table rejects updates, deletes and truncation.
+
+GSTR-3B adjustments use direct shop isolation. Composite references bind each adjustment to its shop
+and return period and bind a reversal to an original in the same scope. The ledger mutation trigger
+refuses updates, deletes and truncation.
+
+Tally profiles, ledger mappings, frozen party names, export batches and export items use direct shop isolation.
+Party names and export item facts reject updates, deletes and truncation. The batch foreign keys include
+the shop so a party or item fact cannot reference another shop's batch. Batch file bytes can expire while the
+history metadata remains available.
 
 ## Classify a new table
 

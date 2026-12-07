@@ -6,7 +6,6 @@ using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Features.Sales.Commands.RecordSale;
 using Intelibill.Application.Features.Sales.Services;
 using Intelibill.Application.Common.Posting;
-using Intelibill.Application.Common.Time;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -19,8 +18,7 @@ internal sealed class OfflineSalePoster(
     ISaleLineValidator saleLineValidator,
     OfflineSaleCustomerReviewer customerReviewer,
     OfflineSaleStockAndDuePoster stockAndDuePoster,
-    IShopRepository shopRepository,
-    IBusinessClock businessClock,
+    OfflineSaleIssuingContextReader issuingContextReader,
     IPostingPeriodPolicy postingPeriodPolicy,
     OfflineSaleTillSettler tillSettler,
     IExpiryPolicyFence expiryFence,
@@ -67,10 +65,9 @@ internal sealed class OfflineSalePoster(
         var shopId = request.ShopId;
         var recordedBy = request.RecordedByUserId;
 
-        // Read on the day the invoice was issued (the claimed time), never the day it synced.
-        var shop = await shopRepository.GetByIdAsync(shopId, cancellationToken);
-        if (shop is null) return new OfflineSalePostingOutcome.Rejected(Errors.Shop.ShopNotFound);
-        var businessDay = businessClock.GetBusinessDay(sale.SoldAt, shop.BusinessTimeZoneId);
+        var issuing = await issuingContextReader.ReadAsync(request, cancellationToken);
+        if (issuing.IsError) return new OfflineSalePostingOutcome.Rejected(issuing.FirstError);
+        var businessDay = issuing.Value.BusinessDay;
 
         var licence = await EnterLicenceAsync(request, cancellationToken);
         if (licence.IsError) return new OfflineSalePostingOutcome.Rejected(licence.FirstError);
@@ -124,7 +121,14 @@ internal sealed class OfflineSalePoster(
 
         saleEntity.AttachExpiryDecisions(expiry.Value);
         saleEntity.ApplyCreditTerms(resolvedCust?.CreditTermsDays);
-        AttachDocument(request, shop, saleEntity, resolvedCust, vLines, pendingIssues);
+        AttachDocument(
+            request,
+            issuing.Value,
+            saleEntity,
+            resolvedCust,
+            vLines,
+            period.Value?.Gst ?? GstReporting.Natural(saleEntity.BusinessDate),
+            pendingIssues);
 
         // Built before anything is staged so a refused entry leaves the unit of work untouched.
         CustomerLedgerEntry? dueEntry = null;
@@ -226,6 +230,7 @@ internal sealed class OfflineSalePoster(
         if (validation.IsError) return validation;
 
         AddLineVarianceIssues(request, validation.Value.Lines, lineByKey, warnCountBefore, warnings, pendingIssues);
+        SaleLineHsn.AddOfflineMismatchWarnings(validation.Value.Lines, warnings);
         return validation;
     }
 
@@ -417,17 +422,18 @@ internal sealed class OfflineSalePoster(
             recordedBy);
 
     /// <summary>
-    /// Issues the sale's document under the profile its lease froze (the shop's current one for
-    /// ranges reserved before profiles were frozen). The device has already handed the invoice over,
-    /// so a profile that cannot issue it does not stop the sale: it posts without a document and a
-    /// review case records why.
+    /// Issues the sale's document under the profile its lease froze (the shop's current one, with the turnover band
+    /// in force on the sale's business date, for ranges reserved before profiles were frozen). The device has already
+    /// handed the invoice over, so a profile that cannot issue it does not stop the sale: it posts without a document
+    /// and a review case records why.
     /// </summary>
     private static void AttachDocument(
         OfflineSalePostingRequest request,
-        Shop shop,
+        OfflineSaleIssuingContext issuing,
         Sale saleEntity,
         Customer? customer,
         IReadOnlyList<ValidatedSaleLine> validatedLines,
+        GstReporting gstReporting,
         List<ReconciliationIssue> pendingIssues)
     {
         var lease = request.Lease;
@@ -438,7 +444,8 @@ internal sealed class OfflineSalePoster(
         }
         else
         {
-            profile = InvoiceDocumentBuilder.CaptureSellerProfile(shop).Then(current => current with { SeriesCode = string.Empty });
+            profile = InvoiceSellerProfileCapture.Capture(issuing.Shop, issuing.TurnoverBand)
+                .Then(current => current with { SeriesCode = string.Empty });
         }
 
         var fiscalYear = lease is null ? FiscalYear.ForBusinessDate(saleEntity.BusinessDate) : new FiscalYear(lease.FiscalYearStart);
@@ -450,12 +457,13 @@ internal sealed class OfflineSalePoster(
                 saleEntity.SoldAt,
                 fiscalYear,
                 ValidatedSaleLines.DocumentUnitsOf(validatedLines),
-                saleEntity.BusinessDate),
+                saleEntity.BusinessDate,
+                ValidatedSaleLines.SupplyClassesOf(validatedLines)),
             saleEntity));
 
         if (!document.IsError)
         {
-            saleEntity.AttachInvoiceDocument(document.Value);
+            saleEntity.AttachInvoiceDocument(document.Value, gstReporting.For(document.Value.Buyer.IsRegistered));
             return;
         }
 

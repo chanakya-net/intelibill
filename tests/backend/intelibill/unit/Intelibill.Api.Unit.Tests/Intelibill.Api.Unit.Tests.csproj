@@ -13,6 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="JsonSchema.Net" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
@@ -27,7 +28,19 @@
 
   <ItemGroup>
     <Compile Include="../../../shared/TestSales.cs" Link="TestSales.cs" />
+    <Compile Include="../../fixtures/TallyImportXml.cs" Link="TallyImportXml.cs" />
     <Using Include="Intelibill.Tests.Fixtures" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../fixtures/gst/tally/qa-sample-masters.xml"
+          Link="fixtures/gst/tally/qa-sample-masters.xml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../fixtures/gst/tally/qa-sample-vouchers.xml"
+          Link="fixtures/gst/tally/qa-sample-vouchers.xml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Infrastructure/GstReturns/Schemas/gstr1-offline.schema.json"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../fixtures/gst/gstr1/*.json"
+          Link="fixtures/gst/gstr1/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

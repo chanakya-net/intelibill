@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Api.Extensions;
+using Intelibill.Application.Common.Errors;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using LicenceErrors = Intelibill.Application.Common.Errors.Errors.Licence;
@@ -83,5 +84,23 @@ public class ErrorOrExtensionsTests
         var problem = (ProblemDetails)((ObjectResult)new List<Error> { error }.ToProblemResult()).Value!;
 
         Assert.False(problem.Extensions.ContainsKey("memberCapacity"));
+    }
+
+    [Fact]
+    public void ToProblemResult_ProjectsAffectedItemsWhenAttached()
+    {
+        var lines = new List<AffectedSaleLine>
+        {
+            new(2, "Sample No HSN", "IB-000003"),
+            new(5, "USB Cable", "IB-000009"),
+        };
+        var withLines = Error.Validation("Invoice.HsnRequired", "Missing HSN").WithAffectedLines(lines);
+        var withoutLines = Error.Validation("Invoice.HsnRequired", "Missing HSN");
+
+        var problemWith = (ProblemDetails)((ObjectResult)new List<Error> { withLines }.ToProblemResult()).Value!;
+        var problemWithout = (ProblemDetails)((ObjectResult)new List<Error> { withoutLines }.ToProblemResult()).Value!;
+
+        Assert.Equal(lines, problemWith.Extensions[ErrorLineMetadata.Key]);
+        Assert.False(problemWithout.Extensions.ContainsKey(ErrorLineMetadata.Key));
     }
 }

@@ -66,7 +66,7 @@ public sealed partial class ExpenseRecordingGateLicensingTests
         using var supplierResponse = await owner.PostAsJsonAsync("/api/suppliers", new
         {
             name = "Supplier", isActive = true, isPreferred = true, contactPersonName = "Sales",
-            contactPersonPhone = "+919111111111", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pin = "560001",
+            contactPersonPhone = "+919111111111", address = "42 MG Road", city = "Bengaluru", stateCode = "29", pin = "560001",
         }, Ct);
         var supplier = (await ReadSuccessAsync(supplierResponse)).GetProperty("supplierId").GetGuid();
         var date = DateOnly.FromDateTime(_clock.Now.UtcDateTime);

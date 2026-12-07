@@ -134,7 +134,7 @@ public sealed class ProfitLossControllerTests(PostgreSqlTestFixture fixture) : I
             contactPhone = "+919876543211",
             address = "Supplier Street",
             city = "City",
-            state = "State",
+            stateCode = "29",
             pin = "560002",
             isPreferred = true,
         });
@@ -150,6 +150,8 @@ public sealed class ProfitLossControllerTests(PostgreSqlTestFixture fixture) : I
             name = "PL Item",
             barcode,
             uom = "PCS",
+            hsnCode = "1006",
+            supplyClass = "Exempt",
             supplierId,
             isActive = true,
         });
@@ -163,6 +165,7 @@ public sealed class ProfitLossControllerTests(PostgreSqlTestFixture fixture) : I
             itemName = "PL Item",
             barcode,
             itemDescription = "Test Item",
+            hsnCode = "1006",
             uom = "PCS",
             batchNumber = "B-001",
             quantity = quantity,

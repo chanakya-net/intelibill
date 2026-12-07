@@ -171,11 +171,6 @@ export abstract class NewSalePageDiscountActionsService extends NewSalePageCartS
     this.cartState.setItemDiscountValue(clientLineKey, normalized);
   }
 
-  onCartItemHsnCodeChange(clientLineKey: string, value: string | null | undefined): void {
-    if (!clientLineKey) return;
-    this.cartState.setItemHsnCode(clientLineKey, this.normalizeHsnCode(value));
-  }
-
   onCartItemTaxRateChange(clientLineKey: string, value: number | null | undefined): void {
     if (!clientLineKey) return;
     const raw = Number(value ?? 0);

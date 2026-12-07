@@ -44,21 +44,6 @@ public class ExportFileNameBuilderTests
     }
 
     [Fact]
-    public void BuildFileName_WithTallyFormat_GeneratesValidTallyFilename()
-    {
-        var shopName = "Shop Name";
-        var format = "tallyXml";
-        string? level = null;
-        var startDate = new DateOnly(2025, 3, 1);
-        var endDate = new DateOnly(2025, 3, 31);
-
-        var result = _builder.BuildFileName(shopName, format, level, startDate, endDate);
-
-        Assert.EndsWith(".xml", result);
-        Assert.Contains("sales-tally", result);
-    }
-
-    [Fact]
     public void BuildFileName_WithShopNameContainingSpaces_ConvertedToHyphens()
     {
         var shopName = "My Test Shop";
@@ -131,13 +116,5 @@ public class ExportFileNameBuilderTests
         var contentType = _builder.GetContentType("pdf");
 
         Assert.Equal("application/pdf", contentType);
-    }
-
-    [Fact]
-    public void GetContentType_WithTallyXml_ReturnsXmlContentType()
-    {
-        var contentType = _builder.GetContentType("tallyXml");
-
-        Assert.Equal("application/xml", contentType);
     }
 }

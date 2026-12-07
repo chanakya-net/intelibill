@@ -1,0 +1,174 @@
+<section class="gstr1-page ib-table-page">
+  <ib-page-header
+    [eyebrow]="'gstReturns.title' | transloco"
+    [title]="returnTypeKey() | transloco"
+    [subtitle]="periodLabel()"
+  >
+    <div ibHeaderMeta class="gstr1-page__meta">
+      <ib-tag [tone]="statusTone()" [dot]="true">{{ statusKey() | transloco }}</ib-tag>
+      @if (summary()?.arn) {
+        <span class="gstr1-page__arn ib-num">
+          {{ 'gstReturns.gstr1.arnDisplay' | transloco: { arn: summary()?.arn } }}
+        </span>
+      }
+      <a class="gstr1-page__back" [routerLink]="['/reports/gst']">
+        <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+        <span>{{ 'gstReturns.gstr1.backToOverview' | transloco }}</span>
+      </a>
+    </div>
+
+    <div ibHeaderActions class="gstr1-page__actions">
+      <div class="gstr1-page__action-group">
+        <button
+          type="button"
+          ibButton
+          variant="outline"
+          size="sm"
+          [disabled]="loading() || isDownloading() || !summary()"
+          (click)="onDownload('json')"
+        >
+          @if (isDownloadingJson()) {
+            <span class="ib-spinner" aria-hidden="true"></span>
+          } @else {
+            <svg lucideDownload [size]="15" aria-hidden="true" />
+          }
+          <span>{{ 'gstReturns.gstr1.actions.downloadJson' | transloco }}</span>
+        </button>
+
+        <button
+          type="button"
+          ibButton
+          variant="outline"
+          size="sm"
+          [disabled]="loading() || isDownloading() || !summary()"
+          (click)="onDownload('xlsx')"
+        >
+          @if (isDownloadingExcel()) {
+            <span class="ib-spinner" aria-hidden="true"></span>
+          } @else {
+            <svg lucideDownload [size]="15" aria-hidden="true" />
+          }
+          <span>{{ 'gstReturns.gstr1.actions.downloadExcel' | transloco }}</span>
+        </button>
+      </div>
+
+      @if (showWorkflowActions()) {
+        <span class="gstr1-page__action-divider" aria-hidden="true"></span>
+        <div class="gstr1-page__action-group">
+          @if (showMarkPrepared()) {
+            <button
+              type="button"
+              ibButton
+              variant="outline"
+              size="sm"
+              [disabled]="!canMarkPrepared()"
+              [attr.title]="markPreparedTitle()"
+              (click)="onMarkPrepared()"
+            >
+              <svg lucideFileCheck [size]="15" aria-hidden="true" />
+              <span>{{ 'gstReturns.gstr1.actions.markPrepared' | transloco }}</span>
+            </button>
+          }
+
+          @if (showMarkFiled()) {
+            <button
+              type="button"
+              ibButton
+              variant="primary"
+              size="sm"
+              [disabled]="submitting()"
+              (click)="onOpenFileDialog()"
+            >
+              <svg lucideLock [size]="15" aria-hidden="true" />
+              <span>{{ 'gstReturns.gstr1.actions.markFiled' | transloco }}</span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+  </ib-page-header>
+
+  <section class="ib-panel gstr1-page__period-panel">
+    <app-gstr1-period-bar
+      [returnType]="returnType()"
+      [period]="period()"
+      [filingFrequency]="filingFrequency()"
+      [gstin]="summary()?.gstin ?? null"
+      [locale]="locale()"
+      (returnTypeChange)="onReturnTypeChange($event)"
+      (periodChange)="onPeriodChange($event)"
+    />
+  </section>
+
+  @if (activeErrorKey() && !fileDialogOpen()) {
+    <ib-error-banner
+      [message]="activeErrorKey() | transloco"
+      [retryLabel]="'gstReturns.overview.retry' | transloco"
+      (retry)="onRetry()"
+    />
+  }
+
+  @if (summary()?.isDraft) {
+    <aside class="gstr1-page__notice gstr1-page__notice--draft" role="status">
+      <svg lucideClock [size]="16" class="gstr1-page__notice-icon" aria-hidden="true" />
+      <span>{{ 'gstReturns.gstr1.draftNotice' | transloco }}</span>
+    </aside>
+  }
+
+  @if ((summary()?.carriedForwardCount ?? 0) > 0) {
+    <aside class="gstr1-page__notice gstr1-page__notice--info" role="status">
+      <svg lucideInfo [size]="16" class="gstr1-page__notice-icon" aria-hidden="true" />
+      <span>
+        {{
+          'gstReturns.gstr1.carriedForwardNote'
+            | transloco: { count: summary()?.carriedForwardCount ?? 0 }
+        }}
+      </span>
+    </aside>
+  }
+
+  @if (loading()) {
+    <section class="ib-panel">
+      <app-page-skeleton variant="table" [rows]="6" [label]="'common.loading' | transloco" />
+    </section>
+  } @else if (summary(); as data) {
+    <app-gstr1-totals [totals]="data.totals" [locale]="locale()" />
+
+    <app-gstr1-checklist
+      [items]="data.checklist"
+      [unprojectedSalesCount]="data.unprojectedSalesCount"
+      [isOwner]="isOwner()"
+      [backfilling]="backfilling()"
+      (backfillRequested)="onBackfillOutwardLedger()"
+    />
+
+    <section class="ib-panel gstr1-page__table-panel ib-table-fill">
+      <app-gstr1-section-tabs
+        [activeSection]="activeSection()"
+        [counts]="data.sectionCounts"
+        [locale]="locale()"
+        (sectionChange)="onSectionChange($event)"
+      />
+
+      <app-gstr1-section-table
+        class="gstr1-page__table-host"
+        [section]="activeSection()"
+        [sections]="data.sections"
+        [loading]="loading()"
+        [locale]="locale()"
+      />
+    </section>
+  }
+
+  <app-gst-return-file-dialog
+    [open]="fileDialogOpen()"
+    [returnTypeLabel]="returnTypeLabel()"
+    [periodLabel]="periodLabel()"
+    [preparedHash]="summary()?.preparedHash ?? summary()?.figuresHash ?? null"
+    [periodEnd]="summary()?.periodEnd ?? null"
+    [submitting]="submitting()"
+    [errorKey]="fileDialogOpen() ? periodsErrorKey() : ''"
+    (confirm)="onConfirmFile($event)"
+    (cancelled)="onCloseFileDialog()"
+  />
+</section>

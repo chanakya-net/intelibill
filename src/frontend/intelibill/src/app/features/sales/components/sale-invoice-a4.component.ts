@@ -1,6 +1,7 @@
 import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
-import { LocaleBusinessDatePipe } from '../../../shared/pipes/locale-business-date.pipe';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
+import { GstDocumentPartiesComponent } from './gst-document-parties.component';
+import { GstDocumentTaxSummaryComponent } from './gst-document-tax-summary.component';
 import { SaleCancellationRecordComponent } from './sale-cancellation-record.component';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core';
@@ -15,12 +16,9 @@ import type {
 } from '../services/sale.models';
 import { ShopDetails } from '../../shops/services/shop.service';
 import {
-  type TaxSummaryRow,
   declarationKey,
   discountIncludingTax,
   documentTitleKey,
-  groupTaxComponents,
-  hasDistinctTradeName,
   lineTaxAmount,
   missingDocumentNoteKey,
   paymentStatusKey,
@@ -33,8 +31,9 @@ import {
   standalone: true,
   imports: [
     LocaleMoneyPipe,
-    LocaleBusinessDatePipe,
     LocaleInstantPipe,
+    GstDocumentPartiesComponent,
+    GstDocumentTaxSummaryComponent,
     SaleCancellationRecordComponent,
     CommonModule,
     TranslocoPipe,
@@ -117,20 +116,12 @@ export class SaleInvoiceA4Component {
     return documentTitleKey(document);
   }
 
-  hasDistinctTradeName(document: InvoiceDocument): boolean {
-    return hasDistinctTradeName(document);
-  }
-
   declarationKey(declaration: InvoiceDeclaration): string {
     return declarationKey(declaration);
   }
 
   lineTaxAmount(line: InvoiceDocumentLine): number {
     return lineTaxAmount(line);
-  }
-
-  taxSummary(document: InvoiceDocument): TaxSummaryRow[] {
-    return groupTaxComponents(document.totals.components);
   }
 
   hasGoods(): boolean {

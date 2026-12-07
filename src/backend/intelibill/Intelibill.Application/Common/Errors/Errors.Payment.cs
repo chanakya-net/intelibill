@@ -40,7 +40,7 @@ public static partial class Errors
             Error.Validation("Payment.DuplicateAllocationTarget", $"Document {targetId} appears more than once.");
 
         public static Error AllocationAmountInvalid =>
-            Error.Validation("Payment.AllocationAmountInvalid", "Allocation amount must be greater than zero with at most two decimals.");
+            Domain.Common.Errors.Payment.AllocationAmountInvalid;
 
         public static Error AllocationTargetNotFound(Guid targetId) =>
             Error.NotFound("Payment.AllocationTargetNotFound", $"Document {targetId} was not found for this account.");

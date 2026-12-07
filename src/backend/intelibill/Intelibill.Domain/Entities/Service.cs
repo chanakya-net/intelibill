@@ -1,4 +1,5 @@
 using Intelibill.Domain.Common;
+using Intelibill.Domain.Enums;
 
 namespace Intelibill.Domain.Entities;
 
@@ -12,6 +13,7 @@ public sealed class Service : BaseEntity
     public string? HsnCode { get; private set; }
     public decimal TaxRatePercent { get; private set; }
     public bool TaxIncluded { get; private set; }
+    public GstSupplyClass SupplyClass { get; private set; } = GstSupplyClass.Taxable;
     public bool IsActive { get; private set; }
     public Guid CreatedBy { get; private set; }
     public Guid? UpdatedBy { get; private set; }
@@ -28,7 +30,8 @@ public sealed class Service : BaseEntity
         decimal taxRatePercent,
         bool taxIncluded,
         bool isActive,
-        Guid createdBy)
+        Guid createdBy,
+        GstSupplyClass supplyClass = GstSupplyClass.Taxable)
     {
         return new Service
         {
@@ -40,6 +43,7 @@ public sealed class Service : BaseEntity
             HsnCode = NormalizeOptional(hsnCode),
             TaxRatePercent = taxRatePercent,
             TaxIncluded = taxIncluded,
+            SupplyClass = supplyClass,
             IsActive = isActive,
             CreatedBy = createdBy,
         };
@@ -52,7 +56,8 @@ public sealed class Service : BaseEntity
         string? hsnCode,
         decimal taxRatePercent,
         bool taxIncluded,
-        Guid updatedBy)
+        Guid updatedBy,
+        GstSupplyClass supplyClass = GstSupplyClass.Taxable)
     {
         Name = name.Trim();
         Description = NormalizeOptional(description);
@@ -60,6 +65,7 @@ public sealed class Service : BaseEntity
         HsnCode = NormalizeOptional(hsnCode);
         TaxRatePercent = taxRatePercent;
         TaxIncluded = taxIncluded;
+        SupplyClass = supplyClass;
         UpdatedBy = updatedBy;
     }
 

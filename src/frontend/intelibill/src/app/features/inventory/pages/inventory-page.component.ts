@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
@@ -36,6 +37,12 @@ import {
 import { EditItemOverlayComponent } from '../components/edit-item-overlay.component';
 import { InventoryFilterBarComponent } from '../components/inventory-filter-bar.component';
 import { InventoryTableComponent } from '../components/inventory-table.component';
+import { GstGapChipsComponent } from '../../../shared/gst/gst-gap-chips.component';
+import {
+  type GstCatalogueGap,
+  parseGstCatalogueGap,
+} from '../../../shared/gst/gst-supply-class';
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import type {
   BarcodeLabelPrintRequest,
   Item,
@@ -46,6 +53,7 @@ import { BlobDownloadService } from '../../../shared/utils/blob-download.service
 import { InventoryActions } from '../state/inventory.actions';
 import {
   selectInventoryErrorMessage,
+  selectInventoryGstGaps,
   selectInventoryItems,
   selectInventoryLastAddedItem,
   selectInventoryLastMutationSucceeded,
@@ -79,6 +87,7 @@ const rupeeFormatter = new Intl.NumberFormat('en-IN', {
     AddProductOverlayComponent,
     BarcodeLabelPrintDialogComponent,
     EditItemOverlayComponent,
+    GstGapChipsComponent,
     InventoryFilterBarComponent,
     InventoryTableComponent,
     TranslocoPipe,
@@ -89,7 +98,10 @@ const rupeeFormatter = new Intl.NumberFormat('en-IN', {
 })
 export class InventoryPageComponent {
   readonly definitionAccess = inject(OperatingAccessHintService);
+  readonly gstContext = inject(ShopGstCatalogueContextService);
   private readonly store = inject(Store<RootState>);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
   private readonly authService = inject(AuthService);
   private readonly inventoryService = inject(InventoryService);
   private readonly confirmService = inject(IbConfirmService);
@@ -101,8 +113,12 @@ export class InventoryPageComponent {
   readonly filterBar = viewChild(InventoryFilterBarComponent);
 
   readonly items = this.store.selectSignal(selectInventoryItems);
+  readonly gstGaps = this.store.selectSignal(selectInventoryGstGaps);
   readonly searchValue = signal('');
   readonly statusFilter = signal<ItemCatalogStatusFilter>('all');
+  readonly gstGapFilter = signal<GstCatalogueGap | null>(
+    parseGstCatalogueGap(this.route?.snapshot.queryParamMap.get('gstGap')),
+  );
   readonly pageNumber = signal(1);
   readonly pageSize = signal(20);
 
@@ -230,6 +246,7 @@ export class InventoryPageComponent {
   }
 
   loadItems(): void {
+    const gstGap = this.gstGapFilter();
     this.store.dispatch(
       InventoryActions.loadItemsRequested({
         query: {
@@ -237,9 +254,22 @@ export class InventoryPageComponent {
           status: this.statusFilter(),
           pageNumber: this.pageNumber(),
           pageSize: this.pageSize(),
+          ...(gstGap ? { gstGap } : {}),
         },
       }),
     );
+  }
+
+  onGstGapChange(gstGap: GstCatalogueGap | null): void {
+    this.gstGapFilter.set(gstGap);
+    this.pageNumber.set(1);
+    void this.router?.navigate([], {
+      relativeTo: this.route ?? undefined,
+      queryParams: { gstGap: gstGap ?? null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    this.loadItems();
   }
 
   onSearchChange(value: string): void {

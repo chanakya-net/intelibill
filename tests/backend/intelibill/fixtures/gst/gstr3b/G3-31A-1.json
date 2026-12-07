@@ -1,0 +1,171 @@
+{
+  "id": "G3-31A-1",
+  "fixtureVersion": 1,
+  "title": "Outward taxable net of notes. Include filed GSTR-3B figures and a revised GSTR-1 comparison with separate reopening.",
+  "review": 2,
+  "rules": [
+    "R-RND-1",
+    "R-RND-2",
+    "R-CLS-1",
+    "R-PER-2"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "id": "d65fa454-0751-5a9a-a9d4-93ca86bf929e",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/000001",
+      "series": "A",
+      "date": "2026-11-03",
+      "buyer": {
+        "registrationType": "Regular",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": "29ZZZZZ2002Q1ZY"
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "1000.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "90.00",
+          "sgst": "90.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "1180.00"
+    },
+    {
+      "id": "1231585f-dad2-56b1-b381-8690b48129a4",
+      "kind": "CreditNote",
+      "type": "CreditNote",
+      "number": "CN/2627/000001",
+      "series": "CN",
+      "date": "2026-11-20",
+      "buyer": {
+        "registrationType": "Regular",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": "29ZZZZZ2002Q1ZY"
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "200.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "18.00",
+          "sgst": "18.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "236.00",
+      "original": {
+        "number": "A/2627/000001",
+        "date": "2026-11-03"
+      },
+      "reason": "Goods returned"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr3b": {
+      "3.1a": {
+        "books": {
+          "txval": "800.00",
+          "iamt": "0.00",
+          "camt": "72.00",
+          "samt": "72.00",
+          "csamt": "0.00"
+        },
+        "comparison": {
+          "txval": "800.00",
+          "iamt": "0.00",
+          "camt": "72.00",
+          "samt": "72.00",
+          "csamt": "0.00"
+        },
+        "difference": {
+          "txval": "0.00",
+          "iamt": "0.00",
+          "camt": "0.00",
+          "samt": "0.00",
+          "csamt": "0.00"
+        }
+      }
+    }
+  },
+  "variants": [
+    {
+      "gstr1Status": "Reopened",
+      "gstr3bStatus": "Filed",
+      "additionalSale": {
+        "taxable": "100.00",
+        "cgst": "9.00",
+        "sgst": "9.00"
+      },
+      "expected": {
+        "filed": {
+          "txval": "800.00",
+          "iamt": "0.00",
+          "camt": "72.00",
+          "samt": "72.00",
+          "csamt": "0.00"
+        },
+        "revised": {
+          "txval": "900.00",
+          "iamt": "0.00",
+          "camt": "81.00",
+          "samt": "81.00",
+          "csamt": "0.00"
+        },
+        "difference": {
+          "txval": "100.00",
+          "iamt": "0.00",
+          "camt": "9.00",
+          "samt": "9.00",
+          "csamt": "0.00"
+        },
+        "gstr3bStatus": "Filed",
+        "separateOwnerConfirmationRequired": true
+      }
+    }
+  ],
+  "gstr1ComparisonSource": {
+    "status": "Filed",
+    "period": "2026-11",
+    "reportedAmounts": {
+      "3.1a": {
+        "txval": "800.00",
+        "iamt": "0.00",
+        "camt": "72.00",
+        "samt": "72.00",
+        "csamt": "0.00"
+      }
+    }
+  }
+}

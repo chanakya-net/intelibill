@@ -1,5 +1,5 @@
 import { CommonModule, DOCUMENT } from '@angular/common';
-import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { HttpResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,12 +12,16 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideChevronDown, LucideDownload } from '@lucide/angular';
 import { BrnPopover, BrnPopoverContent, BrnPopoverTrigger } from '@spartan-ng/brain/popover';
 import { startWith } from 'rxjs';
 
+import { ApiErrorMessageService } from '../../../core/i18n/api-error-message.service';
+import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
+import { readBlobProblem } from '../../../shared/utils/blob-problem.util';
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
 import {
   SalesExportFormat,
@@ -47,6 +51,7 @@ let exportMenuSequence = 0;
     IbButtonDirective,
     LucideChevronDown,
     LucideDownload,
+    RouterLink,
     TranslocoPipe,
   ],
   templateUrl: './sales-export-toolbar.component.html',
@@ -55,6 +60,7 @@ let exportMenuSequence = 0;
 export class SalesExportToolbarComponent {
   private readonly exportService = inject(SalesExportService);
   private readonly translocoService = inject(TranslocoService);
+  private readonly apiErrors = inject(ApiErrorMessageService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private readonly activeLang = toSignal(
@@ -71,6 +77,7 @@ export class SalesExportToolbarComponent {
   readonly isExporting = signal(false);
   readonly exportError = signal('');
   readonly menuOpen = signal(false);
+  protected readonly canAccessTally = inject(ShopPermissionsService).isOwnerOrManagerOfActiveShop;
 
   readonly exportMenuItems = computed<readonly SalesExportMenuItem[]>(() => {
     this.activeLang();
@@ -90,13 +97,6 @@ export class SalesExportToolbarComponent {
         disabled: exporting,
         automationId: 'pdf',
         command: () => this.exportToPdf(),
-      },
-      {
-        id: 'tallyXml',
-        label: this.translocoService.translate('sales.export.format.tally'),
-        disabled: exporting,
-        automationId: 'tallyXml',
-        command: () => this.exportToTally(),
       },
     ];
   });
@@ -143,13 +143,13 @@ export class SalesExportToolbarComponent {
 
     const menuElement = event.currentTarget as HTMLElement | null;
     const items = [
-      ...(menuElement?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []),
+      ...(menuElement?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? []),
     ];
     if (items.length === 0) {
       return;
     }
     event.preventDefault();
-    const currentIndex = items.indexOf(this.document.activeElement as HTMLButtonElement);
+    const currentIndex = items.indexOf(this.document.activeElement as HTMLElement);
     const delta = event.key === 'ArrowDown' ? 1 : -1;
     const nextIndex =
       currentIndex < 0 ? 0 : (currentIndex + delta + items.length) % items.length;
@@ -162,10 +162,6 @@ export class SalesExportToolbarComponent {
 
   exportToPdf(): void {
     this.export('pdf');
-  }
-
-  exportToTally(): void {
-    this.export('tallyXml');
   }
 
   private export(format: SalesExportFormat): void {
@@ -194,7 +190,7 @@ export class SalesExportToolbarComponent {
         },
         error: (error: unknown) => {
           this.isExporting.set(false);
-          this.exportError.set(this.extractExportError(error));
+          void this.showExportError(error);
         },
       });
   }
@@ -230,29 +226,11 @@ export class SalesExportToolbarComponent {
     return true;
   }
 
-  private extractExportError(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      const responseError = error.error;
-
-      if (typeof responseError === 'string' && responseError.trim().length > 0) {
-        return responseError;
-      }
-
-      if (
-        responseError !== null &&
-        typeof responseError === 'object' &&
-        'message' in responseError &&
-        typeof (responseError as { message?: unknown }).message === 'string'
-      ) {
-        return (responseError as { message: string }).message;
-      }
-
-      if (error.message) {
-        return error.message;
-      }
-    }
-
-    return this.translocoService.translate('sales.export.error.unexpected');
+  /** The export is a blob request, so a refusal's code has to be read back from the blob before it can be translated. */
+  private async showExportError(error: unknown): Promise<void> {
+    const problem = await readBlobProblem(error);
+    const { messageKey } = this.apiErrors.resolve(problem, { fallbackKey: 'sales.export.error.unexpected' });
+    this.exportError.set(this.translocoService.translate(messageKey));
   }
 
   private getDefaultStartDate(referenceDate = new Date()): Date {

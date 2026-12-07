@@ -99,12 +99,12 @@ public class SuppliersControllerTests
             "+919999999999",
             "Address",
             "City",
-            "State",
+            "29",
             "560001",
             true,
             false);
 
-        var dto = new SupplierDto(Guid.NewGuid(), request.Name, request.ContactPersonName, request.ContactPersonPhone, request.Address, request.City, request.State, request.Pin, false, request.IsActive, request.IsPreferred, 0m);
+        var dto = new SupplierDto(Guid.NewGuid(), request.Name, request.ContactPersonName, request.ContactPersonPhone, request.Address, request.City, request.StateCode, request.Pin, false, request.IsActive, request.IsPreferred, 0m);
         _bus.InvokeAsync<ErrorOr<SupplierDto>>(Arg.Any<object>(), Arg.Any<CancellationToken>()).Returns(dto);
 
         var result = await _controller.AddSupplier(request, CancellationToken.None);
@@ -130,7 +130,7 @@ public class SuppliersControllerTests
 
         var result = await _controller.EditSupplier(
             Guid.NewGuid(),
-            new EditSupplierRequest("Name", null, null, "Address", "City", "State", "560001", true, false),
+            new EditSupplierRequest("Name", null, null, "Address", "City", "29", "560001", true, false),
             CancellationToken.None);
 
         var objectResult = Assert.IsType<ObjectResult>(result);
@@ -144,10 +144,10 @@ public class SuppliersControllerTests
             new Claim("active_shop_id", Guid.NewGuid().ToString()));
 
         var add = await _controller.AddSupplier(
-            new AddSupplierRequest("Name", null, null, "Road", "City", "State", "560001", true, false),
+            new AddSupplierRequest("Name", null, null, "Road", "City", "29", "560001", true, false),
             CancellationToken.None);
         var edit = await _controller.EditSupplier(Guid.NewGuid(),
-            new EditSupplierRequest("Name", null, null, "Road", "City", "State", "560001", true, false),
+            new EditSupplierRequest("Name", null, null, "Road", "City", "29", "560001", true, false),
             CancellationToken.None);
 
         Assert.IsType<UnauthorizedResult>(add);

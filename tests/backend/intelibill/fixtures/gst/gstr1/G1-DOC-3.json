@@ -1,0 +1,207 @@
+{
+  "id": "G1-DOC-3",
+  "fixtureVersion": 1,
+  "title": "13, cancelled credit note in its series, including the owner-reopen prerequisite.",
+  "review": 1,
+  "rules": [
+    "R-DOC-1",
+    "R-DOC-2",
+    "R-DOC-3",
+    "R-DOC-4",
+    "R-DOC-5",
+    "R-CN-5"
+  ],
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "G1-DOC-3"
+  },
+  "statutoryAsOf": "2026-12-06",
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "id": "1231585f-dad2-56b1-b381-8690b48129a4",
+      "kind": "CreditNote",
+      "type": "CreditNote",
+      "number": "CN/2627/000001",
+      "series": "CN",
+      "date": "2026-11-03",
+      "buyer": {
+        "registrationType": "Regular",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": "29ZZZZZ2002Q1ZY"
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "50.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "4.50",
+          "sgst": "4.50",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "59.00",
+      "original": {
+        "number": "A/2627/000200",
+        "date": "2026-10-15"
+      },
+      "reason": "Goods returned"
+    },
+    {
+      "id": "d6c360da-038a-58b8-a897-dac65cd5980e",
+      "kind": "CreditNote",
+      "type": "CreditNote",
+      "number": "CN/2627/000002",
+      "series": "CN",
+      "date": "2026-11-03",
+      "buyer": {
+        "registrationType": "Regular",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": "29ZZZZZ2002Q1ZY"
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "50.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "4.50",
+          "sgst": "4.50",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "59.00",
+      "original": {
+        "number": "A/2627/000200",
+        "date": "2026-10-15"
+      },
+      "reason": "Goods returned"
+    },
+    {
+      "kind": "Cancellation",
+      "number": "CN/2627/000002",
+      "date": "2026-11-25",
+      "originalInvoice": "A/2627/000200"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr1": {
+      "doc_issue": {
+        "doc_det": [
+          {
+            "doc_num": 5,
+            "doc_typ": "Credit Note",
+            "docs": [
+              {
+                "num": 1,
+                "from": "CN/2627/000001",
+                "to": "CN/2627/000002",
+                "totnum": 2,
+                "cancel": 1,
+                "net_issue": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "outwardLines": [
+      {
+        "number": "CN/2627/000001",
+        "line": 1,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "-50.00",
+        "iamt": "0.00",
+        "camt": "-4.50",
+        "samt": "-4.50",
+        "csamt": "0.00"
+      },
+      {
+        "number": "CN/2627/000002",
+        "line": 1,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "-50.00",
+        "iamt": "0.00",
+        "camt": "-4.50",
+        "samt": "-4.50",
+        "csamt": "0.00"
+      },
+      {
+        "number": "CN/2627/000002",
+        "line": 1,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "50.00",
+        "iamt": "0.00",
+        "camt": "4.50",
+        "samt": "4.50",
+        "csamt": "0.00",
+        "entryKind": "Cancellation",
+        "reversesNumber": "CN/2627/000002"
+      }
+    ],
+    "sectionScope": "Only the GSTR-1 sections shown are asserted for this example."
+  },
+  "variants": [
+    {
+      "returnStatus": "Filed",
+      "ownerConfirmed": false,
+      "voidRequested": true,
+      "expected": {
+        "voidAllowed": false,
+        "cancelledInSeries": 0
+      }
+    },
+    {
+      "returnStatus": "Filed",
+      "ownerConfirmed": true,
+      "voidRequested": true,
+      "expected": {
+        "voidAllowed": true,
+        "cancelledInSeries": 1
+      }
+    },
+    {
+      "initialStatus": "Filed",
+      "ownerConfirmed": true,
+      "voidRequested": false,
+      "expected": {
+        "reopened": true,
+        "noteIntact": true
+      }
+    }
+  ]
+}

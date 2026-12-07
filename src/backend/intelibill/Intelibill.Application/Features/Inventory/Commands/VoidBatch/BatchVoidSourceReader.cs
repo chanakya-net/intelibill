@@ -48,6 +48,9 @@ public sealed class BatchVoidSourceReader(
                 "Full reversal requires the source receipt. Review the source evidence first.");
         }
 
+        if (receiptValue.SupplierBillId.HasValue)
+            return Errors.SupplierBill.LotOnBill;
+
         if (receiptValue.SupplierId is null)
             return SupplierMissingError();
 

@@ -1,4 +1,4 @@
-using Intelibill.Application.Features.Sales.Services;
+using Intelibill.Application.Common.Gst;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.ValueObjects;
@@ -78,9 +78,11 @@ public static class ReturnAdjustmentProjector
             .Where(c => c.TaxableAmount != 0m || c.TaxAmount != 0m)
             .ToList();
 
-        var documentTaxComponents = sale.InvoiceDocument is { } document
-            ? DocumentComponents(document, taxComponents)
-            : null;
+        var documentTaxComponents = saleReturn.CreditNoteDocument is { } creditNoteDocument
+            ? FrozenCreditNoteComponents(creditNoteDocument, sign)
+            : sale.InvoiceDocument is { } document
+                ? DocumentComponents(document, taxComponents)
+                : null;
 
         var settlements = saleReturn.Settlements
             .OrderBy(s => s.Sequence)
@@ -115,8 +117,23 @@ public static class ReturnAdjustmentProjector
             settlements,
             lines,
             kind == ReturnAdjustmentEntryKind.VoidReversal ? saleReturn.VoidReason : null,
-            documentTaxComponents);
+            documentTaxComponents)
+        {
+            CreditNoteDocument = saleReturn.CreditNoteDocument,
+        };
     }
+
+    private static List<InvoiceTaxComponent> FrozenCreditNoteComponents(
+        IssuedCreditNoteSnapshot creditNoteDocument,
+        decimal sign) =>
+        creditNoteDocument.Totals.Components
+            .Where(component => component.Amount != 0m)
+            .Select(component => new InvoiceTaxComponent(
+                component.Kind,
+                component.RatePercent,
+                sign * component.TaxableBase,
+                sign * component.Amount))
+            .ToList();
 
     /// <summary>The returned tax per rate, split with the document's own place of supply and rule.</summary>
     private static List<InvoiceTaxComponent> DocumentComponents(
@@ -126,7 +143,12 @@ public static class ReturnAdjustmentProjector
         var unionTerritoryTax = GstStateCodes.Find(document.PlaceOfSupplyStateCode)?.IsUnionTerritoryWithoutLegislature == true;
         return taxComponents
             .Where(c => c.TaxRatePercent > 0m)
-            .SelectMany(c => InvoiceDocumentBuilder.SplitTax(c.TaxableAmount, c.TaxRatePercent, c.TaxAmount, document.IsInterstate, unionTerritoryTax))
+            .SelectMany(c => GstComponentSplitter.SplitTax(
+                c.TaxableAmount,
+                c.TaxRatePercent,
+                c.TaxAmount,
+                document.IsInterstate,
+                unionTerritoryTax))
             .Where(c => c.Amount != 0m)
             .ToList();
     }

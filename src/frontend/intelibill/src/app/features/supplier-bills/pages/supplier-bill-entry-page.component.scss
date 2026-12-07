@@ -1,0 +1,15 @@
+.bill-entry-layout {
+  display: grid;
+  gap: var(--ib-density-stack-gap, 1rem);
+}
+
+.bill-entry-summary {
+  min-width: 0;
+}
+
+@media (min-width: 70rem) {
+  .bill-entry-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 26%);
+    align-items: start;
+  }
+}

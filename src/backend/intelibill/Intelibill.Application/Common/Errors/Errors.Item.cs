@@ -21,6 +21,17 @@ public static partial class Errors
         public static Error QuantityScaleMismatch =>
             Error.Validation("Item.QuantityScaleMismatch", "Quantity decimal places do not match the selected unit.");
 
+        public static Error HsnCodeInvalid =>
+            Error.Validation("Item.HsnCodeInvalid", "HSN or SAC code must be 4, 6 or 8 digits.");
+
+        public static Error SupplyClassInvalid =>
+            Error.Validation("Item.SupplyClassInvalid", "Choose a valid GST supply class.");
+
+        public static Error SupplyClassRateMismatch =>
+            Error.Validation(
+                "Item.SupplyClassRateMismatch",
+                "A nil-rated, exempt or non-GST item must have a 0% GST rate.");
+
         public static Error BarcodeAlreadyExists =>
             Error.Conflict("Item.BarcodeAlreadyExists", "An item with this barcode already exists in the active shop.");
 

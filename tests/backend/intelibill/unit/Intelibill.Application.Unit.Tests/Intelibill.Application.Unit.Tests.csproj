@@ -29,10 +29,12 @@
 
   <ItemGroup>
     <None Include="../../../../contracts/*.json" Link="Contracts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Features/Sales/Services/CreditNotes/Golden/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
     <Compile Include="../../../shared/TestSales.cs" Link="TestSales.cs" />
+    <Compile Include="../../fixtures/TestSupplierProfiles.cs" Link="TestSupplierProfiles.cs" />
     <Using Include="Intelibill.Tests.Fixtures" />
   </ItemGroup>
 

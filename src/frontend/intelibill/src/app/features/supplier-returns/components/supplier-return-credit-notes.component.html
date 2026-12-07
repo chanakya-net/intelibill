@@ -1,0 +1,60 @@
+@if (rows().length) {
+  <section class="grid gap-3 mt-4">
+    <h3 class="ib-section-label m-0">{{ 'supplierReturnGst.creditNotes' | transloco }}</h3>
+    <p class="m-0">{{ 'supplierReturnGst.creditNoteHint' | transloco }}</p>
+    @for (group of rows(); track group.billId) {
+      <div class="grid gap-2 border-t border-[var(--ib-border)] pt-3">
+        <a class="ib-link" [routerLink]="['/supplier-bills', group.billId]">
+          {{ group.billNumber ?? ('supplierBills.fields.originalBill' | transloco) }}
+        </a>
+        <label class="ib-field">
+          <span class="ib-label">{{ 'supplierBills.fields.documentNumber' | transloco }}</span>
+          <input class="ib-input" required maxlength="40" [ngModelOptions]="standalone" [ngModel]="group.input.supplierDocumentNumber"
+            (ngModelChange)="changed.emit({ ...group.input, supplierDocumentNumber: $event })" />
+        </label>
+        <label class="ib-field">
+          <span class="ib-label">{{ 'supplierBills.fields.documentDate' | transloco }}</span>
+          <input class="ib-input" type="date" required [ngModelOptions]="standalone" [ngModel]="group.input.supplierDocumentDate"
+            (ngModelChange)="changed.emit({ ...group.input, supplierDocumentDate: $event })" />
+        </label>
+        <label class="ib-field">
+          <span class="ib-label">{{ 'supplierBills.fields.roundOff' | transloco }}</span>
+          <input class="ib-input ib-num" type="number" min="-1" max="1" step="0.01" [ngModelOptions]="standalone"
+            [ngModel]="group.input.roundOff ?? 0" (ngModelChange)="changed.emit({ ...group.input, roundOff: $event ?? 0 })" />
+        </label>
+        @for (line of group.input.lines; track line.returnLineId; let index = $index) {
+          <div class="grid gap-2">
+            <strong>{{ group.lines[index].description }}</strong>
+            <label class="ib-field">
+              <span class="ib-label">{{ 'supplierBills.fields.taxableValue' | transloco }}</span>
+              <input class="ib-input ib-num" type="number" required min="0" step="0.01"
+                [ngModelOptions]="standalone" [ngModel]="line.taxableValue"
+                (ngModelChange)="changeLine(group.input, line.returnLineId, { taxableValue: $event })" />
+            </label>
+            <label class="ib-field">
+              <span class="ib-label">{{ 'supplierBills.fields.taxOverride' | transloco }}</span>
+              <input class="ib-input ib-num" type="number" min="0" step="0.01"
+                [ngModelOptions]="standalone" [ngModel]="line.taxOverride ?? null"
+                (ngModelChange)="changeLine(group.input, line.returnLineId, { taxOverride: $event })" />
+            </label>
+            <label class="ib-field">
+              <span class="ib-label">{{ 'supplierBills.fields.cess' | transloco }}</span>
+              <input class="ib-input ib-num" type="number" min="0" step="0.01"
+                [ngModelOptions]="standalone" [ngModel]="line.cess ?? null"
+                (ngModelChange)="changeLine(group.input, line.returnLineId, { cess: $event })" />
+            </label>
+          </div>
+        }
+        @if (group.total; as total) {
+          <p class="flex items-center justify-between gap-2 m-0 font-semibold">
+            <span>{{ 'supplierBills.fields.documentTotal' | transloco }}</span>
+            <span class="ib-num">{{ total.expected | localeMoney }}</span>
+          </p>
+          @if (!total.matches) {
+            <p class="ib-field__error m-0" role="status">{{ 'supplierReturnGst.creditTotalMismatch' | transloco }}</p>
+          }
+        }
+      </div>
+    }
+  </section>
+}

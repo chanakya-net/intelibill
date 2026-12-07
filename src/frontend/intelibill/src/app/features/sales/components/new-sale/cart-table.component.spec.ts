@@ -481,4 +481,22 @@ describe('CartTableComponent', () => {
     expect(text).toContain('₹59.00');
     expect(text).toContain('₹118.00');
   });
+
+  it('marks rows in errorRowKeys with cart-row--error and data-cart-line-key', () => {
+    TestBed.configureTestingModule({
+      imports: [
+        CartTableComponent,
+        TranslocoTestingModule.forRoot({ langs: { en: {} }, preloadLangs: true }),
+      ],
+    });
+
+    const fixture = TestBed.createComponent(CartTableComponent);
+    fixture.componentInstance.cartItems = [item as never];
+    fixture.componentInstance.errorRowKeys = new Set(['line-1']);
+    fixture.detectChanges();
+
+    const row = fixture.nativeElement.querySelector('tr[data-cart-line-key="line-1"]') as HTMLElement;
+    expect(row).toBeTruthy();
+    expect(row.classList.contains('cart-row--error')).toBe(true);
+  });
 });

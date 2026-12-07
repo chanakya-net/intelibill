@@ -45,6 +45,8 @@ import {
   OperatingAccessHintService,
   operatingAccessErrorKey,
 } from '../../billing/status/operating-access-hint.service';
+import { SupplierReturnCreditNotesComponent } from '../components/supplier-return-credit-notes.component';
+import { completeCreditNotes, creditGroupTotal, creditGroups } from '../services/supplier-return-credit-notes';
 import { SupplierReturnService } from '../services/supplier-return.service';
 import { SupplierReturnDraftService } from '../services/supplier-return-draft.service';
 import type {
@@ -58,6 +60,7 @@ import type {
   SupplierReturnMutationPayload,
   SupplierReturnRequest,
   SupplierReturnCreditRequest,
+  SupplierReturnCreditNoteInput,
   ReceiptReversalRequest,
   GroupReceiptReversalRequest,
   ReceiptReversalResult,
@@ -73,6 +76,21 @@ import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/
 import { UiKitStylesComponent } from '../../../shared/styles/ui-kit/ui-kit-styles.component';
 const EMPTY_HISTORY: SupplierReturnHistoryPage = { items: [], totalCount: 0, pageNumber: 1, pageSize: 20 };
 const HISTORY_SEARCH_DELAY_MS = 250;
+
+/** Refusals this page explains; anything else shows the operation's fallback message. */
+export const SUPPLIER_RETURN_ERROR_KEYS: Readonly<Record<string, string>> = {
+  'SupplierReturn.SourceIneligible': 'supplierReturns.sourceIneligible',
+  'SupplierReturn.CreditNoteRequired': 'supplierReturnGst.creditNoteHint',
+  'SupplierReturn.CreditNoteLinesInvalid': 'supplierReturnGst.creditNoteHint',
+  'SupplierReturn.CreditNoteTotalMismatch': 'supplierReturnGst.creditTotalMismatch',
+  'SupplierBill.DuplicateDocument': 'supplierBills.errors.duplicate',
+  'SupplierBill.LotOnBill': 'supplierBills.errors.lotOnBill',
+  'SupplierReturn.ReturnRequiresBill': 'supplierReturns.returnRequiresBill',
+  'SupplierReturn.CreditLimitExceeded': 'supplierReturns.creditLimitExceeded',
+  'SupplierReturn.CreditLinesInvalid': 'supplierReturns.creditLinesInvalid',
+  'SupplierReturn.CreditAlreadyAccepted': 'supplierReturns.creditAlreadyAccepted',
+  'SupplierReturn.DebitNoteAlreadyIssued': 'supplierReturns.debitNoteAlreadyIssued',
+};
 
 interface SourceView {
   id: string;
@@ -130,6 +148,7 @@ export function validCreditAmount(amount: unknown): boolean {
     LucideSend,
     LucideUndo2,
     SupplierReturnPrintViewComponent,
+    SupplierReturnCreditNotesComponent,
     PageSkeletonComponent,
     UiKitStylesComponent,
   ],
@@ -242,6 +261,22 @@ export class SupplierReturnPageComponent implements OnInit {
   readonly documentAcceptedTotal = computed(() =>
     (this.document()?.lines ?? []).reduce((sum, line) => sum + (line.acceptedAmount ?? 0), 0),
   );
+  private readonly creditNoteInputs = signal<readonly SupplierReturnCreditNoteInput[]>([]);
+  protected readonly creditNoteGroups = computed(() => creditGroups(this.document(), this.creditNoteInputs()));
+
+  protected updateCreditNote(note: SupplierReturnCreditNoteInput): void {
+    this.creditNoteInputs.update((entries) => [...entries.filter((item) => item.originalBillId !== note.originalBillId), note]);
+    void this.save();
+  }
+
+  protected updateAcceptedCredit(id: string, amount: number): void {
+    this.credits = { ...this.credits, [id]: amount };
+  }
+
+  protected hasSelectedBilledLots(): boolean {
+    return this.lots().some((lot) => !!lot.supplierBillId && this.selected[lot.receiptValueId]);
+  }
+
   readonly historySearch = signal('');
   readonly historySummary = computed(() => {
     let acceptedCount = 0;
@@ -409,6 +444,7 @@ export class SupplierReturnPageComponent implements OnInit {
     this.quantities = {};
     this.credits = {};
     this.selected = {};
+    this.creditNoteInputs.set([]);
     this.storageReady = true;
 
     try {
@@ -571,6 +607,7 @@ export class SupplierReturnPageComponent implements OnInit {
     const p = draft.payload;
     this.reason = p.reason;
     this.reference = 'supplierReference' in p ? (p.supplierReference ?? '') : '';
+    if ('creditNotes' in p) this.creditNoteInputs.set(p.creditNotes ?? []);
     if ('creditAccepted' in p) {
       this.accepted = p.creditAccepted;
       for (const lot of this.lots()) this.selected[lot.receiptValueId] = false;
@@ -673,19 +710,8 @@ export class SupplierReturnPageComponent implements OnInit {
   }
 
   private editable(): SupplierReturnEditableDraft {
-    if (this.action === 'credit')
-      return {
-        actionKind: 'credit',
-        payload: {
-          expectedVersion: this.document()!.version,
-          reason: this.reason,
-          supplierReference: this.reference || null,
-          lines: this.document()!.lines.map((x) => ({
-            returnLineId: x.returnLineId,
-            acceptedAmount: this.credits[x.returnLineId] ?? 0,
-          })),
-        },
-      };
+    const document = this.document();
+    if (this.action === 'credit' && document) return this.editableCredit(document);
     if (this.action === 'reversal')
       return {
         actionKind: 'reversal',
@@ -709,7 +735,7 @@ export class SupplierReturnPageComponent implements OnInit {
       payload: {
         supplierId: this.lots()[0].supplierId!,
         reason: this.reason,
-        creditAccepted: this.owner() && this.accepted,
+        creditAccepted: this.owner() && this.accepted && !this.hasSelectedBilledLots(),
         supplierReference: this.reference || null,
         lines: this.lots()
           .filter((x) => this.selected[x.receiptValueId])
@@ -723,6 +749,26 @@ export class SupplierReturnPageComponent implements OnInit {
       },
     };
   }
+  private editableCredit(document: SupplierReturnDetail): SupplierReturnEditableDraft {
+    const creditNotes = this.creditNoteGroups().map(({ input }) => ({
+      ...input,
+      supplierDocumentNumber: input.supplierDocumentNumber.trim(),
+    }));
+    return {
+      actionKind: 'credit',
+      payload: {
+        expectedVersion: document.version,
+        reason: this.reason,
+        supplierReference: this.reference || null,
+        lines: document.lines.map((line) => ({
+          returnLineId: line.returnLineId,
+          acceptedAmount: this.credits[line.returnLineId] ?? 0,
+        })),
+        ...(creditNotes.length ? { creditNotes } : {}),
+      },
+    };
+  }
+
   private saveQueue: Promise<void> = Promise.resolve();
   save(): Promise<void> {
     if (
@@ -756,7 +802,9 @@ export class SupplierReturnPageComponent implements OnInit {
     if (this.action === 'credit')
       return (
         this.canAcceptCredit() &&
-        this.document()!.lines.every((x) => validCreditAmount(this.credits[x.returnLineId]))
+        completeCreditNotes(this.creditNoteGroups()) &&
+        this.creditNoteGroups().every((group) => creditGroupTotal(group, this.credits)?.matches !== false) &&
+        this.document()?.lines.every((line) => validCreditAmount(this.credits[line.returnLineId])) === true
       );
     if (this.action === 'reversal') return this.canReverse();
     const selected = this.lots().filter((x) => this.selected[x.receiptValueId]);
@@ -876,14 +924,12 @@ export class SupplierReturnPageComponent implements OnInit {
   private reportFailure(error: unknown, fallback: string, view: SourceView) {
     if (!this.current(view)) return;
     const licenceError = operatingAccessErrorKey(error);
-    const sourceIneligible =
-      error instanceof HttpErrorResponse &&
-      problemCode(error.error) === 'SupplierReturn.SourceIneligible';
+    const code = error instanceof HttpErrorResponse ? problemCode(error.error) : null;
     this.access.reportRefusal(error, this.scope);
     this.error.set(
       this.securityNotice()
         ? ''
-        : (licenceError ?? (sourceIneligible ? 'supplierReturns.sourceIneligible' : fallback)),
+        : (licenceError ?? (code && Object.hasOwn(SUPPLIER_RETURN_ERROR_KEYS, code) ? SUPPLIER_RETURN_ERROR_KEYS[code] : fallback)),
     );
   }
 

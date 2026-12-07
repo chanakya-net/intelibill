@@ -87,7 +87,7 @@ describe('SaleInvoicePrintPageComponent', () => {
           costPrice: 20,
           taxRatePercent: 5,
           taxIncluded: true,
-          hsnCode: null,
+          hsnCode: '1006',
           preTaxAmount: 47.62,
           itemDiscountAmount: 2.38,
           saleDiscountAmount: 0,

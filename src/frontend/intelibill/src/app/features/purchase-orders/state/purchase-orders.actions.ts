@@ -12,7 +12,7 @@ import {
   ReceivePurchaseOrderRequest,
 } from '../services/purchase-order.service';
 
-import type { ReceivingCorrelation, ReceivingRowError } from '../services/receiving.models';
+import type { ReceivingCorrelation, ReceivingRowError, ReceiptBillEntry } from '../services/receiving.models';
 
 export const PurchaseOrdersActions = createActionGroup({
   source: 'PurchaseOrders',
@@ -69,7 +69,7 @@ export const PurchaseOrdersActions = createActionGroup({
       payload: ReceivePurchaseOrderRequest;
       recovery: boolean;
     }>(),
-    'Receive Order Succeeded': props<{ correlation: ReceivingCorrelation }>(),
+    'Receive Order Succeeded': props<{ correlation: ReceivingCorrelation; billEntry?: ReceiptBillEntry }>(),
     'Receive Order Failed': props<{
       correlation: ReceivingCorrelation;
       outcome: 'rejected' | 'unknown';
@@ -78,7 +78,7 @@ export const PurchaseOrdersActions = createActionGroup({
       rowErrors: readonly ReceivingRowError[];
     }>(),
     'Check Receipt Requested': props<{ correlation: ReceivingCorrelation }>(),
-    'Check Receipt Succeeded': props<{ correlation: ReceivingCorrelation }>(),
+    'Check Receipt Succeeded': props<{ correlation: ReceivingCorrelation; billEntry?: ReceiptBillEntry }>(),
     'Check Receipt Missing': props<{ correlation: ReceivingCorrelation }>(),
     'Check Receipt Failed': props<{
       correlation: ReceivingCorrelation;

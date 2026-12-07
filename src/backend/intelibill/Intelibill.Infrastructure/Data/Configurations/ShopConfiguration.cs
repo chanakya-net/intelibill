@@ -10,7 +10,10 @@ internal sealed class ShopConfiguration : IEntityTypeConfiguration<Shop>
 {
     public void Configure(EntityTypeBuilder<Shop> builder)
     {
-        builder.ToTable("shops");
+        builder.ToTable("shops", table =>
+            table.HasCheckConstraint(
+                "ck_shops_gst_registration_date",
+                "gst_registration_date IS NULL OR gst_registration_date >= DATE '2017-07-01'"));
 
         builder.HasKey(s => s.Id);
 
@@ -55,6 +58,9 @@ internal sealed class ShopConfiguration : IEntityTypeConfiguration<Shop>
             .HasMaxLength(64)
             .HasDefaultValue(BusinessTimeZones.DefaultId);
 
+        builder.Property(s => s.SupplierPayableBasis).HasDefaultValue(SupplierPayableBasis.ReceiptLots);
+        builder.Property(s => s.InventoryCostBasis).HasDefaultValue(InventoryCostBasis.TaxInclusiveAsRecorded);
+
         builder.Property(s => s.TaxRegime)
             .IsRequired();
 
@@ -62,6 +68,11 @@ internal sealed class ShopConfiguration : IEntityTypeConfiguration<Shop>
             .IsRequired()
             .HasMaxLength(InvoiceNumberFormat.MaxSeriesCodeLength)
             .HasDefaultValue(InvoiceNumberFormat.DefaultSeriesCode);
+
+        builder.Property(s => s.CreditNoteSeriesCode)
+            .IsRequired()
+            .HasMaxLength(InvoiceNumberFormat.MaxSeriesCodeLength)
+            .HasDefaultValue(InvoiceNumberFormat.DefaultCreditNoteSeriesCode);
 
         builder.Property(s => s.EInvoiceStatus)
             .IsRequired();

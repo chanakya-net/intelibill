@@ -1,0 +1,177 @@
+{
+  "id": "G1-EXEMP-2",
+  "fixtureVersion": 1,
+  "title": "8, interstate nil-rated and non-GST lines to registered buyer. Include the owner’s class choice for 0% lines on older invoices.",
+  "review": 1,
+  "rules": [
+    "R-CLS-1",
+    "R-CLS-2",
+    "R-CLS-3",
+    "R-CLS-4"
+  ],
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "G1-EXEMP-2"
+  },
+  "statutoryAsOf": "2026-12-06",
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "id": "f3a9106e-8bc5-57dc-8f84-52b3546d37f5",
+      "kind": "Invoice",
+      "type": "BillOfSupply",
+      "number": "A/2627/001601",
+      "series": "A",
+      "date": "2026-11-03",
+      "buyer": {
+        "registrationType": "Regular",
+        "stateCode": "33",
+        "name": "Sample Buyer",
+        "gstin": "33ZZZZZ2002Q1Z9"
+      },
+      "placeOfSupply": "33",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "30.00",
+          "ratePercent": "0",
+          "supplyClass": "NilRated",
+          "cgst": "0.00",
+          "sgst": "0.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        },
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "40.00",
+          "ratePercent": "0",
+          "supplyClass": "NonGst",
+          "cgst": "0.00",
+          "sgst": "0.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "70.00"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr1": {
+      "nil": {
+        "inv": [
+          {
+            "sply_ty": "INTERB2B",
+            "nil_amt": "30.00",
+            "expt_amt": "0.00",
+            "ngsup_amt": "40.00"
+          }
+        ]
+      }
+    },
+    "outwardLines": [
+      {
+        "number": "A/2627/001601",
+        "line": 1,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "NilRated",
+        "ratePercent": "0",
+        "txval": "30.00",
+        "iamt": "0.00",
+        "camt": "0.00",
+        "samt": "0.00",
+        "csamt": "0.00"
+      },
+      {
+        "number": "A/2627/001601",
+        "line": 2,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "NonGst",
+        "ratePercent": "0",
+        "txval": "40.00",
+        "iamt": "0.00",
+        "camt": "0.00",
+        "samt": "0.00",
+        "csamt": "0.00"
+      }
+    ],
+    "sectionScope": "Only the GSTR-1 sections shown are asserted for this example."
+  },
+  "variants": [
+    {
+      "snapshotVersion": 2,
+      "isExempt": true,
+      "ratePercent": "0",
+      "ownerSelection": null,
+      "expected": {
+        "draftAvailable": true,
+        "filingExport": false,
+        "issuedSnapshotMutated": false,
+        "reportedClass": null
+      },
+      "taxable": "30.00",
+      "invoiceNumber": "A/2627/001601"
+    },
+    {
+      "snapshotVersion": 2,
+      "isExempt": true,
+      "ratePercent": "0",
+      "ownerSelection": "Exempt",
+      "expected": {
+        "draftAvailable": true,
+        "filingExport": true,
+        "issuedSnapshotMutated": false,
+        "reportedClass": "Exempt"
+      },
+      "taxable": "30.00",
+      "invoiceNumber": "A/2627/001601"
+    },
+    {
+      "snapshotVersion": 2,
+      "isExempt": true,
+      "ratePercent": "0",
+      "ownerSelection": "NilRated",
+      "expected": {
+        "draftAvailable": true,
+        "filingExport": true,
+        "issuedSnapshotMutated": false,
+        "reportedClass": "NilRated"
+      },
+      "taxable": "30.00",
+      "invoiceNumber": "A/2627/001601"
+    },
+    {
+      "snapshotVersion": 2,
+      "isExempt": true,
+      "ratePercent": "0",
+      "ownerSelection": "NonGst",
+      "expected": {
+        "draftAvailable": true,
+        "filingExport": true,
+        "issuedSnapshotMutated": false,
+        "reportedClass": "NonGst"
+      },
+      "taxable": "30.00",
+      "invoiceNumber": "A/2627/001601"
+    }
+  ]
+}

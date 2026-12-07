@@ -24,13 +24,14 @@ export class InventoryEffects {
       withLatestFrom(this.store.select(selectInventoryLatestQuery)),
       switchMap(([{ query }, latestQuery]) =>
         this.inventoryService.getItems(query ?? latestQuery).pipe(
-          map(({ items, totalCount, pageNumber, pageSize, summary }) =>
+          map(({ items, totalCount, pageNumber, pageSize, summary, gstGaps }) =>
             InventoryActions.loadItemsSucceeded({
               items,
               totalCount,
               pageNumber,
               pageSize,
               summary,
+              ...(gstGaps ? { gstGaps } : {}),
             })
           ),
           catchError((error: { error?: ApiErrorPayload }) =>
@@ -188,6 +189,14 @@ function getItemUnitErrorMessage(response: unknown): string | null {
 
   if (hasProblemCode(response, 'Item.QuantityScaleMismatch')) {
     return 'errors.items.quantityScaleMismatch';
+  }
+
+  if (hasProblemCode(response, 'Item.SupplyClassInvalid')) {
+    return 'errors.item.supplyClassInvalid';
+  }
+
+  if (hasProblemCode(response, 'Item.HsnCodeInvalid')) {
+    return 'errors.item.hsnCodeInvalid';
   }
 
   return null;

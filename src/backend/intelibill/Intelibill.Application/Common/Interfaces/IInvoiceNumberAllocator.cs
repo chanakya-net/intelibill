@@ -1,13 +1,20 @@
 using ErrorOr;
+using Intelibill.Domain.Enums;
 using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Application.Common.Interfaces;
 
 /// <param name="ShopId">The shop that owns the series.</param>
 /// <param name="SellerRegistrationKey">The registration the series is unique for (GSTIN, or the shop when unregistered).</param>
-/// <param name="SeriesCode">The series code, e.g. <c>A</c>.</param>
+/// <param name="SeriesCode">The series code, e.g. <c>A</c> or <c>CN</c>.</param>
 /// <param name="FiscalYear">The fiscal year the numbers belong to.</param>
-public sealed record InvoiceSeriesKey(Guid ShopId, string SellerRegistrationKey, string SeriesCode, FiscalYear FiscalYear);
+/// <param name="Nature">The document nature this series issues (invoice or credit note).</param>
+public sealed record InvoiceSeriesKey(
+    Guid ShopId,
+    string SellerRegistrationKey,
+    string SeriesCode,
+    FiscalYear FiscalYear,
+    DocumentNature Nature);
 
 public sealed record ReservedInvoiceRange(Guid SequenceId, string Prefix, int Start, int End);
 

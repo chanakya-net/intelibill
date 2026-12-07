@@ -1,0 +1,180 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.gst-overview-page__meta,
+.gst-overview-page__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.gst-overview-filters {
+  align-items: flex-end;
+}
+
+.gst-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.gst-filter--fy {
+  flex: 0 1 9.5rem;
+}
+
+.gst-filter--type {
+  flex: 0 0 auto;
+}
+
+.gst-filter--status {
+  flex: 0 1 10.5rem;
+}
+
+.gst-filter__label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
+}
+
+.gst-filter__clear {
+  align-self: flex-end;
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
+}
+
+.gst-overview-banner,
+.gst-overview-skeleton {
+  padding: 0.85rem;
+}
+
+.gst-overview-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gst-return-type {
+  font-weight: 600;
+  color: var(--ib-ink);
+  white-space: nowrap;
+}
+
+.gst-period-cell {
+  font-weight: 500;
+  color: var(--ib-ink);
+  white-space: nowrap;
+}
+
+.gst-muted-cell {
+  color: var(--ib-muted);
+}
+
+.gst-carried-warn {
+  font-weight: 600;
+  color: var(--ib-warn-fg);
+}
+
+.gst-overview-page__row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  white-space: nowrap;
+}
+
+.gst-overview-cards {
+  display: none;
+}
+
+.gst-return-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface-2);
+}
+
+.gst-return-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.gst-return-card__title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.gst-return-card__period {
+  font-size: 0.85rem;
+  color: var(--ib-ink-2);
+}
+
+.gst-return-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
+}
+
+.gst-return-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding-top: 0.25rem;
+}
+
+@media (max-width: 47.99rem) {
+  .gst-overview-table {
+    display: none;
+  }
+
+  .gst-overview-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    list-style: none;
+    padding: 0.75rem;
+    margin: 0;
+  }
+
+  .gst-filter--fy,
+  .gst-filter--status {
+    flex: 1 1 calc(50% - 0.35rem);
+  }
+
+  .gst-filter--type {
+    flex: 1 1 100%;
+    order: 3;
+  }
+
+  .gst-filter--type .ib-seg-filter {
+    width: 100%;
+  }
+
+  .gst-filter--type .ib-seg-filter__item {
+    flex: 1 1 0;
+  }
+}
+
+@media (max-width: 32.5rem) {
+  .gst-overview-filters {
+    border: 1px solid var(--ib-border);
+    border-radius: var(--ib-radius-md);
+  }
+
+  .gst-overview-cards {
+    padding: 0;
+  }
+}

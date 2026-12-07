@@ -41,5 +41,11 @@ public static partial class Errors
 
         public static Error UnsupportedLevel =>
             Error.Validation("Export.UnsupportedLevel", "The requested export level is not supported.");
+
+        public static Error InvalidDateRange =>
+            Error.Validation("Export.InvalidDateRange", "Start date must be on or before end date.");
+
+        public static Error DateRangeTooLong =>
+            Error.Validation("Export.DateRangeTooLong", "Date range must not exceed 366 days.");
     }
 }

@@ -1,0 +1,16 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+.gstr2b-page {
+  display: grid;
+  gap: var(--spacing-4);
+  min-inline-size: 0;
+}
+
+app-gstr2b-summary {
+  display: grid;
+  gap: inherit;
+  min-inline-size: 0;
+}

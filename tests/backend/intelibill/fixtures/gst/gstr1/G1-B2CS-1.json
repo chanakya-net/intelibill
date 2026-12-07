@@ -1,0 +1,194 @@
+{
+  "id": "G1-B2CS-1",
+  "fixtureVersion": 1,
+  "title": "7, counter sales at two rates, POS 29.",
+  "review": 1,
+  "rules": [
+    "R-B2CL-1",
+    "R-B2CL-2",
+    "R-RND-1"
+  ],
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "G1-B2CS-1"
+  },
+  "statutoryAsOf": "2026-12-06",
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "id": "f212a6ff-8f8b-571a-ac4a-cdb3964319a2",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/000701",
+      "series": "A",
+      "date": "2026-11-03",
+      "buyer": {
+        "registrationType": "Unregistered",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": null
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "100.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "9.00",
+          "sgst": "9.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "118.00"
+    },
+    {
+      "id": "02cd7a7e-be16-5472-b7d0-180e03db6e20",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/000702",
+      "series": "A",
+      "date": "2026-11-03",
+      "buyer": {
+        "registrationType": "Unregistered",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": null
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "200.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "18.00",
+          "sgst": "18.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "236.00"
+    },
+    {
+      "id": "b4be8101-d97b-5e9f-b37a-0cc643a57585",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/000703",
+      "series": "A",
+      "date": "2026-11-03",
+      "buyer": {
+        "registrationType": "Unregistered",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": null
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "100.00",
+          "ratePercent": "5",
+          "supplyClass": "Taxable",
+          "cgst": "2.50",
+          "sgst": "2.50",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "105.00"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr1": {
+      "b2cs": [
+        {
+          "sply_ty": "INTRA",
+          "typ": "OE",
+          "pos": "29",
+          "rt": "18",
+          "txval": "300.00",
+          "iamt": "0.00",
+          "camt": "27.00",
+          "samt": "27.00",
+          "csamt": "0.00"
+        },
+        {
+          "sply_ty": "INTRA",
+          "typ": "OE",
+          "pos": "29",
+          "rt": "5",
+          "txval": "100.00",
+          "iamt": "0.00",
+          "camt": "2.50",
+          "samt": "2.50",
+          "csamt": "0.00"
+        }
+      ]
+    },
+    "outwardLines": [
+      {
+        "number": "A/2627/000701",
+        "line": 1,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "100.00",
+        "iamt": "0.00",
+        "camt": "9.00",
+        "samt": "9.00",
+        "csamt": "0.00"
+      },
+      {
+        "number": "A/2627/000702",
+        "line": 1,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "200.00",
+        "iamt": "0.00",
+        "camt": "18.00",
+        "samt": "18.00",
+        "csamt": "0.00"
+      },
+      {
+        "number": "A/2627/000703",
+        "line": 1,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "5",
+        "txval": "100.00",
+        "iamt": "0.00",
+        "camt": "2.50",
+        "samt": "2.50",
+        "csamt": "0.00"
+      }
+    ],
+    "sectionScope": "Only the GSTR-1 sections shown are asserted for this example."
+  }
+}

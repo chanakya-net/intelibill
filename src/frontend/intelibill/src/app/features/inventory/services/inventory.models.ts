@@ -1,3 +1,9 @@
+import type {
+  GstCatalogueGap,
+  GstGapCounts,
+  GstSupplyClass,
+} from '../../../shared/gst/gst-supply-class';
+
 export interface Item {
   readonly id: string;
   readonly name: string;
@@ -11,6 +17,7 @@ export interface Item {
   readonly reorderLevel: number;
   readonly stockStatus: ItemStockStatus;
   readonly hsnCode: string | null;
+  readonly supplyClass?: GstSupplyClass;
   readonly defaultTaxRatePercent: number;
   readonly defaultTaxIncluded: boolean;
   /** The catalog unit the label names (`quantity-units`), or null for a custom label. */
@@ -27,6 +34,7 @@ export interface InventoryCatalogQuery {
   readonly status: ItemCatalogStatusFilter;
   readonly pageNumber: number;
   readonly pageSize: number;
+  readonly gstGap?: GstCatalogueGap | null;
 }
 
 export interface InventoryCatalogSummary {
@@ -44,6 +52,7 @@ export interface InventoryCatalogResponse {
   readonly pageNumber: number;
   readonly pageSize: number;
   readonly summary: InventoryCatalogSummary;
+  readonly gstGaps?: GstGapCounts;
 }
 
 export interface AddItemRequest {
@@ -53,6 +62,7 @@ export interface AddItemRequest {
   readonly uom: string;
   readonly isActive: boolean;
   readonly hsnCode: string | null;
+  readonly supplyClass?: GstSupplyClass;
   readonly defaultTaxRatePercent: number;
   /** Precision of a custom unit label; omitted or null for a catalog unit, which has its own. */
   readonly quantityScale?: number | null;
@@ -64,6 +74,7 @@ export interface UpdateItemRequest {
   readonly description: string | null;
   readonly uom: string;
   readonly hsnCode: string | null;
+  readonly supplyClass?: GstSupplyClass;
   readonly defaultTaxRatePercent: number;
   /** Precision of a custom unit label; omitted or null for a catalog unit, which has its own. */
   readonly quantityScale?: number | null;
@@ -353,6 +364,7 @@ export interface ProductDetailsDto {
   readonly hsnCode: string | null;
   readonly taxIncluded: boolean | null;
   readonly taxRatePercent: number | null;
+  readonly supplyClass?: GstSupplyClass;
   /** Whether `costPrice` (the latest batch's unit cost) includes tax; null when there is no previous batch. */
   readonly purchaseTaxIncluded: boolean | null;
 }
@@ -419,6 +431,7 @@ export interface AvailableBatchDto {
   readonly taxIncluded: boolean;
   readonly purchaseTaxIncluded?: boolean;
   readonly hsnCode?: string | null;
+  readonly supplyClass?: GstSupplyClass;
   readonly expiryDate: string | null;
   readonly lineType?: 'goods' | 'service';
   readonly serviceId?: string | null;

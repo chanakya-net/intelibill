@@ -26,6 +26,14 @@ import { HsnSuggestionLookupService } from '../../inventory/services/hsn-suggest
 import type { HsnSuggestion } from '../../inventory/services/inventory.models';
 import { ServiceService } from '../services/service.service';
 import { InputValidators } from '../../../shared/forms/input-validation';
+import { GstClassificationFieldsComponent } from '../../../shared/gst/gst-classification-fields.component';
+import {
+  bindGstClassificationControls,
+  gstClassificationValidator,
+} from '../../../shared/gst/gst-classification-form';
+import type { GstSupplyClass } from '../../../shared/gst/gst-supply-class';
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
+import { hasProblemCode } from '../../../shared/utils/problem-code.util';
 
 @Component({
   selector: 'app-add-service-overlay',
@@ -37,6 +45,7 @@ import { InputValidators } from '../../../shared/forms/input-validation';
     IbDialogComponent,
     IbErrorBannerComponent,
     LucidePlus,
+    GstClassificationFieldsComponent,
     HsnSuggestionPopupComponent,
     TranslocoPipe,
   ],
@@ -50,6 +59,7 @@ export class AddServiceOverlayComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly serviceService = inject(ServiceService);
   readonly hsnLookup = inject(HsnSuggestionLookupService);
+  readonly gstContext = inject(ShopGstCatalogueContextService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
 
@@ -59,16 +69,30 @@ export class AddServiceOverlayComponent implements OnInit {
   @Output() readonly closeRequested = new EventEmitter<void>();
   @Output() readonly saved = new EventEmitter<void>();
 
-  readonly form = this.formBuilder.nonNullable.group({
-    name: ['', InputValidators.requiredText(180)],
-    description: ['', InputValidators.optionalText(1000)],
-    price: [0, InputValidators.positiveNumber()],
-    taxIncluded: [true],
-    taxRatePercent: [0, InputValidators.percentage()],
-    hsnCode: ['', InputValidators.hsnSacCode()],
-  });
+  readonly form = this.formBuilder.nonNullable.group(
+    {
+      name: ['', InputValidators.requiredText(180)],
+      description: ['', InputValidators.optionalText(1000)],
+      price: [0, InputValidators.positiveNumber()],
+      taxIncluded: [true],
+      supplyClass: ['Taxable' as GstSupplyClass],
+      taxRatePercent: [0, InputValidators.percentage()],
+      hsnCode: ['', InputValidators.hsnSacCode()],
+    },
+    {
+      validators: gstClassificationValidator(this.gstContext.isRegularShop, 'taxRatePercent'),
+    },
+  );
 
   constructor() {
+    bindGstClassificationControls({
+      form: this.form,
+      supplyClass: this.form.controls.supplyClass,
+      taxRate: this.form.controls.taxRatePercent,
+      hsnCode: this.form.controls.hsnCode,
+      isRegularShop: this.gstContext.isRegularShop,
+      destroyRef: this.destroyRef,
+    });
     this.form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.cdr.markForCheck();
     });
@@ -94,6 +118,7 @@ export class AddServiceOverlayComponent implements OnInit {
       suggestion,
       this.form.controls.hsnCode,
       this.form.controls.taxRatePercent,
+      this.form.controls.supplyClass,
     );
   }
 
@@ -117,6 +142,7 @@ export class AddServiceOverlayComponent implements OnInit {
         description: this.nullableTrimmed(this.form.controls.description.value),
         price: Number(this.form.controls.price.value),
         hsnCode: this.nullableTrimmed(this.form.controls.hsnCode.value),
+        supplyClass: this.form.controls.supplyClass.value,
         taxRatePercent: Number(this.form.controls.taxRatePercent.value),
         taxIncluded: this.form.controls.taxIncluded.value,
         isActive: true,
@@ -132,8 +158,13 @@ export class AddServiceOverlayComponent implements OnInit {
           this.closeRequested.emit();
         },
         error: (error: unknown) => {
+          const fallback = hasProblemCode(error, 'Service.SupplyClassInvalid')
+            ? 'errors.service.supplyClassInvalid'
+            : hasProblemCode(error, 'Service.HsnCodeInvalid')
+              ? 'services.validation.hsnSacPattern'
+              : 'services.saveFailed';
           this.serverError.set(
-            this.definitionAccess.creationError(error, scope, 'services.saveFailed') ?? '',
+            this.definitionAccess.creationError(error, scope, fallback) ?? '',
           );
           this.isSubmitting.set(false);
         },
@@ -147,6 +178,7 @@ export class AddServiceOverlayComponent implements OnInit {
         only,
         this.form.controls.hsnCode,
         this.form.controls.taxRatePercent,
+        this.form.controls.supplyClass,
       );
     }
   }

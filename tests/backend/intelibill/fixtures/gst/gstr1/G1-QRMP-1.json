@@ -1,0 +1,171 @@
+{
+  "id": "G1-QRMP-1",
+  "fixtureVersion": 1,
+  "title": "IFF month 1 B2B and quarterly B2CS allocation.",
+  "review": 1,
+  "rules": [
+    "R-PRF-1",
+    "R-PER-1"
+  ],
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "G1-QRMP-1"
+  },
+  "statutoryAsOf": "2026-12-06",
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Quarterly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-10",
+  "documents": [
+    {
+      "id": "d65fa454-0751-5a9a-a9d4-93ca86bf929e",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/000001",
+      "series": "A",
+      "date": "2026-10-03",
+      "buyer": {
+        "registrationType": "Regular",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": "29ZZZZZ2002Q1ZY"
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "100.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "9.00",
+          "sgst": "9.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "118.00"
+    },
+    {
+      "id": "6a3e2b65-ddbc-545e-9f58-83ada835ba4d",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/000002",
+      "series": "A",
+      "date": "2026-10-03",
+      "buyer": {
+        "registrationType": "Unregistered",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": null
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "100.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "9.00",
+          "sgst": "9.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "118.00"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr1": {
+      "b2b": [
+        {
+          "ctin": "29ZZZZZ2002Q1ZY",
+          "inv": [
+            {
+              "inum": "A/2627/000001",
+              "idt": "03-10-2026",
+              "val": "118.00",
+              "itms": [
+                {
+                  "num": 1,
+                  "itm_det": {
+                    "rt": "18",
+                    "txval": "100.00",
+                    "iamt": "0.00",
+                    "camt": "9.00",
+                    "samt": "9.00",
+                    "csamt": "0.00"
+                  }
+                }
+              ],
+              "pos": "29",
+              "rchrg": "N",
+              "inv_typ": "R"
+            }
+          ]
+        }
+      ]
+    },
+    "returnType": "Iff",
+    "quarterlyResidual": {
+      "b2cs": [
+        {
+          "sply_ty": "INTRA",
+          "typ": "OE",
+          "pos": "29",
+          "rt": "18",
+          "txval": "100.00",
+          "iamt": "0.00",
+          "camt": "9.00",
+          "samt": "9.00",
+          "csamt": "0.00"
+        }
+      ],
+      "repeatIffInvoice": false,
+      "periodEnd": "2026-12-31"
+    },
+    "outwardLines": [
+      {
+        "number": "A/2627/000001",
+        "line": 1,
+        "documentDate": "2026-10-03",
+        "returnMonth": 202610,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "100.00",
+        "iamt": "0.00",
+        "camt": "9.00",
+        "samt": "9.00",
+        "csamt": "0.00"
+      },
+      {
+        "number": "A/2627/000002",
+        "line": 1,
+        "documentDate": "2026-10-03",
+        "returnMonth": 202610,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "100.00",
+        "iamt": "0.00",
+        "camt": "9.00",
+        "samt": "9.00",
+        "csamt": "0.00"
+      }
+    ],
+    "sectionScope": "Only the GSTR-1 sections shown are asserted for this example."
+  }
+}

@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Domain.Common;
+using Intelibill.Domain.Enums;
 using Intelibill.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Errors = Intelibill.Application.Common.Errors.Errors;
@@ -33,14 +34,25 @@ internal sealed class InvoiceNumberAllocator(ApplicationDbContext context) : IIn
         if (context.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Invoice numbers are allocated inside the posting transaction.");
 
-        var prefix = InvoiceNumberFormat.Prefix(series.SeriesCode, series.FiscalYear);
+        // A commercial purchase series is per shop. Its internal code stays outside the editable invoice series space.
+        var code = series.Nature == DocumentNature.DebitNote ? "PDN" : series.SeriesCode;
+        var prefix = InvoiceNumberFormat.Prefix(code, series.FiscalYear);
         await context.Database.ExecuteSqlRawAsync(
             """
-            INSERT INTO invoice_sequences (id, shop_id, fiscal_year_start, series_code, seller_registration_key, next_number, prefix, created_at)
-            VALUES ({0}, {1}, {2}, {3}, {4}, 1, {5}, now())
+            INSERT INTO invoice_sequences
+                (id, shop_id, fiscal_year_start, series_code, seller_registration_key, document_nature, next_number, prefix, created_at)
+            VALUES ({0}, {1}, {2}, {3}, {4}, {5}, 1, {6}, now())
             ON CONFLICT DO NOTHING;
             """,
-            [Guid.NewGuid(), series.ShopId, series.FiscalYear.StartYear, series.SeriesCode, series.SellerRegistrationKey, prefix],
+            [
+                Guid.NewGuid(),
+                series.ShopId,
+                series.FiscalYear.StartYear,
+                series.SeriesCode,
+                series.SellerRegistrationKey,
+                series.Nature.ToString(),
+                prefix,
+            ],
             cancellationToken);
 
         var sequence = await context.InvoiceSequences
@@ -52,7 +64,14 @@ internal sealed class InvoiceNumberAllocator(ApplicationDbContext context) : IIn
             .SingleOrDefaultAsync(cancellationToken);
 
         if (sequence is null)
-            return Errors.Invoice.SeriesRegisteredToAnotherShop;
+        {
+            // Every shop starts on the same default credit note series, so name the setting the owner must change.
+            return series.Nature == DocumentNature.CreditNote
+                ? Errors.Invoice.CreditNoteSeriesRegisteredToAnotherShop
+                : Errors.Invoice.SeriesRegisteredToAnotherShop;
+        }
+        if (sequence.Nature != series.Nature)
+            return Errors.Invoice.SeriesNatureConflict;
         if (!string.Equals(sequence.SellerRegistrationKey, series.SellerRegistrationKey, StringComparison.Ordinal))
             return Errors.Invoice.SeriesRegistrationChanged;
         if ((long)sequence.NextNumber + count - 1 > InvoiceNumberFormat.Capacity(sequence.Prefix))

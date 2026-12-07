@@ -15,7 +15,8 @@ public sealed class SupplierReturnShipper(
     IInventoryRepository inventory,
     IItemRepository items,
     IStockTransactionRepository movements,
-    ISupplierReturnRepository returns)
+    ISupplierReturnRepository returns,
+    SupplierReturnDebitNotes debitNotes)
 {
     private static Error Invalid(string code,string message) => Error.Validation($"SupplierReturn.{code}",message);
     private static Error Conflict(string code,string message) => Error.Conflict($"SupplierReturn.{code}",message);
@@ -31,7 +32,7 @@ public sealed class SupplierReturnShipper(
     }
     internal async Task<ErrorOr<Success>> ShipLotsAsync(
         Guid actor,
-        Guid shopId,
+        Shop shop,
         SupplierReturnRequest request,
         Supplier supplier,
         IReadOnlyList<PurchaseReceiptValue> rows,
@@ -39,15 +40,15 @@ public sealed class SupplierReturnShipper(
         DateTimeOffset now,
         CancellationToken token)
     {
-        var history=await returns.GetByReceiptsAsync(shopId,rows.Select(x=>x.Id).ToArray(),token);
+        var history=await returns.GetByReceiptsAsync(shop.Id,rows.Select(x=>x.Id).ToArray(),token);
         foreach(var input in request.Lines.OrderBy(x=>x.ReceiptValueId))
         {
-            var lot=await LoadShippableLotAsync(shopId,supplier,rows,history,input,token);
+            var lot=await LoadShippableLotAsync(shop.Id,supplier,rows,history,input,token);
             if(lot.IsError) return lot.Errors;
-            var posted=await ShipLotAsync(actor,shopId,request.Reason,document,input,lot.Value,now,token);
+            var posted=await ShipLotAsync(actor,shop.Id,request.Reason,document,input,lot.Value,now,token);
             if(posted.IsError) return posted.Errors;
         }
-        return Result.Success;
+        return await debitNotes.IssueAsync(document, shop, supplier, rows, token);
     }
     private async Task<ErrorOr<ShippableLot>> LoadShippableLotAsync(
         Guid shopId,

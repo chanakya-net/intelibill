@@ -7,6 +7,7 @@ using ErrorOr;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Features.Sales.DTOs;
 using Intelibill.Domain.Entities;
+using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
 
 namespace Intelibill.Application.Features.Sales.Queries.SearchSellables;
@@ -57,10 +58,28 @@ public sealed class SearchSellablesQueryHandler(
             {
                 var decision = evaluation.EvaluateBatch(batch);
                 if (!query.IncludeUnavailable && !decision.Allowed) continue;
-                sellables.Add(SellableDto.FromInventoryBatch(batch.Id, batch.Item?.Barcode ?? string.Empty, batch.Item?.Name ?? string.Empty,
-                    batch.BatchNumber, batch.Quantity, batch.SalesPrice, batch.Mrp, batch.TaxRatePercent, batch.TaxIncluded,
-                    batch.PurchaseTaxIncluded, batch.ExpiryDate, batch.Item?.Uom, batch.Item?.QuantityScale) with
-                { QuarantinedQuantity = batch.QuarantinedQuantity, AvailableQuantity = decision.AvailableQuantity, Version = batch.Version, Sellability = decision });
+                sellables.Add(SellableDto.FromInventoryBatch(
+                    batch.Id,
+                    batch.Item?.Barcode ?? string.Empty,
+                    batch.Item?.Name ?? string.Empty,
+                    batch.BatchNumber,
+                    batch.Quantity,
+                    batch.SalesPrice,
+                    batch.Mrp,
+                    batch.TaxRatePercent,
+                    batch.TaxIncluded,
+                    batch.PurchaseTaxIncluded,
+                    batch.ExpiryDate,
+                    batch.Item?.Uom,
+                    batch.Item?.QuantityScale,
+                    batch.Item?.HsnCode,
+                    batch.Item?.SupplyClass ?? GstSupplyClass.Taxable) with
+                {
+                    QuarantinedQuantity = batch.QuarantinedQuantity,
+                    AvailableQuantity = decision.AvailableQuantity,
+                    Version = batch.Version,
+                    Sellability = decision,
+                });
             }
             sellables.AddRange(services
                     .Select(service => SellableDto.FromService(
@@ -71,7 +90,8 @@ public sealed class SearchSellablesQueryHandler(
                         service.Price,
                         service.HsnCode,
                         service.TaxRatePercent,
-                        service.TaxIncluded)));
+                        service.TaxIncluded,
+                        service.SupplyClass)));
 
             return sellables;
         }, cancellationToken);

@@ -2,7 +2,7 @@ import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@ang
 import { isKnownGstStateCode } from '../gst/gst-state-codes';
 
 const PHONE_NUMBER_PATTERN = /^\+?[0-9]{7,15}$/;
-const HSN_SAC_PATTERN = /^\s*\d{4,8}\s*$/;
+const HSN_SAC_PATTERN = /^\s*(\d{4}|\d{6}|\d{8})\s*$/;
 const INDIA_GST_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/i;
 const INDIA_IFSC_PATTERN = /^[A-Z]{4}0[A-Z0-9]{6}$/i;
 const GSTIN_CHECKSUM_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';

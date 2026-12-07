@@ -1,0 +1,106 @@
+{
+  "id": "G1-DOC-2",
+  "fixtureVersion": 1,
+  "title": "13, reconciled closed lease and proposed 200/163/37 counts.",
+  "review": 1,
+  "rules": [
+    "R-DOC-1",
+    "R-DOC-2",
+    "R-DOC-3",
+    "R-DOC-4",
+    "R-DOC-5",
+    "R-CN-5"
+  ],
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "G1-DOC-2"
+  },
+  "statutoryAsOf": "2026-12-06",
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "kind": "OfflineRange",
+      "series": "OF",
+      "from": "OF/2627/000001",
+      "to": "OF/2627/000200",
+      "used": [
+        "OF/2627/000001",
+        "OF/2627/000002",
+        "OF/2627/000003",
+        "OF/2627/000004",
+        "OF/2627/000005",
+        "OF/2627/000006",
+        "OF/2627/000007",
+        "OF/2627/000008",
+        "OF/2627/000009",
+        "OF/2627/000010",
+        "OF/2627/000011",
+        "OF/2627/000012",
+        "OF/2627/000013",
+        "OF/2627/000014",
+        "OF/2627/000015",
+        "OF/2627/000016",
+        "OF/2627/000017",
+        "OF/2627/000018",
+        "OF/2627/000019",
+        "OF/2627/000020",
+        "OF/2627/000021",
+        "OF/2627/000022",
+        "OF/2627/000023",
+        "OF/2627/000024",
+        "OF/2627/000025",
+        "OF/2627/000026",
+        "OF/2627/000027",
+        "OF/2627/000028",
+        "OF/2627/000029",
+        "OF/2627/000030",
+        "OF/2627/000031",
+        "OF/2627/000032",
+        "OF/2627/000033",
+        "OF/2627/000034",
+        "OF/2627/000035",
+        "OF/2627/000036",
+        "OF/2627/000037"
+      ],
+      "expiredOn": "2026-11-10",
+      "syncCompletedOn": "2026-11-12",
+      "confirmedUnused": 163
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr1": {
+      "doc_issue": {
+        "doc_det": [
+          {
+            "doc_num": 1,
+            "doc_typ": "Invoices for outward supply",
+            "docs": [
+              {
+                "num": 1,
+                "from": "OF/2627/000001",
+                "to": "OF/2627/000200",
+                "totnum": 200,
+                "cancel": 163,
+                "net_issue": 37
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "outwardLines": [],
+    "sectionScope": "Only the GSTR-1 sections shown are asserted for this example."
+  }
+}

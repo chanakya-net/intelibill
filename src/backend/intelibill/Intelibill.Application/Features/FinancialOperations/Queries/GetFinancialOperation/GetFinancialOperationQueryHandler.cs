@@ -53,7 +53,8 @@ public sealed class GetFinancialOperationQueryHandler(
             or FinancialOperationType.SupplierReturn or FinancialOperationType.SupplierReturnCredit or FinancialOperationType.PurchaseReceiptReversal
             or FinancialOperationType.ReceiptCostCorrection or FinancialOperationType.BatchDisposition
             or FinancialOperationType.SaleReturn or FinancialOperationType.SaleReturnVoid
-            or FinancialOperationType.SaleCancellation or FinancialOperationType.PurchaseOrderReceipt)
+            or FinancialOperationType.SaleCancellation or FinancialOperationType.PurchaseOrderReceipt
+            or FinancialOperationType.SupplierBillRecord or FinancialOperationType.SupplierBillVoid)
             return await transactions.RunAsync<FinancialOperationDto>(null, query.UserId, query.ShopId, null,
                 ct => RecoverUnderFenceAsync(query, operationType.Value, key, ct), cancellationToken);
 
@@ -87,6 +88,9 @@ public sealed class GetFinancialOperationQueryHandler(
     private async Task<Error?> CheckRecoveryAuthorityAsync(GetFinancialOperationQuery query,
         FinancialOperationType type, CancellationToken ct)
     {
+        if (type is FinancialOperationType.SupplierBillRecord or FinancialOperationType.SupplierBillVoid)
+            return await CheckSupplierBillAuthorityAsync(query, type, ct);
+
         if (type is not (FinancialOperationType.ReceiptCostCorrection or FinancialOperationType.BatchDisposition
             or FinancialOperationType.PurchaseOrderReceipt))
             return null;
@@ -100,6 +104,22 @@ public sealed class GetFinancialOperationQueryHandler(
             return Error.Forbidden("Expiry.OwnerRequired", "Current owner required.");
         return session.ActiveShopRole is nameof(ShopRole.Owner) or nameof(ShopRole.Manager)
             ? null : Errors.Operation.UserIsNotOwnerOrManager;
+    }
+
+    private async Task<Error?> CheckSupplierBillAuthorityAsync(
+        GetFinancialOperationQuery query, FinancialOperationType type, CancellationToken ct)
+    {
+        if (query.Session is not { } session || session.UserId != query.UserId
+            || session.ActiveShopId != query.ShopId || !await sessions.IsValidAsync(session, ct))
+        {
+            return Errors.Auth.SessionInvalidated;
+        }
+
+        var role = await shopRepository.GetActiveRoleAsync(query.UserId, query.ShopId, ct);
+        if (type == FinancialOperationType.SupplierBillVoid)
+            return role == ShopRole.Owner ? null : Errors.SupplierBill.VoidForbidden;
+
+        return role is ShopRole.Owner or ShopRole.Manager ? null : Errors.SupplierBill.Forbidden;
     }
 
     private async Task<ErrorOr<FinancialOperationDto>> ReadOutcomeAsync(Guid shop, FinancialOperationType type,

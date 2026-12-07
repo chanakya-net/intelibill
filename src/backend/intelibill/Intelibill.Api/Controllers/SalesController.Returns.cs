@@ -5,6 +5,7 @@ using Intelibill.Application.Features.Sales.Commands.RecordSaleReturn;
 using Intelibill.Application.Features.Sales.Commands.VoidSaleReturn;
 using Intelibill.Application.Features.Sales.DTOs;
 using Intelibill.Application.Features.Sales.Queries.GetSaleDetail;
+using Intelibill.Application.Features.Sales.Queries.GetSaleReturnCreditNote;
 using Intelibill.Application.Features.Sales.Queries.PreviewSaleReturn;
 using Intelibill.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -106,5 +107,22 @@ public sealed partial class SalesController : AuthenticatedControllerBase
             cancellationToken);
 
         return result.ToActionResult(_ => NoContent());
+    }
+
+    [HttpGet("returns/{saleReturnId:guid}/credit-note")]
+    [LicenceAction(LicenceAction.History)]
+    public async Task<IActionResult> GetSaleReturnCreditNote(
+        Guid saleReturnId,
+        CancellationToken cancellationToken)
+    {
+        var auth = CheckAuthAndShop();
+        if (auth is not null)
+            return auth;
+
+        var result = await Bus.InvokeAsync<ErrorOr<GstCreditNoteDocumentDto>>(
+            new GetSaleReturnCreditNoteQuery(ActiveShopId!.Value, UserId!.Value, saleReturnId),
+            cancellationToken);
+
+        return result.ToActionResult(Ok);
     }
 }

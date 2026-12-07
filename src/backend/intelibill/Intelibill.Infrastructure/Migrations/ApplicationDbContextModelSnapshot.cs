@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202171246_HsnCacheSuggestions";
+    public override string LastMigrationId => "20261207145821_SupplierBillDocumentIdentity";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -467,6 +467,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric(18,2)")
                     .HasColumnName("new_mrp");
 
+                b.Property<decimal?>("NewRecoverableTaxPerUnit")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("numeric(18,4)")
+                    .HasColumnName("new_recoverable_tax_per_unit");
+
                 b.Property<decimal>("NewSalesPrice")
                     .HasPrecision(18, 2)
                     .HasColumnType("numeric(18,2)")
@@ -494,6 +499,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric(18,2)")
                     .HasColumnName("previous_mrp");
 
+                b.Property<decimal?>("PreviousRecoverableTaxPerUnit")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("numeric(18,4)")
+                    .HasColumnName("previous_recoverable_tax_per_unit");
+
                 b.Property<decimal>("PreviousSalesPrice")
                     .HasPrecision(18, 2)
                     .HasColumnType("numeric(18,2)")
@@ -517,12 +527,19 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("shop_id");
 
+                b.Property<Guid?>("SupplierBillId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("supplier_bill_id");
+
                 b.Property<DateTimeOffset?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("updated_at");
 
                 b.HasKey("Id")
                     .HasName("pk_batch_price_revisions");
+
+                b.HasIndex("SupplierBillId")
+                    .HasDatabaseName("ix_batch_price_revisions_supplier_bill_id");
 
                 b.HasIndex("InventoryBatchId", "ItemId", "ShopId")
                     .HasDatabaseName("ix_batch_price_revisions_inventory_batch_id_item_id_shop_id");
@@ -601,6 +618,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("void_reason");
+
+                b.Property<DateTimeOffset?>("VoidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("voided_at");
 
                 b.HasKey("Id")
                     .HasName("pk_credit_notes");
@@ -731,6 +752,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(32)")
                     .HasColumnName("phone_number");
 
+                b.Property<string>("RegistrationType")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("registration_type");
+
                 b.Property<Guid>("ShopId")
                     .HasColumnType("uuid")
                     .HasColumnName("shop_id");
@@ -739,6 +765,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(2)
                     .HasColumnType("character varying(2)")
                     .HasColumnName("state_code");
+
+                b.Property<string>("Uin")
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("uin");
 
                 b.Property<DateTimeOffset?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -761,6 +792,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_customers_credit_policy_mode", "credit_policy_mode IN (1, 2)");
 
                         t.HasCheckConstraint("ck_customers_credit_terms_days", "credit_terms_days IS NULL OR credit_terms_days BETWEEN 0 AND 365");
+
+                        t.HasCheckConstraint("ck_customers_registration_gstin", "CASE WHEN registration_type = 'UIN' THEN uin IS NOT NULL AND gstin IS NULL ELSE uin IS NULL AND (registration_type IS NULL OR (registration_type <> 'UNREGISTERED') = (gstin IS NOT NULL)) END");
+
+                        t.HasCheckConstraint("ck_customers_registration_type", "registration_type IN ('REGULAR', 'COMPOSITION', 'UNREGISTERED', 'UIN', 'SEZ')");
                     });
             });
 
@@ -1106,6 +1141,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_expenses");
 
+                b.HasAlternateKey("Id", "ShopId")
+                    .HasName("ak_expenses_id_shop_id");
+
                 b.HasIndex("CategoryId")
                     .HasDatabaseName("ix_expenses_category_id");
 
@@ -1165,6 +1203,213 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_expense_categories_shop_id_name");
 
                 b.ToTable("expense_categories");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.ExpenseGstDetail", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateOnly>("BillDate")
+                    .HasColumnType("date")
+                    .HasColumnName("bill_date");
+
+                b.Property<string>("BillNumber")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("bill_number");
+
+                b.Property<string>("BillNumberKey")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("bill_number_key");
+
+                b.Property<DateOnly>("BookingDate")
+                    .HasColumnType("date")
+                    .HasColumnName("booking_date");
+
+                b.Property<decimal>("Cess")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("cess");
+
+                b.Property<decimal>("CessRatePercent")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("numeric(5,2)")
+                    .HasColumnName("cess_rate_percent");
+
+                b.Property<decimal>("Cgst")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("cgst");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("CreatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by");
+
+                b.Property<decimal>("DocumentValue")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("document_value");
+
+                b.Property<Guid>("ExpenseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("expense_id");
+
+                b.Property<DateOnly?>("ExternalSelfInvoiceDate")
+                    .HasColumnType("date")
+                    .HasColumnName("external_self_invoice_date");
+
+                b.Property<string>("ExternalSelfInvoiceNumber")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("external_self_invoice_number");
+
+                b.Property<DateOnly>("FiscalYearStart")
+                    .HasColumnType("date")
+                    .HasColumnName("fiscal_year_start");
+
+                b.Property<string>("HsnSac")
+                    .IsRequired()
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("hsn_sac");
+
+                b.Property<decimal>("Igst")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("igst");
+
+                b.Property<bool>("IsInterstate")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_interstate");
+
+                b.Property<bool>("IsUtgst")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_utgst");
+
+                b.Property<int>("ItcEligibility")
+                    .HasColumnType("integer")
+                    .HasColumnName("itc_eligibility");
+
+                b.Property<int>("ItcNature")
+                    .HasColumnType("integer")
+                    .HasColumnName("itc_nature");
+
+                b.Property<string>("PlaceOfSupplyStateCode")
+                    .IsRequired()
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)")
+                    .HasColumnName("place_of_supply_state_code");
+
+                b.Property<decimal>("RatePercent")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("numeric(5,2)")
+                    .HasColumnName("rate_percent");
+
+                b.Property<string>("RecipientGstin")
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("recipient_gstin");
+
+                b.Property<string>("RecipientStateCode")
+                    .IsRequired()
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)")
+                    .HasColumnName("recipient_state_code");
+
+                b.Property<int>("RecipientTaxRegime")
+                    .HasColumnType("integer")
+                    .HasColumnName("recipient_tax_regime");
+
+                b.Property<int>("ReturnPeriod")
+                    .HasColumnType("integer")
+                    .HasColumnName("return_period");
+
+                b.Property<bool>("ReverseCharge")
+                    .HasColumnType("boolean")
+                    .HasColumnName("reverse_charge");
+
+                b.Property<decimal>("SgstUtgst")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("sgst_utgst");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("SupplierGstin")
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("supplier_gstin");
+
+                b.Property<Guid?>("SupplierId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("supplier_id");
+
+                b.Property<string>("SupplierName")
+                    .IsRequired()
+                    .HasMaxLength(180)
+                    .HasColumnType("character varying(180)")
+                    .HasColumnName("supplier_name");
+
+                b.Property<int>("SupplierRegistrationType")
+                    .HasColumnType("integer")
+                    .HasColumnName("supplier_registration_type");
+
+                b.Property<string>("SupplierStateCode")
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)")
+                    .HasColumnName("supplier_state_code");
+
+                b.Property<int>("SupplyClass")
+                    .HasColumnType("integer")
+                    .HasColumnName("supply_class");
+
+                b.Property<decimal>("TaxableValue")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("taxable_value");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_expense_gst_details");
+
+                b.HasIndex("ExpenseId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_expense_gst_details_expense_id");
+
+                b.HasIndex("ExpenseId", "ShopId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_expense_gst_details_expense_id_shop_id");
+
+                b.HasIndex("SupplierId", "ShopId")
+                    .HasDatabaseName("ix_expense_gst_details_supplier_id_shop_id");
+
+                b.HasIndex("ShopId", "SupplierGstin", "FiscalYearStart", "BillNumberKey")
+                    .HasDatabaseName("ix_expense_gst_details_supplier_document");
+
+                b.ToTable("expense_gst_details", t =>
+                    {
+                        t.HasCheckConstraint("ck_expense_gst_details_amounts", "taxable_value >= 0 AND igst >= 0 AND cgst >= 0 AND sgst_utgst >= 0 AND cess >= 0 AND rate_percent >= 0 AND cess_rate_percent >= 0 AND document_value > 0 AND document_value = taxable_value + CASE WHEN reverse_charge THEN 0 ELSE igst + cgst + sgst_utgst + cess END");
+
+                        t.HasCheckConstraint("ck_expense_gst_details_enums", "recipient_tax_regime BETWEEN 0 AND 3 AND supplier_registration_type BETWEEN 1 AND 3 AND supply_class BETWEEN 1 AND 4 AND itc_eligibility BETWEEN 1 AND 4 AND itc_nature BETWEEN 1 AND 3");
+
+                        t.HasCheckConstraint("ck_expense_gst_details_external_self_invoice", "(reverse_charge OR num_nonnulls(external_self_invoice_number, external_self_invoice_date) = 0) AND (external_self_invoice_date IS NULL OR external_self_invoice_date <= booking_date)");
+
+                        t.HasCheckConstraint("ck_expense_gst_details_period", "bill_date <= booking_date AND return_period BETWEEN 201707 AND 999912 AND return_period % 100 BETWEEN 1 AND 12");
+                    });
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.ExpiryPolicyRevision", b =>
@@ -1244,6 +1489,1513 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_expiry_policy_revisions_reason", "length(btrim(reason)) BETWEEN 1 AND 500");
 
                         t.HasCheckConstraint("ck_expiry_policy_revisions_settings", "catalog_version >= 1 AND ((item_id IS NOT NULL AND mode IS NULL AND expiry_required IS NULL AND sell_through_expiry_date IS NULL AND warning_days IS NULL AND override_allowed IS NULL) OR (mode IS NOT NULL AND mode BETWEEN 0 AND 2 AND expiry_required IS NOT NULL AND sell_through_expiry_date IS NOT NULL AND warning_days IS NOT NULL AND warning_days BETWEEN 0 AND 365 AND override_allowed IS NOT NULL))");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.GstInwardLine", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateOnly>("BookingDate")
+                    .HasColumnType("date")
+                    .HasColumnName("booking_date");
+
+                b.Property<decimal>("Cess")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("cess");
+
+                b.Property<decimal>("CessRatePercent")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("numeric(5,2)")
+                    .HasColumnName("cess_rate_percent");
+
+                b.Property<decimal>("Cgst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("cgst");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("CreatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by");
+
+                b.Property<DateOnly>("DocDate")
+                    .HasColumnType("date")
+                    .HasColumnName("doc_date");
+
+                b.Property<int>("DocKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("doc_kind");
+
+                b.Property<string>("DocNumber")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("doc_number");
+
+                b.Property<string>("DocNumberKey")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("doc_number_key");
+
+                b.Property<int>("DocSource")
+                    .HasColumnType("integer")
+                    .HasColumnName("doc_source");
+
+                b.Property<decimal>("DocumentValue")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("document_value");
+
+                b.Property<int>("EntryKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("entry_kind");
+
+                b.Property<Guid?>("ExpenseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("expense_id");
+
+                b.Property<DateOnly?>("ExternalSelfInvoiceDate")
+                    .HasColumnType("date")
+                    .HasColumnName("external_self_invoice_date");
+
+                b.Property<string>("ExternalSelfInvoiceNumber")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("external_self_invoice_number");
+
+                b.Property<DateOnly>("FiscalYearStart")
+                    .HasColumnType("date")
+                    .HasColumnName("fiscal_year_start");
+
+                b.Property<string>("HsnSac")
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("hsn_sac");
+
+                b.Property<decimal>("Igst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("igst");
+
+                b.Property<string>("ImportType")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasDefaultValue("NONE")
+                    .HasColumnName("import_type");
+
+                b.Property<bool>("IsInterstate")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_interstate");
+
+                b.Property<bool>("IsUtgst")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_utgst");
+
+                b.Property<decimal>("ItcCess")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("itc_cess");
+
+                b.Property<decimal>("ItcCgst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("itc_cgst");
+
+                b.Property<int>("ItcEligibility")
+                    .HasColumnType("integer")
+                    .HasColumnName("itc_eligibility");
+
+                b.Property<decimal>("ItcIgst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("itc_igst");
+
+                b.Property<int>("ItcNature")
+                    .HasColumnType("integer")
+                    .HasColumnName("itc_nature");
+
+                b.Property<decimal>("ItcSgstUtgst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("itc_sgst_utgst");
+
+                b.Property<DateOnly?>("OriginalDocDate")
+                    .HasColumnType("date")
+                    .HasColumnName("original_doc_date");
+
+                b.Property<string>("OriginalDocNumber")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("original_doc_number");
+
+                b.Property<string>("PlaceOfSupply")
+                    .IsRequired()
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)")
+                    .HasColumnName("place_of_supply");
+
+                b.Property<decimal?>("Quantity")
+                    .HasPrecision(18, 3)
+                    .HasColumnType("numeric(18,3)")
+                    .HasColumnName("quantity");
+
+                b.Property<decimal>("RatePercent")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("numeric(5,2)")
+                    .HasColumnName("rate_percent");
+
+                b.Property<string>("RecipientGstin")
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("recipient_gstin");
+
+                b.Property<string>("RecipientStateCode")
+                    .IsRequired()
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)")
+                    .HasColumnName("recipient_state_code");
+
+                b.Property<int>("RecipientTaxRegime")
+                    .HasColumnType("integer")
+                    .HasColumnName("recipient_tax_regime");
+
+                b.Property<int>("ReturnPeriod")
+                    .HasColumnType("integer")
+                    .HasColumnName("return_period");
+
+                b.Property<bool>("ReverseCharge")
+                    .HasColumnType("boolean")
+                    .HasColumnName("reverse_charge");
+
+                b.Property<Guid?>("ReversesLineId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("reverses_line_id");
+
+                b.Property<decimal>("SgstUtgst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("sgst_utgst");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<Guid?>("SupplierBillId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("supplier_bill_id");
+
+                b.Property<Guid?>("SupplierBillLineId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("supplier_bill_line_id");
+
+                b.Property<string>("SupplierGstin")
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("supplier_gstin");
+
+                b.Property<Guid?>("SupplierId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("supplier_id");
+
+                b.Property<string>("SupplierLegalName")
+                    .IsRequired()
+                    .HasMaxLength(180)
+                    .HasColumnType("character varying(180)")
+                    .HasColumnName("supplier_legal_name");
+
+                b.Property<int>("SupplierRegType")
+                    .HasColumnType("integer")
+                    .HasColumnName("supplier_reg_type");
+
+                b.Property<string>("SupplierStateCode")
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)")
+                    .HasColumnName("supplier_state_code");
+
+                b.Property<int>("SupplyClass")
+                    .HasColumnType("integer")
+                    .HasColumnName("supply_class");
+
+                b.Property<decimal>("TaxableValue")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("taxable_value");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<string>("Uqc")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("uqc");
+
+                b.HasKey("Id")
+                    .HasName("pk_gst_inward_lines");
+
+                b.HasAlternateKey("Id", "ShopId")
+                    .HasName("ak_gst_inward_lines_id_shop_id");
+
+                b.HasIndex("ReversesLineId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_gst_inward_lines_reverses_line_id")
+                    .HasFilter("reverses_line_id IS NOT NULL");
+
+                b.HasIndex("ExpenseId", "EntryKind")
+                    .IsUnique()
+                    .HasDatabaseName("ux_gst_inward_lines_expense_entry")
+                    .HasFilter("expense_id IS NOT NULL");
+
+                b.HasIndex("ExpenseId", "ShopId")
+                    .HasDatabaseName("ix_gst_inward_lines_expense_id_shop_id");
+
+                b.HasIndex("ReversesLineId", "ShopId")
+                    .HasDatabaseName("ix_gst_inward_lines_reverses_line_id_shop_id");
+
+                b.HasIndex("ShopId", "ReturnPeriod")
+                    .HasDatabaseName("ix_gst_inward_lines_shop_id_return_period");
+
+                b.HasIndex("SupplierBillId", "ShopId")
+                    .HasDatabaseName("ix_gst_inward_lines_supplier_bill_id_shop_id");
+
+                b.HasIndex("SupplierBillLineId", "EntryKind")
+                    .IsUnique()
+                    .HasDatabaseName("ux_gst_inward_lines_bill_line_entry")
+                    .HasFilter("supplier_bill_line_id IS NOT NULL");
+
+                b.HasIndex("SupplierBillLineId", "SupplierBillId", "ShopId")
+                    .HasDatabaseName("ix_gst_inward_lines_supplier_bill_line_id_supplier_bill_id_sho");
+
+                b.HasIndex("ShopId", "SupplierGstin", "FiscalYearStart", "DocNumberKey")
+                    .HasDatabaseName("ix_gst_inward_lines_supplier_document");
+
+                b.ToTable("gst_inward_lines", t =>
+                    {
+                        t.HasCheckConstraint("ck_gst_inward_lines_enums", "doc_kind BETWEEN 1 AND 3 AND entry_kind IN (1, 2) AND supply_class BETWEEN 1 AND 4 AND supplier_reg_type BETWEEN 1 AND 3 AND recipient_tax_regime BETWEEN 0 AND 3 AND import_type = 'NONE' AND itc_eligibility BETWEEN 1 AND 4 AND itc_nature BETWEEN 1 AND 3");
+
+                        t.HasCheckConstraint("ck_gst_inward_lines_external_self_invoice", "reverse_charge OR num_nonnulls(external_self_invoice_number, external_self_invoice_date) = 0");
+
+                        t.HasCheckConstraint("ck_gst_inward_lines_itc", "(itc_eligibility = 1 AND itc_igst = igst AND itc_cgst = cgst AND itc_sgst_utgst = sgst_utgst AND itc_cess = cess) OR (itc_eligibility <> 1 AND itc_igst = 0 AND itc_cgst = 0 AND itc_sgst_utgst = 0 AND itc_cess = 0)");
+
+                        t.HasCheckConstraint("ck_gst_inward_lines_month", "return_period BETWEEN 201707 AND 999912 AND return_period % 100 BETWEEN 1 AND 12");
+
+                        t.HasCheckConstraint("ck_gst_inward_lines_reversal", "(entry_kind = 2) = (reverses_line_id IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_gst_inward_lines_sign", "(((doc_kind = 3) <> (entry_kind = 2)) AND COALESCE(quantity, 0) <= 0 AND taxable_value <= 0 AND igst <= 0 AND cgst <= 0 AND sgst_utgst <= 0 AND cess <= 0 AND document_value <= 0) OR (((doc_kind = 3) = (entry_kind = 2)) AND COALESCE(quantity, 0) >= 0 AND taxable_value >= 0 AND igst >= 0 AND cgst >= 0 AND sgst_utgst >= 0 AND cess >= 0 AND document_value >= 0)");
+
+                        t.HasCheckConstraint("ck_gst_inward_lines_source", "(doc_source = 1 AND supplier_bill_id IS NOT NULL AND supplier_bill_line_id IS NOT NULL AND expense_id IS NULL AND supplier_id IS NOT NULL AND quantity IS NOT NULL AND uqc IS NOT NULL) OR (doc_source = 2 AND supplier_bill_id IS NULL AND supplier_bill_line_id IS NULL AND expense_id IS NOT NULL AND doc_kind = 1 AND quantity IS NULL AND uqc IS NULL)");
+
+                        t.HasCheckConstraint("ck_gst_inward_lines_tax", "(is_interstate AND cgst = 0 AND sgst_utgst = 0 AND NOT is_utgst OR NOT is_interstate AND igst = 0) AND (supply_class = 1 OR (rate_percent = 0 AND cess_rate_percent = 0 AND igst = 0 AND cgst = 0 AND sgst_utgst = 0 AND cess = 0)) AND rate_percent >= 0 AND cess_rate_percent >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.GstOutwardLine", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("BuyerGstin")
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("buyer_gstin");
+
+                b.Property<int>("BuyerRegType")
+                    .HasColumnType("integer")
+                    .HasColumnName("buyer_reg_type");
+
+                b.Property<string>("BuyerStateCode")
+                    .HasMaxLength(2)
+                    .HasColumnType("char(2)")
+                    .HasColumnName("buyer_state_code");
+
+                b.Property<decimal>("Cess")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("cess");
+
+                b.Property<decimal>("Cgst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("cgst");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateOnly>("DocDate")
+                    .HasColumnType("date")
+                    .HasColumnName("doc_date");
+
+                b.Property<int>("DocKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("doc_kind");
+
+                b.Property<string>("DocNumber")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("doc_number");
+
+                b.Property<string>("DocSeries")
+                    .IsRequired()
+                    .HasMaxLength(4)
+                    .HasColumnType("character varying(4)")
+                    .HasColumnName("doc_series");
+
+                b.Property<int>("DocType")
+                    .HasColumnType("integer")
+                    .HasColumnName("doc_type");
+
+                b.Property<int>("EntryKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("entry_kind");
+
+                b.Property<int>("FiscalYearStart")
+                    .HasColumnType("integer")
+                    .HasColumnName("fiscal_year_start");
+
+                b.Property<string>("Gstin")
+                    .IsRequired()
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("gstin");
+
+                b.Property<string>("HsnSac")
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("hsn_sac");
+
+                b.Property<decimal>("Igst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("igst");
+
+                b.Property<decimal>("InvoiceValue")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("invoice_value");
+
+                b.Property<bool>("IsInterstate")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_interstate");
+
+                b.Property<bool>("IsUnionTerritoryTax")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_union_territory_tax");
+
+                b.Property<int>("LineNumber")
+                    .HasColumnType("integer")
+                    .HasColumnName("line_number");
+
+                b.Property<bool>("NeedsClassReview")
+                    .HasColumnType("boolean")
+                    .HasColumnName("needs_class_review");
+
+                b.Property<DateOnly?>("OriginalDocDate")
+                    .HasColumnType("date")
+                    .HasColumnName("original_doc_date");
+
+                b.Property<string>("OriginalDocNumber")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("original_doc_number");
+
+                b.Property<string>("PlaceOfSupply")
+                    .IsRequired()
+                    .HasMaxLength(2)
+                    .HasColumnType("char(2)")
+                    .HasColumnName("place_of_supply");
+
+                b.Property<decimal>("Quantity")
+                    .HasPrecision(18, 3)
+                    .HasColumnType("numeric(18,3)")
+                    .HasColumnName("quantity");
+
+                b.Property<decimal>("RatePercent")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("numeric(5,2)")
+                    .HasColumnName("rate_percent");
+
+                b.Property<int>("ReturnPeriod")
+                    .HasColumnType("integer")
+                    .HasColumnName("return_period");
+
+                b.Property<bool>("ReverseCharge")
+                    .HasColumnType("boolean")
+                    .HasColumnName("reverse_charge");
+
+                b.Property<Guid?>("ReversesLineId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("reverses_line_id");
+
+                b.Property<Guid?>("SaleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("sale_id");
+
+                b.Property<Guid?>("SaleReturnId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("sale_return_id");
+
+                b.Property<int>("SellerTaxRegime")
+                    .HasColumnType("integer")
+                    .HasColumnName("seller_tax_regime");
+
+                b.Property<decimal>("SgstUtgst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("sgst_utgst");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<int>("SnapshotVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("snapshot_version");
+
+                b.Property<int>("SupplyClass")
+                    .HasColumnType("integer")
+                    .HasColumnName("supply_class");
+
+                b.Property<decimal>("TaxableValue")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("taxable_value");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<string>("Uqc")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("uqc");
+
+                b.HasKey("Id")
+                    .HasName("pk_gst_outward_lines");
+
+                b.HasIndex("ReversesLineId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_gst_outward_lines_reverses_line_id")
+                    .HasFilter("reverses_line_id IS NOT NULL");
+
+                b.HasIndex("SaleId", "LineNumber")
+                    .IsUnique()
+                    .HasDatabaseName("ux_gst_outward_lines_sale_line")
+                    .HasFilter("sale_id IS NOT NULL");
+
+                b.HasIndex("ShopId", "ReturnPeriod")
+                    .HasDatabaseName("ix_gst_outward_lines_shop_id_return_period");
+
+                b.HasIndex("SaleReturnId", "EntryKind", "LineNumber")
+                    .IsUnique()
+                    .HasDatabaseName("ux_gst_outward_lines_sale_return_line")
+                    .HasFilter("sale_return_id IS NOT NULL");
+
+                b.HasIndex("ShopId", "Gstin", "DocNumber")
+                    .HasDatabaseName("ix_gst_outward_lines_shop_id_gstin_doc_number");
+
+                b.ToTable("gst_outward_lines", t =>
+                    {
+                        t.HasCheckConstraint("ck_gst_outward_lines_cancellation_ref", "(entry_kind = 2) = (reverses_line_id IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_gst_outward_lines_doc_kind", "doc_kind IN (1, 2)");
+
+                        t.HasCheckConstraint("ck_gst_outward_lines_entry_kind", "entry_kind IN (1, 2)");
+
+                        t.HasCheckConstraint("ck_gst_outward_lines_enums_and_ranges", "supply_class BETWEEN 1 AND 4 AND buyer_reg_type BETWEEN 0 AND 4 AND seller_tax_regime IN (1, 2) AND return_period % 100 BETWEEN 1 AND 12 AND return_period >= 201707 AND line_number > 0 AND rate_percent >= 0");
+
+                        t.HasCheckConstraint("ck_gst_outward_lines_sign", "(((doc_kind = 2) <> (entry_kind = 2)) AND taxable_value <= 0 AND igst <= 0 AND cgst <= 0 AND sgst_utgst <= 0 AND cess <= 0 AND quantity <= 0 AND invoice_value <= 0) OR (((doc_kind = 2) = (entry_kind = 2)) AND taxable_value >= 0 AND igst >= 0 AND cgst >= 0 AND sgst_utgst >= 0 AND cess >= 0 AND quantity >= 0 AND invoice_value >= 0)");
+
+                        t.HasCheckConstraint("ck_gst_outward_lines_source", "num_nonnulls(sale_id, sale_return_id) = 1 AND (doc_kind = 1) = (sale_id IS NOT NULL) AND (doc_kind <> 2 OR (original_doc_number IS NOT NULL AND original_doc_date IS NOT NULL))");
+
+                        t.HasCheckConstraint("ck_gst_outward_lines_supply_class_tax", "supply_class = 1 OR (igst = 0 AND cgst = 0 AND sgst_utgst = 0 AND cess = 0)");
+
+                        t.HasCheckConstraint("ck_gst_outward_lines_tax_head", "(NOT is_interstate OR (cgst = 0 AND sgst_utgst = 0)) AND (is_interstate OR igst = 0)");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.GstReturnPeriod", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Arn")
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("arn");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("FiledAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("filed_at");
+
+                b.Property<Guid?>("FiledByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("filed_by_user_id");
+
+                b.Property<string>("FiledFiguresJson")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("filed_figures_json");
+
+                b.Property<string>("FiledHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("filed_hash");
+
+                b.Property<DateOnly?>("FiledOn")
+                    .HasColumnType("date")
+                    .HasColumnName("filed_on");
+
+                b.Property<string>("Gstin")
+                    .IsRequired()
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("gstin");
+
+                b.Property<DateOnly>("PeriodEnd")
+                    .HasColumnType("date")
+                    .HasColumnName("period_end");
+
+                b.Property<int>("PeriodKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("period_kind");
+
+                b.Property<DateOnly>("PeriodStart")
+                    .HasColumnType("date")
+                    .HasColumnName("period_start");
+
+                b.Property<DateTimeOffset?>("PreparedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("prepared_at");
+
+                b.Property<Guid?>("PreparedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("prepared_by_user_id");
+
+                b.Property<string>("PreparedFiguresJson")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("prepared_figures_json");
+
+                b.Property<string>("PreparedHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("prepared_hash");
+
+                b.Property<int>("ReturnType")
+                    .HasColumnType("integer")
+                    .HasColumnName("return_type");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_gst_return_periods");
+
+                b.HasAlternateKey("ShopId", "Id")
+                    .HasName("ak_gst_return_periods_shop_id_id");
+
+                b.HasIndex("ShopId", "PeriodStart")
+                    .HasDatabaseName("ix_gst_return_periods_shop_id_period_start");
+
+                b.HasIndex("ShopId", "Gstin", "ReturnType", "PeriodStart")
+                    .IsUnique()
+                    .HasDatabaseName("ix_gst_return_periods_shop_id_gstin_return_type_period_start");
+
+                b.ToTable("gst_return_periods", t =>
+                    {
+                        t.HasCheckConstraint("ck_gst_return_periods_filed", "status <> 3 OR (filed_at IS NOT NULL AND filed_on IS NOT NULL AND filed_by_user_id IS NOT NULL AND arn IS NOT NULL AND filed_figures_json IS NOT NULL AND filed_hash IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_gst_return_periods_period_kind", "period_kind IN (1, 2)");
+
+                        t.HasCheckConstraint("ck_gst_return_periods_prepared", "status <> 2 OR (prepared_at IS NOT NULL AND prepared_by_user_id IS NOT NULL AND prepared_hash IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_gst_return_periods_range", "period_end >= period_start AND extract(day from period_start) = 1");
+
+                        t.HasCheckConstraint("ck_gst_return_periods_return_type", "return_type IN (1, 2, 3)");
+
+                        t.HasCheckConstraint("ck_gst_return_periods_status", "status IN (1, 2, 3)");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.GstReturnPeriodEvent", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Action")
+                    .HasColumnType("integer")
+                    .HasColumnName("action");
+
+                b.Property<Guid>("ActorUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("actor_user_id");
+
+                b.Property<string>("Arn")
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("arn");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("GstReturnPeriodId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("gst_return_period_id");
+
+                b.Property<string>("Hash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("hash");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_gst_return_period_events");
+
+                b.HasIndex("GstReturnPeriodId")
+                    .HasDatabaseName("ix_gst_return_period_events_gst_return_period_id");
+
+                b.HasIndex("ShopId", "GstReturnPeriodId", "OccurredAt")
+                    .HasDatabaseName("ix_gst_return_period_events_shop_id_gst_return_period_id_occur");
+
+                b.ToTable("gst_return_period_events", t =>
+                    {
+                        t.HasCheckConstraint("ck_gst_return_period_events_action", "action IN (1, 2, 3)");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.Gstr2bImport", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("ContentSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("content_sha256");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<int>("DocumentCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("document_count");
+
+                b.Property<DateOnly?>("GeneratedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("generated_on");
+
+                b.Property<int>("ImportVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("import_version");
+
+                b.Property<DateTimeOffset>("ImportedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("imported_at");
+
+                b.Property<Guid>("ImportedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("imported_by");
+
+                b.Property<bool>("IsCurrent")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_current");
+
+                b.Property<DateTimeOffset>("LastMatchedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_matched_at");
+
+                b.Property<string>("RawDocument")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("raw_document");
+
+                b.Property<string>("RecipientGstin")
+                    .IsRequired()
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("recipient_gstin");
+
+                b.Property<int>("ReturnPeriodValue")
+                    .HasColumnType("integer")
+                    .HasColumnName("return_period");
+
+                b.Property<string>("SchemaVersion")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("schema_version");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<int>("SourceFormat")
+                    .HasColumnType("integer")
+                    .HasColumnName("source_format");
+
+                b.Property<DateTimeOffset?>("SupersededAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("superseded_at");
+
+                b.Property<decimal>("TotalCess")
+                    .HasPrecision(24, 2)
+                    .HasColumnType("numeric(24,2)")
+                    .HasColumnName("total_cess");
+
+                b.Property<decimal>("TotalCgst")
+                    .HasPrecision(24, 2)
+                    .HasColumnType("numeric(24,2)")
+                    .HasColumnName("total_cgst");
+
+                b.Property<decimal>("TotalIgst")
+                    .HasPrecision(24, 2)
+                    .HasColumnType("numeric(24,2)")
+                    .HasColumnName("total_igst");
+
+                b.Property<decimal>("TotalSgst")
+                    .HasPrecision(24, 2)
+                    .HasColumnType("numeric(24,2)")
+                    .HasColumnName("total_sgst");
+
+                b.Property<decimal>("TotalTaxable")
+                    .HasPrecision(24, 2)
+                    .HasColumnType("numeric(24,2)")
+                    .HasColumnName("total_taxable");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_gstr2b_imports");
+
+                b.HasAlternateKey("Id", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .HasName("ak_gstr2b_import_scope");
+
+                b.HasIndex("ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .IsUnique()
+                    .HasDatabaseName("ux_gstr2b_import_current")
+                    .HasFilter("is_current");
+
+                b.HasIndex("ShopId", "RecipientGstin", "ReturnPeriodValue", "ImportVersion")
+                    .IsUnique()
+                    .HasDatabaseName("ux_gstr2b_import_version");
+
+                b.ToTable("gstr2b_imports", t =>
+                    {
+                        t.HasCheckConstraint("ck_gstr2b_import_current", "is_current = (superseded_at IS NULL)");
+
+                        t.HasCheckConstraint("ck_gstr2b_import_format", "source_format IN (1, 2)");
+
+                        t.HasCheckConstraint("ck_gstr2b_import_hash", "content_sha256 ~ '^[0-9a-fA-F]{64}$'");
+
+                        t.HasCheckConstraint("ck_gstr2b_import_month", "return_period BETWEEN 201707 AND 999912 AND return_period % 100 BETWEEN 1 AND 12");
+
+                        t.HasCheckConstraint("ck_gstr2b_import_version", "import_version > 0 AND document_count BETWEEN 0 AND 20000");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.Gstr2bLine", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Cess")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("cess");
+
+                b.Property<decimal>("Cgst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("cgst");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateOnly>("DocumentDate")
+                    .HasColumnType("date")
+                    .HasColumnName("document_date");
+
+                b.Property<int>("DocumentKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("document_kind");
+
+                b.Property<string>("DocumentNumber")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("document_number");
+
+                b.Property<decimal>("DocumentValue")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("document_value");
+
+                b.Property<decimal>("Igst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("igst");
+
+                b.Property<Guid>("ImportId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("import_id");
+
+                b.Property<string>("Irn")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("irn");
+
+                b.Property<int>("ItcAvailability")
+                    .HasColumnType("integer")
+                    .HasColumnName("itc_availability");
+
+                b.Property<string>("ItcUnavailableReason")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("itc_unavailable_reason");
+
+                b.Property<string>("MatchKey")
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("match_key");
+
+                b.Property<DateOnly?>("OriginalDocumentDate")
+                    .HasColumnType("date")
+                    .HasColumnName("original_document_date");
+
+                b.Property<string>("OriginalDocumentNumber")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("original_document_number");
+
+                b.Property<string>("PlaceOfSupplyStateCode")
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)")
+                    .HasColumnName("place_of_supply_state_code");
+
+                b.Property<string>("RecipientGstin")
+                    .IsRequired()
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("recipient_gstin");
+
+                b.Property<int>("ReturnPeriodValue")
+                    .HasColumnType("integer")
+                    .HasColumnName("return_period");
+
+                b.Property<bool>("ReverseCharge")
+                    .HasColumnType("boolean")
+                    .HasColumnName("reverse_charge");
+
+                b.Property<int>("Section")
+                    .HasColumnType("integer")
+                    .HasColumnName("section");
+
+                b.Property<decimal>("Sgst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("sgst");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("SourceType")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("source_type");
+
+                b.Property<DateOnly?>("SupplierFiledOn")
+                    .HasColumnType("date")
+                    .HasColumnName("supplier_filed_on");
+
+                b.Property<string>("SupplierFilingPeriod")
+                    .HasMaxLength(6)
+                    .HasColumnType("character varying(6)")
+                    .HasColumnName("supplier_filing_period");
+
+                b.Property<string>("SupplierGstin")
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("supplier_gstin");
+
+                b.Property<string>("SupplierTradeName")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("supplier_trade_name");
+
+                b.Property<decimal>("TaxableValue")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("taxable_value");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_gstr2b_lines");
+
+                b.HasAlternateKey("Id", "ImportId")
+                    .HasName("ak_gstr2b_line_import");
+
+                b.HasAlternateKey("Id", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .HasName("ak_gstr2b_line_scope");
+
+                b.HasIndex("ImportId", "MatchKey")
+                    .HasDatabaseName("ix_gstr2b_lines_import_id_match_key");
+
+                b.HasIndex("ImportId", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .HasDatabaseName("ix_gstr2b_lines_import_id_shop_id_recipient_gstin_return_period");
+
+                b.HasIndex("ShopId", "RecipientGstin", "ReturnPeriodValue", "ImportId")
+                    .HasDatabaseName("ix_gstr2b_lines_shop_id_recipient_gstin_return_period_import_id");
+
+                b.ToTable("gstr2b_lines", t =>
+                    {
+                        t.HasCheckConstraint("ck_gstr2b_line_amounts", "document_value >= 0 AND taxable_value >= 0 AND igst >= 0 AND cgst >= 0 AND sgst >= 0 AND cess >= 0");
+
+                        t.HasCheckConstraint("ck_gstr2b_line_enums", "section BETWEEN 1 AND 8 AND document_kind BETWEEN 1 AND 5 AND itc_availability BETWEEN 1 AND 6");
+
+                        t.HasCheckConstraint("ck_gstr2b_line_trade", "(section <= 4) = (match_key IS NOT NULL)");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.Gstr2bMatch", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("CessDifference")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("cess_difference");
+
+                b.Property<decimal>("CgstDifference")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("cgst_difference");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<int>("Differences")
+                    .HasColumnType("integer")
+                    .HasColumnName("differences");
+
+                b.Property<Guid?>("Gstr2bLineId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("gstr2b_line_id");
+
+                b.Property<decimal>("IgstDifference")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("igst_difference");
+
+                b.Property<Guid>("ImportId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("import_id");
+
+                b.Property<bool>("IsUserConfirmed")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_user_confirmed");
+
+                b.Property<string>("MatchKey")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("match_key");
+
+                b.Property<int>("Outcome")
+                    .HasColumnType("integer")
+                    .HasColumnName("outcome");
+
+                b.Property<string>("RecipientGstin")
+                    .IsRequired()
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("recipient_gstin");
+
+                b.Property<int>("ReturnPeriodValue")
+                    .HasColumnType("integer")
+                    .HasColumnName("return_period");
+
+                b.Property<decimal>("SgstDifference")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("sgst_difference");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<Guid?>("SupplierBillId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("supplier_bill_id");
+
+                b.Property<decimal>("TaxableDifference")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("taxable_difference");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_gstr2b_matches");
+
+                b.HasIndex("Gstr2bLineId", "ImportId")
+                    .HasDatabaseName("ix_gstr2b_matches_gstr2b_line_id_import_id");
+
+                b.HasIndex("ImportId", "Gstr2bLineId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_gstr2b_match_line")
+                    .HasFilter("gstr2b_line_id IS NOT NULL");
+
+                b.HasIndex("ImportId", "SupplierBillId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_gstr2b_match_bill")
+                    .HasFilter("supplier_bill_id IS NOT NULL");
+
+                b.HasIndex("SupplierBillId", "ShopId")
+                    .HasDatabaseName("ix_gstr2b_matches_supplier_bill_id_shop_id");
+
+                b.HasIndex("ImportId", "Outcome", "Id")
+                    .HasDatabaseName("ix_gstr2b_matches_import_id_outcome_id");
+
+                b.HasIndex("ImportId", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .HasDatabaseName("ix_gstr2b_matches_import_id_shop_id_recipient_gstin_return_per");
+
+                b.HasIndex("ShopId", "RecipientGstin", "ReturnPeriodValue", "ImportId")
+                    .HasDatabaseName("ix_gstr2b_matches_shop_id_recipient_gstin_return_period_import");
+
+                b.ToTable("gstr2b_matches", t =>
+                    {
+                        t.HasCheckConstraint("ck_gstr2b_match_confirmed", "NOT is_user_confirmed OR (gstr2b_line_id IS NOT NULL AND supplier_bill_id IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_gstr2b_match_outcome", "outcome BETWEEN 1 AND 6 AND differences BETWEEN 0 AND 511");
+
+                        t.HasCheckConstraint("ck_gstr2b_match_subject", "num_nonnulls(gstr2b_line_id, supplier_bill_id) > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.Gstr2bMatchCase", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<int>("CurrentOutcome")
+                    .HasColumnType("integer")
+                    .HasColumnName("current_outcome");
+
+                b.Property<int?>("DeferredToPeriod")
+                    .HasColumnType("integer")
+                    .HasColumnName("deferred_to_period");
+
+                b.Property<string>("EvidenceHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("evidence_hash");
+
+                b.Property<Guid?>("Gstr2bLineId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("gstr2b_line_id");
+
+                b.Property<int?>("IneligibilityReason")
+                    .HasColumnType("integer")
+                    .HasColumnName("ineligibility_reason");
+
+                b.Property<bool>("IsCurrent")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_current");
+
+                b.Property<string>("LinkedEvidenceHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("linked_evidence_hash");
+
+                b.Property<Guid?>("LinkedGstr2bLineId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("linked_gstr2b_line_id");
+
+                b.Property<Guid?>("LinkedSupplierBillId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("linked_supplier_bill_id");
+
+                b.Property<string>("MatchKey")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("match_key");
+
+                b.Property<Guid>("OpenedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("opened_by");
+
+                b.Property<int>("OpenedOutcome")
+                    .HasColumnType("integer")
+                    .HasColumnName("opened_outcome");
+
+                b.Property<string>("RecipientGstin")
+                    .IsRequired()
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("recipient_gstin");
+
+                b.Property<int?>("Resolution")
+                    .HasColumnType("integer")
+                    .HasColumnName("resolution");
+
+                b.Property<string>("ResolutionReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("resolution_reason");
+
+                b.Property<DateTimeOffset?>("ResolvedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("resolved_at");
+
+                b.Property<Guid?>("ResolvedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("resolved_by");
+
+                b.Property<int>("ReturnPeriodValue")
+                    .HasColumnType("integer")
+                    .HasColumnName("return_period");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer")
+                    .HasColumnName("status");
+
+                b.Property<Guid?>("SupplierBillId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("supplier_bill_id");
+
+                b.Property<bool>("SupplierFlagged")
+                    .HasColumnType("boolean")
+                    .HasColumnName("supplier_flagged");
+
+                b.Property<string>("SupplierGstin")
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("supplier_gstin");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_gstr2b_match_cases");
+
+                b.HasAlternateKey("Id", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .HasName("ak_gstr2b_case_scope");
+
+                b.HasIndex("LinkedSupplierBillId", "ShopId")
+                    .HasDatabaseName("ix_gstr2b_match_cases_linked_supplier_bill_id_shop_id");
+
+                b.HasIndex("SupplierBillId", "ShopId")
+                    .HasDatabaseName("ix_gstr2b_match_cases_supplier_bill_id_shop_id");
+
+                b.HasIndex("Gstr2bLineId", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .HasDatabaseName("ix_gstr2b_match_cases_gstr2b_line_id_shop_id_recipient_gstin_r");
+
+                b.HasIndex("LinkedGstr2bLineId", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .HasDatabaseName("ix_gstr2b_match_cases_linked_gstr2b_line_id_shop_id_recipient_");
+
+                b.HasIndex("ShopId", "RecipientGstin", "ReturnPeriodValue", "MatchKey")
+                    .IsUnique()
+                    .HasDatabaseName("ux_gstr2b_case_key");
+
+                b.HasIndex("ShopId", "RecipientGstin", "ReturnPeriodValue", "Status")
+                    .HasDatabaseName("ix_gstr2b_match_cases_shop_id_recipient_gstin_return_period_st");
+
+                b.ToTable("gstr2b_match_cases", t =>
+                    {
+                        t.HasCheckConstraint("ck_gstr2b_case_deferred", "COALESCE(resolution = 4, FALSE) = (deferred_to_period IS NOT NULL) AND (deferred_to_period IS NULL OR deferred_to_period > return_period)");
+
+                        t.HasCheckConstraint("ck_gstr2b_case_ineligible", "COALESCE(resolution = 3, FALSE) = (ineligibility_reason IS NOT NULL) AND (ineligibility_reason IS NULL OR ineligibility_reason IN (1, 2, 3, 4, 9))");
+
+                        t.HasCheckConstraint("ck_gstr2b_case_link", "(COALESCE(resolution IN (1, 2), FALSE) AND num_nonnulls(linked_gstr2b_line_id, linked_supplier_bill_id, linked_evidence_hash) = 3) OR (COALESCE(resolution NOT IN (1, 2), TRUE) AND num_nonnulls(linked_gstr2b_line_id, linked_supplier_bill_id, linked_evidence_hash) = 0)");
+
+                        t.HasCheckConstraint("ck_gstr2b_case_month", "return_period BETWEEN 201707 AND 999912 AND return_period % 100 BETWEEN 1 AND 12");
+
+                        t.HasCheckConstraint("ck_gstr2b_case_outcome", "opened_outcome BETWEEN 2 AND 6 AND current_outcome BETWEEN 1 AND 6");
+
+                        t.HasCheckConstraint("ck_gstr2b_case_resolution", "(status = 1 AND num_nonnulls(resolution, resolved_at, resolved_by) = 0) OR (status = 2 AND resolution IN (1, 2, 3, 4, 6) AND num_nonnulls(resolution, resolved_at, resolved_by) = 3)");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.Gstr2bMatchCaseEvent", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Action")
+                    .HasColumnType("integer")
+                    .HasColumnName("action");
+
+                b.Property<Guid>("ActorUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("actor_user_id");
+
+                b.Property<Guid>("CaseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("case_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<int>("FromStatus")
+                    .HasColumnType("integer")
+                    .HasColumnName("from_status");
+
+                b.Property<Guid?>("LinkedGstr2bLineId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("linked_gstr2b_line_id");
+
+                b.Property<Guid?>("LinkedSupplierBillId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("linked_supplier_bill_id");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at");
+
+                b.Property<string>("OperationKey")
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("operation_key");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason");
+
+                b.Property<string>("RecipientGstin")
+                    .IsRequired()
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("recipient_gstin");
+
+                b.Property<int>("ReturnPeriodValue")
+                    .HasColumnType("integer")
+                    .HasColumnName("return_period");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<int>("ToStatus")
+                    .HasColumnType("integer")
+                    .HasColumnName("to_status");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_gstr2b_match_case_events");
+
+                b.HasIndex("LinkedSupplierBillId", "ShopId")
+                    .HasDatabaseName("ix_gstr2b_match_case_events_linked_supplier_bill_id_shop_id");
+
+                b.HasIndex("ShopId", "CaseId", "OccurredAt")
+                    .HasDatabaseName("ix_gstr2b_match_case_events_shop_id_case_id_occurred_at");
+
+                b.HasIndex("CaseId", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .HasDatabaseName("ix_gstr2b_match_case_events_case_id_shop_id_recipient_gstin_re");
+
+                b.HasIndex("LinkedGstr2bLineId", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .HasDatabaseName("ix_gstr2b_match_case_events_linked_gstr2b_line_id_shop_id_reci");
+
+                b.ToTable("gstr2b_match_case_events", t =>
+                    {
+                        t.HasCheckConstraint("ck_gstr2b_case_event_enums", "action BETWEEN 1 AND 7 AND from_status IN (1, 2) AND to_status IN (1, 2)");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.Gstr3bAdjustment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Basis")
+                    .HasColumnType("integer")
+                    .HasColumnName("basis");
+
+                b.Property<decimal>("Cess")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("cess");
+
+                b.Property<decimal>("Cgst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("cgst");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("CreatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by");
+
+                b.Property<decimal>("Igst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("igst");
+
+                b.Property<string>("OffsetReference")
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("offset_reference");
+
+                b.Property<Guid?>("RcmDocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("rcm_document_id");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason");
+
+                b.Property<Guid>("ReturnPeriodId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("return_period_id");
+
+                b.Property<Guid?>("ReversesAdjustmentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("reverses_adjustment_id");
+
+                b.Property<int>("Row")
+                    .HasColumnType("integer")
+                    .HasColumnName("row");
+
+                b.Property<decimal>("Sgst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("sgst");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<decimal?>("TaxableValue")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("taxable_value");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_gstr3b_adjustments");
+
+                b.HasAlternateKey("ShopId", "ReturnPeriodId", "Id")
+                    .HasName("ak_gstr3b_adjustments_shop_id_return_period_id_id");
+
+                b.HasIndex("ReversesAdjustmentId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_gstr3b_adjustments_reverses_adjustment_id")
+                    .HasFilter("reverses_adjustment_id IS NOT NULL");
+
+                b.HasIndex("ShopId", "RcmDocumentId")
+                    .HasDatabaseName("ix_gstr3b_adjustments_shop_id_rcm_document_id")
+                    .HasFilter("rcm_document_id IS NOT NULL");
+
+                b.HasIndex("ShopId", "ReturnPeriodId", "CreatedAt")
+                    .HasDatabaseName("ix_gstr3b_adjustments_shop_id_return_period_id_created_at");
+
+                b.HasIndex("ShopId", "ReturnPeriodId", "ReversesAdjustmentId")
+                    .HasDatabaseName("ix_gstr3b_adjustments_shop_id_return_period_id_reverses_adjust");
+
+                b.ToTable("gstr3b_adjustments", t =>
+                    {
+                        t.HasCheckConstraint("ck_gstr3b_adjustment_amounts", "coalesce(taxable_value, 0) >= 0 AND igst >= 0 AND cgst >= 0 AND cess >= 0 AND sgst >= 0 AND igst + cgst + sgst + cess > 0");
+
+                        t.HasCheckConstraint("ck_gstr3b_adjustment_reason", "length(btrim(reason)) > 0");
                     });
             });
 
@@ -1738,6 +3490,13 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue(0m)
                     .HasColumnName("quarantined_quantity");
 
+                b.Property<decimal>("RecoverableTaxPerUnit")
+                    .ValueGeneratedOnAdd()
+                    .HasPrecision(18, 4)
+                    .HasColumnType("numeric(18,4)")
+                    .HasDefaultValue(0m)
+                    .HasColumnName("recoverable_tax_per_unit");
+
                 b.Property<decimal>("SalesPrice")
                     .HasPrecision(18, 2)
                     .HasColumnType("numeric(18,2)")
@@ -1923,6 +3682,14 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("fiscal_year_start");
 
+                b.Property<string>("Nature")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("Invoice")
+                    .HasColumnName("document_nature");
+
                 b.Property<int>("NextNumber")
                     .HasColumnType("integer")
                     .HasColumnName("next_number");
@@ -1964,7 +3731,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("ix_invoice_sequences_shop_id_fiscal_year_start_series_code");
 
-                b.ToTable("invoice_sequences");
+                b.ToTable("invoice_sequences", t =>
+                    {
+                        t.HasCheckConstraint("ck_invoice_sequences_document_nature", "document_nature IN ('Invoice', 'CreditNote', 'DebitNote')");
+                    });
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.Item", b =>
@@ -2031,6 +3801,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("shop_id");
 
+                b.Property<int>("SupplyClass")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("supply_class");
+
                 b.Property<string>("UnitCode")
                     .HasMaxLength(8)
                     .HasColumnType("character varying(8)")
@@ -2073,6 +3849,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("items", t =>
                     {
                         t.HasCheckConstraint("ck_items_quantity_scale", "quantity_scale BETWEEN 0 AND 3");
+
+                        t.HasCheckConstraint("ck_items_supply_class", "supply_class BETWEEN 1 AND 4");
                     });
             });
 
@@ -3721,7 +5499,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("shop_id");
 
-                b.Property<Guid>("SupplierLedgerEntryId")
+                b.Property<Guid?>("SupplierLedgerEntryId")
                     .HasColumnType("uuid")
                     .HasColumnName("supplier_ledger_entry_id");
 
@@ -3784,6 +5562,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasPrecision(10, 2)
                     .HasColumnType("numeric(10,2)")
                     .HasColumnName("effective_amount");
+
+                b.Property<int>("PayableBasis")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("payable_basis");
 
                 b.Property<Guid?>("PurchaseOrderReceiptId")
                     .HasColumnType("uuid")
@@ -3854,7 +5638,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("purchase_receipt_reversals", t =>
                     {
-                        t.HasCheckConstraint("ck_purchase_receipt_reversals_amounts", "quantity > 0 AND effective_amount >= 0 AND ((effective_amount = 0 AND supplier_ledger_entry_id IS NULL) OR (effective_amount > 0 AND supplier_ledger_entry_id IS NOT NULL))");
+                        t.HasCheckConstraint("ck_purchase_receipt_reversals_amounts", "quantity > 0 AND effective_amount >= 0 AND ((payable_basis = 1 AND effective_amount > 0) = (supplier_ledger_entry_id IS NOT NULL))");
                     });
             });
 
@@ -3895,6 +5679,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric(18,2)")
                     .HasColumnName("original_total_cost");
 
+                b.Property<int>("PayableBasis")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("payable_basis");
+
                 b.Property<Guid?>("PurchaseOrderReceiptLineId")
                     .HasColumnType("uuid")
                     .HasColumnName("purchase_order_receipt_line_id");
@@ -3922,6 +5712,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(80)
                     .HasColumnType("character varying(80)")
                     .HasColumnName("source_reference");
+
+                b.Property<Guid?>("SupplierBillId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("supplier_bill_id");
 
                 b.Property<Guid?>("SupplierId")
                     .HasColumnType("uuid")
@@ -3955,6 +5749,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ShopId", "SupplierId")
                     .HasDatabaseName("ix_purchase_receipt_values_shop_id_supplier_id");
+
+                b.HasIndex("SupplierBillId", "ShopId")
+                    .HasDatabaseName("ix_purchase_receipt_values_supplier_bill_id_shop_id");
 
                 b.HasIndex("InventoryBatchId", "ItemId", "ShopId")
                     .HasDatabaseName("ix_purchase_receipt_values_inventory_batch_id_item_id_shop_id");
@@ -5161,6 +6958,28 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<string>("CreditNoteDocument")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("credit_note_document");
+
+                b.Property<int?>("CreditNoteFiscalYearStart")
+                    .HasColumnType("integer")
+                    .HasColumnName("credit_note_fiscal_year_start");
+
+                b.Property<string>("CreditNoteNumber")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("credit_note_number");
+
+                b.Property<int?>("CreditNoteReturnPeriod")
+                    .HasColumnType("integer")
+                    .HasColumnName("credit_note_return_period");
+
+                b.Property<string>("CreditNoteStatus")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("credit_note_status");
+
                 b.Property<decimal?>("CustomerBalanceAfter")
                     .HasPrecision(18, 2)
                     .HasColumnType("numeric(18,2)")
@@ -5294,9 +7113,16 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ShopId", "VoidedBusinessDate")
                     .HasDatabaseName("ix_sale_returns_shop_id_voided_business_date");
 
+                b.HasIndex("ShopId", "CreditNoteFiscalYearStart", "CreditNoteNumber")
+                    .IsUnique()
+                    .HasDatabaseName("ux_sale_returns_shop_fy_credit_note_number")
+                    .HasFilter("credit_note_number IS NOT NULL");
+
                 b.ToTable("sale_returns", t =>
                     {
                         t.HasCheckConstraint("ck_sale_returns_accounting_balanced", "accounting_status IS DISTINCT FROM 'BALANCED' OR (accounting_policy_version IS NOT NULL AND adjustment_taxable_amount IS NOT NULL AND adjustment_tax_amount IS NOT NULL AND adjustment_non_tax_amount IS NOT NULL AND adjustment_taxable_amount >= 0 AND adjustment_tax_amount >= 0 AND adjustment_non_tax_amount >= 0 AND adjustment_taxable_amount + adjustment_tax_amount + adjustment_non_tax_amount = total_refund_amount)");
+
+                        t.HasCheckConstraint("ck_sale_returns_gst_credit_note", "(credit_note_number IS NULL AND credit_note_fiscal_year_start IS NULL AND credit_note_document IS NULL AND credit_note_status IS NULL AND credit_note_return_period IS NULL) OR (credit_note_number IS NOT NULL AND credit_note_fiscal_year_start IS NOT NULL AND credit_note_document IS NOT NULL AND credit_note_status IN ('Issued', 'Cancelled') AND credit_note_return_period IS NOT NULL AND credit_note_return_period % 100 BETWEEN 1 AND 12 AND credit_note_return_period >= 201707)");
 
                         t.HasCheckConstraint("ck_sale_returns_refund_amounts_non_negative", "total_refund_amount >= 0 AND due_reduction_amount >= 0 AND payout_amount >= 0 AND total_taxable_amount >= 0 AND total_tax_amount >= 0");
 
@@ -5587,6 +7413,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("shop_id");
 
+                b.Property<int>("SupplyClass")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("supply_class");
+
                 b.Property<bool>("TaxIncluded")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("boolean")
@@ -5611,6 +7443,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_services");
 
+                b.HasAlternateKey("Id", "ShopId")
+                    .HasName("ak_services_id_shop_id");
+
                 b.HasIndex("ShopId", "Code")
                     .IsUnique()
                     .HasDatabaseName("ix_services_shop_id_code");
@@ -5622,7 +7457,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("ix_services_shop_id_name");
 
-                b.ToTable("services");
+                b.ToTable("services", t =>
+                    {
+                        t.HasCheckConstraint("ck_services_supply_class", "supply_class BETWEEN 1 AND 4");
+                    });
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.ServiceCodeSequence", b =>
@@ -5700,6 +7538,14 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<string>("CreditNoteSeriesCode")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(4)
+                    .HasColumnType("character varying(4)")
+                    .HasDefaultValue("CN")
+                    .HasColumnName("credit_note_series_code");
+
                 b.Property<DateTimeOffset?>("EInvoiceAttestedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("e_invoice_attested_at");
@@ -5716,6 +7562,20 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
                     .HasColumnName("gst_number");
+
+                b.Property<DateOnly?>("GstRegistrationDate")
+                    .HasColumnType("date")
+                    .HasColumnName("gst_registration_date");
+
+                b.Property<int>("InventoryCostBasis")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("inventory_cost_basis");
+
+                b.Property<DateOnly?>("InventoryCostBasisSince")
+                    .HasColumnType("date")
+                    .HasColumnName("inventory_cost_basis_since");
 
                 b.Property<string>("InvoiceSeriesCode")
                     .IsRequired()
@@ -5758,6 +7618,16 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(2)")
                     .HasColumnName("state_code");
 
+                b.Property<int>("SupplierPayableBasis")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("supplier_payable_basis");
+
+                b.Property<DateOnly?>("SupplierPayableBasisSince")
+                    .HasColumnType("date")
+                    .HasColumnName("supplier_payable_basis_since");
+
                 b.Property<int>("TaxRegime")
                     .HasColumnType("integer")
                     .HasColumnName("tax_regime");
@@ -5769,7 +7639,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_shops");
 
-                b.ToTable("shops");
+                b.ToTable("shops", t =>
+                    {
+                        t.HasCheckConstraint("ck_shops_gst_registration_date", "gst_registration_date IS NULL OR gst_registration_date >= DATE '2017-07-01'");
+                    });
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.ShopExpiryState", b =>
@@ -5801,6 +7674,84 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("shop_expiry_states", t =>
                     {
                         t.HasCheckConstraint("ck_shop_expiry_states_version", "catalog_version >= 1 AND default_policy_version >= 1 AND default_policy_version <= catalog_version");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.ShopGstFilingProfileRevision", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset>("DeclaredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("declared_at");
+
+                b.Property<Guid>("DeclaredByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("declared_by_user_id");
+
+                b.Property<DateOnly>("EffectiveFrom")
+                    .HasColumnType("date")
+                    .HasColumnName("effective_from");
+
+                b.Property<int>("FilingFrequency")
+                    .HasColumnType("integer")
+                    .HasColumnName("filing_frequency");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason");
+
+                b.Property<int>("Revision")
+                    .HasColumnType("integer")
+                    .HasColumnName("revision");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<int>("TurnoverBand")
+                    .HasColumnType("integer")
+                    .HasColumnName("turnover_band");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_shop_gst_filing_profile_revisions");
+
+                b.HasIndex("ShopId", "DeclaredByUserId")
+                    .HasDatabaseName("ix_shop_gst_filing_profile_revisions_shop_id_declared_by_user_");
+
+                b.HasIndex("ShopId", "EffectiveFrom")
+                    .HasDatabaseName("ix_shop_gst_filing_profile_revisions_shop_id_effective_from");
+
+                b.HasIndex("ShopId", "Revision")
+                    .IsUnique()
+                    .HasDatabaseName("ix_shop_gst_filing_profile_revisions_shop_id_revision");
+
+                b.ToTable("shop_gst_filing_profile_revisions", t =>
+                    {
+                        t.HasCheckConstraint("ck_shop_gst_filing_profile_revisions_band", "turnover_band IN (1, 2)");
+
+                        t.HasCheckConstraint("ck_shop_gst_filing_profile_revisions_effective_from_month_start", "extract(day from effective_from) = 1");
+
+                        t.HasCheckConstraint("ck_shop_gst_filing_profile_revisions_frequency", "filing_frequency IN (1, 2)");
+
+                        t.HasCheckConstraint("ck_shop_gst_filing_profile_revisions_quarterly_band", "filing_frequency <> 2 OR turnover_band = 1");
+
+                        t.HasCheckConstraint("ck_shop_gst_filing_profile_revisions_reason", "length(btrim(reason)) BETWEEN 1 AND 500");
+
+                        t.HasCheckConstraint("ck_shop_gst_filing_profile_revisions_revision", "revision > 0");
                     });
             });
 
@@ -6093,6 +8044,89 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_shop_setup_preferences_acknowledgement", "(sample_receipt_acknowledged_at IS NULL) = (sample_receipt_acknowledged_by_user_id IS NULL)");
 
                         t.HasCheckConstraint("ck_shop_setup_preferences_version", "version >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.ShopTallySettings", b =>
+            {
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("CompanyName")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("company_name");
+
+                b.Property<string>("DefaultGodownName")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasDefaultValue("Main Location")
+                    .HasColumnName("default_godown_name");
+
+                b.Property<long>("ExportRevision")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasDefaultValue(0L)
+                    .HasColumnName("export_revision");
+
+                b.Property<string>("InvoiceMode")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasDefaultValue("AccountsOnly")
+                    .HasColumnName("invoice_mode");
+
+                b.Property<string>("SalesLedgerMode")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasDefaultValue("Single")
+                    .HasColumnName("sales_ledger_mode");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid?>("UpdatedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("updated_by_user_id");
+
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
+                b.Property<string>("VoucherTypesJson")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("voucher_types_json")
+                    .HasDefaultValueSql("'{}'::jsonb");
+
+                b.Property<string>("WalkInHandling")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasDefaultValue("CashLedger")
+                    .HasColumnName("walk_in_handling");
+
+                b.HasKey("ShopId")
+                    .HasName("pk_shop_tally_settings");
+
+                b.HasIndex("ShopId", "UpdatedByUserId")
+                    .HasDatabaseName("ix_shop_tally_settings_shop_id_updated_by_user_id");
+
+                b.ToTable("shop_tally_settings", t =>
+                    {
+                        t.HasCheckConstraint("ck_shop_tally_settings_audit", "(updated_at IS NULL) = (updated_by_user_id IS NULL)");
+
+                        t.HasCheckConstraint("ck_shop_tally_settings_version", "version >= 0");
                     });
             });
 
@@ -6401,6 +8435,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<string>("Gstin")
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("gstin");
+
                 b.Property<bool>("IsActive")
                     .HasColumnType("boolean")
                     .HasColumnName("is_active");
@@ -6415,25 +8454,43 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue(false)
                     .HasColumnName("is_system");
 
+                b.Property<string>("LegalName")
+                    .HasMaxLength(180)
+                    .HasColumnType("character varying(180)")
+                    .HasColumnName("legal_name");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(180)
                     .HasColumnType("character varying(180)")
                     .HasColumnName("name");
 
+                b.Property<string>("Pan")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("pan");
+
                 b.Property<string>("Pin")
                     .HasMaxLength(16)
                     .HasColumnType("character varying(16)")
                     .HasColumnName("pin");
 
+                b.Property<string>("RegistrationType")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("UNREGISTERED")
+                    .HasColumnName("registration_type");
+
                 b.Property<Guid>("ShopId")
                     .HasColumnType("uuid")
                     .HasColumnName("shop_id");
 
-                b.Property<string>("State")
-                    .HasMaxLength(120)
-                    .HasColumnType("character varying(120)")
-                    .HasColumnName("state");
+                b.Property<string>("StateCode")
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)")
+                    .HasColumnName("state_code");
 
                 b.Property<DateTimeOffset?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -6448,6 +8505,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ShopId")
                     .HasDatabaseName("ix_suppliers_shop_id");
 
+                b.HasIndex("ShopId", "Gstin")
+                    .IsUnique()
+                    .HasDatabaseName("ux_suppliers_shop_gstin")
+                    .HasFilter("gstin IS NOT NULL");
+
                 b.HasIndex("ShopId", "IsActive")
                     .HasDatabaseName("ix_suppliers_shop_id_is_active");
 
@@ -6456,7 +8518,467 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_suppliers_shop_id_is_system")
                     .HasFilter("is_system = true");
 
-                b.ToTable("suppliers");
+                b.ToTable("suppliers", t =>
+                    {
+                        t.HasCheckConstraint("ck_suppliers_gstin_required", "(registration_type IN ('REGULAR', 'COMPOSITION', 'SEZ')) = (gstin IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_suppliers_overseas_gst_profile", "CASE WHEN registration_type = 'OVERSEAS' THEN state_code IS NOT DISTINCT FROM '96' AND pan IS NULL ELSE state_code IS DISTINCT FROM '96' END");
+
+                        t.HasCheckConstraint("ck_suppliers_registration_type", "registration_type IN ('REGULAR', 'COMPOSITION', 'UNREGISTERED', 'OVERSEAS', 'SEZ')");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.SupplierBill", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateOnly>("BookingDate")
+                    .HasColumnType("date")
+                    .HasColumnName("booking_date");
+
+                b.Property<decimal>("CessTotal")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("cess_total");
+
+                b.Property<decimal>("CgstTotal")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("cgst_total");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("CreatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by");
+
+                b.Property<decimal>("DocumentTotal")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("document_total");
+
+                b.Property<string>("DocumentType")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("document_type");
+
+                b.Property<DateOnly?>("ExternalSelfInvoiceDate")
+                    .HasColumnType("date")
+                    .HasColumnName("external_self_invoice_date");
+
+                b.Property<string>("ExternalSelfInvoiceNumber")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("external_self_invoice_number");
+
+                b.Property<DateOnly>("FiscalYearStart")
+                    .HasColumnType("date")
+                    .HasColumnName("fiscal_year_start");
+
+                b.Property<decimal>("IgstTotal")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("igst_total");
+
+                b.Property<bool>("IsInterstate")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_interstate");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("notes");
+
+                b.Property<Guid?>("OriginalBillId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("original_bill_id");
+
+                b.Property<DateOnly?>("OriginalDocumentDate")
+                    .HasColumnType("date")
+                    .HasColumnName("original_document_date");
+
+                b.Property<string>("OriginalDocumentNumber")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("original_document_number");
+
+                b.Property<decimal>("PayableAmount")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("payable_amount");
+
+                b.Property<string>("PayableEffect")
+                    .IsRequired()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasColumnName("payable_effect");
+
+                b.Property<string>("PlaceOfSupplyStateCode")
+                    .IsRequired()
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)")
+                    .HasColumnName("place_of_supply_state_code");
+
+                b.Property<string>("RecipientGstin")
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("recipient_gstin");
+
+                b.Property<string>("RecipientStateCode")
+                    .IsRequired()
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)")
+                    .HasColumnName("recipient_state_code");
+
+                b.Property<string>("RecipientTaxRegime")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("recipient_tax_regime");
+
+                b.Property<int>("ReturnPeriod")
+                    .HasColumnType("integer")
+                    .HasColumnName("return_period");
+
+                b.Property<bool>("ReverseCharge")
+                    .HasColumnType("boolean")
+                    .HasColumnName("reverse_charge");
+
+                b.Property<decimal>("RoundOff")
+                    .HasPrecision(4, 2)
+                    .HasColumnType("numeric(4,2)")
+                    .HasColumnName("round_off");
+
+                b.Property<decimal>("SgstUtgstTotal")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("sgst_utgst_total");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasColumnName("source");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("status");
+
+                b.Property<DateOnly>("SupplierDocumentDate")
+                    .HasColumnType("date")
+                    .HasColumnName("supplier_document_date");
+
+                b.Property<string>("SupplierDocumentIdentity")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("supplier_document_identity");
+
+                b.Property<string>("SupplierDocumentNumber")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("supplier_document_number");
+
+                b.Property<string>("SupplierDocumentNumberKey")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("supplier_document_number_key");
+
+                b.Property<string>("SupplierGstin")
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("supplier_gstin");
+
+                b.Property<Guid>("SupplierId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("supplier_id");
+
+                b.Property<string>("SupplierLegalName")
+                    .IsRequired()
+                    .HasMaxLength(180)
+                    .HasColumnType("character varying(180)")
+                    .HasColumnName("supplier_legal_name");
+
+                b.Property<string>("SupplierRegistrationType")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("supplier_registration_type");
+
+                b.Property<Guid?>("SupplierReturnId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("supplier_return_id");
+
+                b.Property<string>("SupplierStateCode")
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)")
+                    .HasColumnName("supplier_state_code");
+
+                b.Property<decimal>("TaxableTotal")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("taxable_total");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<string>("VoidReason")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("void_reason");
+
+                b.Property<DateTimeOffset?>("VoidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("voided_at");
+
+                b.Property<Guid?>("VoidedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("voided_by");
+
+                b.HasKey("Id")
+                    .HasName("pk_supplier_bills");
+
+                b.HasAlternateKey("Id", "ShopId")
+                    .HasName("ak_supplier_bills_id_shop_id");
+
+                b.HasIndex("OriginalBillId", "ShopId")
+                    .HasDatabaseName("ix_supplier_bills_original_bill_id_shop_id");
+
+                b.HasIndex("ShopId", "ReturnPeriod")
+                    .HasDatabaseName("ix_supplier_bills_shop_id_return_period");
+
+                b.HasIndex("SupplierId", "ShopId")
+                    .HasDatabaseName("ix_supplier_bills_supplier_id_shop_id");
+
+                b.HasIndex("SupplierReturnId", "OriginalBillId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_supplier_bills_return_original")
+                    .HasFilter("supplier_return_id IS NOT NULL AND status = 'RECORDED'");
+
+                b.HasIndex("SupplierReturnId", "ShopId")
+                    .HasDatabaseName("ix_supplier_bills_supplier_return_id_shop_id");
+
+                b.HasIndex("ShopId", "SupplierId", "BookingDate")
+                    .HasDatabaseName("ix_supplier_bills_shop_id_supplier_id_booking_date");
+
+                b.HasIndex("ShopId", "SupplierId", "FiscalYearStart", "DocumentType", "SupplierDocumentIdentity")
+                    .IsUnique()
+                    .HasDatabaseName("ux_supplier_bills_document")
+                    .HasFilter("status = 'RECORDED'");
+
+                b.ToTable("supplier_bills", t =>
+                    {
+                        t.HasCheckConstraint("ck_supplier_bills_amounts", "taxable_total >= 0 AND igst_total >= 0 AND cgst_total >= 0 AND sgst_utgst_total >= 0 AND cess_total >= 0 AND round_off BETWEEN -1 AND 1 AND document_total >= 0 AND document_total = taxable_total + round_off + CASE WHEN reverse_charge THEN 0 ELSE igst_total + cgst_total + sgst_utgst_total + cess_total END AND payable_amount = CASE WHEN document_type = 'CREDIT_NOTE' THEN -document_total ELSE document_total END");
+
+                        t.HasCheckConstraint("ck_supplier_bills_document_period", "supplier_document_date <= booking_date AND return_period BETWEEN 201707 AND 999912 AND return_period % 100 BETWEEN 1 AND 12");
+
+                        t.HasCheckConstraint("ck_supplier_bills_external_self_invoice", "(reverse_charge OR num_nonnulls(external_self_invoice_number, external_self_invoice_date) = 0) AND (external_self_invoice_date IS NULL OR external_self_invoice_date <= booking_date)");
+
+                        t.HasCheckConstraint("ck_supplier_bills_original", "(original_bill_id IS NULL AND num_nonnulls(original_document_number, original_document_date) = 0) OR (original_bill_id IS NOT NULL AND document_type <> 'INVOICE' AND num_nonnulls(original_document_number, original_document_date) = 2)");
+
+                        t.HasCheckConstraint("ck_supplier_bills_source", "(source <> 'RECEIPT_LOTS' OR document_type = 'INVOICE') AND (source = 'SUPPLIER_RETURN_CREDIT') = (supplier_return_id IS NOT NULL) AND (source <> 'SUPPLIER_RETURN_CREDIT' OR (document_type = 'CREDIT_NOTE' AND original_bill_id IS NOT NULL AND payable_effect IN ('POSTED', 'CARRIED_BY_RETURN_CREDIT'))) AND (payable_effect <> 'CARRIED_BY_RETURN_CREDIT' OR source = 'SUPPLIER_RETURN_CREDIT')");
+
+                        t.HasCheckConstraint("ck_supplier_bills_types", "document_type IN ('INVOICE', 'DEBIT_NOTE', 'CREDIT_NOTE') AND source IN ('STANDALONE', 'RECEIPT_LOTS', 'SUPPLIER_RETURN_CREDIT') AND payable_effect IN ('NOT_POSTED', 'POSTED', 'CARRIED_BY_RETURN_CREDIT') AND supplier_registration_type IN ('REGULAR', 'COMPOSITION', 'UNREGISTERED') AND recipient_tax_regime IN ('NOT_DECLARED', 'REGULAR', 'COMPOSITION', 'UNREGISTERED')");
+
+                        t.HasCheckConstraint("ck_supplier_bills_void", "(status = 'RECORDED' AND num_nonnulls(voided_at, voided_by, void_reason) = 0) OR (status = 'VOIDED' AND num_nonnulls(voided_at, voided_by, void_reason) = 3 AND length(void_reason) >= 3)");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.SupplierBillLine", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Cess")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("cess");
+
+                b.Property<decimal>("CessRatePercent")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("numeric(5,2)")
+                    .HasColumnName("cess_rate_percent");
+
+                b.Property<decimal>("Cgst")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("cgst");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("description");
+
+                b.Property<string>("HsnSac")
+                    .IsRequired()
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("hsn_sac");
+
+                b.Property<decimal>("Igst")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("igst");
+
+                b.Property<bool>("IsUtgst")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_utgst");
+
+                b.Property<decimal>("ItcCess")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("itc_cess");
+
+                b.Property<decimal>("ItcCgst")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("itc_cgst");
+
+                b.Property<string>("ItcEligibility")
+                    .IsRequired()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasColumnName("itc_eligibility");
+
+                b.Property<decimal>("ItcIgst")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("itc_igst");
+
+                b.Property<string>("ItcNature")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("itc_nature");
+
+                b.Property<decimal>("ItcSgstUtgst")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("itc_sgst_utgst");
+
+                b.Property<Guid?>("ItemId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("item_id");
+
+                b.Property<int>("LineNumber")
+                    .HasColumnType("integer")
+                    .HasColumnName("line_number");
+
+                b.Property<decimal>("LineTotal")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("line_total");
+
+                b.Property<decimal>("Quantity")
+                    .HasPrecision(14, 3)
+                    .HasColumnType("numeric(14,3)")
+                    .HasColumnName("quantity");
+
+                b.Property<decimal>("RatePercent")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("numeric(5,2)")
+                    .HasColumnName("rate_percent");
+
+                b.Property<Guid?>("ReceiptValueId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("receipt_value_id");
+
+                b.Property<Guid?>("ServiceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("service_id");
+
+                b.Property<decimal>("SgstUtgst")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("sgst_utgst");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<Guid>("SupplierBillId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("supplier_bill_id");
+
+                b.Property<string>("SupplyClass")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("supply_class");
+
+                b.Property<decimal>("TaxableValue")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("taxable_value");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<string>("Uqc")
+                    .IsRequired()
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("uqc");
+
+                b.HasKey("Id")
+                    .HasName("pk_supplier_bill_lines");
+
+                b.HasAlternateKey("Id", "SupplierBillId", "ShopId")
+                    .HasName("ak_supplier_bill_lines_id_supplier_bill_id_shop_id");
+
+                b.HasIndex("ItemId", "ShopId")
+                    .HasDatabaseName("ix_supplier_bill_lines_item_id_shop_id");
+
+                b.HasIndex("ReceiptValueId", "ShopId")
+                    .HasDatabaseName("ix_supplier_bill_lines_receipt_value_id_shop_id");
+
+                b.HasIndex("ServiceId", "ShopId")
+                    .HasDatabaseName("ix_supplier_bill_lines_service_id_shop_id");
+
+                b.HasIndex("SupplierBillId", "LineNumber")
+                    .IsUnique()
+                    .HasDatabaseName("ix_supplier_bill_lines_supplier_bill_id_line_number");
+
+                b.HasIndex("SupplierBillId", "ShopId")
+                    .HasDatabaseName("ix_supplier_bill_lines_supplier_bill_id_shop_id");
+
+                b.ToTable("supplier_bill_lines", t =>
+                    {
+                        t.HasCheckConstraint("ck_supplier_bill_lines_amounts", "line_number BETWEEN 1 AND 200 AND quantity > 0 AND rate_percent >= 0 AND cess_rate_percent >= 0 AND taxable_value >= 0 AND line_total >= 0 AND igst >= 0 AND cgst >= 0 AND sgst_utgst >= 0 AND cess >= 0");
+
+                        t.HasCheckConstraint("ck_supplier_bill_lines_enums", "supply_class IN ('TAXABLE', 'NIL_RATED', 'EXEMPT', 'NON_GST') AND itc_eligibility IN ('ELIGIBLE', 'INELIGIBLE_17_5', 'REVERSAL_RULE_42_43', 'INELIGIBLE_OTHER') AND itc_nature IN ('INPUTS', 'INPUT_SERVICES', 'CAPITAL_GOODS')");
+
+                        t.HasCheckConstraint("ck_supplier_bill_lines_itc", "(itc_eligibility = 'ELIGIBLE' AND itc_igst = igst AND itc_cgst = cgst AND itc_sgst_utgst = sgst_utgst AND itc_cess = cess) OR (itc_eligibility <> 'ELIGIBLE' AND itc_igst = 0 AND itc_cgst = 0 AND itc_sgst_utgst = 0 AND itc_cess = 0)");
+
+                        t.HasCheckConstraint("ck_supplier_bill_lines_item_or_service", "num_nonnulls(item_id, service_id) <= 1 AND (receipt_value_id IS NULL OR service_id IS NULL)");
+                    });
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.SupplierLedgerEntry", b =>
@@ -6467,8 +8989,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("id");
 
                 b.Property<decimal>("Amount")
-                    .HasPrecision(10, 2)
-                    .HasColumnType("numeric(10,2)")
+                    .HasPrecision(14, 2)
+                    .HasColumnType("numeric(14,2)")
                     .HasColumnName("amount");
 
                 b.Property<Guid?>("BatchId")
@@ -6502,6 +9024,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("shop_id");
 
+                b.Property<Guid?>("SupplierBillId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("supplier_bill_id");
+
                 b.Property<Guid>("SupplierId")
                     .HasColumnType("uuid")
                     .HasColumnName("supplier_id");
@@ -6519,6 +9045,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("BatchId")
                     .HasDatabaseName("ix_supplier_ledger_entries_batch_id");
 
+                b.HasIndex("SupplierBillId")
+                    .HasDatabaseName("ix_supplier_ledger_entries_supplier_bill_id");
+
                 b.HasIndex("SupplierId")
                     .HasDatabaseName("ix_supplier_ledger_entries_supplier_id");
 
@@ -6532,7 +9061,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_supplier_ledger_entries_amount_non_zero", "amount <> 0");
 
-                        t.HasCheckConstraint("ck_supplier_ledger_entries_batch_by_type", "((entry_type IN ('GOODS_RECEIVED', 'COST_ADJUSTED', 'SUPPLIER_RETURN_CREDIT') AND batch_id IS NOT NULL) OR (entry_type IN ('PAYMENT_MADE', 'RECORD_ADJUSTED') AND batch_id IS NULL) OR (entry_type = 'REVERSAL'))");
+                        t.HasCheckConstraint("ck_supplier_ledger_entries_batch_by_type", "(entry_type IN ('GOODS_RECEIVED', 'COST_ADJUSTED', 'SUPPLIER_RETURN_CREDIT') AND batch_id IS NOT NULL)\nOR (entry_type IN ('PAYMENT_MADE', 'RECORD_ADJUSTED', 'BILL_RECORDED', 'BILL_VOIDED') AND batch_id IS NULL)\nOR entry_type = 'REVERSAL'");
+
+                        t.HasCheckConstraint("ck_supplier_ledger_entries_bill", "(entry_type IN ('BILL_RECORDED', 'BILL_VOIDED')) = (supplier_bill_id IS NOT NULL)");
                     });
             });
 
@@ -6560,6 +9091,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("CreatedBy")
                     .HasColumnType("uuid")
                     .HasColumnName("created_by");
+
+                b.Property<string>("DebitNoteDocument")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("debit_note_document");
 
                 b.Property<string>("Reason")
                     .IsRequired()
@@ -6888,6 +9423,267 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("supplier_return_lines", t =>
                     {
                         t.HasCheckConstraint("ck_supplier_return_lines_amounts", "quantity > 0 AND quantity <= received_quantity AND proposed_credit_amount >= 0 AND effective_total_cost >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.TallyExportBatch", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("AlterCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("alter_count");
+
+                b.Property<int>("CancelCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("cancel_count");
+
+                b.Property<string>("CompanyKey")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("company_key");
+
+                b.Property<byte[]>("Content")
+                    .HasColumnType("bytea")
+                    .HasColumnName("content");
+
+                b.Property<string>("ContentSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("content_sha256");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("content_type");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasMaxLength(180)
+                    .HasColumnType("character varying(180)")
+                    .HasColumnName("file_name");
+
+                b.Property<DateOnly>("From")
+                    .HasColumnType("date")
+                    .HasColumnName("from");
+
+                b.Property<int>("MasterCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("master_count");
+
+                b.Property<string>("Mode")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("mode");
+
+                b.Property<DateTimeOffset>("RequestedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("requested_at");
+
+                b.Property<Guid>("RequestedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("requested_by");
+
+                b.Property<string>("Scope")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("scope");
+
+                var sequence = b.Property<long>("Sequence")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("sequence");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(sequence);
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<DateOnly>("To")
+                    .HasColumnType("date")
+                    .HasColumnName("to");
+
+                b.Property<int>("VoucherCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("voucher_count");
+
+                b.HasKey("Id")
+                    .HasName("pk_tally_export_batches");
+
+                b.HasAlternateKey("ShopId", "Id")
+                    .HasName("ak_tally_export_batches_shop_id_id");
+
+                b.HasIndex("ShopId", "CompanyKey", "RequestedAt")
+                    .HasDatabaseName("ix_tally_export_batches_shop_id_company_key_requested_at");
+
+                b.HasIndex("ShopId", "RequestedAt", "Id")
+                    .IsDescending(false, true, true)
+                    .HasDatabaseName("ix_tally_export_batches_shop_id_requested_at_id");
+
+                b.ToTable("tally_export_batches", t =>
+                    {
+                        t.HasCheckConstraint("ck_tally_export_batches_mode", "mode IN ('OnlyNew', 'Full')");
+
+                        t.HasCheckConstraint("ck_tally_export_batches_scope", "scope IN ('Masters', 'Vouchers', 'All', 'OpeningBalances')");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.TallyExportItem", b =>
+            {
+                b.Property<Guid>("BatchId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("batch_id");
+
+                b.Property<string>("RecordKind")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("record_kind");
+
+                b.Property<string>("RemoteId")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("remote_id");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("action");
+
+                b.Property<string>("ContentSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("content_sha256");
+
+                b.Property<bool>("IsStockOnly")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_stock_only");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<DateOnly>("VoucherDate")
+                    .HasColumnType("date")
+                    .HasColumnName("voucher_date");
+
+                b.Property<string>("VoucherNumber")
+                    .IsRequired()
+                    .HasMaxLength(180)
+                    .HasColumnType("character varying(180)")
+                    .HasColumnName("voucher_number");
+
+                b.Property<string>("VoucherType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("voucher_type");
+
+                b.HasKey("BatchId", "RecordKind", "RemoteId")
+                    .HasName("pk_tally_export_items");
+
+                b.HasIndex("ShopId", "BatchId")
+                    .HasDatabaseName("ix_tally_export_items_shop_id_batch_id");
+
+                b.HasIndex("ShopId", "RecordKind", "RemoteId", "BatchId")
+                    .HasDatabaseName("ix_tally_export_items_shop_id_record_kind_remote_id_batch_id");
+
+                b.ToTable("tally_export_items", t =>
+                    {
+                        t.HasCheckConstraint("ck_tally_export_items_action", "action IN ('Create', 'Alter', 'Cancel')");
+
+                        t.HasCheckConstraint("ck_tally_export_items_kind", "record_kind IN ('Master', 'Voucher')");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.TallyLedgerMapping", b =>
+            {
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("Role")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("role");
+
+                b.Property<string>("Qualifier")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("qualifier");
+
+                b.Property<string>("LedgerName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("ledger_name");
+
+                b.Property<string>("ParentGroup")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("parent_group");
+
+                b.HasKey("ShopId", "Role", "Qualifier")
+                    .HasName("pk_tally_ledger_mappings");
+
+                b.ToTable("tally_ledger_mappings");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.TallyPartyLedger", b =>
+            {
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("PartyKind")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("party_kind");
+
+                b.Property<Guid>("PartyId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("party_id");
+
+                b.Property<Guid>("FirstExportedBatchId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("first_exported_batch_id");
+
+                b.Property<string>("LedgerName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("ledger_name");
+
+                b.Property<string>("LedgerNameKey")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("ledger_name_key");
+
+                b.HasKey("ShopId", "PartyKind", "PartyId")
+                    .HasName("pk_tally_party_ledgers");
+
+                b.HasIndex("ShopId", "FirstExportedBatchId")
+                    .HasDatabaseName("ix_tally_party_ledgers_shop_id_first_exported_batch_id");
+
+                b.HasIndex("ShopId", "LedgerNameKey")
+                    .IsUnique()
+                    .HasDatabaseName("ix_tally_party_ledgers_shop_id_ledger_name_key");
+
+                b.ToTable("tally_party_ledgers", t =>
+                    {
+                        t.HasCheckConstraint("ck_tally_party_ledgers_kind", "party_kind IN ('Customer', 'Supplier')");
                     });
             });
 
@@ -7807,6 +10603,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_batch_price_revisions_shops_shop_id");
 
+                b.HasOne("Intelibill.Domain.Entities.SupplierBill", null)
+                    .WithMany()
+                    .HasForeignKey("SupplierBillId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_batch_price_revisions_supplier_bills_supplier_bill_id");
+
                 b.HasOne("Intelibill.Domain.Entities.InventoryBatch", null)
                     .WithMany()
                     .HasForeignKey("InventoryBatchId", "ItemId", "ShopId")
@@ -7947,6 +10749,24 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_expense_categories_shops_shop_id");
             });
 
+        modelBuilder.Entity("Intelibill.Domain.Entities.ExpenseGstDetail", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Expense", null)
+                    .WithOne()
+                    .HasForeignKey("Intelibill.Domain.Entities.ExpenseGstDetail", "ExpenseId", "ShopId")
+                    .HasPrincipalKey("Intelibill.Domain.Entities.Expense", "Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_expense_gst_details_expenses_expense_id_shop_id");
+
+                b.HasOne("Intelibill.Domain.Entities.Supplier", null)
+                    .WithMany()
+                    .HasForeignKey("SupplierId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_expense_gst_details_suppliers_supplier_id_shop_id");
+            });
+
         modelBuilder.Entity("Intelibill.Domain.Entities.ExpiryPolicyRevision", b =>
             {
                 b.HasOne("Intelibill.Domain.Entities.ShopExpiryState", null)
@@ -7962,6 +10782,226 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("Id", "ShopId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_expiry_policy_revisions_items_item_id_shop_id");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.GstInwardLine", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Shop", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_gst_inward_lines_shops_shop_id");
+
+                b.HasOne("Intelibill.Domain.Entities.Expense", null)
+                    .WithMany()
+                    .HasForeignKey("ExpenseId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gst_inward_lines_expenses_expense_id_shop_id");
+
+                b.HasOne("Intelibill.Domain.Entities.GstInwardLine", null)
+                    .WithMany()
+                    .HasForeignKey("ReversesLineId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gst_inward_lines_gst_inward_lines_reverses_line_id_shop_id");
+
+                b.HasOne("Intelibill.Domain.Entities.SupplierBill", null)
+                    .WithMany()
+                    .HasForeignKey("SupplierBillId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gst_inward_lines_supplier_bills_supplier_bill_id_shop_id");
+
+                b.HasOne("Intelibill.Domain.Entities.SupplierBillLine", null)
+                    .WithMany()
+                    .HasForeignKey("SupplierBillLineId", "SupplierBillId", "ShopId")
+                    .HasPrincipalKey("Id", "SupplierBillId", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gst_inward_lines_supplier_bill_lines_supplier_bill_line_id_");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.GstOutwardLine", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.GstOutwardLine", null)
+                    .WithMany()
+                    .HasForeignKey("ReversesLineId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gst_outward_lines_gst_outward_lines_reverses_line_id");
+
+                b.HasOne("Intelibill.Domain.Entities.Sale", null)
+                    .WithMany("GstOutwardLines")
+                    .HasForeignKey("SaleId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gst_outward_lines_sales_sale_id");
+
+                b.HasOne("Intelibill.Domain.Entities.SaleReturn", null)
+                    .WithMany("GstOutwardLines")
+                    .HasForeignKey("SaleReturnId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gst_outward_lines_sale_returns_sale_return_id");
+
+                b.HasOne("Intelibill.Domain.Entities.Shop", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_gst_outward_lines_shops_shop_id");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.GstReturnPeriod", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Shop", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_gst_return_periods_shops_shop_id");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.GstReturnPeriodEvent", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.GstReturnPeriod", null)
+                    .WithMany()
+                    .HasForeignKey("GstReturnPeriodId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_gst_return_period_events_gst_return_periods_gst_return_peri");
+
+                b.HasOne("Intelibill.Domain.Entities.Shop", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_gst_return_period_events_shops_shop_id");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.Gstr2bImport", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Shop", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_gstr2b_imports_shops_shop_id");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.Gstr2bLine", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Gstr2bImport", null)
+                    .WithMany()
+                    .HasForeignKey("ImportId", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .HasPrincipalKey("Id", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_gstr2b_line_import");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.Gstr2bMatch", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Gstr2bLine", null)
+                    .WithMany()
+                    .HasForeignKey("Gstr2bLineId", "ImportId")
+                    .HasPrincipalKey("Id", "ImportId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gstr2b_match_line");
+
+                b.HasOne("Intelibill.Domain.Entities.SupplierBill", null)
+                    .WithMany()
+                    .HasForeignKey("SupplierBillId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gstr2b_match_bill");
+
+                b.HasOne("Intelibill.Domain.Entities.Gstr2bImport", null)
+                    .WithMany()
+                    .HasForeignKey("ImportId", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .HasPrincipalKey("Id", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_gstr2b_match_import");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.Gstr2bMatchCase", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Shop", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_gstr2b_match_cases_shops_shop_id");
+
+                b.HasOne("Intelibill.Domain.Entities.SupplierBill", null)
+                    .WithMany()
+                    .HasForeignKey("LinkedSupplierBillId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gstr2b_case_linked_bill");
+
+                b.HasOne("Intelibill.Domain.Entities.SupplierBill", null)
+                    .WithMany()
+                    .HasForeignKey("SupplierBillId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gstr2b_case_bill");
+
+                b.HasOne("Intelibill.Domain.Entities.Gstr2bLine", null)
+                    .WithMany()
+                    .HasForeignKey("Gstr2bLineId", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .HasPrincipalKey("Id", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gstr2b_case_line");
+
+                b.HasOne("Intelibill.Domain.Entities.Gstr2bLine", null)
+                    .WithMany()
+                    .HasForeignKey("LinkedGstr2bLineId", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .HasPrincipalKey("Id", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gstr2b_case_linked_line");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.Gstr2bMatchCaseEvent", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.SupplierBill", null)
+                    .WithMany()
+                    .HasForeignKey("LinkedSupplierBillId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gstr2b_event_bill");
+
+                b.HasOne("Intelibill.Domain.Entities.Gstr2bMatchCase", null)
+                    .WithMany()
+                    .HasForeignKey("CaseId", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .HasPrincipalKey("Id", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_gstr2b_event_case");
+
+                b.HasOne("Intelibill.Domain.Entities.Gstr2bLine", null)
+                    .WithMany()
+                    .HasForeignKey("LinkedGstr2bLineId", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .HasPrincipalKey("Id", "ShopId", "RecipientGstin", "ReturnPeriodValue")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gstr2b_event_line");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.Gstr3bAdjustment", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.GstReturnPeriod", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId", "ReturnPeriodId")
+                    .HasPrincipalKey("ShopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_gstr3b_adjustments_gst_return_periods_shop_id_return_period");
+
+                b.HasOne("Intelibill.Domain.Entities.Gstr3bAdjustment", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId", "ReturnPeriodId", "ReversesAdjustmentId")
+                    .HasPrincipalKey("ShopId", "ReturnPeriodId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gstr3b_adjustments_gstr3b_adjustments_shop_id_return_period");
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.HsnCache", b =>
@@ -8481,7 +11521,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("SupplierLedgerEntryId")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_purchase_receipt_cost_adjustments_supplier_ledger_entries_s");
             });
 
@@ -8538,6 +11577,13 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("SupplierId")
                     .OnDelete(DeleteBehavior.SetNull)
                     .HasConstraintName("fk_purchase_receipt_values_suppliers_supplier_id");
+
+                b.HasOne("Intelibill.Domain.Entities.SupplierBill", null)
+                    .WithMany()
+                    .HasForeignKey("SupplierBillId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_purchase_receipt_values_supplier_bills_supplier_bill_id_sho");
 
                 b.HasOne("Intelibill.Domain.Entities.InventoryBatch", null)
                     .WithMany()
@@ -8884,6 +11930,24 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_shop_expiry_states_shops_shop_id");
             });
 
+        modelBuilder.Entity("Intelibill.Domain.Entities.ShopGstFilingProfileRevision", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Shop", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_shop_gst_filing_profile_revisions_shops_shop_id");
+
+                b.HasOne("Intelibill.Domain.Entities.ShopMembership", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId", "DeclaredByUserId")
+                    .HasPrincipalKey("ShopId", "UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_shop_gst_filing_profile_revisions_shop_memberships_shop_id_");
+            });
+
         modelBuilder.Entity("Intelibill.Domain.Entities.ShopInvitation", b =>
             {
                 b.HasOne("Intelibill.Domain.Entities.User", null)
@@ -8953,6 +12017,23 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("ShopId", "UserId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_shop_setup_preferences_shop_memberships_shop_id_sample_rece");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.ShopTallySettings", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Shop", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_shop_tally_settings_shops_shop_id");
+
+                b.HasOne("Intelibill.Domain.Entities.ShopMembership", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId", "UpdatedByUserId")
+                    .HasPrincipalKey("ShopId", "UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_shop_tally_settings_shop_memberships_shop_id_updated_by_use");
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.ShopTillSetting", b =>
@@ -9053,6 +12134,70 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_suppliers_shops_shop_id");
             });
 
+        modelBuilder.Entity("Intelibill.Domain.Entities.SupplierBill", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Shop", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_supplier_bills_shops_shop_id");
+
+                b.HasOne("Intelibill.Domain.Entities.SupplierBill", null)
+                    .WithMany()
+                    .HasForeignKey("OriginalBillId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_supplier_bills_supplier_bills_original_bill_id_shop_id");
+
+                b.HasOne("Intelibill.Domain.Entities.Supplier", null)
+                    .WithMany()
+                    .HasForeignKey("SupplierId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_supplier_bills_suppliers_supplier_id_shop_id");
+
+                b.HasOne("Intelibill.Domain.Entities.SupplierReturn", null)
+                    .WithMany()
+                    .HasForeignKey("SupplierReturnId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_supplier_bills_supplier_returns_supplier_return_id_shop_id");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.SupplierBillLine", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Item", null)
+                    .WithMany()
+                    .HasForeignKey("ItemId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_supplier_bill_lines_items_item_id_shop_id");
+
+                b.HasOne("Intelibill.Domain.Entities.PurchaseReceiptValue", null)
+                    .WithMany()
+                    .HasForeignKey("ReceiptValueId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_supplier_bill_lines_purchase_receipt_values_receipt_value_i");
+
+                b.HasOne("Intelibill.Domain.Entities.Service", null)
+                    .WithMany()
+                    .HasForeignKey("ServiceId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_supplier_bill_lines_services_service_id_shop_id");
+
+                b.HasOne("Intelibill.Domain.Entities.SupplierBill", null)
+                    .WithMany("Lines")
+                    .HasForeignKey("SupplierBillId", "ShopId")
+                    .HasPrincipalKey("Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_supplier_bill_lines_supplier_bills_supplier_bill_id_shop_id");
+            });
+
         modelBuilder.Entity("Intelibill.Domain.Entities.SupplierLedgerEntry", b =>
             {
                 b.HasOne("Intelibill.Domain.Entities.InventoryBatch", null)
@@ -9067,6 +12212,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_supplier_ledger_entries_shops_shop_id");
+
+                b.HasOne("Intelibill.Domain.Entities.SupplierBill", null)
+                    .WithMany()
+                    .HasForeignKey("SupplierBillId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_supplier_ledger_entries_supplier_bills_supplier_bill_id");
 
                 b.HasOne("Intelibill.Domain.Entities.Supplier", null)
                     .WithMany()
@@ -9193,6 +12344,48 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_supplier_return_lines_inventory_batches_inventory_batch_id_");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.TallyExportBatch", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Shop", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_tally_export_batches_shops_shop_id");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.TallyExportItem", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.TallyExportBatch", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId", "BatchId")
+                    .HasPrincipalKey("ShopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_tally_export_items_tally_export_batches_shop_id_batch_id");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.TallyLedgerMapping", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.ShopTallySettings", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_tally_ledger_mappings_shop_tally_settings_shop_id");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.TallyPartyLedger", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.TallyExportBatch", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId", "FirstExportedBatchId")
+                    .HasPrincipalKey("ShopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_tally_party_ledgers_tally_export_batches_shop_id_first_expo");
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.Till", b =>
@@ -9450,6 +12643,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Intelibill.Domain.Entities.Sale", b =>
             {
+                b.Navigation("GstOutwardLines");
+
                 b.Navigation("Items");
             });
 
@@ -9460,6 +12655,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Intelibill.Domain.Entities.SaleReturn", b =>
             {
+                b.Navigation("GstOutwardLines");
+
                 b.Navigation("Items");
 
                 b.Navigation("Settlements");
@@ -9468,6 +12665,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Intelibill.Domain.Entities.Shop", b =>
             {
                 b.Navigation("Memberships");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.SupplierBill", b =>
+            {
+                b.Navigation("Lines");
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.SupplierReturn", b =>

@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
+using Intelibill.Domain.Enums;
 using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Domain.Entities;
@@ -21,6 +22,7 @@ public sealed class Item : BaseEntity
     public string? HsnCode { get; private set; }
     public decimal DefaultTaxRatePercent { get; private set; }
     public bool DefaultTaxIncluded { get; private set; }
+    public GstSupplyClass SupplyClass { get; private set; } = GstSupplyClass.Taxable;
 
     public Inventory? Inventory { get; private set; }
     public ICollection<InventoryBatch> Batches { get; private set; } = [];
@@ -39,7 +41,8 @@ public sealed class Item : BaseEntity
         string? hsnCode = null,
         decimal defaultTaxRatePercent = 0m,
         bool defaultTaxIncluded = false,
-        int? quantityScale = null)
+        int? quantityScale = null,
+        GstSupplyClass supplyClass = GstSupplyClass.Taxable)
     {
         var catalog = QuantityUnits.Resolve(uom);
         if (catalog is null && quantityScale is < 0 or > QuantityUnits.MaxScale)
@@ -57,6 +60,7 @@ public sealed class Item : BaseEntity
             HsnCode = NormalizeOptional(hsnCode),
             DefaultTaxRatePercent = defaultTaxRatePercent,
             DefaultTaxIncluded = defaultTaxIncluded,
+            SupplyClass = supplyClass,
             UnitCode = catalog?.Code,
             QuantityScale = catalog?.Scale ?? quantityScale ?? 0,
         };
@@ -74,14 +78,15 @@ public sealed class Item : BaseEntity
         Guid updatedBy,
         string? hsnCode = null,
         decimal defaultTaxRatePercent = 0m,
-        bool defaultTaxIncluded = false)
+        bool defaultTaxIncluded = false,
+        GstSupplyClass supplyClass = GstSupplyClass.Taxable)
     {
         Name = name.Trim();
         Description = NormalizeOptional(description);
         Barcode = barcode.Trim();
         IsActive = isActive;
         UpdatedBy = updatedBy;
-        UpdateTaxDefaults(hsnCode, defaultTaxRatePercent, defaultTaxIncluded);
+        UpdateTaxDefaults(hsnCode, defaultTaxRatePercent, defaultTaxIncluded, supplyClass);
     }
 
     /// <summary>True when applying this label and scale would change the unit identity or the precision (not just the spelling).</summary>
@@ -135,11 +140,17 @@ public sealed class Item : BaseEntity
         HsnCode = NormalizeOptional(hsnCode);
     }
 
-    public void UpdateTaxDefaults(string? hsnCode, decimal defaultTaxRatePercent, bool defaultTaxIncluded = false)
+    public void UpdateTaxDefaults(
+        string? hsnCode,
+        decimal defaultTaxRatePercent,
+        bool defaultTaxIncluded = false,
+        GstSupplyClass? supplyClass = null)
     {
         HsnCode = NormalizeOptional(hsnCode);
         DefaultTaxRatePercent = defaultTaxRatePercent;
         DefaultTaxIncluded = defaultTaxIncluded;
+        if (supplyClass.HasValue)
+            SupplyClass = supplyClass.Value;
     }
 
     private static string? NormalizeOptional(string? value)

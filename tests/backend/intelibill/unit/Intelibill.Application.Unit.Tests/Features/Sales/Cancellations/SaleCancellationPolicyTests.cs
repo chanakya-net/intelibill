@@ -33,8 +33,10 @@ public sealed class SaleCancellationPolicyTests
         periods.GetRangeAsync(shop, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<PostingPeriod>());
         SaleLineInput Line(decimal q, string name) => new(shop, service ? SaleLineType.Service : SaleLineType.Goods, service ? null : item, service ? null : batch.Id, service ? Guid.NewGuid() : null, name, "SUGAR", q, 60, 100, 100, 0, false, false);
         var sale = Sale.Record(shop, actor, "KEY", "HASH", "A/2627/000001", duplicate ? [Line(1, "Sugar"), Line(1, "Sugar")] : [Line(1, "Sugar"), Line(2, "Salt")], null, null, null, PaymentMethod.Cash, duplicate ? 200m : 300m, 0, now, BusinessDay.InDefaultZone(now)).Value;
-        sale.AttachInvoiceDocument(new(2, InvoiceDocumentType.Receipt, now, sale.BusinessDate, 2026, "A", sale.InvoiceNumber, new("Seller", "Shop", "Address", "29", "Karnataka", null, TaxRegime.Unregistered), new(null, null, null, null, null, null), "29", "Karnataka", false, false,
-            sale.Items.Select((x, i) => new InvoiceDocumentLine(i + 1, x.LineName, null, "KGS", x.Quantity, 100, 0, x.TotalAmount, 0, false, [], x.TotalAmount)).ToArray(), new(sale.TotalAmount, 0, [], 0, 0, sale.TotalAmount), [], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"));
+        sale.AttachInvoiceDocument(
+            new(2, InvoiceDocumentType.Receipt, now, sale.BusinessDate, 2026, "A", sale.InvoiceNumber, new("Seller", "Shop", "Address", "29", "Karnataka", null, TaxRegime.Unregistered), new(null, null, null, null, null, null), "29", "Karnataka", false, false,
+            sale.Items.Select((x, i) => new InvoiceDocumentLine(i + 1, x.LineName, null, "KGS", x.Quantity, 100, 0, x.TotalAmount, 0, false, [], x.TotalAmount)).ToArray(), new(sale.TotalAmount, 0, [], 0, 0, sale.TotalAmount), [], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"),
+            GstReturnMonth.Of(sale.BusinessDate));
         return sale;
     }
     [Fact]

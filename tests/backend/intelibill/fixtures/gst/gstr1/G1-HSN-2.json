@@ -1,0 +1,192 @@
+{
+  "id": "G1-HSN-2",
+  "fixtureVersion": 1,
+  "title": "12, same HSN at two rates on B2C sales, with missing-code and turnover-band digit-count input variants.",
+  "review": 1,
+  "rules": [
+    "R-HSN-1",
+    "R-HSN-2",
+    "R-HSN-3",
+    "R-PRF-2"
+  ],
+  "status": "approved",
+  "approval": {
+    "by": "ai-statutory-review (owner-accepted, not a licensed CA)",
+    "on": "2026-12-06",
+    "evidenceReference": "AI-REVIEW-1-2026-12-06",
+    "matrixRow": "G1-HSN-2"
+  },
+  "statutoryAsOf": "2026-12-06",
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "id": "55c4608b-6054-544f-93c4-b50c71313cac",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/001901",
+      "series": "A",
+      "date": "2026-11-03",
+      "buyer": {
+        "registrationType": "Unregistered",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": null
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "100.00",
+          "ratePercent": "18",
+          "supplyClass": "Taxable",
+          "cgst": "9.00",
+          "sgst": "9.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "118.00"
+    },
+    {
+      "id": "e63356c1-8ac8-5b7c-9525-a58d39f599cf",
+      "kind": "Invoice",
+      "type": "TaxInvoice",
+      "number": "A/2627/001902",
+      "series": "A",
+      "date": "2026-11-03",
+      "buyer": {
+        "registrationType": "Unregistered",
+        "stateCode": "29",
+        "name": "Sample Buyer",
+        "gstin": null
+      },
+      "placeOfSupply": "29",
+      "lines": [
+        {
+          "hsn": "8471",
+          "uqc": "NOS",
+          "quantity": "1",
+          "taxable": "200.00",
+          "ratePercent": "12",
+          "supplyClass": "Taxable",
+          "cgst": "12.00",
+          "sgst": "12.00",
+          "utgst": "0.00",
+          "igst": "0.00",
+          "cess": "0.00"
+        }
+      ],
+      "gross": "224.00"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "gstr1": {
+      "hsn": {
+        "hsn_b2c": [
+          {
+            "num": 1,
+            "hsn_sc": "8471",
+            "rt": "18",
+            "uqc": "NOS",
+            "qty": "1",
+            "txval": "100.00",
+            "iamt": "0.00",
+            "camt": "9.00",
+            "samt": "9.00",
+            "csamt": "0.00"
+          },
+          {
+            "num": 2,
+            "hsn_sc": "8471",
+            "rt": "12",
+            "uqc": "NOS",
+            "qty": "1",
+            "txval": "200.00",
+            "iamt": "0.00",
+            "camt": "12.00",
+            "samt": "12.00",
+            "csamt": "0.00"
+          }
+        ]
+      }
+    },
+    "outwardLines": [
+      {
+        "number": "A/2627/001901",
+        "line": 1,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "18",
+        "txval": "100.00",
+        "iamt": "0.00",
+        "camt": "9.00",
+        "samt": "9.00",
+        "csamt": "0.00"
+      },
+      {
+        "number": "A/2627/001902",
+        "line": 1,
+        "documentDate": "2026-11-03",
+        "returnMonth": 202611,
+        "supplyClass": "Taxable",
+        "ratePercent": "12",
+        "txval": "200.00",
+        "iamt": "0.00",
+        "camt": "12.00",
+        "samt": "12.00",
+        "csamt": "0.00"
+      }
+    ],
+    "sectionScope": "Only the GSTR-1 sections shown are asserted for this example."
+  },
+  "variants": [
+    {
+      "seller": "Regular",
+      "buyer": "WalkIn",
+      "taxable": "100.00",
+      "hsn": null,
+      "expectedIssueAllowed": false,
+      "hsnBand": "UpToFiveCrore"
+    },
+    {
+      "seller": "Regular",
+      "buyer": "WalkIn",
+      "taxable": "100.00",
+      "hsn": "8471",
+      "expectedIssueAllowed": true,
+      "subjectTo": "Accountant confirms digit count for UpToFiveCrore",
+      "hsnBand": "UpToFiveCrore"
+    },
+    {
+      "seller": "Regular",
+      "buyer": "WalkIn",
+      "taxable": "100.00",
+      "hsn": "8471",
+      "expectedIssueAllowed": false,
+      "subjectTo": "Accountant confirms digit count for AboveFiveCrore",
+      "hsnBand": "AboveFiveCrore"
+    },
+    {
+      "seller": "Regular",
+      "buyer": "WalkIn",
+      "taxable": "100.00",
+      "hsn": "847130",
+      "expectedIssueAllowed": true,
+      "subjectTo": "Accountant confirms digit count for AboveFiveCrore",
+      "hsnBand": "AboveFiveCrore"
+    }
+  ]
+}

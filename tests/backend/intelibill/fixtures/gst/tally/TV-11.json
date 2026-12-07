@@ -1,0 +1,91 @@
+{
+  "id": "TV-11",
+  "fixtureVersion": 1,
+  "title": "Debit Note for supplier return.",
+  "review": 2,
+  "rules": [
+    "R-TLY-1",
+    "R-TLY-2",
+    "R-TLY-3",
+    "R-TLY-4",
+    "R-TLY-5"
+  ],
+  "status": "draft",
+  "pendingReason": "Awaiting dated accountant review of rules, figures and variants.",
+  "approval": null,
+  "statutoryAsOf": null,
+  "shop": {
+    "gstin": "29ZZZZZ1001Q1Z1",
+    "stateCode": "29",
+    "taxRegime": "Regular",
+    "filingFrequency": "Monthly",
+    "aatoBand": "UpToFiveCrore"
+  },
+  "period": "2026-11",
+  "documents": [
+    {
+      "kind": "Debit Note",
+      "id": "05fcf6a5-d1d4-57eb-b146-feb12e27df54",
+      "number": "TV/11/1",
+      "date": "2026-11-16",
+      "reference": "GW/1187",
+      "referenceDate": "2026-11-03",
+      "supplierName": "Sample Wholesale",
+      "supplierGstin": "29ZZZZZ3003Q1ZV",
+      "supplierInvoice": "GW/1187",
+      "linkedBillId": "af498835-56aa-57e3-aaea-c8fb3cb56bf1",
+      "taxable": "2000.00",
+      "cgst": "180.00",
+      "sgst": "180.00",
+      "itcClass": "Eligible"
+    }
+  ],
+  "inward": [],
+  "gstr2b": null,
+  "expected": {
+    "tally": {
+      "xml": "TV-11.xml",
+      "vouchers": [
+        {
+          "type": "Debit Note",
+          "party": "Sample Wholesale",
+          "sourceId": "05fcf6a5-d1d4-57eb-b146-feb12e27df54",
+          "remoteId": "05fcf6a5-d1d4-57eb-b146-feb12e27df54",
+          "number": "TV/11/1",
+          "date": "2026-11-16",
+          "reference": "GW/1187",
+          "referenceDate": "2026-11-03",
+          "entries": [
+            {
+              "ledger": "Sample Wholesale",
+              "debit": "2360.00",
+              "credit": "0.00",
+              "billAllocation": {
+                "type": "Agst Ref",
+                "name": "GW/1187",
+                "amount": "-2360.00"
+              }
+            },
+            {
+              "ledger": "Purchase @18%",
+              "debit": "0.00",
+              "credit": "2000.00"
+            },
+            {
+              "ledger": "Input CGST 9%",
+              "debit": "0.00",
+              "credit": "180.00"
+            },
+            {
+              "ledger": "Input SGST 9%",
+              "debit": "0.00",
+              "credit": "180.00"
+            }
+          ],
+          "narration": null
+        }
+      ]
+    }
+  },
+  "sourceFacts": "Return 2000.00 of goods from TV-10 plus CGST 180.00 and SGST 180.00."
+}
