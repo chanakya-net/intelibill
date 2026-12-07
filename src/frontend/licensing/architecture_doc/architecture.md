@@ -241,7 +241,7 @@ There is no global store. State is held in:
 | `payments` | Manual payments, confirmations, payment routing, funds review, refund intake | `accounts/{id}/orders/{order}/manual-payments`, `payment-confirmations`, `payment-routing`, `accounts/{id}/payment-reviews`, `refund-requests` |
 | `refunds` | Refund approval | `accounts/{id}/refund-requests/{request}` |
 | `attention` | Finance and access/delivery attention queues linking existing workflows | `attention/finance`, `attention/access` |
-| `reports` | Billing money report (verified receipts, confirmed/pending refunds, unpaid orders, forecast; settlement unavailable) | `reports/money` |
+| `reports` | Billing money report (verified receipts, confirmed/pending refunds, unpaid orders including net plan-switch charges, forecast; settlement unavailable) | `reports/money` |
 | `documents` | Billing document upload and supersede (SHA-256 digest via `crypto.subtle`) | `accounts/{id}/orders/{order}/billing-documents` |
 | `catalogue` | Plan drafts, trial policy, publication, retirement, history | `plans`, `trial-policy/draft`, `catalogue/*` |
 
@@ -303,7 +303,8 @@ Resolved by `tsconfig.json` path aliases to source under `src/frontend/shared` (
   target must stay on the `API_ORIGIN` origin. Any other `/api` or `/hubs` path answers `404`.
 - **Forwarding**: hop-by-hop headers are stripped, the browser-facing `Host` is preserved,
   `x-forwarded-proto` is set to `http` and `x-forwarded-for` to the socket address. Upstream timeout
-  is 15 s; failures answer `502` with no detail.
+  is 15 s; failures answer `502` with no detail. The upstream request takes its scheme, host and port
+  from `API_ORIGIN` alone; the browser request supplies only the checked path and query.
 - **Caching**: proxied responses are always `Cache-Control: no-store` (the upstream value is
   dropped). HTML is `no-cache`; other static files are `public, max-age=3600`. Plain error answers
   are `no-store`.

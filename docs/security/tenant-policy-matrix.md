@@ -72,3 +72,12 @@ its authority over the target shop (a live membership, a valid invitation, or a 
 - Runtime role and pooled connections: `RestrictedRoleRlsTests`, `PooledConnectionTenantContextTests`.
 - A deployed database: run `scripts/db/verify-tenant-policies.sql` after the migration job and before traffic
   shifts (usage is in its header). Empty output is the pass; a row is a finding.
+
+## Licensing plan-switch credits
+
+In the licensing database, `plan_switch_credit_allocations` records how much of a payment confirmation
+a later purchase reused. Forced RLS scopes reads to `app.billing_account_id`. An insert requires the
+same account and the online attempt or manual receipt of its plan-switch fulfilment. The privileged
+provider billing lookup can read allocations while calculating a receipt's refundable balance. Composite foreign
+keys tie the fulfilment and funding confirmation to that account. Recorded allocations are immutable.
+A shop-status reader sees the predecessor's access cutoff through its existing fulfilment policy.

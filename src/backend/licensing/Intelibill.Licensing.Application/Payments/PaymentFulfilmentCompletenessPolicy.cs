@@ -1,4 +1,5 @@
 using Intelibill.Licensing.Domain.Policies;
+using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Payments;
 
@@ -16,8 +17,17 @@ public static class PaymentFulfilmentCompletenessPolicy
         Price(e.Fulfilment) && Capacity(e.Fulfilment) && ShopCounts(e.Fulfilment) && PaymentEvidence(e) &&
         FreshStart(e) && ExtendsQuotedTerm(e.Fulfilment) && PredecessorContinuity(e) && CapacityCarried(e);
 
-    /// <summary>A paid term priced exactly at the accepted order's amount.</summary>
-    public static bool Price(FulfilledPaymentFacts f) => f.TermBasis == "Paid" && f.TermPricePaise == f.OrderAmountPaise;
+    /// <summary>A switch freezes the new package price on the term and collects only the difference on its order.</summary>
+    public static bool Price(FulfilledPaymentFacts f)
+    {
+        if (f.TermBasis != "Paid")
+            return false;
+        if (f.OrderStartRule != CheckoutPlanSwitchV1.Rule)
+            return f.PlanSwitchAt is null && f.OrderNewPricePaise is null && f.TermPricePaise == f.OrderAmountPaise;
+        return f.OrderNewPricePaise is > 0 and <= CheckoutOrdersV1.MaxPaise && f.TermPricePaise == f.OrderNewPricePaise
+            && f.OrderCreditPaise is >= 0 && f.OrderCreditPaise < f.TermPricePaise
+            && f.OrderAmountPaise == f.TermPricePaise - f.OrderCreditPaise;
+    }
 
     public static bool Capacity(FulfilledPaymentFacts f) => f.TermCapacity == f.OrderCapacity;
 
@@ -76,7 +86,8 @@ public static class PaymentFulfilmentCompletenessPolicy
     private static bool FirstPeriod(FulfilledPaymentFacts f, FreshStartFacts fresh)
     {
         var whole = new DateTimeOffset(fresh.ReadyAt.Ticks - fresh.ReadyAt.Ticks % TimeSpan.TicksPerSecond, fresh.ReadyAt.Offset);
-        var startsAt = f.OrderQuotedFreshStart && whole != fresh.ReadyAt ? whole.AddSeconds(1) : whole;
+        var roundUp = f.OrderQuotedFreshStart || fresh.Kind == CheckoutPlanSwitchV1.Rule;
+        var startsAt = roundUp && whole != fresh.ReadyAt ? whole.AddSeconds(1) : whole;
         var period = f.TermPeriod == "Month" ? BillingPeriod.Month : BillingPeriod.Year;
         var endsAt = BillingCalendar.TryBoundary(new(f.TermAnchorLocal, BillingCalendar.Zone, period), 1);
         return f.TermOrdinal == 0 && f.TermPeriod == f.OrderPeriod && f.TermStartsAt == startsAt &&
@@ -85,6 +96,8 @@ public static class PaymentFulfilmentCompletenessPolicy
 
     private static bool FreshKindMatches(FulfilledPaymentFacts f, FreshStartFacts fresh) => fresh.Kind switch
     {
+        CheckoutPlanSwitchV1.Rule => f.OrderStartRule == CheckoutPlanSwitchV1.Rule && f.PredecessorTermId is not null &&
+            f.PlanSwitchAt == f.TermStartsAt && f.PaymentEffectiveAt == fresh.EffectiveAt,
         RestoredAccess => f.OrderStartRule == RestoredAccess && f.PredecessorTermId is not null &&
             f.PaymentEffectiveAt == fresh.EffectiveAt,
         "TrialConversion" => f.OrderStartRule == CheckoutRenewalPolicy.FirstPurchase && f.PredecessorTermId is null &&
@@ -106,13 +119,28 @@ public static class PaymentFulfilmentCompletenessPolicy
         var f = e.Fulfilment;
         if (f.PredecessorTermId is null)
             return true;
-        if (e.Predecessor is not { Basis: "Paid" } prior || f.TermTimeZone != prior.TimeZone || f.TermPeriod != prior.Period ||
+        if (e.Predecessor is not { Basis: "Paid" } prior || f.TermTimeZone != prior.TimeZone ||
             f.TermCalendarVersion != prior.CalendarVersion)
+            return false;
+        if (e.Fresh?.Kind == CheckoutPlanSwitchV1.Rule)
+            return SwitchesQuotedPeriod(f, prior, e.SwitchFundingPaise);
+        if (f.TermPeriod != prior.Period)
             return false;
         if (e.Fresh?.Kind != RestoredAccess)
             return f.TermAnchorLocal == prior.AnchorLocal && f.TermOrdinal == prior.Ordinal + 1 && f.TermStartsAt == prior.EndsAt;
         var boundary = prior.RefundAccessEndsAt ?? prior.EndsAt + RestoredAccessGap;
         return f.TermOrdinal == 0 && f.TermStartsAt >= boundary && f.PaymentEffectiveAt >= boundary && f.GraceDaysIncluded == 0;
+    }
+
+    private static bool SwitchesQuotedPeriod(FulfilledPaymentFacts f, PredecessorTermFacts prior, long? funded)
+    {
+        if (prior.PricePaise is not { } price || f.OrderPriorPricePaise != price
+            || f.OrderPriorStartsAt != prior.StartsAt || f.OrderPriorEndsAt != prior.EndsAt || f.FulfilledAt >= prior.EndsAt
+            || f.FulfilledAt >= f.OrderExpiresAt || f.TermStartsAt < prior.StartsAt
+            || f.GraceDaysIncluded != 0 || prior.RefundAccessEndsAt is not null)
+            return false;
+        var credit = ProrationPolicy.FundedUnusedCredit(price, funded, prior.StartsAt, prior.EndsAt, f.OrderCreatedAt);
+        return credit is not null && f.OrderCreditPaise == credit;
     }
 
     /// <summary>
@@ -131,6 +159,10 @@ public static class PaymentFulfilmentCompletenessPolicy
             return f.TermCapacity == r.TargetCapacity && f.TermMode == r.TargetMode &&
                 f.TermMemberAllowance == r.TargetMemberAllowance && f.LinkedShops == r.RetainedShopCount &&
                 r.RetainedLinks == r.RetainedShopCount;
+        if (e.Fresh?.Kind == CheckoutPlanSwitchV1.Rule)
+            return !f.MissingPriorShop && prior.OpenReductions == 0 && prior.ReviewReductions == 0
+                && f.TermMemberAllowance == f.OrderMembersPerShop && f.TermCapacity >= (prior.IncreasedCapacity ?? prior.Capacity)
+                && f.TermMode == (f.TermCapacity > 1 ? "Grouped" : "Independent");
         var restored = e.Fresh?.Kind == RestoredAccess;
         var blocked = prior.OpenReductions > 0 || (restored ? prior.UnsettledReviewReductions : prior.ReviewReductions) > 0;
         return f.TermCapacity == (prior.IncreasedCapacity ?? prior.Capacity) &&

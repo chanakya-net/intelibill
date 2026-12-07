@@ -7,6 +7,9 @@ and the Android app.
 Design, invariants and functional areas: [architecture_doc/architecture.md](architecture_doc/architecture.md).
 Implementation patterns: [architecture_doc/patterns.md](architecture_doc/patterns.md).
 
+The subscription checkout endpoints relay licensing quotes. A paid plan or billing-cycle switch shows the new package price,
+the credit for the current paid period and the amount due.
+
 The TallyPrime profile is available at `GET/PUT /api/shops/{shopId}/tally-profile`. Owners update the
 profile and replace ledger mappings at `PUT /api/shops/{shopId}/tally-profile/ledger-mappings`.
 Owners and Managers can export masters, vouchers or both at `GET /api/exports/tally`, track a full or

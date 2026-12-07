@@ -43,12 +43,18 @@
 
       <div class="checkout-summary-box">
         <dl class="billing-dl">
-          <dt>{{ 'billing.checkout.total' | transloco }}</dt>
-          <dd class="checkout-total ib-num" data-testid="checkout-total">{{ review.amountPaise / 100 | localeMoney }}</dd>
           <dt>{{ 'billing.checkout.period' | transloco }}</dt>
           <dd data-testid="checkout-quote-period">
             {{ (review.period === 'Year' ? 'billing.plans.annual' : 'billing.plans.monthly') | transloco }}
           </dd>
+          @if (review.switchRupees; as pricing) {
+            <dt>{{ 'billing.checkout.switchFullPrice' | transloco }}</dt>
+            <dd class="ib-num" data-testid="checkout-full-price">{{ pricing.full | localeMoney }}</dd>
+            <dt>{{ 'billing.checkout.switchCredit' | transloco }}</dt>
+            <dd class="ib-num" data-testid="checkout-unused-credit">{{ pricing.credit | localeMoney }}</dd>
+          }
+          <dt>{{ 'billing.checkout.total' | transloco }}</dt>
+          <dd class="checkout-total ib-num" data-testid="checkout-total">{{ review.totalRupees | localeMoney }}</dd>
           <dt>{{ 'billing.checkout.capacity' | transloco }}</dt>
           <dd class="ib-num" data-testid="checkout-capacity">{{ review.capacity }}</dd>
           <dt>{{ 'billing.checkout.members' | transloco }}</dt>
@@ -78,7 +84,7 @@
 
       <div class="checkout-notes">
         <p>{{ 'billing.checkout.fullPayment' | transloco }}</p>
-        <p>{{ 'billing.checkout.start.' + review.startRule | transloco }}</p>
+        <p data-testid="checkout-start-rule">{{ 'billing.checkout.start.' + review.startRule | transloco }}</p>
         @if (review.freshStart?.trialShopCount) {
           <p class="billing-banner billing-banner--warn" data-testid="checkout-trial-forfeiture">
             {{ 'billing.checkout.trialForfeiture' | transloco }}

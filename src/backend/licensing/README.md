@@ -23,6 +23,10 @@ scripts/dev/test-integration.sh --licensing -- --filter-class '*OwnerBootstrapTe
 A change must pass the integration tests for the area it touches. A change to shared database, entitlement or
 delegation code must pass the whole suite.
 
+An active paid plan switch quotes the selected monthly or annual price less the unused value of the old term.
+Credit is capped at the amount funded by the original purchase, paid capacity increases and any credit carried into the term.
+Successful payment starts the selected calendar period. The checkout screen shows the full price, credit and balance due.
+
 ## Runtime configuration
 
 `scripts/dev/start-registration-stack.sh` wires all signed channels bidirectionally (`EntitlementDelivery` both ways over internal HTTPS via `server.pfx` and `backend.pfx`, `MerchantBillingDelegation`/`MerchantBillingVerification`, `ShopAffiliationDelivery`, and `ShopTrialDelivery`), enables local catalogue publication (`CataloguePublication__Mode=LocalFixture`, confirmed via live 6-digit login TOTP), passes `Licensing__EnforcementEnabled` (`INTELIBILL_LICENSING_ENFORCEMENT_ENABLED`, default `false`) to the merchant API, and generates `.env.registration/mfa-key` and `.env.registration/session-key`. Exported `INTELIBILL_ADMIN_MFA_LOCAL_KEY` and `INTELIBILL_ADMIN_SESSION_SIGNING_KEY` override those files; the script records the effective MFA key's fingerprint in `.env.registration/mfa-key.fingerprint` and refuses to start on a mismatch to prevent `503 Mfa.KeyUnavailable`. Outside it, configure:

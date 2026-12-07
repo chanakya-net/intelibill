@@ -81,11 +81,13 @@ internal sealed class SubscriptionAccessFactsReader(LicensingDbContext db,
                         AND s.predecessor_term_id = t.term_id AND s.fulfilled_at <= {at} AND NOT EXISTS (
                             SELECT FROM public.paid_fresh_starts pf WHERE pf.account_id = s.account_id
                                 AND pf.order_id = s.order_id AND pf.kind = 'RestoredAccess')) AS renewed_at_end,
-                    rd.new_paid_through AS refund_paid_through, rd.new_access_ends_at AS refund_access_ends_at
+                    rd.new_paid_through AS refund_paid_through, rd.new_access_ends_at AS refund_access_ends_at, sw.plan_switch_at
                 FROM public.subscription_coverage_terms t
                 LEFT JOIN LATERAL (SELECT capacity,members,gross,plan_version FROM public.capacity_increases
                     WHERE account_id=t.account_id AND term_id=t.term_id AND state='Applied' ORDER BY target_revision DESC LIMIT 1) i ON true
                 LEFT JOIN public.subscription_term_facts f ON f.account_id = t.account_id AND f.term_id = t.term_id
+                LEFT JOIN public.payment_fulfilments sw ON sw.account_id=t.account_id AND sw.predecessor_term_id=t.term_id
+                    AND sw.fulfilled_at <= {at}
                 LEFT JOIN LATERAL public.refund_boundary(t.account_id, t.term_id) rd ON true
                 LEFT JOIN LATERAL (SELECT * FROM public.scheduled_subscription_changes
                     WHERE account_id = t.account_id AND term_id = t.term_id ORDER BY revision DESC LIMIT 1) c ON true
@@ -139,7 +141,7 @@ internal sealed class SubscriptionAccessFactsReader(LicensingDbContext db,
             SELECT f.term_id, f.predecessor_term_id FROM public.payment_fulfilments f
             WHERE f.account_id = {tail.AccountId} AND f.predecessor_term_id IS NOT NULL
                 AND NOT EXISTS (SELECT FROM public.paid_fresh_starts x
-                    WHERE x.account_id = f.account_id AND x.order_id = f.order_id AND x.kind = 'RestoredAccess')
+                    WHERE x.account_id = f.account_id AND x.order_id = f.order_id AND x.kind IN ('RestoredAccess','PlanSwitch'))
             """).ToDictionaryAsync(link => link.TermId, link => link.PredecessorTermId, ct);
         var candidates = byId.Values.ToLookup(row => row.EndsAt);
         var periods = new List<TermFactsRow>();
@@ -261,7 +263,7 @@ internal sealed class SubscriptionAccessFactsReader(LicensingDbContext db,
                     AND s.predecessor_term_id = t.term_id AND ({at}::timestamptz IS NULL OR s.fulfilled_at <= {at}) AND NOT EXISTS (
                         SELECT FROM public.paid_fresh_starts f WHERE f.account_id = s.account_id AND f.order_id = s.order_id
                             AND f.kind = 'RestoredAccess')) AS renewed_at_end,
-                rd.new_paid_through AS refund_paid_through, rd.new_access_ends_at AS refund_access_ends_at
+                rd.new_paid_through AS refund_paid_through, rd.new_access_ends_at AS refund_access_ends_at, sw.plan_switch_at
             FROM public.subscription_coverage_terms t
             LEFT JOIN public.trial_history h ON h.term_id = t.term_id AND h.account_id = t.account_id
             LEFT JOIN public.current_shop_affiliations a ON a.shop_id = h.shop_id AND a.account_id = h.account_id
@@ -270,6 +272,8 @@ internal sealed class SubscriptionAccessFactsReader(LicensingDbContext db,
             LEFT JOIN LATERAL (SELECT capacity,members,gross,plan_version FROM public.capacity_increases
                 WHERE account_id=t.account_id AND term_id=t.term_id AND state='Applied' ORDER BY target_revision DESC LIMIT 1) i ON true
             LEFT JOIN public.subscription_term_facts f ON f.account_id = t.account_id AND f.term_id = t.term_id
+            LEFT JOIN public.payment_fulfilments sw ON sw.account_id=t.account_id AND sw.predecessor_term_id=t.term_id
+                AND ({at}::timestamptz IS NULL OR sw.fulfilled_at <= {at})
             LEFT JOIN LATERAL public.refund_boundary(t.account_id, t.term_id) rd ON true
             LEFT JOIN public.complimentary_grants g ON g.term_id = t.term_id AND g.account_id = t.account_id
             LEFT JOIN LATERAL (SELECT * FROM public.scheduled_subscription_changes
@@ -301,13 +305,14 @@ internal sealed class SubscriptionAccessFactsReader(LicensingDbContext db,
         DateTimeOffset StartsAt, DateTimeOffset EndsAt, string? Basis, string? BillingPeriod, DateTime? AnchorLocal,
         string? TimeZone, int? PeriodOrdinal, int? MemberAllowance, long? PricePaise, string? Currency,
         Guid? PlanVersionId, string? SourceReference, bool? DevelopmentFixture, string? CalendarVersion, string? AccessPolicyVersion,
-        string? Cancellation, bool RenewedAtEnd, DateTimeOffset? RefundPaidThrough, DateTimeOffset? RefundAccessEndsAt)
+        string? Cancellation, bool RenewedAtEnd, DateTimeOffset? RefundPaidThrough, DateTimeOffset? RefundAccessEndsAt,
+        DateTimeOffset? PlanSwitchAt)
     {
         internal TermFactsRow ToTerm(string? trial, DateTimeOffset? extendedEndsAt) => new(TermId, AccountId, Mode, Capacity,
             StartsAt, EndsAt, Basis, BillingPeriod, AnchorLocal, TimeZone, PeriodOrdinal, MemberAllowance, PricePaise,
             Currency, PlanVersionId, SourceReference, DevelopmentFixture, CalendarVersion, AccessPolicyVersion,
             ParseTrial(trial, extendedEndsAt), Cancellation: ParseCancellation(Cancellation), RenewedAtEnd: RenewedAtEnd,
-            RefundBoundary: Boundary(RefundPaidThrough, RefundAccessEndsAt));
+            RefundBoundary: Boundary(RefundPaidThrough, RefundAccessEndsAt), PlanSwitchAt: PlanSwitchAt);
     }
 
     private sealed record PredecessorLink(Guid TermId, Guid PredecessorTermId);
@@ -317,12 +322,12 @@ internal sealed class SubscriptionAccessFactsReader(LicensingDbContext db,
         int? PeriodOrdinal, int? MemberAllowance, long? PricePaise, string? Currency, Guid? PlanVersionId,
         string? SourceReference, bool? DevelopmentFixture, string? CalendarVersion, string? AccessPolicyVersion, string? Trial,
         string? Complimentary, DateTimeOffset? ExtendedEndsAt, string? Cancellation, bool RenewedAtEnd,
-        DateTimeOffset? RefundPaidThrough, DateTimeOffset? RefundAccessEndsAt)
+        DateTimeOffset? RefundPaidThrough, DateTimeOffset? RefundAccessEndsAt, DateTimeOffset? PlanSwitchAt)
     {
         internal TermFactsRow ToTerm() => new(TermId, AccountId, Mode, Capacity, StartsAt, EndsAt, Basis, BillingPeriod,
             AnchorLocal, TimeZone, PeriodOrdinal, MemberAllowance, PricePaise, Currency, PlanVersionId,
             SourceReference, DevelopmentFixture, CalendarVersion, AccessPolicyVersion, ParseTrial(Trial, ExtendedEndsAt), ParseGrant(Complimentary), ParseCancellation(Cancellation),
-            RenewedAtEnd: RenewedAtEnd, RefundBoundary: Boundary(RefundPaidThrough, RefundAccessEndsAt));
+            RenewedAtEnd: RenewedAtEnd, RefundBoundary: Boundary(RefundPaidThrough, RefundAccessEndsAt), PlanSwitchAt: PlanSwitchAt);
     }
 
     private static RefundTermBoundary? Boundary(DateTimeOffset? paidThrough, DateTimeOffset? accessEndsAt) =>

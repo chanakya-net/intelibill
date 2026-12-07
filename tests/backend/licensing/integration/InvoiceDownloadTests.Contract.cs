@@ -217,6 +217,11 @@ public sealed partial class InvoiceDownloadTests
             DateTimeOffset boundary, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> IncreaseStillCurrentAsync(CheckoutQuoteV1 quote, DateTimeOffset now, CancellationToken ct) =>
             throw new NotSupportedException();
+        public Task<CheckoutSource?> BindPlanSwitchAsync(Guid account, Guid term, CheckoutSource source, DateTimeOffset at,
+            CancellationToken ct) =>
+            throw new NotSupportedException();
+        public Task<bool> CanPurchasePlanSwitchAsync(CheckoutQuoteV1 quote, Guid actor, CancellationToken ct) =>
+            throw new NotSupportedException();
         public Task<bool> IsIncreaseOwnerAsync(Guid account, Guid order, Guid actor, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<bool> ReductionOrderCurrentAsync(CheckoutQuoteV1 quote, DateTimeOffset now, CancellationToken ct) =>

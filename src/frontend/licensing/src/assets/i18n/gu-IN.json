@@ -368,6 +368,7 @@
       "Manual": "મેન્યુઅલ રસીદ"
     },
     "orderKind": {
+      "PlanSwitch": "પ્લાનમાં ફેરફાર",
       "Purchase": "પ્રથમ ખરીદી",
       "Renewal": "નવીકરણ",
       "CapacityIncrease": "ક્ષમતા વધારો"

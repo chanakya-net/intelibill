@@ -368,6 +368,7 @@
       "Manual": "हस्तलिखित पावती"
     },
     "orderKind": {
+      "PlanSwitch": "प्लॅन बदल",
       "Purchase": "पहिली खरेदी",
       "Renewal": "नूतनीकरण",
       "CapacityIncrease": "क्षमता वाढ"

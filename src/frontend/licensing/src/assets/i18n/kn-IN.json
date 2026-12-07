@@ -368,6 +368,7 @@
       "Manual": "ಹಸ್ತಚಾಲಿತ ರಸೀದಿ"
     },
     "orderKind": {
+      "PlanSwitch": "ಪ್ಲಾನ್ ಬದಲಾವಣೆ",
       "Purchase": "ಮೊದಲ ಖರೀದಿ",
       "Renewal": "ನವೀಕರಣ",
       "CapacityIncrease": "ಸಾಮರ್ಥ್ಯ ಹೆಚ್ಚಳ"

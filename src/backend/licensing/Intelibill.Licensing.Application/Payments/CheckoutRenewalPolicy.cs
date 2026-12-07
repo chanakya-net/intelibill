@@ -26,15 +26,29 @@ public static class CheckoutRenewalPolicy
 
     public static bool Payable(CheckoutQuoteV1 quote) =>
         quote.Acceptance is not null && (quote.TermId is null ? quote.StartRule == FirstPurchase
-            : IsRenewal(quote) || IsRestoredAccess(quote) || quote.Increase is not null);
+            : IsRenewal(quote) || IsRestoredAccess(quote) || quote.Increase is not null || IsPlanSwitch(quote));
 
-    public static bool WindowOpen(CheckoutQuoteV1 quote, DateTimeOffset now) =>
-        quote.Increase is not null ? now < quote.PreviewEndsAt : !IsRenewal(quote) || now < quote.PreviewStartsAt + GracePolicy.EligiblePaidGrace;
+    public static bool IsPlanSwitch(CheckoutQuoteV1 quote) =>
+        quote.TermId is not null && quote.StartRule == CheckoutPlanSwitchV1.Rule && quote.PlanSwitch is not null;
+
+    public static bool WindowOpen(CheckoutQuoteV1 quote, DateTimeOffset now)
+    {
+        if (quote.PlanSwitch is { } change)
+            return now >= quote.CreatedAt && now < change.PriorEndsAt && now < quote.ExpiresAt;
+        if (quote.Increase is not null)
+            return now < quote.PreviewEndsAt;
+        return !IsRenewal(quote) || now < quote.PreviewStartsAt + GracePolicy.EligiblePaidGrace;
+    }
 
     /// <summary>The live source the quote was frozen from: its paid term, or its named open shops.</summary>
-    public static async Task<CheckoutSource?> SourceAsync(ICheckoutOrderStore orders, CheckoutQuoteV1 quote, CancellationToken ct) =>
-        quote.TermId is { } term ? await orders.SourceAsync(quote.AccountId, term, [], ct)
-            : await orders.SourceAsync(quote.AccountId, null, await orders.ShopIdsAsync(quote.AccountId, quote.OrderId, ct), ct);
+    public static async Task<CheckoutSource?> SourceAsync(ICheckoutOrderStore orders, CheckoutQuoteV1 quote, CancellationToken ct)
+    {
+        if (quote.TermId is not { } term)
+            return await orders.SourceAsync(quote.AccountId, null, await orders.ShopIdsAsync(quote.AccountId, quote.OrderId, ct), ct);
+        var source = await orders.SourceAsync(quote.AccountId, term, [], ct);
+        return quote.PlanSwitch is not null && source is not null
+            ? await orders.BindPlanSwitchAsync(quote.AccountId, term, source, quote.CreatedAt, ct) : source;
+    }
 
     /// <summary>The source and named coverage window must still support the quoted purchase at decision time.</summary>
     internal static async Task<bool> SourceIsCurrentAsync(ICheckoutOrderStore orders, CheckoutQuoteV1 quote,
@@ -47,6 +61,12 @@ public static class CheckoutRenewalPolicy
         if (!await ReplacementCurrentAsync(orders, quote, now, ct)) return false;
         if (quote.Increase is not null)
             return true; // An increase changes capacity within an existing term.
+        if (IsPlanSwitch(quote))
+        {
+            return PlanSwitchDates(quote, now) is { StartsAt: { } starts, EndsAt: { } ends }
+                && !await orders.HasConflictingPaidCoverageAsync(
+                    quote.AccountId, source.OrderShopIds(null), quote.TermId, starts, ends, ct);
+        }
         var start = IsRestoredAccess(quote) && now > quote.PreviewStartsAt ? now : quote.PreviewStartsAt;
         var end = quote.PreviewEndsAt > start ? quote.PreviewEndsAt : start.AddDays(1);
         return !await orders.HasConflictingPaidCoverageAsync(quote.AccountId, source.OrderShopIds(quote.Replacement),
@@ -98,12 +118,33 @@ public static class CheckoutRenewalPolicy
         return true;
     }
 
+    private static RenewalDecision PlanSwitchDates(CheckoutQuoteV1 quote, DateTimeOffset at)
+    {
+        var period = quote.Period == "Month" ? BillingPeriod.Month : BillingPeriod.Year;
+        return RenewalPolicy.DetermineTerm(new(period, at, RoundFreshStartUp: true));
+    }
+
+    private static (PaidTerm, string)? SwitchFromFulfilment(CheckoutQuoteV1 quote, DateTimeOffset now)
+    {
+        if (PlanSwitchDates(quote, now) is not { Anchor: { } anchor, StartsAt: { } starts, EndsAt: { } ends })
+            return null;
+        var mode = quote.Capacity == 1 ? "Independent" : "Grouped";
+        return (new(Guid.NewGuid(), mode, quote.Capacity, starts, ends, quote.Period, anchor.LocalStart, 0), CheckoutPlanSwitchV1.Rule);
+    }
+
     public static (PaidTerm Term, string Kind)? FreshTerm(CheckoutQuoteV1 quote, CheckoutSource source,
         DateTimeOffset effectiveAt, DateTimeOffset now)
     {
         var period = quote.Period == "Month" ? BillingPeriod.Month : BillingPeriod.Year;
         var prior = source.Prior;
         var restored = IsRestoredAccess(quote);
+        if (IsPlanSwitch(quote))
+        {
+            if (quote.Acceptance is not { } accepted || effectiveAt > now || effectiveAt < accepted.AcceptedAt
+                || !WindowOpen(quote, effectiveAt) || !WindowOpen(quote, now) || !source.Matches(quote))
+                return null;
+            return SwitchFromFulfilment(quote, now);
+        }
         if (!Payable(quote) || effectiveAt > now || restored != (prior is not null))
             return null;
         var input = prior is null
@@ -111,7 +152,8 @@ public static class CheckoutRenewalPolicy
                 RoundFreshStartUp: quote.FreshStart is not null)
             : new RenewalInput(period, now, SubscriptionBasis.Paid, prior.EndsAt,
                 new BillingAnchor(prior.AnchorLocal, BillingCalendar.Zone, period), prior.Ordinal,
-                VerifiedPaymentAt: effectiveAt, AcceptedQuote: true, RestoredAccessAt: now, RoundFreshStartUp: true, RefundAccessEndsAt: prior.RefundAccessEndsAt);
+                VerifiedPaymentAt: effectiveAt, AcceptedQuote: true, RestoredAccessAt: now, RoundFreshStartUp: true,
+                RefundAccessEndsAt: prior.RefundAccessEndsAt);
         var rule = restored ? RenewalStart.RestoredAccess : RenewalStart.Fulfilment;
         if (RenewalPolicy.DetermineTerm(input) is not { Anchor: { } anchor, Ordinal: 0,
             StartsAt: { } starts, EndsAt: { } ends } decision || decision.Start != rule)

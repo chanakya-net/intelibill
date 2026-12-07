@@ -42,7 +42,17 @@ public sealed record FulfilledPaymentFacts(
     DateTimeOffset TermStartsAt,
     DateTimeOffset TermEndsAt,
     int LinkedShops,
-    DateTimeOffset? CapturedAt);
+    DateTimeOffset? CapturedAt,
+    DateTimeOffset? PlanSwitchAt,
+    long? OrderNewPricePaise,
+    long? OrderCreditPaise,
+    long? OrderPriorPricePaise,
+    DateTimeOffset? OrderPriorStartsAt,
+    DateTimeOffset? OrderPriorEndsAt,
+    DateTimeOffset OrderCreatedAt,
+    DateTimeOffset OrderExpiresAt,
+    int? OrderMembersPerShop,
+    bool MissingPriorShop);
 
 /// <summary>Whether the money source shows this fulfilment, and any review case that forbids it.</summary>
 public sealed record FulfilmentPaymentFacts(
@@ -79,7 +89,9 @@ public sealed record PredecessorTermFacts(
     int ReviewReductions,
     int UnsettledReviewReductions,
     int AffiliatedShops,
-    int LinkedShops);
+    int LinkedShops,
+    DateTimeOffset StartsAt,
+    long? PricePaise);
 
 /// <summary>The scheduled reduction this renewal applied, and how many of its links are retained reduction shops.</summary>
 public sealed record AppliedReductionFacts(int TargetCapacity, string TargetMode, int TargetMemberAllowance,
@@ -93,4 +105,5 @@ public sealed record PaymentFulfilmentEvidence(
     RestorationHoldFacts? Hold,
     int TrialConversionsAtStart,
     PredecessorTermFacts? Predecessor,
-    AppliedReductionFacts? Reduction);
+    AppliedReductionFacts? Reduction,
+    long? SwitchFundingPaise = null);

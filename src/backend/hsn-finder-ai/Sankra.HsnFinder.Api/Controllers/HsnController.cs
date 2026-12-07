@@ -1,4 +1,5 @@
 using ErrorOr;
+using HsnFinder.Api.Logging;
 using HsnFinder.Api.Models.Requests;
 using HsnFinder.Api.Models.Responses;
 using HsnFinder.Api.Services;
@@ -23,7 +24,7 @@ public sealed class HsnController(IHsnLookupService hsnLookupService, ILogger<Hs
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> LookupHsn([FromBody] HsnLookupRequest request, CancellationToken cancellationToken)
     {
-        logger.LogInformation("HSN lookup requested for product: {ProductName}", request?.ProductName);
+        logger.LogInformation("HSN lookup requested for product: {ProductName}", LogText.SingleLine(request?.ProductName));
 
         if (request is null || !ModelState.IsValid)
         {

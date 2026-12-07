@@ -97,7 +97,7 @@ public sealed partial class SubscriptionRenewalTests
         return await fixture.Checkout.Trial.Catalogue.SignInOperatorAsync(seed, ManualPaymentTests.BillingEmail);
     }
 
-    private static async Task<JsonElement> ConfirmManualAsync(SessionRefreshCookieBrowser billing, CheckoutQuoteV1 quote,
+    internal static async Task<JsonElement> ConfirmManualAsync(SessionRefreshCookieBrowser billing, CheckoutQuoteV1 quote,
         DateTimeOffset receivedAt)
     {
         var command = new ConfirmManualPayment(Guid.NewGuid(), quote.Revision, quote.SnapshotHash, "fixture-bank", "fixture/1",

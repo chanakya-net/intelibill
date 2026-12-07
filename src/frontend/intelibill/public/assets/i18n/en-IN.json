@@ -4174,7 +4174,7 @@
       "plan": "Plan",
       "selectPlan": "Choose a plan",
       "period": "Billing period",
-      "package": "Package to renew",
+      "package": "Package to renew or change",
       "newPackage": "New package",
       "selectShops": "Select shops",
       "create": "Create quote",
@@ -4185,7 +4185,8 @@
         "Fulfilment": "The term starts when the purchase can be fulfilled. These dates are a preview.",
         "CapacityIncrease": "The increase keeps your existing paid-through date.",
         "PriorPaidThrough": "The term extends from the previous paid-through date.",
-        "RestoredAccess": "The term starts when access is restored. These dates are a preview."
+        "RestoredAccess": "The term starts when access is restored. These dates are a preview.",
+        "PlanSwitch": "Your current term ends and a full billing period begins when the plan switch takes effect. The dates shown are estimates. Payments verified after this quote expires go to billing review."
       },
       "errors": {
         "unavailable": "The quote details could not be loaded.",
@@ -4194,7 +4195,8 @@
         "invalid": "Choose a supported package or review the confirmation again.",
         "changed": "The quote or its covered shops changed. Review a new quote.",
         "expired": "This quote expired before acceptance.",
-        "denied": "You no longer have access to this billing account."
+        "denied": "You no longer have access to this billing account.",
+        "creditCoversPrice": "Your unused credit covers the new plan price. Keep using your current plan and renew later without losing the remaining value."
       },
       "payment": {
         "confirmation": {
@@ -4216,7 +4218,7 @@
           }
         },
         "title": "Payment",
-        "notStarted": "Pay the full amount in one payment to start this package.",
+        "notStarted": "Pay the quoted total in one payment.",
         "continue": "Continue to payment",
         "unavailable": "Online payment is not available here. Your accepted quote is kept.",
         "awaiting": "Complete the full payment in the checkout window.",
@@ -4260,7 +4262,8 @@
           "changed": "The quote or its covered shops changed. Review a new quote.",
           "denied": "You no longer have access to this billing account."
         },
-        "reductionPending": "Payment verified. Your scheduled reduction is funded and will apply at renewal; current paid access remains unchanged until your paid-through date."
+        "reductionPending": "Payment verified. Your scheduled reduction is funded and will apply at renewal; current paid access remains unchanged until your paid-through date.",
+        "switchPending": "Payment verified. Your new plan will start when the switch takes effect."
       },
       "renewal": {
         "title": "Renewal from your original renewal date",
@@ -4268,7 +4271,9 @@
         "newEnd": "New paid-through",
         "graceIncluded": "This renewal includes {{days}} grace days already elapsed since the previous paid-through. The new period still starts at the previous paid-through, so grace is not added again.",
         "noGrace": "The new period starts at the previous paid-through, so no paid time is lost."
-      }
+      },
+      "switchFullPrice": "Full price for the new period",
+      "switchCredit": "Credit for unused time on your current plan"
     },
     "cancellation": {
       "review": "Review cancellation",
@@ -4511,7 +4516,7 @@
         "effective": "Recorded start time {{ time }}.",
         "enforcedTrading": "Trading suspension is enforced for this shop.",
         "enforcedSecurity": "Security suspension is enforced for this shop.",
-        "renewal": "A saved suspension stays in effect after renewal."
+        "renewal": "Any existing suspension also applies to the new term."
       },
       "tradingAuthority": {
         "heading": "Local trading authority",

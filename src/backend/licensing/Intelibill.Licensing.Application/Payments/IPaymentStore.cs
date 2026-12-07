@@ -34,7 +34,8 @@ public sealed record PaidTerm(Guid TermId, string Mode, int Capacity, DateTimeOf
 public sealed record PaymentFulfilment(Guid AccountId, Guid OrderId, StoredPaymentAttempt? Attempt, Guid? ManualReceiptId,
     long AmountPaise, string Currency, PaidTerm Term,
     Guid PlanVersionId, int MemberAllowance, bool DevelopmentFixture, Guid[] ShopIds, DateTimeOffset At,
-    RenewalProvenance? Renewal = null, FreshPaymentTerm? Fresh = null, CoverageReplacementOrderV1? Replacement = null);
+    RenewalProvenance? Renewal = null, FreshPaymentTerm? Fresh = null, CoverageReplacementOrderV1? Replacement = null,
+    CheckoutPlanSwitchV1? PlanSwitch = null);
 
 public sealed record PaymentShopDelivery(Guid ShopId, long? ShopRevision, bool AwaitingReplacementReceipt = false);
 

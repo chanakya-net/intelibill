@@ -39,7 +39,9 @@ internal sealed class RefundRequestStore(LicensingDbContext db) : IRefundRequest
                 facts->>'configurationVersion' AS configuration_version,
                 (SELECT coalesce(sum(outcome.approved_amount_paise),0)::bigint FROM public.refund_requests r
                     CROSS JOIN LATERAL public.refund_outcome(r.account_id,r.refund_request_id) outcome
-                    WHERE r.account_id = c.account_id AND r.confirmation_id = c.confirmation_id) AS occupied_amount_paise
+                    WHERE r.account_id = c.account_id AND r.confirmation_id = c.confirmation_id)
+                    + coalesce((SELECT a.amount_paise FROM public.plan_switch_credit_allocations a
+                        WHERE a.account_id=c.account_id AND a.confirmation_id=c.confirmation_id), 0) AS occupied_amount_paise
             FROM public.payment_confirmations c
             WHERE c.account_id = {account} AND c.order_id = {order} AND c.confirmation_id = {confirmation}
             """).SingleOrDefaultAsync(ct);

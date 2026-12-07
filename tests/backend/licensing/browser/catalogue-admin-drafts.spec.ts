@@ -8,6 +8,7 @@ import { createOwner, origin, proofFile, signIn } from './admin-recovery-fixture
 const evidence = process.env['CATALOGUE_ADMIN_EVIDENCE']!;
 const plansPath = '/api/admin/plans';
 const growth = 'Growth (local fixture)';
+const growthPattern = new RegExp(growth.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 const observations: string[] = [];
 
 test.skip(!origin || !proofFile || !evidence, 'Run through CatalogueAdminBrowserTests');
@@ -76,7 +77,7 @@ test('licensing manager drafts plans and the trial policy through the admin cons
     await expect(page.getByTestId('missing-facts')).toContainText('Members per shop');
 
     await page.reload();
-    await page.getByRole('button', { name: new RegExp(growth.replace(/[()]/g, '\\$&')) }).click();
+    await page.getByRole('button', { name: growthPattern }).click();
     await expect(page.getByLabel('Monthly base price (₹)')).toHaveValue('1499.00');
     await expect(page.getByLabel('Annual base price (₹)')).toHaveValue('');
     let [saved] = await plans(page);
@@ -148,7 +149,7 @@ test('licensing manager drafts plans and the trial policy through the admin cons
     observe('Trial policy: one cap left it incomplete; adding the shop cap and terms version completed it; 14 days fixed; status draft.');
 
     await page.reload();
-    await page.getByRole('button', { name: new RegExp(growth.replace(/[()]/g, '\\$&')) }).click();
+    await page.getByRole('button', { name: growthPattern }).click();
     const current = (await plans(page)).find((item) => item.kind === 'multi-shop')!;
     const { requestToken } = await (await page.request.get(origin + '/api/admin/auth/sign-in/context')).json();
     const bump = await page.request.put(origin + plansPath + '/' + current.planId + '/draft', {

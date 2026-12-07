@@ -47,6 +47,7 @@ internal sealed class SimulatorPurchaseFixture(EntitlementDeliveryFixture delive
         GRANT SELECT,INSERT ON public.development_gateway_refunds TO licensing_runtime;
         GRANT SELECT ON public.development_refund_controls TO licensing_runtime;
         GRANT SELECT ON public.refund_attempts, public.refund_applications, public.applied_refund_decisions TO licensing_runtime;
+        GRANT SELECT, INSERT ON public.plan_switch_credit_allocations TO licensing_runtime;
         GRANT SELECT, INSERT ON public.refund_approvals, public.refund_access_decisions TO licensing_runtime;
         GRANT SELECT, INSERT, UPDATE, DELETE ON public.checkout_orders, public.checkout_order_shops,
             public.checkout_order_acceptances, public.payment_attempts, public.payment_attempt_sessions,
