@@ -16,7 +16,8 @@ public sealed class ExportSalesQueryValidator : AbstractValidator<ExportSalesQue
         RuleFor(x => x.Format)
             .NotEmpty()
             .Must(f => SalesExportFormat.IsSupported(f))
-            .WithMessage("Format must be one of: xlsx, pdf, tallyXml, summary, lineItems");
+            .WithErrorCode(Errors.Export.UnsupportedFormat.Code)
+            .WithMessage(Errors.Export.UnsupportedFormat.Description);
 
         RuleFor(x => x.Level)
             .NotEmpty()

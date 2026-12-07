@@ -4,7 +4,10 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Intelibill.Application.Features.Exports.Tally;
 using Intelibill.Infrastructure.Data;
+using Intelibill.Infrastructure.Services.Exports;
+using Intelibill.Infrastructure.Services.Time;
 using Intelibill.Tests.Fixtures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -140,6 +143,24 @@ public sealed partial class SupplierBillRecordingTests
             WHERE supplier_id = {supplier} AND amount = -59 ORDER BY entry_type
             """).ToListAsync();
         Assert.Equal(["BILL_RECORDED", "SUPPLIER_RETURN_CREDIT"], ledger);
+        await AssertTallyProjectsEachAcceptedCreditOnceAsync(db, supplier);
+    }
+
+    private static async Task AssertTallyProjectsEachAcceptedCreditOnceAsync(ApplicationDbContext db, Guid supplierId)
+    {
+        var shop = await db.Suppliers.Where(supplier => supplier.Id == supplierId).Select(supplier => supplier.ShopId).SingleAsync();
+        var profile = new TallyProfileDto("Test", "AccountsOnly", "CashLedger", "Single", "Main Location",
+            new Dictionary<string, string>(), 0, []);
+        await using var snapshot = await new ExportReadStore(db).OpenSnapshotAsync(CancellationToken.None);
+        var supplemental = new TallySupplementalVouchers(db, new BusinessClock(TimeProvider.System));
+
+        var result = await supplemental.ReadAsync(shop, BusinessDates.Today, BusinessDates.Today, TimeProvider.System.GetUtcNow(),
+            new TallyLedgerResolver(profile, []), 100, CancellationToken.None);
+
+        Assert.False(result.IsError, result.IsError ? result.FirstError.Description : null);
+        var credits = result.Value.Vouchers.Where(voucher => voucher.Type == "Debit Note").OrderBy(voucher => voucher.Number).ToArray();
+        Assert.Equal(["CN-NEW", "CN-OLD"], credits.Select(voucher => voucher.Number));
+        Assert.All(credits, voucher => Assert.Equal(59m, voucher.Debits));
     }
 
     private static async Task<JsonElement> ShipLotsAsync(HttpClient client, Guid supplier, params Guid[] lotIds)

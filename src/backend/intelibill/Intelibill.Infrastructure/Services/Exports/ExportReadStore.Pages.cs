@@ -13,6 +13,12 @@ internal sealed partial class ExportReadSnapshot
 {
     private readonly Dictionary<Guid, Sale> _sales = [];
 
+    private readonly Dictionary<Guid, CreditNote> _tallyCreditNotes = [];
+
+    internal IReadOnlyDictionary<Guid, Sale> LoadedSales => _sales;
+    internal IReadOnlyDictionary<Guid, CreditNote> LoadedTallyCreditNotes => _tallyCreditNotes;
+    internal bool CaptureTallyEvidence { get; init; }
+
     public async Task<ExportPage> ReadPageAsync(Guid shopId, ExportWindow window, string level, ExportCursor? cursor, int pageSize, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -97,6 +103,13 @@ internal sealed partial class ExportReadSnapshot
         foreach (var sale in originalSales) _sales[sale.Id] = sale;
         var creditIds = settlements.Where(s => s.CreditNoteId.HasValue).Select(s => s.CreditNoteId!.Value).Distinct().ToArray();
         var notes = await ReadChildrenAsync(db.CreditNotes.AsNoTracking().Where(n => n.ShopId == shopId && creditIds.Contains(n.Id)), n => n.Id, ct);
+        if (CaptureTallyEvidence)
+        {
+            foreach (var note in notes)
+            {
+                _tallyCreditNotes.TryAdd(note.Id, note);
+            }
+        }
         var postings = ReturnAdjustmentProjector.Project(returns, _sales, notes.ToDictionary(n => n.Id, n => n.Code), window.From, window.To);
         var taxes = postings.SelectMany(p => p.TaxComponents).GroupBy(c => c.TaxRatePercent)
             .Select(g => new SalesExportTaxBreakupDto(g.Key, 0, 0, g.Sum(c => c.TaxableAmount), g.Sum(c => c.TaxAmount))).ToList();
@@ -114,11 +127,32 @@ internal sealed partial class ExportReadSnapshot
         var ids = facts.Select(c => c.Id).ToArray();
         var lines = await ReadChildrenAsync(db.SaleCancellationLines.AsNoTracking().Where(l => l.ShopId == shopId && ids.Contains(l.SaleCancellationId)), l => l.SaleCancellationId, ct);
         Attach(facts, lines, nameof(SaleCancellation.Lines), l => l.SaleCancellationId);
+        if (CaptureTallyEvidence)
+        {
+            await PopulateCancellationSalesAsync(shopId, facts, ct);
+        }
         var adjustments = SaleCancellationAdjustmentReader.Project(facts);
         List<SalesExportTaxBreakupDto> taxes = adjustments.Count == 0 ? [] : [new(0, 0, 0, 0, 0) { CancellationTaxableAmount = adjustments.Sum(c => c.RevenueAmount) }];
         var last = facts.LastOrDefault();
         var complete = facts.Count < size;
         return new([], [], taxes, [], adjustments, complete ? null : new(ExportSource.Cancellations, last!.CancelledAt, last.Id), complete);
+    }
+
+    private async Task PopulateCancellationSalesAsync(Guid shopId, IReadOnlyList<SaleCancellation> cancellations, CancellationToken ct)
+    {
+        var missing = cancellations.Select(row => row.SaleId).Distinct().Where(id => !_sales.ContainsKey(id)).ToArray();
+        if (missing.Length == 0)
+        {
+            return;
+        }
+
+        var originals = await ReadChildrenAsync(
+            db.Sales.AsNoTracking().Where(sale => sale.ShopId == shopId && missing.Contains(sale.Id)), sale => sale.Id, ct);
+        await PopulateSaleItemsAsync(shopId, originals, ct);
+        foreach (var sale in originals)
+        {
+            _sales.Add(sale.Id, sale);
+        }
     }
 
     private async Task PopulateSaleItemsAsync(Guid shopId, List<Sale> sales, CancellationToken ct)

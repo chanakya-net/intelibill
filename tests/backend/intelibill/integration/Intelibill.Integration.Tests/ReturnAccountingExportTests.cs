@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -55,7 +56,7 @@ public sealed class ReturnAccountingExportTests(PostgreSqlTestFixture fixture) :
         Assert.Equal((ReturnSettlementKind.ExternalRefund, 59m), (leg.Kind, leg.Amount));
 
         var voucher = Assert.Single(await TallyVouchersAsync(shop, Today, Today), v => v.Type == "Credit Note");
-        Assert.Equal(stored.ReturnNumber, voucher.Number);
+        Assert.Equal(stored.CreditNoteDocument?.Number ?? stored.ReturnNumber, voucher.Number);
         Assert.Equal(sale.InvoiceNumber, voucher.Reference);
         Assert.Equal(
             [("Customer Refunds Clearing", 59m, false), ("Sales", 50m, true), ("Output CGST 9%", 4.5m, true), ("Output SGST 9%", 4.5m, true)],
@@ -94,7 +95,8 @@ public sealed class ReturnAccountingExportTests(PostgreSqlTestFixture fixture) :
             });
 
         var voucher = Assert.Single(await TallyVouchersAsync(shop, Today, Today), v => v.Type == "Credit Note");
-        Assert.Contains(("Due Customer", 100m, false), voucher.Lines);
+        var customerLedger = $"Due Customer ({customerId.ToString("N")[..4].ToUpperInvariant()})";
+        Assert.Contains((customerLedger, 100m, false), voucher.Lines);
         Assert.Contains(("Credit Note Liability", 18m, false), voucher.Lines);
     }
 
@@ -115,6 +117,7 @@ public sealed class ReturnAccountingExportTests(PostgreSqlTestFixture fixture) :
 
         var vouchers = await TallyVouchersAsync(shop, Today, Today);
         Assert.DoesNotContain(vouchers, v => v.Number.StartsWith(stored.ReturnNumber, StringComparison.Ordinal));
+        Assert.DoesNotContain(vouchers, v => v.RemoteId == returnId.ToString("D"));
         Assert.Single(vouchers, v => v.Type == "Sales");
 
         var adjustments = await XlsxAdjustmentRowsAsync(shop, Today, Today);
@@ -166,19 +169,25 @@ public sealed class ReturnAccountingExportTests(PostgreSqlTestFixture fixture) :
             $"UPDATE sales SET sold_at = {new DateTimeOffset(2026, 6, 10, 9, 0, 0, TimeSpan.Zero)}, business_date = {new DateOnly(2026, 6, 10)} WHERE id = {sale.SaleId}"));
         await ExecuteAsync(db => db.Database.ExecuteSqlAsync(
             $"UPDATE sale_returns SET processed_at = {new DateTimeOffset(2026, 6, 12, 9, 0, 0, TimeSpan.Zero)}, voided_at = {new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero)}, business_date = {new DateOnly(2026, 6, 12)}, voided_business_date = {new DateOnly(2026, 7, 2)} WHERE id = {returnId}"));
-        var returnNumber = (await LoadReturnAsync(returnId)).ReturnNumber;
+        var stored = await LoadReturnAsync(returnId);
+        var statutoryNote = stored.CreditNoteDocument;
+        var returnNumber = statutoryNote?.Number ?? stored.ReturnNumber;
+        var originalDate = statutoryNote?.Original.BusinessDate ?? new DateOnly(2026, 6, 10);
+        var noteDate = statutoryNote?.BusinessDate ?? new DateOnly(2026, 6, 12);
 
         var june = await TallyVouchersAsync(shop, June1, June30);
         var creditNote = Assert.Single(june, v => v.Type == "Credit Note");
         Assert.Equal(returnNumber, creditNote.Number);
         Assert.Equal("20260612", creditNote.Date);
-        Assert.Equal((sale.InvoiceNumber, "20260610"), (creditNote.Reference, creditNote.ReferenceDate));
+        Assert.Equal((sale.InvoiceNumber, originalDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture)),
+            (creditNote.Reference, creditNote.ReferenceDate));
         Assert.DoesNotContain(june, v => v.Type == "Journal");
 
         var july = await TallyVouchersAsync(shop, July1, July31);
         var reversal = Assert.Single(july);
         Assert.Equal(("Journal", $"{returnNumber}-VOID", "20260702"), (reversal.Type, reversal.Number, reversal.Date));
-        Assert.Equal((returnNumber, "20260612"), (reversal.Reference, reversal.ReferenceDate));
+        Assert.Equal((returnNumber, noteDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture)),
+            (reversal.Reference, reversal.ReferenceDate));
         Assert.Equal(
             creditNote.Lines.Select(l => (l.Ledger, l.Amount, !l.IsDebit)).OrderBy(l => l.Ledger),
             reversal.Lines.OrderBy(l => l.Ledger));
@@ -238,6 +247,7 @@ public sealed class ReturnAccountingExportTests(PostgreSqlTestFixture fixture) :
     private sealed record SoldSale(Guid SaleId, string InvoiceNumber, Guid LineId, Guid BatchId);
 
     private sealed record TallyVoucher(
+        string RemoteId,
         string Number,
         string Type,
         string Date,
@@ -284,7 +294,22 @@ public sealed class ReturnAccountingExportTests(PostgreSqlTestFixture fixture) :
         using var created = await client.SendAsync(request);
         created.EnsureSuccessStatusCode();
         var shopToken = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
-        return new Shop(client, shopToken);
+        var shop = new Shop(client, shopToken);
+        var id = new JwtSecurityToken(shopToken).Claims.Single(claim => claim.Type == "active_shop_id").Value;
+        using var configured = await SendAsync(shop, HttpMethod.Put, $"/api/shops/{id}/tally-settings",
+            new { companyName = "Returns QA", expectedVersion = 0 });
+        configured.EnsureSuccessStatusCode();
+        var version = (await configured.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("version").GetInt32();
+        using var mapped = await SendAsync(shop, HttpMethod.Put, $"/api/shops/{id}/tally-profile/ledger-mappings", new
+        {
+            version,
+            mappings = new[]
+            {
+                new { role = "UnknownTender", qualifier = "", ledgerName = "Unallocated Tender Clearing", parentGroup = "Bank Accounts" },
+            },
+        });
+        mapped.EnsureSuccessStatusCode();
+        return shop;
     }
 
     private static async Task<HttpResponseMessage> SendAsync(Shop shop, HttpMethod method, string path, object? body = null)
@@ -426,13 +451,15 @@ public sealed class ReturnAccountingExportTests(PostgreSqlTestFixture fixture) :
 
     private static async Task<IReadOnlyList<TallyVoucher>> TallyVouchersAsync(Shop shop, DateOnly from, DateOnly to)
     {
-        using var response = await ExportAsync(shop, "tallyXml", from, to);
+        using var response = await SendAsync(shop, HttpMethod.Get,
+            $"/api/exports/tally?scope=All&from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}");
         var bytes = await response.Content.ReadAsByteArrayAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, Encoding.UTF8.GetString(bytes));
 
         return TallyImportXml.ReadVouchers(bytes)
             .Descendants("VOUCHER")
             .Select(v => new TallyVoucher(
+                (string)v.Attribute("REMOTEID")!,
                 (string)v.Element("VOUCHERNUMBER")!,
                 (string)v.Attribute("VCHTYPE")!,
                 (string)v.Element("DATE")!,

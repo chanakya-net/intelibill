@@ -42,6 +42,11 @@ GSTR-3B adjustments use direct shop isolation. Composite references bind each ad
 and return period and bind a reversal to an original in the same scope. The ledger mutation trigger
 refuses updates, deletes and truncation.
 
+Tally profiles, ledger mappings, frozen party names, export batches and export items use direct shop isolation.
+Party names and export item facts reject updates, deletes and truncation. The batch foreign keys include
+the shop so a party or item fact cannot reference another shop's batch. Batch file bytes can expire while the
+history metadata remains available.
+
 ## Classify a new table
 
 1. Add one entry to `TenantPolicyManifest.Entries`: `Tenant`, `Child`, or `Exempt` with a written reason.

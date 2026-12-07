@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207100602_Gstr3bAdjustments";
+    public override string LastMigrationId => "20261207105047_TallyFullExports";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -618,6 +618,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("void_reason");
+
+                b.Property<DateTimeOffset?>("VoidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("voided_at");
 
                 b.HasKey("Id")
                     .HasName("pk_credit_notes");
@@ -8054,6 +8058,36 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100)")
                     .HasColumnName("company_name");
 
+                b.Property<string>("DefaultGodownName")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasDefaultValue("Main Location")
+                    .HasColumnName("default_godown_name");
+
+                b.Property<long>("ExportRevision")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasDefaultValue(0L)
+                    .HasColumnName("export_revision");
+
+                b.Property<string>("InvoiceMode")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasDefaultValue("AccountsOnly")
+                    .HasColumnName("invoice_mode");
+
+                b.Property<string>("SalesLedgerMode")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasDefaultValue("Single")
+                    .HasColumnName("sales_ledger_mode");
+
                 b.Property<DateTimeOffset?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("updated_at");
@@ -8066,6 +8100,21 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsConcurrencyToken()
                     .HasColumnType("integer")
                     .HasColumnName("version");
+
+                b.Property<string>("VoucherTypesJson")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("voucher_types_json")
+                    .HasDefaultValueSql("'{}'::jsonb");
+
+                b.Property<string>("WalkInHandling")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasDefaultValue("CashLedger")
+                    .HasColumnName("walk_in_handling");
 
                 b.HasKey("ShopId")
                     .HasName("pk_shop_tally_settings");
@@ -9368,6 +9417,267 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("supplier_return_lines", t =>
                     {
                         t.HasCheckConstraint("ck_supplier_return_lines_amounts", "quantity > 0 AND quantity <= received_quantity AND proposed_credit_amount >= 0 AND effective_total_cost >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.TallyExportBatch", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("AlterCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("alter_count");
+
+                b.Property<int>("CancelCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("cancel_count");
+
+                b.Property<string>("CompanyKey")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("company_key");
+
+                b.Property<byte[]>("Content")
+                    .HasColumnType("bytea")
+                    .HasColumnName("content");
+
+                b.Property<string>("ContentSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("content_sha256");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("content_type");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasMaxLength(180)
+                    .HasColumnType("character varying(180)")
+                    .HasColumnName("file_name");
+
+                b.Property<DateOnly>("From")
+                    .HasColumnType("date")
+                    .HasColumnName("from");
+
+                b.Property<int>("MasterCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("master_count");
+
+                b.Property<string>("Mode")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("mode");
+
+                b.Property<DateTimeOffset>("RequestedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("requested_at");
+
+                b.Property<Guid>("RequestedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("requested_by");
+
+                b.Property<string>("Scope")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("scope");
+
+                var sequence = b.Property<long>("Sequence")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("sequence");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(sequence);
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<DateOnly>("To")
+                    .HasColumnType("date")
+                    .HasColumnName("to");
+
+                b.Property<int>("VoucherCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("voucher_count");
+
+                b.HasKey("Id")
+                    .HasName("pk_tally_export_batches");
+
+                b.HasAlternateKey("ShopId", "Id")
+                    .HasName("ak_tally_export_batches_shop_id_id");
+
+                b.HasIndex("ShopId", "CompanyKey", "RequestedAt")
+                    .HasDatabaseName("ix_tally_export_batches_shop_id_company_key_requested_at");
+
+                b.HasIndex("ShopId", "RequestedAt", "Id")
+                    .IsDescending(false, true, true)
+                    .HasDatabaseName("ix_tally_export_batches_shop_id_requested_at_id");
+
+                b.ToTable("tally_export_batches", t =>
+                    {
+                        t.HasCheckConstraint("ck_tally_export_batches_mode", "mode IN ('OnlyNew', 'Full')");
+
+                        t.HasCheckConstraint("ck_tally_export_batches_scope", "scope IN ('Masters', 'Vouchers', 'All', 'OpeningBalances')");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.TallyExportItem", b =>
+            {
+                b.Property<Guid>("BatchId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("batch_id");
+
+                b.Property<string>("RecordKind")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("record_kind");
+
+                b.Property<string>("RemoteId")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("remote_id");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("action");
+
+                b.Property<string>("ContentSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("content_sha256");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<DateOnly>("VoucherDate")
+                    .HasColumnType("date")
+                    .HasColumnName("voucher_date");
+
+                b.Property<bool>("IsStockOnly")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_stock_only");
+
+                b.Property<string>("VoucherNumber")
+                    .IsRequired()
+                    .HasMaxLength(180)
+                    .HasColumnType("character varying(180)")
+                    .HasColumnName("voucher_number");
+
+                b.Property<string>("VoucherType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("voucher_type");
+
+                b.HasKey("BatchId", "RecordKind", "RemoteId")
+                    .HasName("pk_tally_export_items");
+
+                b.HasIndex("ShopId", "BatchId")
+                    .HasDatabaseName("ix_tally_export_items_shop_id_batch_id");
+
+                b.HasIndex("ShopId", "RecordKind", "RemoteId", "BatchId")
+                    .HasDatabaseName("ix_tally_export_items_shop_id_record_kind_remote_id_batch_id");
+
+                b.ToTable("tally_export_items", t =>
+                    {
+                        t.HasCheckConstraint("ck_tally_export_items_action", "action IN ('Create', 'Alter', 'Cancel')");
+
+                        t.HasCheckConstraint("ck_tally_export_items_kind", "record_kind IN ('Master', 'Voucher')");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.TallyLedgerMapping", b =>
+            {
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("Role")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("role");
+
+                b.Property<string>("Qualifier")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("qualifier");
+
+                b.Property<string>("LedgerName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("ledger_name");
+
+                b.Property<string>("ParentGroup")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("parent_group");
+
+                b.HasKey("ShopId", "Role", "Qualifier")
+                    .HasName("pk_tally_ledger_mappings");
+
+                b.ToTable("tally_ledger_mappings");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.TallyPartyLedger", b =>
+            {
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("PartyKind")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("party_kind");
+
+                b.Property<Guid>("PartyId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("party_id");
+
+                b.Property<Guid>("FirstExportedBatchId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("first_exported_batch_id");
+
+                b.Property<string>("LedgerName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("ledger_name");
+
+                b.Property<string>("LedgerNameKey")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("ledger_name_key");
+
+                b.HasKey("ShopId", "PartyKind", "PartyId")
+                    .HasName("pk_tally_party_ledgers");
+
+                b.HasIndex("ShopId", "FirstExportedBatchId")
+                    .HasDatabaseName("ix_tally_party_ledgers_shop_id_first_exported_batch_id");
+
+                b.HasIndex("ShopId", "LedgerNameKey")
+                    .IsUnique()
+                    .HasDatabaseName("ix_tally_party_ledgers_shop_id_ledger_name_key");
+
+                b.ToTable("tally_party_ledgers", t =>
+                    {
+                        t.HasCheckConstraint("ck_tally_party_ledgers_kind", "party_kind IN ('Customer', 'Supplier')");
                     });
             });
 
@@ -12028,6 +12338,48 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_supplier_return_lines_inventory_batches_inventory_batch_id_");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.TallyExportBatch", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Shop", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_tally_export_batches_shops_shop_id");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.TallyExportItem", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.TallyExportBatch", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId", "BatchId")
+                    .HasPrincipalKey("ShopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_tally_export_items_tally_export_batches_shop_id_batch_id");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.TallyLedgerMapping", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.ShopTallySettings", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_tally_ledger_mappings_shop_tally_settings_shop_id");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.TallyPartyLedger", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.TallyExportBatch", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId", "FirstExportedBatchId")
+                    .HasPrincipalKey("ShopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_tally_party_ledgers_tally_export_batches_shop_id_first_expo");
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.Till", b =>

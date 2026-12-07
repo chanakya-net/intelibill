@@ -1,0 +1,20 @@
+.tally-mapping-table {
+  th[scope="row"] {
+    text-align: start;
+    padding-inline: var(--ib-space-3, 0.75rem);
+  }
+
+  th,
+  td {
+    white-space: normal;
+  }
+
+  .ib-input {
+    min-inline-size: var(--ib-control-grid-min, 14rem);
+  }
+}
+
+.tally-mapping-source {
+  display: block;
+  overflow-wrap: anywhere;
+}

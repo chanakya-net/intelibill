@@ -117,7 +117,10 @@ public static class ReturnAdjustmentProjector
             settlements,
             lines,
             kind == ReturnAdjustmentEntryKind.VoidReversal ? saleReturn.VoidReason : null,
-            documentTaxComponents);
+            documentTaxComponents)
+        {
+            CreditNoteDocument = saleReturn.CreditNoteDocument,
+        };
     }
 
     private static List<InvoiceTaxComponent> FrozenCreditNoteComponents(

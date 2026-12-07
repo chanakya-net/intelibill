@@ -136,6 +136,12 @@ export const shellRoutes: Routes = [
           ),
       },
       {
+        path: 'reports/tally',
+        canActivate: [profitLossGuard],
+        loadComponent: () =>
+          import('../../features/tally/pages/tally-page.component').then((m) => m.TallyPageComponent),
+      },
+      {
         path: 'reports/gst',
         loadChildren: () =>
           import('../../features/gst-returns/gst-returns.routes').then(

@@ -1,0 +1,14 @@
+.tally-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  gap: var(--ib-space-4, 1rem);
+  min-width: 0;
+}
+
+.tally-workspace__notice {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: var(--ib-space-3, 0.75rem);
+}

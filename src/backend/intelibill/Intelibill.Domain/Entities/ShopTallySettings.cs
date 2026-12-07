@@ -3,7 +3,7 @@ using Intelibill.Domain.Common;
 
 namespace Intelibill.Domain.Entities;
 
-public sealed class ShopTallySettings
+public sealed partial class ShopTallySettings
 {
     public const int MaxCompanyNameLength = 100;
 
@@ -41,10 +41,8 @@ public sealed class ShopTallySettings
             return false;
         }
 
-        Version = checked(Version + 1);
         CompanyName = normalized;
-        UpdatedAt = now;
-        UpdatedByUserId = actor;
+        MarkUpdated(actor, now);
         return true;
     }
 }

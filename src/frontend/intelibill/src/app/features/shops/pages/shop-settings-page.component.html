@@ -273,6 +273,11 @@
             <p class="ib-field__hint">{{ 'shops.settings.sections.tallyDescription' | transloco }}</p>
           </div>
           <div class="settings-row-body">
+            @if (activePurchaseSettings() && isSelectedShopOwnerOrManager()) {
+              <a ibButton variant="secondary" size="sm" routerLink="/reports/tally" [queryParams]="{ tab: 'settings' }">
+                {{ 'tally.profile.openSettings' | transloco }}
+              </a>
+            }
             <app-shop-tally-settings
               [shopId]="selectedShopId()"
               [canEdit]="canEditOperating()"

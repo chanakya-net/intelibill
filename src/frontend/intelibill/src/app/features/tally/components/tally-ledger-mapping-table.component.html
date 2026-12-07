@@ -1,0 +1,137 @@
+<section class="ib-panel tally-panel" aria-labelledby="tally-mapping-title">
+  <div class="tally-section-heading">
+    <h2 class="ib-panel__title" id="tally-mapping-title">{{ 'tally.mapping.title' | transloco }}</h2>
+    <p class="ib-field__hint">{{ 'tally.mapping.description' | transloco }}</p>
+  </div>
+  <form class="tally-form" (ngSubmit)="submit()">
+    @if (canEdit()) {
+      <fieldset class="tally-fieldset tally-form" [disabled]="!canModify()">
+        <legend class="ib-label">{{ 'tally.mapping.addRateTitle' | transloco }}</legend>
+        <div class="tally-fields">
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tally.mapping.roleLabel' | transloco }}</span>
+            <select name="tallyRateRole" class="ib-input" [(ngModel)]="rateRole">
+              @for (role of rateRoles; track role) {
+                <option [ngValue]="role">{{ 'tally.mapping.role.' + role | transloco }}</option>
+              }
+            </select>
+          </label>
+          @if (requiresHead()) {
+            <label class="ib-field">
+              <span class="ib-label">{{ 'tally.mapping.taxHead' | transloco }}</span>
+              <select name="tallyTaxHead" class="ib-input" [(ngModel)]="head">
+                @for (item of taxHeads; track item) {
+                  <option [ngValue]="item">{{ 'tally.mapping.heads.' + item | transloco }}</option>
+                }
+              </select>
+            </label>
+          }
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tally.mapping.rate' | transloco }}</span>
+            <input class="ib-input" name="tallyRate" inputmode="decimal" [(ngModel)]="rate" />
+          </label>
+        </div>
+        <div class="tally-actions">
+          <button ibButton type="button" variant="secondary" [disabled]="!canAddRate()" (click)="addRate()">
+            {{ 'tally.mapping.addRate' | transloco }}
+          </button>
+        </div>
+      </fieldset>
+    }
+
+    @for (group of groups(); track group.group) {
+      <details class="tally-details" [open]="group.group === 'trading'">
+        <summary>{{ 'tally.mapping.groups.' + group.group | transloco }}</summary>
+        <div class="ib-table-viewport" role="region" tabindex="0" [attr.aria-label]="'tally.mapping.groups.' + group.group | transloco">
+          <table class="ib-table tally-mapping-table">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'tally.mapping.roleLabel' | transloco }}</th>
+                <th scope="col">{{ 'tally.mapping.ledgerName' | transloco }}</th>
+                <th scope="col">{{ 'tally.mapping.parentGroup' | transloco }}</th>
+                <th scope="col">{{ 'tally.mapping.status' | transloco }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of group.rows; track row.key) {
+                <tr>
+                  <th scope="row">
+                    <span [id]="'tally-mapping-role-' + row.key">{{ 'tally.mapping.role.' + row.role | transloco }}</span>
+                    @if (row.qualifier) {
+                      <span class="ib-field__hint tally-mapping-source">{{ row.sourceName || row.qualifier }}</span>
+                    }
+                  </th>
+                  <td>
+                    @if (row.groupOnly) {
+                      <span aria-hidden="true">·</span>
+                    } @else if (row.custom && canEdit()) {
+                      <input
+                        class="ib-input"
+                        maxlength="100"
+                        [name]="'tally-ledger-' + row.key"
+                        [attr.aria-label]="'tally.mapping.ledgerName' | transloco"
+                        [attr.aria-describedby]="'tally-mapping-role-' + row.key"
+                        [disabled]="!canModify()"
+                        [ngModel]="row.ledgerName"
+                        (ngModelChange)="editCell(row.key, 'ledgerName', $event)"
+                      />
+                    } @else {
+                      {{ row.ledgerName || ('tally.mapping.unmapped' | transloco) }}
+                    }
+                  </td>
+                  <td>
+                    @if (row.custom && canEdit()) {
+                      <input
+                        class="ib-input"
+                        maxlength="100"
+                        [name]="'tally-group-' + row.key"
+                        [attr.aria-label]="'tally.mapping.parentGroup' | transloco"
+                        [attr.aria-describedby]="'tally-mapping-role-' + row.key"
+                        [disabled]="!canModify()"
+                        [ngModel]="row.parentGroup"
+                        (ngModelChange)="editCell(row.key, 'parentGroup', $event)"
+                      />
+                    } @else {
+                      {{ row.parentGroup }}
+                    }
+                  </td>
+                  <td>
+                    <div class="tally-actions">
+                      @if (row.custom) {
+                        @if (canEdit()) {
+                          <button ibButton type="button" variant="ghost" size="sm" [disabled]="!canModify()" (click)="reset(row.key)">
+                            {{ 'tally.mapping.reset' | transloco }}
+                          </button>
+                        } @else {
+                          <ib-tag>{{ 'tally.mapping.custom' | transloco }}</ib-tag>
+                        }
+                      } @else {
+                        @if (row.ledgerName || row.parentGroup) {
+                          <ib-tag>{{ 'tally.mapping.defaulted' | transloco }}</ib-tag>
+                        }
+                        @if (canEdit()) {
+                          <button ibButton type="button" variant="ghost" size="sm" [disabled]="!canModify()" (click)="edit(row)">
+                            {{ 'tally.mapping.edit' | transloco }}
+                          </button>
+                        }
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </details>
+    }
+
+    @if (canEdit()) {
+      @if (validation(); as key) {
+        <p class="ib-field__error" role="alert">{{ key | transloco }}</p>
+      }
+      <div class="tally-actions">
+        <button ibButton type="submit" variant="primary" [disabled]="!canSave()">{{ 'tally.mapping.save' | transloco }}</button>
+      </div>
+    }
+  </form>
+</section>

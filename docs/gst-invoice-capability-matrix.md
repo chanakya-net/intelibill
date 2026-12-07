@@ -254,6 +254,11 @@ Review 2.
 
 ### Tally vouchers
 
+Task 13 exports booked purchases, supplier and customer settlements, expenses, till journals and optional item
+vouchers alongside sales and returns. Issued sales and statutory credit notes use their frozen tax component
+amounts. The Windows import and GST-classification checks for the new full-export layouts remain part of
+native TallyPrime verification.
+
 Review 1 and 2.
 
 | Rule | Proposed treatment for review |

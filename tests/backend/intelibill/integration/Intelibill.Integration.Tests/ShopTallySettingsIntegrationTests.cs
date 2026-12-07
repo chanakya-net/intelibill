@@ -154,20 +154,18 @@ public sealed class ShopTallySettingsIntegrationTests(PostgreSqlTestFixture fixt
     }
 
     [Fact]
-    public async Task TallyExport_UsesSavedCompanyNameInSvCurrentCompanyAndOmitsWhenCleared()
+    public async Task TallyExport_RequiresCompanyAndUsesItInBothDocuments()
     {
         using var client = CreateClient();
         var (shopId, token, _) = await CreateShopAsync(client, "export-company");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var today = BusinessDates.Today;
-        var exportUrl = $"/api/exports/sales?format=tallyXml&level=summary&startDate={today.AddDays(-1):yyyy-MM-dd}&endDate={today:yyyy-MM-dd}";
+        var exportUrl = $"/api/exports/tally?scope=All&from={today.AddDays(-1):yyyy-MM-dd}&to={today:yyyy-MM-dd}";
 
         using var blankResponse = await client.GetAsync(exportUrl);
-        Assert.Equal(HttpStatusCode.OK, blankResponse.StatusCode);
-        var blankPackage = TallyImportXml.ReadPackage(await blankResponse.Content.ReadAsByteArrayAsync());
-        Assert.Empty(blankPackage.Masters.Descendants("SVCURRENTCOMPANY"));
-        Assert.Empty(blankPackage.Vouchers.Descendants("SVCURRENTCOMPANY"));
+        Assert.Equal(HttpStatusCode.BadRequest, blankResponse.StatusCode);
+        Assert.Contains("TallyExport.ProfileMissing", await blankResponse.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
         using var put = await client.PutAsJsonAsync(
             $"/api/shops/{shopId}/tally-settings",

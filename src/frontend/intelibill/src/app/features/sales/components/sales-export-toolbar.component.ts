@@ -12,12 +12,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideChevronDown, LucideDownload } from '@lucide/angular';
 import { BrnPopover, BrnPopoverContent, BrnPopoverTrigger } from '@spartan-ng/brain/popover';
 import { startWith } from 'rxjs';
 
+import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
 import {
   SalesExportFormat,
@@ -28,7 +30,6 @@ import {
 export interface SalesExportMenuItem {
   readonly id: string;
   readonly label: string;
-  readonly hint?: string;
   readonly disabled: boolean;
   readonly automationId: string;
   readonly command: () => void;
@@ -48,6 +49,7 @@ let exportMenuSequence = 0;
     IbButtonDirective,
     LucideChevronDown,
     LucideDownload,
+    RouterLink,
     TranslocoPipe,
   ],
   templateUrl: './sales-export-toolbar.component.html',
@@ -72,6 +74,7 @@ export class SalesExportToolbarComponent {
   readonly isExporting = signal(false);
   readonly exportError = signal('');
   readonly menuOpen = signal(false);
+  protected readonly canAccessTally = inject(ShopPermissionsService).isOwnerOrManagerOfActiveShop;
 
   readonly exportMenuItems = computed<readonly SalesExportMenuItem[]>(() => {
     this.activeLang();
@@ -91,14 +94,6 @@ export class SalesExportToolbarComponent {
         disabled: exporting,
         automationId: 'pdf',
         command: () => this.exportToPdf(),
-      },
-      {
-        id: 'tallyXml',
-        label: this.translocoService.translate('sales.export.format.tally'),
-        hint: this.translocoService.translate('sales.export.format.tallyHint'),
-        disabled: exporting,
-        automationId: 'tallyXml',
-        command: () => this.exportToTally(),
       },
     ];
   });
@@ -145,13 +140,13 @@ export class SalesExportToolbarComponent {
 
     const menuElement = event.currentTarget as HTMLElement | null;
     const items = [
-      ...(menuElement?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []),
+      ...(menuElement?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? []),
     ];
     if (items.length === 0) {
       return;
     }
     event.preventDefault();
-    const currentIndex = items.indexOf(this.document.activeElement as HTMLButtonElement);
+    const currentIndex = items.indexOf(this.document.activeElement as HTMLElement);
     const delta = event.key === 'ArrowDown' ? 1 : -1;
     const nextIndex =
       currentIndex < 0 ? 0 : (currentIndex + delta + items.length) % items.length;
@@ -164,10 +159,6 @@ export class SalesExportToolbarComponent {
 
   exportToPdf(): void {
     this.export('pdf');
-  }
-
-  exportToTally(): void {
-    this.export('tallyXml');
   }
 
   private export(format: SalesExportFormat): void {

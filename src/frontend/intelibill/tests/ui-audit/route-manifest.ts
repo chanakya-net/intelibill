@@ -143,6 +143,7 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   shellRoute('dashboard', MANAGEMENT_ROLES),
   shellRoute('sales/new'),
   shellRoute('sales/profit-loss', MANAGEMENT_ROLES),
+  shellRoute('reports/tally', MANAGEMENT_ROLES),
   shellRoute('reports/gst', MANAGEMENT_ROLES),
   shellRoute('reports/gst/gstr1', MANAGEMENT_ROLES),
   shellRoute('reports/gst/gstr2b', MANAGEMENT_ROLES),

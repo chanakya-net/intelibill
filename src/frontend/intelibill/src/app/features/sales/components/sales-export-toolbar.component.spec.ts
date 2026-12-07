@@ -1,4 +1,5 @@
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { readFileSync } from 'node:fs';
@@ -6,6 +7,7 @@ import { join } from 'node:path';
 import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
 import { SalesExportService } from '../services/sales-export.service';
 import { SalesExportToolbarComponent } from './sales-export-toolbar.component';
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
@@ -36,7 +38,11 @@ describe('SalesExportToolbarComponent', () => {
           preloadLangs: true,
         }),
       ],
-      providers: [{ provide: SalesExportService, useValue: salesExportService }],
+      providers: [
+        provideRouter([]),
+        { provide: SalesExportService, useValue: salesExportService },
+        { provide: ShopPermissionsService, useValue: { isOwnerOrManagerOfActiveShop: () => true } },
+      ],
     }).compileComponents();
   });
 
@@ -89,7 +95,8 @@ describe('SalesExportToolbarComponent', () => {
     const menu = document.querySelector('[role="menu"]');
     expect(menu).toBeTruthy();
     expect(menu?.querySelectorAll('[role="menuitem"]').length).toBe(3);
-    expect(fixture.componentInstance.exportMenuItems().map((item) => item.id)).toEqual(['xlsx', 'pdf', 'tallyXml']);
+    expect(fixture.componentInstance.exportMenuItems().map((item) => item.id)).toEqual(['xlsx', 'pdf']);
+    expect(menu?.querySelector('a')?.getAttribute('href')).toBe('/reports/tally');
     fixture.destroy();
   });
 
@@ -165,7 +172,7 @@ describe('SalesExportToolbarComponent', () => {
     const fixture = TestBed.createComponent(SalesExportToolbarComponent);
     fixture.detectChanges();
 
-    fixture.componentInstance.exportToTally();
+    fixture.componentInstance.exportToExcel();
     fixture.detectChanges();
 
     expect(fixture.componentInstance.exportError()).toBe('Export generation failed');

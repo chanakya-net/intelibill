@@ -1,0 +1,108 @@
+<div class="tally-workspace">
+  <ib-page-header [title]="'tally.title' | transloco" [subtitle]="'tally.subtitle' | transloco" />
+  @for (owner of scope(); track owner.epoch) {
+    <ib-segmented-control
+      [options]="tabs()"
+      [value]="workspace.activeTab()"
+      [ariaLabel]="'tally.title' | transloco"
+      (valueChange)="workspace.selectTab($event)"
+    />
+    @if (workspace.operation().error; as error) {
+      <ib-error-banner
+        [message]="error.messageKey | transloco"
+        [retryLabel]="operationRetry() | transloco"
+        (retry)="workspace.reloadProfile()"
+      />
+    }
+
+    @switch (workspace.activeTab()) {
+      @case ('export') {
+        @if (workspace.profile.isLoading()) {
+          <app-page-skeleton variant="detail" />
+        } @else if (profileError(); as error) {
+          <ib-error-banner
+            [message]="error.messageKey | transloco"
+            [retryLabel]="'tally.retry' | transloco"
+            (retry)="workspace.reloadProfile()"
+          />
+        } @else if (!ready()) {
+          <div class="ib-panel tally-workspace__notice">
+            <p>{{ 'tally.errors.profileMissing' | transloco }}</p>
+            <button type="button" ibButton variant="secondary" (click)="workspace.selectTab('settings')">
+              {{ 'tally.tabs.settings' | transloco }}
+            </button>
+          </div>
+        }
+        <app-tally-export-panel
+          [ready]="ready()"
+          [busy]="workspace.operation().busy"
+          [summary]="workspace.operation().summary"
+          (generate)="workspace.export($event)"
+          (generateWithoutTracking)="workspace.exportWithoutTracking($event)"
+          (openingBalances)="workspace.openingBalances($event)"
+        />
+      }
+      @case ('history') {
+        @if (historyError(); as error) {
+          <ib-error-banner
+            [message]="error.messageKey | transloco"
+            [retryLabel]="'tally.retry' | transloco"
+            (retry)="workspace.history.reload()"
+          />
+        } @else {
+          <app-tally-history-table
+            [batches]="history()?.items ?? []"
+            [loading]="workspace.history.isLoading()"
+            [busy]="workspace.operation().busy"
+            [hasPrevious]="workspace.canGoBack()"
+            [hasNext]="!!history()?.nextCursor"
+            (previous)="workspace.previousPage()"
+            (next)="workspace.nextPage()"
+            (redownload)="workspace.redownload($event)"
+          />
+        }
+      }
+      @case ('settings') {
+        @if (!canEdit()) {
+          <p class="ib-field__hint">{{ 'tally.profile.ownerOnly' | transloco }}</p>
+        }
+        @if (workspace.operation().success; as saved) {
+          <p class="ib-panel tally-workspace__notice" role="status">{{ 'tally.saved.' + saved | transloco }}</p>
+        }
+        @if (workspace.profile.isLoading()) {
+          <app-page-skeleton variant="detail" />
+        } @else if (profileError(); as error) {
+          <ib-error-banner
+            [message]="error.messageKey | transloco"
+            [retryLabel]="'tally.retry' | transloco"
+            (retry)="workspace.reloadProfile()"
+          />
+        } @else if (profile(); as settings) {
+          <app-tally-profile-form
+            [profile]="settings"
+            [canEdit]="canEdit()"
+            [busy]="workspace.operation().busy"
+            (save)="workspace.saveProfile($event)"
+          />
+          @if (sourcesError(); as error) {
+            <ib-error-banner
+              [message]="error.messageKey | transloco"
+              [retryLabel]="'tally.retry' | transloco"
+              (retry)="workspace.mappingSources.reload()"
+            />
+          }
+          <app-tally-ledger-mapping-table
+            [profile]="settings"
+            [banks]="sources()?.banks ?? []"
+            [categories]="sources()?.categories ?? []"
+            [canEdit]="canEdit()"
+            [busy]="workspace.operation().busy"
+            (save)="workspace.saveMappings($event)"
+          />
+        }
+      }
+    }
+  } @empty {
+    <p class="ib-field__hint">{{ 'tally.unavailable' | transloco }}</p>
+  }
+</div>

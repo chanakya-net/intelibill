@@ -679,7 +679,7 @@ public class RecordSaleCommandHandlerTests
         var inventory = MakeInventory(shopId, item.Id);
         var expiredCreditNote = CreditNote.Issue(shopId, Guid.NewGuid(), 100m, "Return", "CN-EX", DateTimeOffset.UtcNow.AddDays(-1)).Value;
         var voidedCreditNote = CreditNote.Issue(shopId, Guid.NewGuid(), 100m, "Return", "CN-VO", null).Value;
-        voidedCreditNote.Void("voided");
+        voidedCreditNote.Void("voided", DateTimeOffset.UtcNow);
 
         var command = MakeCommand(shopId, actorId, inventoryBatchId: batch.Id) with
         {

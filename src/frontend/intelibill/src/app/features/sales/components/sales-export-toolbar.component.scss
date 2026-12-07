@@ -40,6 +40,7 @@
   font-size: 0.85rem;
   font-weight: 500;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 
   &:hover:not(:disabled) {
@@ -50,12 +51,6 @@
     opacity: 0.55;
     cursor: not-allowed;
   }
-}
-
-.sales-export-menu__hint {
-  color: var(--ib-muted);
-  font-size: 0.75rem;
-  font-weight: 400;
 }
 
 .export-status,

@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.Exports.Tally;
 using Intelibill.Application.Features.GstReturns.Gstr2b.ReadModels;
 using Intelibill.Infrastructure.Services.GstReturns;
 using Intelibill.Shared.Web.Persistence;
@@ -157,6 +158,17 @@ public static class DependencyInjection
         services.AddScoped<IMembershipAuthorityRepository, MembershipAuthorityRepository>();
         services.AddScoped<IShopSetupPreferencesRepository, ShopSetupPreferencesRepository>();
         services.AddScoped<IShopTallySettingsRepository, ShopTallySettingsRepository>();
+        services.AddScoped<ITallyProfileStore, TallyProfileStore>();
+        services.AddScoped<ITallyExports, TallyExports>();
+        services.AddScoped<TallyExportCatalog>();
+        services.AddScoped<TallyExportTracking>();
+        services.AddScoped<TallyExportFileRetention>();
+        services.AddHostedService<TallyExportRetentionWorker>();
+        services.AddScoped<TallyExportSnapshotSource>();
+        services.AddScoped<TallyExportXml>();
+        services.AddScoped<ITallySupplementalVouchers, TallySupplementalVouchers>();
+        services.AddScoped<ITallyInventoryExport, TallyInventoryExport>();
+        services.AddScoped<ITallyOpeningBalancesExport, TallyOpeningBalancesExport>();
         services.AddScoped<IShopGstFilingProfileRepository, ShopGstFilingProfileRepository>();
         services.AddScoped<Application.Features.Shops.GstFilingProfile.IGstFilingProfileReader, GstFilingProfileReader>();
         services.AddScoped<IGstOutwardLineRepository, GstOutwardLineRepository>();
@@ -304,7 +316,6 @@ public static class DependencyInjection
         services.AddScoped<IExportFileNameBuilder, ExportFileNameBuilder>();
         services.AddScoped<ISalesExcelExportRenderer, Services.Exports.SalesExcelExportRenderer>();
         services.AddScoped<ISalesPdfExportRenderer, Services.Exports.SalesPdfExportRenderer>();
-        services.AddScoped<ISalesTallyXmlExportRenderer, Services.Exports.SalesTallyXmlExportRenderer>();
         services.AddScoped<IProfitLossExcelExportRenderer, Services.Exports.ProfitLossExcelExportRenderer>();
         services.AddScoped<IBarcodeLabelPdfRenderer, BarcodeLabelPdfRenderer>();
         services.AddSingleton<Application.Features.GstReturns.Gstr3b.IGstr3bExcelRenderer, Gstr3bExcelRenderer>();

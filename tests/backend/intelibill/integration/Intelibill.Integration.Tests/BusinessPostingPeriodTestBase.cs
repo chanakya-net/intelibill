@@ -557,7 +557,8 @@ public abstract class BusinessPostingPeriodTestBase(
 
     private protected static async Task<IReadOnlyList<TallyVoucher>> TallyVouchersAsync(Shop shop, DateOnly from, DateOnly to)
     {
-        using var response = await ExportAsync(shop, "tallyXml", from, to);
+        using var response = await SendAsync(shop, HttpMethod.Get,
+            $"/api/exports/tally?scope=All&from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}");
         var bytes = await response.Content.ReadAsByteArrayAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, Encoding.UTF8.GetString(bytes));
         return TallyImportXml.ReadVouchers(bytes).Descendants("VOUCHER")

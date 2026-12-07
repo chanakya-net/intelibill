@@ -58,6 +58,14 @@ A new setting binds to an `*Options` class with a `const string SectionName`, va
 An unbounded result streams as `IAsyncEnumerable<T>` written straight to the response (`GET /api/items/stream`),
 never buffered into a list, with the cancellation token passed through. Everything else pages with a bounded size.
 
+## Accounting exports
+
+Project posted evidence to `AccountingVoucher` before formatting. Use the source ID and a deterministic suffix
+for derived postings. Bill allocations carry positive amounts in the model and must total their ledger line.
+The Tally writer applies the debit or credit sign to both. Item vouchers use the same financial entries with
+lot allocations, and stock-only journals carry their validated physical entries. The tracking hash measures the
+serialized voucher before its import action is assigned so retrying an unchanged range does not create a change.
+
 ## Integration tests
 
 Each test gets its own database, and tests run in parallel within and across classes. A new test class must:

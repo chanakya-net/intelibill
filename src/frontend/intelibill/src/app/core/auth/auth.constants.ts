@@ -38,6 +38,10 @@ export const SHOP_ENDPOINTS = {
   taxProfile: (shopId: string) => `${API_BASE_URL}/shops/${shopId}/tax-profile`,
   tallySettings: (shopId: string) =>
     `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/tally-settings`,
+  tallyProfile: (shopId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/tally-profile`,
+  tallyLedgerMappings: (shopId: string) =>
+    `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/tally-profile/ledger-mappings`,
   gstFilingProfile: (shopId: string) =>
     `${API_BASE_URL}/shops/${encodeURIComponent(shopId)}/gst-filing-profile`,
   addBankAccount: (_: string) => `${API_BASE_URL}/bank-accounts`,
@@ -172,6 +176,10 @@ export const SERVICE_ENDPOINTS = {
 export const EXPORT_ENDPOINTS = {
   sales: `${API_BASE_URL}/exports/sales`,
   profitLoss: `${API_BASE_URL}/exports/profit-loss`,
+  tally: `${API_BASE_URL}/exports/tally`,
+  tallyBatches: `${API_BASE_URL}/exports/tally/batches`,
+  tallyBatchFile: (id: string) => `${API_BASE_URL}/exports/tally/batches/${encodeURIComponent(id)}/file`,
+  tallyOpeningBalances: `${API_BASE_URL}/exports/tally/opening-balances`,
 } as const;
 
 export const CONNECTIVITY_ENDPOINTS = {

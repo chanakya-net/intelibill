@@ -28,6 +28,11 @@ internal static class TallyVoucherXmlWriter
             element.Add(new XElement("PARTYLEDGERNAME", voucher.PartyLedger));
         }
 
+        if (voucher.Gst is { } gst)
+        {
+            AddGstDetails(element, gst);
+        }
+
         element.Add(new XElement("PERSISTEDVIEW", AccountingVoucherView));
         element.Add(new XElement("ISINVOICE", "No"));
 
@@ -42,6 +47,25 @@ internal static class TallyVoucherXmlWriter
         }
 
         return element;
+    }
+
+    private static void AddGstDetails(XElement voucher, AccountingVoucherGst gst)
+    {
+        AddOptional(voucher, "CMPGSTIN", gst.CompanyGstin);
+        AddOptional(voucher, "CMPGSTSTATE", gst.CompanyState);
+        AddOptional(voucher, "PARTYNAME", gst.PartyName);
+        AddOptional(voucher, "PARTYGSTIN", gst.PartyGstin);
+        AddOptional(voucher, "STATENAME", gst.PartyState);
+        AddOptional(voucher, "PLACEOFSUPPLY", gst.PlaceOfSupply);
+        AddOptional(voucher, "GSTREGISTRATIONTYPE", gst.PartyRegistrationType);
+    }
+
+    private static void AddOptional(XElement voucher, string elementName, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            voucher.Add(new XElement(elementName, value));
+        }
     }
 
     private static IEnumerable<(AccountingVoucherLine Line, bool IsParty)> OrderLinesWithPartyFirst(AccountingVoucher voucher)
@@ -85,13 +109,16 @@ internal static class TallyVoucherXmlWriter
             new XElement("ISPARTYLEDGER", isParty ? "Yes" : "No"),
             new XElement("AMOUNT", formattedAmount));
 
-        if (line.Bill is { } bill)
+        IReadOnlyList<AccountingBillAllocation> bills = line.Bill is { } bill ? [bill] : line.Bills;
+        foreach (var allocation in bills)
         {
+            var amount = allocation.Amount ?? line.Amount;
+            var signedBill = line.IsDebit ? -amount : amount;
             entry.Add(new XElement(
                 "BILLALLOCATIONS.LIST",
-                new XElement("NAME", bill.Name),
-                new XElement("BILLTYPE", FormatBillType(bill.Kind)),
-                new XElement("AMOUNT", formattedAmount)));
+                new XElement("NAME", allocation.Name),
+                new XElement("BILLTYPE", FormatBillType(allocation.Kind)),
+                new XElement("AMOUNT", signedBill.ToString("F2", CultureInfo.InvariantCulture))));
         }
 
         return entry;
@@ -102,6 +129,7 @@ internal static class TallyVoucherXmlWriter
         {
             AccountingBillKind.NewReference => "New Ref",
             AccountingBillKind.AgainstReference => "Agst Ref",
+            AccountingBillKind.OnAccount => "On Account",
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown accounting bill allocation kind.")
         };
 

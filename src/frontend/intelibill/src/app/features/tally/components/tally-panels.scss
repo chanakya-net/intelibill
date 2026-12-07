@@ -1,0 +1,67 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ib-space-4, 1rem);
+  min-width: 0;
+}
+
+.tally-panel,
+.tally-section-heading,
+.tally-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ib-space-3, 0.75rem);
+  min-width: 0;
+}
+
+.tally-panel {
+  padding: var(--ib-space-4, 1rem);
+}
+
+.tally-section-heading {
+  gap: var(--ib-space-1, 0.25rem);
+}
+
+.tally-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--ib-control-grid-min, 14rem)), 1fr));
+  gap: var(--ib-space-3, 0.75rem);
+}
+
+.tally-actions,
+.tally-checkbox {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ib-space-2, 0.5rem);
+}
+
+.tally-file-name {
+  overflow-wrap: anywhere;
+}
+
+.tally-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.tally-details {
+  border-top: 1px solid var(--ib-border);
+  padding-block-start: var(--ib-space-3, 0.75rem);
+
+  summary {
+    cursor: pointer;
+  }
+
+  > :not(summary) {
+    margin-block-start: var(--ib-space-3, 0.75rem);
+  }
+}
+
+ib-data-table,
+.tally-details,
+.ib-table-viewport {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}

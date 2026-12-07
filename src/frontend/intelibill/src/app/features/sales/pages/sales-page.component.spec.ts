@@ -1,3 +1,4 @@
+import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -35,7 +36,10 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
 
 beforeEach(() => {
   TestBed.configureTestingModule({
-    providers: [{ provide: LocalizationService, useValue: { currentLanguage: () => 'en-IN' } }],
+    providers: [
+      { provide: LocalizationService, useValue: { currentLanguage: () => 'en-IN' } },
+      { provide: ShopPermissionsService, useValue: { isOwnerOrManagerOfActiveShop: () => true } },
+    ],
   });
 });
 

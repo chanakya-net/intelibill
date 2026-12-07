@@ -5,7 +5,7 @@ import { Observable } from 'rxjs';
 import { EXPORT_ENDPOINTS } from '../../../core/auth/auth.constants';
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
 
-export type SalesExportFormat = 'xlsx' | 'pdf' | 'tallyXml';
+export type SalesExportFormat = 'xlsx' | 'pdf';
 export type SalesExportLevel = 'summary' | 'lineItems';
 
 export interface ProfitLossExportParams {

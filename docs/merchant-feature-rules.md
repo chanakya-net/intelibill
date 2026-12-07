@@ -158,33 +158,32 @@ read; no file is ever truncated.
 
 ## Tally export
 
-`GET /api/exports/sales?format=tallyXml` returns a `.zip` package (`application/zip`) containing two UTF-8 XML
-documents with `tallyprime/1` format markers and accounting version `v2`:
+Owners and Managers use **Reports → Tally Export** for Masters, Vouchers, All, export history and one-off opening
+balances. Owners set the target company and can map ledgers, choose a walk-in debtor, or group sales by GST rate.
+Accounts-only is the default. Item mode adds units, stock masters, lot allocations and stock journals.
+An item-mode voucher export requires receiving evidence linked to posted supplier bills in the selected period.
 
-1. `1-masters.xml` (`REPORTNAME = All Masters`) — every ledger master referenced by the period's vouchers (`LEDGER`
-   with `NAME.LIST`, `PARENT` and `ISBILLWISEON`). Import first in TallyPrime (**Import → Masters**).
-2. `2-vouchers.xml` (`REPORTNAME = Vouchers`) — double-entry accounting vouchers (`VOUCHER` with
-   `ALLLEDGERENTRIES.LIST`). Import second (**Import → Transactions**).
-
-Rules and operating facts:
-
-- **Target company:** `GET/PUT /api/shops/{shopId}/tally-settings` stores the optional TallyPrime company name per
-  shop (at most 100 characters, no control characters). Owners update it (`BasicShopSetup`); Owners and Managers read
-  it (`History`). When configured, both XML files emit `STATICVARIABLES/SVCURRENTCOMPANY`; when blank,
-  `STATICVARIABLES` is omitted so TallyPrime imports into whichever company is currently open.
-- **Vouchers produced:** `Sales` for invoices, `Credit Note` for returns with a non-zero financial adjustment, and
-  `Journal` for return void reversals and `SC-` sale cancellations. Every voucher is validated by
-  `AccountingVoucherValidator`; any invalid or unbalanced voucher refuses the whole export. In TallyPrime, enable the
-  **Credit Note** voucher type if hidden, and enable **F12 → Allow Cash Accounts in Journals = Yes** when importing
-  cash-refund `SC-` cancellations.
-- **Signs, party and bill-wise allocations:** debits carry `ISDEEMEDPOSITIVE = Yes` with negative `AMOUNT`; credits
-  carry `ISDEEMEDPOSITIVE = No` with positive `AMOUNT`. The party line appears first (`ISPARTYLEDGER = Yes`). Sundry
-  Debtors ledgers have `ISBILLWISEON = Yes` and emit `BILLALLOCATIONS.LIST` (`New Ref` on sales, `Agst Ref` on
-  returns, void reversals and cancellations).
-- **`REMOTEID`:** each voucher carries a stable lower-case UUID `REMOTEID` derived from its source entity — sale
-  `{SaleId:D}`, return credit note `{SaleReturnId:D}`, return void reversal `{SaleReturnId:D}-void`, and sale
-  cancellation `{CancellationId:D}` — with `ACTION="Create"`. Re-importing an overlapping period is not deduplicated
-  automatically; operators should export non-overlapping date ranges.
+- **Import order:** extract the All ZIP and import `1-masters.xml` before `2-vouchers.xml`. Set up the company,
+  financial year, matching GST registration and bill-wise tracking in TallyPrime. For stock, enable batches and
+  create the selected godown. Enable Cash Accounts in Journals when the sample contains cash adjustments.
+- **Debits and bills:** debits have negative `AMOUNT` and credits have positive `AMOUNT`. Bills open with
+  `New Ref`, settlements use `Agst Ref`, and recorded unallocated amounts use `On Account`. Tax components
+  come from posted evidence. Every voucher passes validation before any bytes are returned.
+- **Cash and clearing:** supplier settlements and till source vouchers each carry their own money once. An
+  external refund without a recorded payout stays in refund clearing. A stand-alone store-credit void without
+  refund evidence uses Store Credit Void Clearing for accountant review. Unknown historical tender requires an explicit mapping.
+- **Tracking:** Only new or changed compares each selected master and voucher to the latest exported identity for
+  that shop and Tally company. A changed voucher emits `Alter`, a previously exported in-place void emits `Cancel`,
+  and a recorded reversal keeps its own voucher. History records file generation. Check TallyPrime's result before
+  the next incremental file and re-download the original from history if the earlier import needs to be repeated.
+  If the company already has files from the retired sales export, verify overlapping voucher IDs and ledger names
+  in a backup company before importing the first tracked file.
+- **Bounds:** exports share the 366-day window and 50,000 source/output limits. Opening balances use an as-of date
+  and the same row limits. Party balances include open bill allocations and on-account balances. Cash uses the
+  latest counted close for each till through the cutoff, and bank openings are zero. Item-mode opening includes
+  reconstructable batch quantities and stock value. Use a fresh company or back up existing balances before import.
+- **History:** the original file is available for 90 days. A periodic cleanup removes expired file bytes and keeps
+  batch and change metadata.
 
 ## GST filing profile
 

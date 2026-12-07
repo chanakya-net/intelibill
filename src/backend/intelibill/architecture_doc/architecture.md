@@ -110,11 +110,15 @@ API enforces what it receives.
   tax-inclusive taxed lines; `PreTaxAmountBeforeDiscount + Round(PreTaxAmountBeforeDiscount * TaxRatePercent / 100)`
   otherwise), so it includes the tax that discounts remove (`TotalBeforeDiscount - TotalAmount` equals the
   tax-inclusive discount) and matches the undiscounted invoice total across online and offline arithmetic.
-- **Exports**: an accounting export is refused whole if any voucher does not balance. Tally sales exports run
-  through `TallyVoucherBuilder` → `AccountingVoucherValidator` → `TallyLedgerBuilder` / `TallyVoucherXmlWriter` /
-  `TallyEnvelopeWriter` → `TallyExportPackage`, emitting a deterministic zip (`1-masters.xml`, `2-vouchers.xml`) with
-  entity-derived `REMOTEID`s (`{SaleId:D}`, `{SaleReturnId:D}`, `{SaleReturnId:D}-void`, `{CancellationId:D}`) and
-  optional `SVCURRENTCOMPANY` from tenant-isolated `shop_tally_settings`.
+- **Tally exports**: the profile extends `shop_tally_settings`, with versioned changes and tenant-scoped
+  ledger mappings. An export reads sales, payments, expenses, supplier documents, tills and optional item
+  movements in one bounded repeatable-read snapshot. `AccountingVoucherValidator` checks every posting and
+  its bill/stock allocations before rendering. Separate UTF-8 TallyPrime envelopes use the configured company
+  and names, with entity-derived voucher IDs and immutable party names for tracked exports.
+  The tracked operation locks the profile and saves the batch, canonical item hashes and new party names
+  atomically. History is tenant-scoped and keeps the original ZIP or XML for 90 days of downloads.
+  Expense copies created for supplier settlements and till movements already represented by source vouchers
+  are excluded. Outside-till refunds and unresolved stand-alone store-credit voids use clearing ledgers.
 - **GST outward ledger signs**: `gst_outward_lines` stores original invoice lines as non-negative (`≥ 0`), original
   credit-note lines as non-positive (`≤ 0`), and append-only cancellation rows with the opposite sign of the row they
   reverse (while keeping that row's `return_period`). `rate_percent` is always unsigned, so `SUM()` over a period

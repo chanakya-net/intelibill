@@ -86,17 +86,22 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         using var delivery = CreateClient(host);
         var shop = await CreateShopAsync(merchant);
         var otherShop = await CreateShopAsync(unrelated);
+        using var configured = await merchant.PutAsJsonAsync($"/api/shops/{shop:D}/tally-settings",
+            new { companyName = "History QA", expectedVersion = 0 }, Ct);
+        Assert.Equal(HttpStatusCode.OK, configured.StatusCode);
         var grant = await BindAsync(shop);
         await DeliverAsync(delivery, key, grant);
         await EnforceAsync(shop);
         var sale = await CreateSaleAsync(merchant);
         var otherSale = await CreateSaleAsync(unrelated);
         var detailPath = $"/api/sales/{sale:D}";
+        var saleDate = BusinessDates.Of(_clock.Now);
+        var tallyPath = $"/api/exports/tally?scope=All&from={saleDate:yyyy-MM-dd}&to={saleDate:yyyy-MM-dd}";
         using var original = await merchant.GetAsync(detailPath, Ct);
         var frozen = (await ReadSuccessAsync(original)).GetProperty("document").GetRawText();
 
         _clock.Now = grant.Shop!.AccessEndsAt!.Value;
-        await AssertHistoryAsync(merchant, detailPath, frozen);
+        await AssertHistoryAsync(merchant, detailPath, tallyPath, frozen);
 
         var trading = grant with
         {
@@ -104,7 +109,7 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
             Account = grant.Account! with { Revision = 2, Restriction = "Trading" },
         };
         await DeliverAsync(delivery, key, trading);
-        await AssertHistoryAsync(merchant, detailPath, frozen);
+        await AssertHistoryAsync(merchant, detailPath, tallyPath, frozen);
 
         var security = trading with
         {
@@ -112,7 +117,10 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
             Account = trading.Account with { Revision = 3, Restriction = "Security" },
         };
         await DeliverAsync(delivery, key, security);
-        foreach (var path in new[] { detailPath, "/api/sales", "/api/sales/profit-loss", "/api/exports/sales", "/api/exports/profit-loss" })
+        foreach (var path in new[]
+        {
+            detailPath, "/api/sales", "/api/sales/profit-loss", "/api/exports/sales", tallyPath, "/api/exports/profit-loss",
+        })
             await AssertSecurityDenialAsync(merchant, path);
 
         using var selector = await merchant.GetAsync("/api/shops/me", Ct);
@@ -130,7 +138,7 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
             EventId = Guid.NewGuid(),
             Account = security.Account with { Revision = 4, Restriction = "Unrestricted", ReleasedRevision = 3 },
         });
-        await AssertHistoryAsync(merchant, detailPath, frozen);
+        await AssertHistoryAsync(merchant, detailPath, tallyPath, frozen);
     }
 
     [Fact]
@@ -169,7 +177,7 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         Assert.Equal(HttpStatusCode.OK, siblingHistory.StatusCode);
     }
 
-    private static async Task AssertHistoryAsync(HttpClient merchant, string detailPath, string frozen)
+    private static async Task AssertHistoryAsync(HttpClient merchant, string detailPath, string tallyPath, string frozen)
     {
         using var detail = await merchant.GetAsync(detailPath, Ct);
         Assert.Equal(frozen, (await ReadSuccessAsync(detail)).GetProperty("document").GetRawText());
@@ -183,7 +191,7 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         {
             ("/api/exports/sales?format=xlsx", "PK"),
             ("/api/exports/sales?format=pdf", "%PDF"),
-            ("/api/exports/sales?format=tallyXml", "PK"),
+            (tallyPath, "PK"),
             ("/api/exports/profit-loss", "PK"),
         })
         {

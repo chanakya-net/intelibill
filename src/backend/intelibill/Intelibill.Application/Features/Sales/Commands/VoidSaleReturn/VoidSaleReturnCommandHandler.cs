@@ -215,7 +215,7 @@ public sealed class VoidSaleReturnCommandHandler(
 
         if (creditNote is not null && !creditNote.IsVoided)
         {
-            var noteVoidResult = creditNote.Void(command.Reason);
+            var noteVoidResult = creditNote.Void(command.Reason, processedAt);
             if (noteVoidResult.IsError)
                 return noteVoidResult.Errors;
             creditNoteRepository.Update(creditNote);

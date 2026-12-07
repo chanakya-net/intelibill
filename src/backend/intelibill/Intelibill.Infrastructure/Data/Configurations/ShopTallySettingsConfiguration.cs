@@ -17,6 +17,12 @@ internal sealed class ShopTallySettingsConfiguration : IEntityTypeConfiguration<
         });
 
         builder.HasKey(settings => settings.ShopId);
+        builder.Property(settings => settings.InvoiceMode).HasMaxLength(20).HasDefaultValue("AccountsOnly");
+        builder.Property(settings => settings.WalkInHandling).HasMaxLength(20).HasDefaultValue("CashLedger");
+        builder.Property(settings => settings.SalesLedgerMode).HasMaxLength(20).HasDefaultValue("Single");
+        builder.Property(settings => settings.DefaultGodownName).HasMaxLength(100).HasDefaultValue("Main Location");
+        builder.Property(settings => settings.ExportRevision).HasDefaultValue(0L);
+        builder.Property(settings => settings.VoucherTypesJson).HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
         builder.Property(settings => settings.CompanyName)
             .HasMaxLength(ShopTallySettings.MaxCompanyNameLength);
         builder.Property(settings => settings.Version)

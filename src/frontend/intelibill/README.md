@@ -119,3 +119,9 @@ comparisons and download Excel or PDF. Select a financial year and an applicable
 The worksheet is a draft for accountant review. Owners can prepare the return and record the ARN after external
 filing. Filed figures are available as a frozen snapshot alongside the current worksheet.
 Follow the [local GSTR-3B testing guide](tests/gstr3b-manual.md) to check figures, snapshots and downloads.
+
+Owners and managers can use **Tally export** for accounting masters, vouchers,
+tracked export history, and opening balances. Owners manage company settings,
+voucher names and ledger mappings in the Settings tab. Item invoices include stock
+and batch details. Follow the [local Tally testing guide](tests/tally-export-manual.md)
+to check the browser flow and import the files into TallyPrime.

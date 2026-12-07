@@ -35,6 +35,14 @@ handler	Intelibill.Application.Features.Expenses.Queries.GetExpenseDetail.GetExp
 handler	Intelibill.Application.Features.Expenses.Queries.GetExpenses.GetExpensesQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Exports.ProfitLoss.Queries.ExportProfitLoss.ExportProfitLossQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Exports.Sales.Queries.ExportSales.ExportSalesQueryHandler.Handle	History	M05	-
+handler	Intelibill.Application.Features.Exports.Tally.CreateTallyExportBatchCommandHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Exports.Tally.ExportTallyOpeningBalancesQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Exports.Tally.ExportTallyQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Exports.Tally.GetTallyExportBatchFileQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Exports.Tally.GetTallyExportBatchesQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Exports.Tally.GetTallyProfileQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Exports.Tally.SetTallyLedgerMappingsCommandHandler.HandleAsync	BasicShopSetup	M02	-
+handler	Intelibill.Application.Features.Exports.Tally.UpdateTallyProfileCommandHandler.HandleAsync	BasicShopSetup	M02	-
 handler	Intelibill.Application.Features.FinancialOperations.Queries.GetFinancialOperation.GetFinancialOperationQueryHandler.Handle	Recovery	M12	-
 handler	Intelibill.Application.Features.GstLedger.BackfillGstOutwardLinesCommandHandler.HandleAsync	OperationalCapacity	M04	-
 handler	Intelibill.Application.Features.GstLedger.GetGstOutwardLedgerGapsQueryHandler.HandleAsync	History	M05	-
@@ -259,6 +267,11 @@ route	GET api/expiry-policies/items/{id:guid}	History	M05	protected/request
 route	GET api/expiry-policies/readiness	History	M05	protected/request
 route	GET api/exports/profit-loss	History	M05	protected/request
 route	GET api/exports/sales	History	M05	protected/request
+route	GET api/shops/{shopId:guid}/tally-profile	History	M05	protected/request
+route	GET api/exports/tally/opening-balances	History	M05	protected/request
+route	GET api/exports/tally/batches/{id:guid}/file	History	M05	protected/request
+route	GET api/exports/tally/batches	History	M05	protected/request
+route	GET api/exports/tally	History	M05	protected/request
 route	GET api/financial-operations/{operationType}/{operationKey}	Recovery	M12	protected/request
 route	GET api/gst-returns/gstr2b/cases	History	M05	protected/request
 route	GET api/gst-returns/gstr2b/cases/{caseId:guid}	History	M05	protected/request
@@ -534,3 +547,7 @@ writer	Intelibill.Infrastructure.Services.Auth.IdentitySmsWorker	InternalService
 writer	Intelibill.Infrastructure.Services.Auth.PendingInvitationUserCleanupWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.RateLimiting.RateLimitBucketCleanupWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.StockIntake.InboundRowExecutor	NewTrading	M03	-
+route	POST api/exports/tally/batches	History	M05	protected/request
+route	PUT api/shops/{shopId:guid}/tally-profile	BasicShopSetup	M02	protected/source
+route	PUT api/shops/{shopId:guid}/tally-profile/ledger-mappings	BasicShopSetup	M02	protected/source
+writer	Intelibill.Infrastructure.Services.Exports.TallyExportRetentionWorker	InternalService	internal	-

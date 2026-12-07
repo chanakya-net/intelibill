@@ -326,7 +326,7 @@ public sealed class VoidSaleReturnCommandHandlerTests
             reason: "Store credit for return",
             code: "CN-TEST-003",
             expiresAt: null).Value;
-        creditNote.Void("Previously voided");
+        creditNote.Void("Previously voided", DateTimeOffset.UtcNow);
         _creditNoteRepository
             .GetBySaleReturnIdForUpdateWithRedemptionsAsync(fixture.Shop.Id, fixture.SaleReturn.Id, Arg.Any<CancellationToken>())
             .Returns(creditNote);

@@ -14,13 +14,6 @@ namespace Intelibill.Application.Features.Exports.Sales.Queries.ExportSales;
 [WolverineHandler]
 public sealed class ExportSalesQueryHandler
 {
-    private static readonly string[] SupportedFormats =
-    [
-        SalesExportFormat.Pdf,
-        SalesExportFormat.Xlsx,
-        SalesExportFormat.TallyXml
-    ];
-
     private static readonly string[] SupportedLevels =
     [
         SalesExportLevel.Summary,
@@ -33,10 +26,8 @@ public sealed class ExportSalesQueryHandler
     private readonly ISalesExportDatasetBuilder _datasetBuilder;
     private readonly ISalesExcelExportRenderer _excelRenderer;
     private readonly ISalesPdfExportRenderer _pdfRenderer;
-    private readonly ISalesTallyXmlExportRenderer _tallyRenderer;
     private readonly IExportFileNameBuilder _fileNameBuilder;
     private readonly IBusinessClock _businessClock;
-    private readonly IShopTallySettingsRepository _tallySettingsRepository;
 
     public ExportSalesQueryHandler(
         IUserRepository userRepository,
@@ -44,22 +35,18 @@ public sealed class ExportSalesQueryHandler
         ISalesExportDatasetBuilder datasetBuilder,
         ISalesExcelExportRenderer excelRenderer,
         ISalesPdfExportRenderer pdfRenderer,
-        ISalesTallyXmlExportRenderer tallyRenderer,
         IExportFileNameBuilder fileNameBuilder,
         IBusinessClock businessClock,
-        IExportReadStore readStore,
-        IShopTallySettingsRepository tallySettingsRepository)
+        IExportReadStore readStore)
     {
         _userRepository = userRepository;
         _shopRepository = shopRepository;
         _datasetBuilder = datasetBuilder;
         _excelRenderer = excelRenderer;
         _pdfRenderer = pdfRenderer;
-        _tallyRenderer = tallyRenderer;
         _fileNameBuilder = fileNameBuilder;
         _businessClock = businessClock;
         _readStore = readStore;
-        _tallySettingsRepository = tallySettingsRepository;
     }
 
     [LicenceAction(LicenceAction.History)]
@@ -99,7 +86,6 @@ public sealed class ExportSalesQueryHandler
         cancellationToken.ThrowIfCancellationRequested();
 
         var rendererResult = await RenderAsync(
-            shop.Id,
             query.Format,
             datasetResult.Value,
             cancellationToken);
@@ -157,9 +143,7 @@ public sealed class ExportSalesQueryHandler
         ExportSalesQuery query,
         Shop shop)
     {
-        var datasetLevel = string.Equals(query.Format, SalesExportFormat.TallyXml, StringComparison.OrdinalIgnoreCase)
-            ? SalesExportLevel.LineItems
-            : query.Level;
+        var datasetLevel = query.Level;
 
         var endDate = query.EndDate ?? _businessClock.Today(shop.BusinessTimeZoneId);
         var startDate = query.StartDate ?? endDate.AddDays(-29);
@@ -168,7 +152,7 @@ public sealed class ExportSalesQueryHandler
             return Errors.Export.InvalidDateRange(rangeFailure);
         }
 
-        if (!SupportedFormats.Contains(query.Format, StringComparer.OrdinalIgnoreCase))
+        if (!SalesExportFormat.IsSupported(query.Format))
         {
             return Errors.Export.UnsupportedFormat;
         }
@@ -227,7 +211,6 @@ public sealed class ExportSalesQueryHandler
     }
 
     private async Task<ErrorOr<SalesExportResult>> RenderAsync(
-        Guid shopId,
         string format,
         SalesExportDatasetDto dataset,
         CancellationToken cancellationToken)
@@ -240,13 +223,6 @@ public sealed class ExportSalesQueryHandler
         if (string.Equals(format, SalesExportFormat.Pdf, StringComparison.OrdinalIgnoreCase))
         {
             return await _pdfRenderer.RenderAsync(dataset, cancellationToken);
-        }
-
-        if (string.Equals(format, SalesExportFormat.TallyXml, StringComparison.OrdinalIgnoreCase))
-        {
-            var settings = await _tallySettingsRepository.GetAsync(shopId, cancellationToken);
-            var options = new TallyExportOptions(settings?.CompanyName);
-            return await _tallyRenderer.RenderAsync(dataset, options, cancellationToken);
         }
 
         return Errors.Export.UnsupportedFormat;

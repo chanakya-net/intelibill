@@ -1,0 +1,49 @@
+<ng-template #tallyBatchFile let-batch>
+  @if (batch.canDownload) {
+    <button
+      ibButton
+      variant="secondary"
+      size="sm"
+      type="button"
+      [attr.title]="batch.fileName"
+      [attr.aria-label]="'tally.history.downloadFile' | transloco: { file: batch.fileName }"
+      [disabled]="navigationBusy()"
+      (click)="redownload.emit(batch)"
+    >
+      <svg lucideDownload aria-hidden="true"></svg>{{ 'tally.history.redownload' | transloco }}
+    </button>
+  } @else {
+    <span class="ib-field__hint">{{ 'tally.history.expired' | transloco }}</span>
+  }
+</ng-template>
+
+<section class="ib-panel tally-panel" aria-labelledby="tally-history-title">
+  <div class="tally-section-heading">
+    <h2 class="ib-panel__title" id="tally-history-title">{{ 'tally.history.title' | transloco }}</h2>
+    <p class="ib-field__hint">{{ 'tally.history.description' | transloco }}</p>
+  </div>
+
+  @if (loading() || batches().length) {
+    <ib-data-table
+      [rows]="batches()"
+      [columns]="columns()"
+      [loading]="loading()"
+      [ariaLabel]="'tally.history.title' | transloco"
+      [scrollLabel]="'tally.history.title' | transloco"
+      [trackBy]="trackBatch"
+    />
+  } @else {
+    <p class="ib-field__hint">{{ 'tally.history.empty' | transloco }}</p>
+  }
+
+  @if (hasPrevious() || hasNext()) {
+    <div class="tally-actions">
+      <button ibButton variant="secondary" type="button" [disabled]="!canGoBack()" (click)="previous.emit()">
+        {{ 'tally.history.previous' | transloco }}
+      </button>
+      <button ibButton variant="secondary" type="button" [disabled]="!canGoForward()" (click)="next.emit()">
+        {{ 'tally.history.next' | transloco }}
+      </button>
+    </div>
+  }
+</section>

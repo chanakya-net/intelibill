@@ -165,6 +165,10 @@ public static class TenantPolicyManifest
         Tenant("shop_till_settings"),
         Tenant("shop_till_setting_events"),
         Tenant("shop_tally_settings"),
+        Tenant("tally_export_batches"),
+        Tenant("tally_export_items"),
+        Tenant("tally_ledger_mappings"),
+        Tenant("tally_party_ledgers"),
         Tenant("shop_gst_filing_profile_revisions"),
 
         // ── Tenant child data: ownership derived from the parent ─────────────

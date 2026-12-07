@@ -332,7 +332,7 @@ public sealed class CreditNoteRepositoryTests
         var (_, sr2) = await SeedSaleAndReturnAsync(context, shopId, "INV-002", "RET-002");
         var active = CreateCreditNote(shopId, sr1.Id, "CN-A01");
         var voided = CreateCreditNote(shopId, sr2.Id, "CN-V01");
-        voided.Void("test void");
+        voided.Void("test void", DateTimeOffset.UtcNow);
         await context.CreditNotes.AddRangeAsync(active, voided);
         await context.SaveChangesAsync();
 
@@ -454,7 +454,7 @@ public sealed class CreditNoteRepositoryTests
         var active = CreditNote.Issue(shopId, sr1.Id, 100m, "r", "CN-A", future).Value;
         var expired = CreditNote.Issue(shopId, sr2.Id, 100m, "r", "CN-E", past).Value;
         var voided = CreateCreditNote(shopId, sr3.Id, "CN-V");
-        voided.Void("reason");
+        voided.Void("reason", DateTimeOffset.UtcNow);
         await context.CreditNotes.AddRangeAsync(active, expired, voided);
         await context.SaveChangesAsync();
 

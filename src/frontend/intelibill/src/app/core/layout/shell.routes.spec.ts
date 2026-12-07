@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { billingRoutes } from '../../features/billing/billing.routes';
 import { gstReturnsGuard, gstReturnsRoutes } from '../../features/gst-returns/gst-returns.routes';
+import { profitLossGuard } from '../guards/profit-loss.guard';
 import { shellRoutes } from './shell.routes';
 
 describe('shell routes', () => {
@@ -67,6 +68,14 @@ describe('shell routes', () => {
       expect(route?.loadComponent).toBeDefined();
       expect(route?.component).toBeUndefined();
     }
+  });
+
+  it('guards the lazy Tally reports route for owners and managers', () => {
+    const children = shellRoutes.find(route => route.path === '')?.children ?? [];
+    const tally = children.find(route => route.path === 'reports/tally');
+
+    expect(tally?.loadComponent).toBeDefined();
+    expect(tally?.canActivate).toContain(profitLossGuard);
   });
 
   it('registers GST returns area lazily under reports/gst with guarded GSTR-2B reconciliation', () => {

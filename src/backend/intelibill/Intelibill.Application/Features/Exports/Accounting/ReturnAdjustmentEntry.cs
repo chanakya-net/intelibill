@@ -44,6 +44,8 @@ public sealed record ReturnAdjustmentEntry(
     string? VoidReason,
     IReadOnlyList<InvoiceTaxComponent>? DocumentTaxComponents = null)
 {
+    public IssuedCreditNoteSnapshot? CreditNoteDocument { get; init; }
+
     public bool IsReversal => Kind == ReturnAdjustmentEntryKind.VoidReversal;
 
     /// <summary>The return number, marked when this is its void's reversal.</summary>

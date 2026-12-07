@@ -66,6 +66,7 @@ public static class DependencyInjection
             .BindConfiguration("GstReturns:Gstr3b")
             .Validate(options => options.DifferenceThreshold >= 0, "The GSTR-3B difference threshold must be nonnegative.")
             .ValidateOnStart();
+        services.AddScoped<Features.Exports.Tally.TallyExportAccess>();
         services.AddScoped<Features.GstReturns.Gstr3b.Gstr3bWorksheetService>();
         services.AddScoped<Features.GstReturns.Gstr3b.Gstr3bWorksheetBuilder>();
         services.AddScoped<Common.Gst.IGstReturnFiguresSource, Features.GstReturns.Gstr3b.Gstr3bFiguresSource>();

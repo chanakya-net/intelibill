@@ -1,0 +1,103 @@
+<section class="ib-panel tally-panel" aria-labelledby="tally-profile-title">
+  <div class="tally-section-heading">
+    <h2 class="ib-panel__title" id="tally-profile-title">{{ 'tally.profile.title' | transloco }}</h2>
+    <p class="ib-field__hint">{{ 'tally.profile.description' | transloco }}</p>
+  </div>
+  <form class="tally-form" (ngSubmit)="submit()">
+    <fieldset class="tally-form tally-fieldset" [disabled]="disabled()">
+      <div class="tally-fields">
+        <label class="ib-field">
+          <span class="ib-label">{{ 'tally.profile.companyName' | transloco }}</span>
+          <input
+            class="ib-input"
+            name="tallyCompany"
+            maxlength="100"
+            required
+            [ngModel]="draft().companyName"
+            (ngModelChange)="changeField('companyName', $event)"
+          />
+        </label>
+        <label class="ib-field">
+          <span class="ib-label">{{ 'tally.profile.invoiceMode' | transloco }}</span>
+          <select
+            class="ib-input"
+            name="tallyInvoiceMode"
+            [ngModel]="draft().invoiceMode"
+            (ngModelChange)="changeField('invoiceMode', $event)"
+          >
+            @for (mode of invoiceModes; track mode) {
+              <option [ngValue]="mode">{{ 'tally.profile.' + mode | transloco }}</option>
+            }
+          </select>
+        </label>
+        <label class="ib-field">
+          <span class="ib-label">{{ 'tally.profile.walkIn' | transloco }}</span>
+          <select
+            class="ib-input"
+            name="tallyWalkIn"
+            [ngModel]="draft().walkInHandling"
+            (ngModelChange)="changeField('walkInHandling', $event)"
+          >
+            @for (mode of walkInModes; track mode) {
+              <option [ngValue]="mode">{{ 'tally.profile.' + mode | transloco }}</option>
+            }
+          </select>
+        </label>
+        <label class="ib-field">
+          <span class="ib-label">{{ 'tally.profile.salesLedgerMode' | transloco }}</span>
+          <select
+            class="ib-input"
+            name="tallySalesLedger"
+            [ngModel]="draft().salesLedgerMode"
+            (ngModelChange)="changeField('salesLedgerMode', $event)"
+          >
+            @for (mode of salesLedgerModes; track mode) {
+              <option [ngValue]="mode">{{ 'tally.profile.' + mode | transloco }}</option>
+            }
+          </select>
+        </label>
+        <label class="ib-field">
+          <span class="ib-label">{{ 'tally.profile.godown' | transloco }}</span>
+          <input
+            class="ib-input"
+            name="tallyGodown"
+            maxlength="100"
+            required
+            [ngModel]="draft().defaultGodownName"
+            (ngModelChange)="changeField('defaultGodownName', $event)"
+          />
+        </label>
+      </div>
+      <p class="ib-field__hint">{{ 'tally.profile.inventoryHint' | transloco }}</p>
+
+      <details class="tally-details">
+        <summary>{{ 'tally.profile.voucherTypes' | transloco }}</summary>
+        <p class="ib-field__hint">{{ 'tally.profile.voucherTypesHint' | transloco }}</p>
+        <div class="tally-fields">
+          @for (type of voucherTypes; track type) {
+            <label class="ib-field">
+              <span class="ib-label">{{ 'tally.voucherTypes.' + type | transloco }}</span>
+              <input
+                class="ib-input"
+                [name]="type"
+                maxlength="100"
+                [placeholder]="voucherDefaults[type]"
+                [ngModel]="draft().voucherTypeNames[type]"
+                (ngModelChange)="changeVoucher(type, $event)"
+              />
+            </label>
+          }
+        </div>
+      </details>
+    </fieldset>
+
+    @if (showValidation()) {
+      <p class="ib-field__error" role="alert">{{ validation() | transloco }}</p>
+    }
+    @if (canEdit()) {
+      <div class="tally-actions">
+        <button ibButton type="submit" variant="primary" [disabled]="!canSave()">{{ 'tally.profile.save' | transloco }}</button>
+      </div>
+    }
+  </form>
+</section>

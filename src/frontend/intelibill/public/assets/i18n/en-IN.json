@@ -1629,6 +1629,185 @@
       "supplyClassInvalid": "Choose a valid GST supply class."
     }
   },
+  "tally": {
+    "title": "Tally export",
+    "subtitle": "Download accounting masters, vouchers and opening balances for TallyPrime.",
+    "moved": "Tally export moved",
+    "unavailable": "Select an accessible shop to use Tally export.",
+    "retry": "Try again",
+    "tabs": {
+      "export": "Export",
+      "history": "History",
+      "settings": "Settings"
+    },
+    "scopes": {
+      "All": "Masters and vouchers",
+      "Masters": "Masters",
+      "Vouchers": "Vouchers",
+      "OpeningBalances": "Opening balances"
+    },
+    "modes": {
+      "OnlyNew": "New and changed",
+      "Full": "Full"
+    },
+    "export": {
+      "title": "Export a date range",
+      "description": "Import masters before vouchers in TallyPrime. Review refund clearing entries and match them to payouts.",
+      "from": "From date",
+      "to": "To date",
+      "scope": "Include",
+      "datesRequired": "Enter both dates.",
+      "dateOrder": "The end date must be on or after the start date.",
+      "dateLimit": "Choose a date range of up to 366 days.",
+      "onlyNew": "Send only new and changed vouchers",
+      "onlyNewHint": "Includes alterations and cancellations since the last tracked export.",
+      "download": "Download tracked export",
+      "withoutTracking": "Download full export without tracking",
+      "done": "File generated",
+      "summary": "Masters {{masters}}, vouchers {{vouchers}}, altered {{alters}}, cancelled {{cancels}}."
+    },
+    "history": {
+      "title": "Export history",
+      "description": "Download the original files for tracked exports. Review alterations and cancellations before importing into a closed period.",
+      "date": "Exported on",
+      "range": "Date range",
+      "scope": "Scope",
+      "mode": "Mode",
+      "masters": "Masters",
+      "vouchers": "Vouchers",
+      "alters": "Altered",
+      "cancels": "Cancelled",
+      "file": "File",
+      "redownload": "Download again",
+      "downloadFile": "Download {{file}}",
+      "expired": "File expired",
+      "empty": "There are no tracked exports for this shop yet.",
+      "previous": "Previous page",
+      "next": "Next page"
+    },
+    "profile": {
+      "title": "Tally company profile",
+      "description": "Enter the company name exactly as it appears in TallyPrime.",
+      "companyName": "Company name",
+      "invoiceMode": "Invoice mode",
+      "AccountsOnly": "Accounts only",
+      "ItemInvoice": "Item invoices",
+      "walkIn": "Walk-in sales",
+      "CashLedger": "Cash or tender ledger",
+      "WalkInDebtor": "Walk-in debtor ledger",
+      "salesLedgerMode": "Sales ledgers",
+      "Single": "Single ledger",
+      "ByRate": "Separate ledgers by tax rate",
+      "godown": "Default godown",
+      "inventoryHint": "Item invoices include inventory and batches. Each purchase receipt lot needs a supplier bill for the export period.",
+      "voucherTypes": "Voucher type names",
+      "voucherTypesHint": "Enter the names used in your Tally company. A blank field uses the built-in type.",
+      "duplicateVoucher": "Use a different name for each voucher type.",
+      "save": "Save profile",
+      "reload": "Reload settings",
+      "ownerOnly": "The shop owner can edit Tally settings.",
+      "openSettings": "Open Tally settings"
+    },
+    "voucherTypes": {
+      "Sales": "Sales",
+      "CreditNote": "Credit note",
+      "Purchase": "Purchase",
+      "DebitNote": "Debit note",
+      "Receipt": "Receipt",
+      "Payment": "Payment",
+      "Contra": "Contra",
+      "Journal": "Journal",
+      "StockJournal": "Stock journal"
+    },
+    "mapping": {
+      "title": "Ledger mappings",
+      "description": "Match the names and groups in your Tally company. Save the company profile before editing mappings.",
+      "addRateTitle": "Map a specific tax rate",
+      "roleLabel": "Ledger role",
+      "taxHead": "Tax component",
+      "rate": "Rate (%)",
+      "addRate": "Add rate mapping",
+      "ledgerName": "Ledger name",
+      "parentGroup": "Parent group",
+      "status": "Mapping",
+      "custom": "Custom",
+      "defaulted": "Default",
+      "unmapped": "Unmapped",
+      "edit": "Customise",
+      "reset": "Reset",
+      "save": "Save mappings",
+      "groups": {
+        "trading": "Sales, purchases and parties",
+        "tax": "GST ledgers",
+        "tender": "Cash, banks and tenders",
+        "adjustments": "Expenses, adjustments and credits",
+        "other": "Other mappings"
+      },
+      "heads": {
+        "Cgst": "Central GST",
+        "Sgst": "State GST",
+        "Utgst": "Union territory GST",
+        "Igst": "Integrated GST",
+        "Cess": "Cess",
+        "Gst": "GST"
+      },
+      "role": {
+        "Sales": "Sales",
+        "SalesExempt": "Exempt, nil-rated or non-GST sales",
+        "Purchase": "Purchase",
+        "OutputTax": "Output tax",
+        "InputTax": "Input tax",
+        "RcmInputTax": "Reverse charge input tax",
+        "RcmOutputLiability": "Reverse charge payable",
+        "Cash": "Cash",
+        "Bank": "Bank account",
+        "UpiClearing": "UPI clearing",
+        "CardClearing": "Card clearing",
+        "ChequeClearing": "Cheque clearing",
+        "BankTransferClearing": "Bank transfer clearing",
+        "UnknownTender": "Unrecorded tender",
+        "RoundOff": "Round off",
+        "StoreCreditLiability": "Store credit liability",
+        "StoreCreditForfeited": "Forfeited store credit",
+        "StoreCreditVoidClearing": "Store credit void clearing",
+        "RefundClearing": "Refund clearing",
+        "SalesReturnAdjustments": "Sales return adjustments",
+        "ExpenseCategory": "Expense category",
+        "ExpenseUnpaidSource": "Expenses without recorded tender",
+        "CashShortExcess": "Cash shortage or excess",
+        "ManualCashCounter": "Manual cash movement",
+        "WalkInDebtor": "Walk-in debtor",
+        "CustomerGroup": "Customer group",
+        "SupplierGroup": "Supplier group"
+      }
+    },
+    "openingBalances": {
+      "title": "Opening balances",
+      "description": "Download the shop’s balances as of a date. Cash uses the latest till counts and bank balances start at zero.",
+      "asOf": "As of date",
+      "download": "Download opening balances"
+    },
+    "saved": {
+      "profile": "Tally profile saved.",
+      "mappings": "Ledger mappings saved."
+    },
+    "errors": {
+      "profileMissing": "Set the Tally company name in Settings before exporting.",
+      "profileInvalid": "Enter valid Tally settings and names of up to 100 characters.",
+      "selectionInvalid": "Select a valid Tally export scope, mode and date range.",
+      "ledgerNameInvalid": "Enter a valid ledger name and parent group of up to 100 characters each.",
+      "ledgerNameDuplicate": "Use a unique ledger name for each mapping.",
+      "mappingRoleInvalid": "Check the selected ledger role and its qualifier.",
+      "tenderLedgerUnknown": "Map the Unrecorded tender role before exporting.",
+      "concurrentExport": "Another export finished first. Try the export again.",
+      "batchNotFound": "This Tally export could not be found.",
+      "batchContentExpired": "This file has expired. Export the date range again.",
+      "itemModeUnbilledStock": "Item invoice mode needs a supplier bill for each received lot. Record the bills or switch to accounts only.",
+      "allocationSplitImpossible": "A reversal could not be split across the bills it settled. Review the original payment and its reversal.",
+      "voucherInvalid": "A voucher has invalid or unbalanced entries. Review the source records before exporting again.",
+      "requestFailed": "The Tally request failed. Try again."
+    }
+  },
   "sales": {
     "history": {
       "eyebrow": "Sales",
@@ -2467,9 +2646,7 @@
       },
       "format": {
         "excel": "Excel",
-        "pdf": "PDF",
-        "tally": "Tally",
-        "tallyHint": "ZIP package with 1-masters.xml and 2-vouchers.xml"
+        "pdf": "PDF"
       },
       "validation": {
         "dateRequired": "Please select both start and end dates.",

@@ -268,7 +268,7 @@ public sealed class GetCreditNoteByCodeQueryHandlerTests
 
         if (voidReason is not null)
         {
-            note.Void(voidReason);
+            note.Void(voidReason, DateTimeOffset.UtcNow);
         }
 
         return note;

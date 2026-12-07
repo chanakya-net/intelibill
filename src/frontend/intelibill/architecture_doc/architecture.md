@@ -175,3 +175,18 @@ calendar quarter identifiers, while the shared prepare and external-filing flows
 The page shows available statement sources, readiness warnings, state and recipient breakdowns, and the audited
 adjustment history. An unavailable comparison is distinct from zero. Prepared and filed figures are returned
 by the API with their hashes. The page opens filed figures by default when a filed snapshot exists.
+
+## Tally exports
+
+The lazy `reports/tally` route hosts the `features/tally` workspace for owners
+and managers. The page owns its profile, mapping, export and cursor-based history
+state for the active shop epoch. Owners update company settings and replace
+ledger mappings using the profile version. The workspace reads bank and
+expense-category names for the corresponding ledger roles. The Sales export
+menu links to this route.
+
+A tracked download records the batch and shows the counts returned with the
+file. History re-downloads the stored file. Separate actions download an
+untracked full date range and generate opening balances for a selected date.
+The browser downloads the scoped API files and leaves voucher generation and
+accounting calculations to the merchant API.

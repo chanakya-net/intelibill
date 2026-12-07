@@ -7,10 +7,16 @@ and the Android app.
 Design, invariants and functional areas: [architecture_doc/architecture.md](architecture_doc/architecture.md).
 Implementation patterns: [architecture_doc/patterns.md](architecture_doc/patterns.md).
 
-Shop TallyPrime settings live at `GET/PUT /api/shops/{shopId}/tally-settings` (Owner updates, Owner/Manager reads).
+The TallyPrime profile is available at `GET/PUT /api/shops/{shopId}/tally-profile`. Owners update the
+profile and replace ledger mappings at `PUT /api/shops/{shopId}/tally-profile/ledger-mappings`.
+Owners and Managers can export masters, vouchers or both at `GET /api/exports/tally`, track a full or
+only-new export at `POST /api/exports/tally/batches`, list batches at `GET /api/exports/tally/batches`,
+re-download one at `GET /api/exports/tally/batches/{id}/file`, and download opening balances at
+`GET /api/exports/tally/opening-balances?asOf=yyyy-MM-dd`. For both, the ZIP contains `1-masters.xml`
+and `2-vouchers.xml`. The sales endpoint now supports Excel and PDF. See the
+[TallyPrime test guide](../../frontend/intelibill/tests/tally-export-manual.md) for local verification.
 Shop GST filing profiles live at `GET/PUT /api/shops/{shopId}/gst-filing-profile` (Owner declares revisions,
-Owner/Manager reads). `GET /api/exports/sales?format=tallyXml` returns a `.zip` package (`application/zip`) containing
-`1-masters.xml` and `2-vouchers.xml`.
+Owner/Manager reads).
 GST outward ledger diagnostics live at `GET /api/gst/outward-ledger/gaps?from=yyyy-MM&to=yyyy-MM` (Owner/Manager,
 `History`) and `POST /api/gst/outward-ledger/backfill` (Owner only, `OperationalCapacity`; idempotent — projects up to
 1,000 documented GST-registered sales per call that do not yet have `gst_outward_lines` rows).

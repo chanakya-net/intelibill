@@ -7,6 +7,8 @@ namespace Intelibill.Infrastructure.Services.Exports;
 
 internal sealed partial class ExportReadSnapshot
 {
+    internal const string TallyBudgetFormat = "tallyXml";
+
     private IQueryable<Sale> PeriodSales(Guid shopId, ExportWindow window) => db.Sales.AsNoTracking()
         .Where(s => s.ShopId == shopId && s.BusinessDate >= window.From && s.BusinessDate <= window.To);
 
@@ -27,7 +29,7 @@ internal sealed partial class ExportReadSnapshot
         var cancelIds = cancellations.Select(c => c.Id);
         var lines = db.SaleItems.Where(i => i.ShopId == shopId && saleIds.Contains(i.SaleId));
         var isLines = level.Equals(SalesExportLevel.LineItems, StringComparison.OrdinalIgnoreCase);
-        var isXml = format.Equals(SalesExportFormat.TallyXml, StringComparison.OrdinalIgnoreCase);
+        var isXml = format.Equals(TallyBudgetFormat, StringComparison.OrdinalIgnoreCase);
         var saleCount = await sales.LongCountAsync(cancellationToken);
         var lineCount = await lines.LongCountAsync(cancellationToken);
         var postings = checked(await returns.LongCountAsync(r => r.BusinessDate >= window.From && r.BusinessDate <= window.To, cancellationToken)
@@ -57,6 +59,12 @@ internal sealed partial class ExportReadSnapshot
 
         // SQL subqueries deduplicate overlapping dependencies without loading IDs or any detail graph.
         var neededSales = db.Sales.Where(s => s.ShopId == shopId && (saleIds.Contains(s.Id) || returns.Select(r => r.SaleId).Contains(s.Id)));
+        if (isXml)
+        {
+            var cancellationSaleIds = cancellations.Select(cancellation => cancellation.SaleId);
+            neededSales = db.Sales.Where(s => s.ShopId == shopId
+                && (saleIds.Contains(s.Id) || returns.Select(r => r.SaleId).Contains(s.Id) || cancellationSaleIds.Contains(s.Id)));
+        }
         var neededSaleIds = neededSales.Select(s => s.Id);
         var neededReturns = db.SaleReturns.Where(r => r.ShopId == shopId && (returnIds.Contains(r.Id) || (isLines && !r.IsVoided && saleIds.Contains(r.SaleId))));
         var neededReturnIds = neededReturns.Select(r => r.Id);
