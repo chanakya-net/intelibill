@@ -24,6 +24,11 @@ public static partial class Errors
         public static Error SupplyClassInvalid =>
             Error.Validation("Service.SupplyClassInvalid", "Choose a valid GST supply class.");
 
+        public static Error SupplyClassRateMismatch =>
+            Error.Validation(
+                "Service.SupplyClassRateMismatch",
+                "A nil-rated, exempt or non-GST service must have a 0% GST rate.");
+
         public static Error NameAlreadyExists =>
             Error.Conflict("Service.NameAlreadyExists", "A service with this name already exists in the active shop.");
 

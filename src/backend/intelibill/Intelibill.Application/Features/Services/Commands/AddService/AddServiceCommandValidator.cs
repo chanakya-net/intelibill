@@ -1,4 +1,5 @@
 using FluentValidation;
+using Intelibill.Domain.Enums;
 using Errors = Intelibill.Application.Common.Errors.Errors;
 using Intelibill.Domain.Common;
 
@@ -32,5 +33,12 @@ internal sealed class AddServiceCommandValidator : AbstractValidator<AddServiceC
             .IsInEnum()
             .WithErrorCode(Errors.Service.SupplyClassInvalid.Code)
             .WithMessage(Errors.Service.SupplyClassInvalid.Description);
+
+        // Checkout refuses tax on a non-taxable line, so refuse the catalogue entry that would cause it.
+        RuleFor(x => x.TaxRatePercent)
+            .Equal(0m)
+            .WithErrorCode(Errors.Service.SupplyClassRateMismatch.Code)
+            .WithMessage(Errors.Service.SupplyClassRateMismatch.Description)
+            .When(x => x.SupplyClass != GstSupplyClass.Taxable);
     }
 }
