@@ -98,18 +98,6 @@ public sealed class EditSupplierCommandHandler(
 
         supplierRepository.Update(supplier);
 
-        return new SupplierDto(
-            supplier.Id,
-            supplier.Name,
-            supplier.ContactPersonName,
-            supplier.ContactPersonPhone,
-            supplier.Address,
-            supplier.City,
-            supplier.State,
-            supplier.Pin,
-            supplier.IsSystem,
-            supplier.IsActive,
-            supplier.IsPreferred,
-            0m);
+        return SupplierReadMapping.ToDto(supplier);
     }
 }

@@ -51,21 +51,6 @@ public sealed class AddSupplierCommandHandler(
 
         await supplierRepository.AddAsync(supplier, ct);
 
-        return ToDto(supplier);
+        return SupplierReadMapping.ToDto(supplier);
     }
-
-    private static SupplierDto ToDto(Supplier supplier) =>
-        new(
-            supplier.Id,
-            supplier.Name,
-            supplier.ContactPersonName,
-            supplier.ContactPersonPhone,
-            supplier.Address,
-            supplier.City,
-            supplier.State,
-            supplier.Pin,
-            supplier.IsSystem,
-            supplier.IsActive,
-            supplier.IsPreferred,
-            0m);
 }
