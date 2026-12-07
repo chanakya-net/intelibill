@@ -25,6 +25,23 @@ internal sealed class GstReportingResolver(
         DateOnly PeriodStart,
         DateOnly PeriodEnd);
 
+    internal sealed record FiledGstr3bPeriod(string Gstin, DateOnly Start, DateOnly End);
+
+    public Task<string?> ReadShopGstinAsync(Guid shopId, CancellationToken ct) =>
+        context.Shops.Where(shop => shop.Id == shopId).Select(shop => shop.GstNumber).SingleOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyList<FiledGstr3bPeriod>> ReadFiledGstr3bAsync(
+        Guid shopId, string[] gstins, DateOnly fromMonthStart, CancellationToken ct) =>
+        gstins.Length == 0 ? [] : await context.GstReturnPeriods.AsNoTracking()
+            .Where(period => period.ShopId == shopId
+                && gstins.Contains(period.Gstin)
+                && period.ReturnType == GstReturnType.Gstr3b
+                && period.Status == GstReturnStatus.Filed
+                && period.PeriodEnd >= fromMonthStart)
+            .OrderBy(period => period.PeriodStart)
+            .Select(period => new FiledGstr3bPeriod(period.Gstin, period.PeriodStart, period.PeriodEnd))
+            .ToListAsync(ct);
+
     public async Task<ShopGstContext?> ReadShopGstContextAsync(
         Guid shopId,
         CancellationToken cancellationToken)

@@ -160,6 +160,9 @@ public static class DependencyInjection
         services.AddScoped<IGstReturnPeriodRepository, GstReturnPeriodRepository>();
         services.AddScoped<Application.Features.Shops.Setup.IShopSetupReadRepository, ShopSetupReadRepository>();
         services.AddScoped<ISupplierRepository, SupplierRepository>();
+        services.AddScoped<ISupplierBillRepository, SupplierBillRepository>();
+        services.AddScoped<IGstInwardLineRepository, GstInwardLineRepository>();
+        services.AddScoped<Application.Features.SupplierBills.Services.ISupplierBillLock, Services.SupplierBills.SupplierBillLock>();
         services.AddScoped<ICustomerRepository, CustomerRepository>();
         services.AddScoped<ICustomerLedgerEntryRepository, CustomerLedgerEntryRepository>();
         services.AddScoped<IBankAccountRepository, BankAccountRepository>();
@@ -199,6 +202,8 @@ public static class DependencyInjection
         services.AddScoped<IAuthSessionRepository, AuthSessionRepository>();
         services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
+        services.AddScoped<IExpenseGstRepository, ExpenseGstRepository>();
+        services.AddScoped<Application.Common.Gst.ISupplierGstDocumentGuard, SupplierGstDocumentGuard>();
         services.AddScoped<IExpenseCategoryRepository, ExpenseCategoryRepository>();
         services.AddScoped<IDiscountRuleRepository, DiscountRuleRepository>();
         services.AddScoped<IHsnCacheRepository, HsnCacheRepository>();

@@ -70,6 +70,12 @@
             <span>{{ 'purchaseOrders.actions.print' | transloco }}</span>
             <ib-kbd keys="P" />
           </button>
+          @if (permissions.canManagePurchaseOrders() && order.supplierId && order.receipts?.length) {
+            <a ibButton variant="outline" routerLink="/supplier-bills/new"
+              [queryParams]="{ supplierId: order.supplierId, purchaseOrderId: order.purchaseOrderId, pickLots: 1 }">
+              {{ 'supplierBills.actions.record' | transloco }}
+            </a>
+          }
           @if (permissions.canManagePurchaseOrders() && order.status === 'Draft') {
             <button
               ibButton
@@ -261,7 +267,18 @@
         <app-purchase-order-detail-lines [lines]="order.lines" />
       </section>
 
-      <app-purchase-order-receipt-history [receipts]="order.receipts ?? []" />
+      @if (facade.lastReceiptBillEntry?.(); as receiptBill) {
+        @if (receiptBill.purchaseOrderId === order.purchaseOrderId && permissions.canManagePurchaseOrders()) {
+          <div class="flex flex-wrap items-center gap-2" role="status">
+            {{ 'purchaseOrders.status.Received' | transloco }}
+            <a ibButton variant="outline" routerLink="/supplier-bills/new" [queryParams]="receiptBill">
+              {{ 'supplierBills.actions.record' | transloco }}
+            </a>
+          </div>
+        }
+      }
+      <app-purchase-order-receipt-history [receipts]="order.receipts ?? []"
+        [billSupplierId]="permissions.canManagePurchaseOrders() ? order.supplierId : null" />
 
       @if (
         permissions.canManagePurchaseOrders() &&

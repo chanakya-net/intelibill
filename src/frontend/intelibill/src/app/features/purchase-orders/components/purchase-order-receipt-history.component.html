@@ -1,4 +1,4 @@
-@if (receipts.length > 0) {
+@if (rows().length > 0) {
   <section class="directory-panel ib-panel receipt-panel">
     <header class="ib-panel__header">
       <div>
@@ -10,13 +10,13 @@
         [attr.aria-label]="'purchaseOrders.receipts.count' | transloco"
       >
         <span class="ib-metric-chip">
-          <strong class="ib-num">{{ receipts.length }}</strong>
+          <strong class="ib-num">{{ rows().length }}</strong>
           <span>{{ 'purchaseOrders.receipts.title' | transloco }}</span>
         </span>
       </div>
     </header>
 
-    @for (receipt of receipts; track receipt.receiptId) {
+    @for (receipt of rows(); track receipt.receiptId) {
       <article class="receipt-block">
         <div class="receipt-header">
           <strong class="receipt-number ib-num">{{ receipt.receiptNumber }}</strong>
@@ -24,10 +24,18 @@
             <a
               class="receipt-link"
               [routerLink]="['/purchase-receipts', receipt.lines[0].receiptValueId]"
-              [queryParams]="{ group: receipt.receiptId, lots: receiptIds(receipt) }"
+              [queryParams]="{ group: receipt.receiptId, lots: receipt.receiptLotIds }"
             >
               {{ 'supplierReturns.receiptActions' | transloco }}
             </a>
+          }
+          @if (billSupplierId(); as supplierId) {
+            @if (receipt.billLotIds; as lotIds) {
+              <a class="receipt-link" routerLink="/supplier-bills/new"
+                [queryParams]="{ supplierId, lotIds, purchaseOrderReceiptId: receipt.receiptId }">
+                {{ 'supplierBills.actions.record' | transloco }}
+              </a>
+            }
           }
           <span class="receipt-meta ib-num">{{ receipt.receivedAt | localeInstant }}</span>
           @if (receipt.referenceNumber) {

@@ -30,6 +30,35 @@ Supplier create and update at `POST /api/suppliers` and `PUT /api/suppliers/{id}
 `POST /api/customers` and `PUT /api/customers/{id}` accept an optional `registrationType`. Customer reads return the
 stored selection and `effectiveRegistrationType`. For `Uin` registration, use the `uin` field on writes and reads.
 
+### Supplier bills and purchase returns
+
+Owners can view `GET /api/shops/current/purchase-basis` and enable `PUT /api/shops/current/supplier-payable-basis`
+or `PUT /api/shops/current/inventory-cost-basis`. Both writes use an operation key. The inventory cost switch takes
+an effective date of today or later. Supplier balances return open bill and legacy receipt targets, unallocated
+credit and unbilled receipt value. Payment allocations use `targetType: SupplierBill` for bill targets.
+
+- Use `POST /api/supplier-bills/preview` to calculate taxes and the document total and check `totalMatchesEntered`.
+  Submit the same data with an `operationKey` to `POST /api/supplier-bills`. Both take the supplier, document
+  type, printed number and date, optional booking date and place of supply, reverse-charge flag, round-off,
+  printed total and GST lines. Each line specifies HSN/SAC, UQC, quantity, supply class, taxable value, GST and
+  cess rates, ITC treatment and optional receipt lot and printed-tax override. A reverse-charge document can
+  carry an external self-invoice number and date. The request may link a supplier debit or credit note to its
+  original invoice. Preview and detail show `itcTimeBarred` when an otherwise eligible invoice or debit note is
+  booked after the ordinary following 30 November date so users can review the applicable ITC deadline.
+- `GET /api/supplier-bills` filters by supplier, status, booking-date range and document type. Follow
+  `nextCursor` with the same filters. Detail is at `GET /api/supplier-bills/{id}`. The picker at
+  `GET /api/supplier-bills/unbilled-lots?supplierId={id}` can also filter by `purchaseOrderId` or
+  `purchaseOrderReceiptId`. The `unbilled-lots/page` route adds a cursor and an exact `receiptValueIds` filter.
+  Purchase order and receipt detail expose `supplierBillId` on linked lots.
+- Owners void bills through `POST /api/supplier-bills/{id}/void` with a reason and `operationKey`. Recover a
+  recorded operation through `GET /api/financial-operations/{operationType}/{operationKey}` using
+  `supplier-bill-record` or `supplier-bill-void`.
+- `GET /api/supplier-returns/{id}/debit-note` reads the frozen purchase debit note issued when goods ship back.
+  Credit acceptance at `POST /api/supplier-returns/{id}/credit` takes `creditNotes` with one supplier credit
+  note per original bill. Each includes `originalBillId`, supplier document number/date, and every returned
+  line in the group with its taxable value and optional GST and cess overrides. Returns of unbilled legacy
+  receipt lots still take the existing commercial credit fields.
+
 ## Build, run, test
 
 Run from the repository root.

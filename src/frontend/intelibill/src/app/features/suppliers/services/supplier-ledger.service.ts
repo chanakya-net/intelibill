@@ -10,7 +10,9 @@ export type SupplierLedgerEntryKind =
   | 'RecordAdjusted'
   | 'Reversal'
   | 'CostAdjusted'
-  | 'SupplierReturnCredit';
+  | 'SupplierReturnCredit'
+  | 'BillRecorded'
+  | 'BillVoided';
 
 export interface SupplierLedgerEntry {
   readonly id: string;
@@ -33,7 +35,7 @@ export interface MakePaymentRequest extends TillSourceFields {
   readonly method?: 'Cash' | 'Upi' | 'Card' | 'BankTransfer' | 'Cheque' | null;
   readonly externalReference?: string | null;
   /** Purchase receipts (`purchaseReceiptValueId`) this payment settles. */
-  readonly allocations?: readonly { readonly targetId: string; readonly amount: number }[];
+  readonly allocations?: readonly { readonly targetId: string; readonly amount: number; readonly targetType?: 'SupplierReceipt' | 'SupplierBill' }[];
 }
 
 export interface KeyedMakePaymentRequest extends MakePaymentRequest {
@@ -74,6 +76,8 @@ const ENTRY_KINDS: readonly SupplierLedgerEntryKind[] = [
   'Reversal',
   'CostAdjusted',
   'SupplierReturnCredit',
+  'BillRecorded',
+  'BillVoided',
 ];
 
 /** Reads any wire form of a ledger entry type (enum name, SNAKE_CASE or number). */

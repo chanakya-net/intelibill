@@ -1,3 +1,4 @@
+import { receiptBillEntry } from '../services/receiving.models';
 import {
   OPERATING_ACCESS_ERROR_KEYS,
   OperatingAccessHintService,
@@ -291,7 +292,8 @@ export class PurchaseOrdersEffects {
         throw new Error('Receipt target mismatch.');
       if (!(await this.confirmReceipt(correlation)))
         throw new Error('Receipt confirmation did not match durable work.');
-      return PurchaseOrdersActions.receiveOrderSucceeded({ correlation });
+      const billEntry = receiptBillEntry(order, stored.pending.payload);
+      return PurchaseOrdersActions.receiveOrderSucceeded({ correlation, ...(billEntry ? { billEntry } : {}) });
     } catch (error) {
       let outcome: 'unknown' | 'rejected' = 'unknown';
       let storageFailed = false;
@@ -374,7 +376,8 @@ export class PurchaseOrdersEffects {
         throw new Error('Receipt lookup identity mismatch.');
       if (!(await this.confirmReceipt(correlation)))
         throw new Error('Receipt confirmation did not match durable work.');
-      return PurchaseOrdersActions.checkReceiptSucceeded({ correlation });
+      const billEntry = receiptBillEntry(lookup.response, stored.pending.payload);
+      return PurchaseOrdersActions.checkReceiptSucceeded({ correlation, ...(billEntry ? { billEntry } : {}) });
     } catch (error) {
       try {
         await this.drafts.markUnknown(

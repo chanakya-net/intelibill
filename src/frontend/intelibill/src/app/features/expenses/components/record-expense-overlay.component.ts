@@ -24,6 +24,8 @@ import { TillPendingActionsComponent } from '../../tills/components/till-pending
 import { TillPostingFieldsComponent } from '../../tills/components/till-posting-fields.component';
 import { ExpenseCategoryDto } from '../services/expense-category.service';
 import { EXPENSE_TREATMENT_CHOICES, type ExpenseTreatment } from '../services/expense.service';
+import { ExpenseGstFieldsComponent } from './expense-gst-fields.component';
+import { expenseGstAmounts, expenseGstPayload, supportsExpenseGst, type ExpenseGstDraft } from '../services/expense-gst.models';
 import { ExpensesFacade } from '../state/expenses.facade';
 
 @Component({
@@ -31,6 +33,7 @@ import { ExpensesFacade } from '../state/expenses.facade';
   standalone: true,
   imports: [
     IbAutocompleteComponent,
+    ExpenseGstFieldsComponent,
     IbButtonDirective,
     IbDialogComponent,
     IbErrorBannerComponent,
@@ -52,6 +55,14 @@ export class RecordExpenseOverlayComponent implements OnInit {
   private readonly intentId = crypto.randomUUID();
   readonly treatment = signal<ExpenseTreatment>('Unclassified');
   readonly treatmentChoices = EXPENSE_TREATMENT_CHOICES;
+  protected readonly gstAllowed = computed(() => supportsExpenseGst(this.treatment()));
+  protected readonly gstDraft = signal<ExpenseGstDraft | null>(null);
+  protected readonly gstError = signal('');
+
+  protected changeGst(draft: ExpenseGstDraft | null): void {
+    this.gstDraft.set(draft);
+    this.gstError.set('');
+  }
 
   readonly categories = toSignal(this.expensesFacade.categories$, {
     initialValue: [] as readonly ExpenseCategoryDto[],
@@ -179,6 +190,17 @@ export class RecordExpenseOverlayComponent implements OnInit {
     this.expensesFacade.clearMutationStatus();
 
     const raw = this.form.getRawValue();
+    const draft = this.gstDraft();
+    const gst = draft ? expenseGstPayload(draft) : null;
+    if (draft && (!this.gstAllowed() || !gst || gst.billDate > this.toIsoDate(raw.expenseDate))) {
+      this.gstError.set(this.gstAllowed() ? 'expenseGst.detailsInvalid' : 'expenseGst.treatmentHint');
+      return;
+    }
+    if (gst && expenseGstAmounts({ ...gst, cessRatePercent: gst.cessRatePercent ?? 0 })?.total !== raw.amount) {
+      this.gstError.set('expenseGst.amountMismatch');
+      return;
+    }
+
     let tillFields: Record<string, unknown>;
     try {
       tillFields = this.tillFields.fields(raw.amount);
@@ -188,7 +210,8 @@ export class RecordExpenseOverlayComponent implements OnInit {
     }
     this.expensesFacade.recordExpense({
       ...tillFields,
-      ...(this.tillFields.context.enabled() ? { operationKey: this.intentId } : {}),
+      ...(this.tillFields.context.enabled() || gst ? { operationKey: this.intentId } : {}),
+      ...(gst ? { gst } : {}),
       treatment: this.treatment(),
       categoryName: raw.categoryName.trim(),
       amount: raw.amount,

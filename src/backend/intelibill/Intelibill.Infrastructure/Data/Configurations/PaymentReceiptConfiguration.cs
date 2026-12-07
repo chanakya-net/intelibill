@@ -171,6 +171,7 @@ internal static class PaymentEnumMapping
     public static string ToProvider(PaymentAllocationTargetType value) => value switch
     {
         PaymentAllocationTargetType.CustomerInvoice => "CUSTOMER_INVOICE",
+        PaymentAllocationTargetType.SupplierBill => "SUPPLIER_BILL",
         PaymentAllocationTargetType.SupplierReceipt => "SUPPLIER_RECEIPT",
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
     };
@@ -178,6 +179,7 @@ internal static class PaymentEnumMapping
     public static PaymentAllocationTargetType TargetTypeFrom(string value) => value switch
     {
         "CUSTOMER_INVOICE" => PaymentAllocationTargetType.CustomerInvoice,
+        "SUPPLIER_BILL" => PaymentAllocationTargetType.SupplierBill,
         "SUPPLIER_RECEIPT" => PaymentAllocationTargetType.SupplierReceipt,
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
     };

@@ -48,6 +48,30 @@ internal static class ExpenseLicenceGuard
         return null;
     }
 
+    internal static Error? ProveGstSource(GstInwardLine? original, ExpenseGstDetail? replacement)
+    {
+        if (original is null && replacement is null)
+            return null;
+
+        if (original is null || replacement is null
+            || original.DocNumberKey != replacement.BillNumberKey
+            || original.DocDate != replacement.BillDate
+            || !SameGstSupplier(original, replacement))
+        {
+            return Errors.Expense.CorrectionSourceIneligible("the original GST supplier and document must stay the same.");
+        }
+
+        return null;
+    }
+
+    private static bool SameGstSupplier(GstInwardLine original, ExpenseGstDetail replacement) =>
+        original.SupplierId == replacement.SupplierId
+        && original.SupplierGstin == replacement.SupplierGstin
+        && original.SupplierRegType == replacement.SupplierRegistrationType
+        && original.SupplierStateCode == replacement.SupplierStateCode
+        && (original.SupplierId.HasValue || original.SupplierGstin is not null
+            || SameText(original.SupplierLegalName, replacement.SupplierName));
+
     private static bool SameText(string? left, string? right) =>
         string.Equals(left?.Trim() ?? "", right?.Trim() ?? "", StringComparison.OrdinalIgnoreCase);
 }

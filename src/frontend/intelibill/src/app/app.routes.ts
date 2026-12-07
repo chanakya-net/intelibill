@@ -96,6 +96,15 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'supplier-returns/:returnId/debit-note/print',
+    data: { standaloneShopData: true },
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/supplier-returns/pages/supplier-return-debit-note-print.component').then(
+        (m) => m.SupplierReturnDebitNotePrintComponent,
+      ),
+  },
+  {
     path: 'inventory/purchase-orders/:purchaseOrderId/print',
     data: { standaloneShopData: true },
     canActivate: [authGuard],

@@ -43,6 +43,25 @@ public interface IPostingPeriodPolicy
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Locks the financial months and the assigned GSTR-3B months of an inward posting in one ordered pass.
+    /// An expense reversal keeps its original reporting month and refuses if that return is already filed.
+    /// </summary>
+    Task<ErrorOr<PostingPeriodLease>> AuthorizeForInwardWriteAsync(
+        Guid shopId,
+        InwardPostingRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Previews the inward reporting month without opening or locking any financial period row.
+    /// The write must still resolve and authorize the assignment inside its transaction.
+    /// </summary>
+    Task<GstReturnMonth> PreviewInwardMonthAsync(
+        Guid shopId,
+        DateOnly businessDate,
+        string? recipientGstin,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Share-locks filed GST return rows covering <paramref name="returnPeriod"/> (<c>yyyymm</c>) for
     /// <paramref name="scope"/> and refuses with <c>GstReturn.DocumentInFiledReturn</c> if the covering
     /// outward return is filed. Call inside the posting transaction after posting months are authorised.
@@ -77,6 +96,8 @@ public sealed record PostingPeriodLease(
     DateOnly EndDate,
     GstReporting Gst)
 {
+    public InwardGstReporting Inward { get; init; } = InwardGstReporting.Natural(StartDate);
+
     public PostingPeriodLease(Guid periodId, DateOnly startDate, DateOnly endDate)
         : this(periodId, startDate, endDate, GstReporting.Natural(startDate))
     {

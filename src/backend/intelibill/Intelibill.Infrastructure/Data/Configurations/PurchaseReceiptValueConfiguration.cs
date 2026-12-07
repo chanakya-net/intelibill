@@ -24,6 +24,8 @@ internal sealed class PurchaseReceiptValueConfiguration : IEntityTypeConfigurati
         builder.Property(r => r.EffectiveTotalCost).HasPrecision(18, 2).IsRequired();
         builder.Property(r => r.SourceReference).HasMaxLength(PurchaseReceiptValue.MaxSourceReferenceLength);
 
+        builder.Property(r => r.PayableBasis).HasDefaultValue(SupplierPayableBasis.ReceiptLots);
+
         builder.Property(r => r.Source)
             .HasConversion(s => ToProviderValue(s), value => SourceFromProviderValue(value))
             .HasMaxLength(20)
@@ -49,6 +51,12 @@ internal sealed class PurchaseReceiptValueConfiguration : IEntityTypeConfigurati
             .WithMany()
             .HasForeignKey(r => r.SupplierId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasOne<SupplierBill>()
+            .WithMany()
+            .HasPrincipalKey(bill => new { bill.Id, bill.ShopId })
+            .HasForeignKey(receipt => new { receipt.SupplierBillId, receipt.ShopId })
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<PurchaseOrderReceiptLine>()
             .WithMany()

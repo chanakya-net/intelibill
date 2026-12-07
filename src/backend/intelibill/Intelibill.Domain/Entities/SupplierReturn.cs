@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Domain.Entities;
 
@@ -20,6 +21,17 @@ public sealed class SupplierReturn : BaseEntity
     public uint Version { get; private set; }
     public ICollection<SupplierReturnLine> Lines { get; private set; } = [];
     public SupplierReturnCredit? Credit { get; private set; }
+    public IssuedPurchaseDebitNoteSnapshot? DebitNoteDocument { get; private set; }
+
+    public ErrorOr<Success> AttachDebitNote(IssuedPurchaseDebitNoteSnapshot note)
+    {
+        if (DebitNoteDocument is not null)
+            return Errors.SupplierReturn.DebitNoteAlreadyIssued;
+
+        DebitNoteDocument = note;
+        return Result.Success;
+    }
+
     private SupplierReturn() { }
 
     public static ErrorOr<SupplierReturn> Create(
@@ -61,7 +73,7 @@ public sealed class SupplierReturn : BaseEntity
     public ErrorOr<Success> AcceptCredit(SupplierReturnCredit? credit = null)
     {
         if (Status == SupplierReturnStatus.CreditAccepted)
-            return Error.Conflict("SupplierReturn.CreditAlreadyAccepted", "Supplier credit has already been accepted.");
+            return Errors.SupplierReturn.CreditAlreadyAccepted;
         if (credit is not null && (credit.SupplierReturnId != Id || credit.ShopId != ShopId))
             return Error.Validation("SupplierReturn.CreditInvalid", "Credit must belong to this shipment.");
         Credit=credit;

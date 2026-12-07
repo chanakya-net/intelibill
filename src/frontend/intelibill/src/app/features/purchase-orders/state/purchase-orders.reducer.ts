@@ -279,7 +279,7 @@ export const purchaseOrdersReducer = createReducer(
   on(
     PurchaseOrdersActions.receiveOrderSucceeded,
     PurchaseOrdersActions.checkReceiptSucceeded,
-    (state, { correlation }) => {
+    (state, { correlation, billEntry }) => {
       if (!state.receiving[receivingKey(correlation)]) return state;
       return {
         ...state,
@@ -288,6 +288,7 @@ export const purchaseOrdersReducer = createReducer(
           [receivingKey(correlation)]: {
             correlation,
             status: 'confirmed' as const,
+            ...(billEntry ? { billEntry } : {}),
             localizedError: undefined,
             errorMessage: '',
             rowErrors: [],

@@ -23,19 +23,24 @@ public sealed class PaymentAllocation : BaseEntity
         PaymentReceipt receipt,
         Guid targetId,
         decimal amount,
-        Guid createdBy)
+        Guid createdBy,
+        PaymentAllocationTargetType? targetType = null)
     {
+        var target = targetType ?? receipt.AllocationTargetType;
+        if (!receipt.CanSettle(target))
+            return Errors.Payment.AllocationTargetTypeInvalid;
+
         if (amount <= 0m || decimal.Round(amount, 2) != amount)
-            return Error.Validation("Payment.AllocationAmountInvalid", "Allocation amount must be greater than zero with at most two decimals.");
+            return Errors.Payment.AllocationAmountInvalid;
 
         if (targetId == Guid.Empty)
-            return Error.Validation("Payment.AllocationTargetRequired", "Allocation target is required.");
+            return Errors.Payment.AllocationTargetRequired;
 
         return new PaymentAllocation
         {
             ShopId = receipt.ShopId,
             ReceiptId = receipt.Id,
-            TargetType = receipt.AllocationTargetType,
+            TargetType = target,
             TargetId = targetId,
             Amount = amount,
             CreatedBy = createdBy,

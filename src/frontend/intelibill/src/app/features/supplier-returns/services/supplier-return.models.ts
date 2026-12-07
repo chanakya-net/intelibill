@@ -20,6 +20,7 @@ export interface SupplierReturnCreditRequest {
   reason: string;
   supplierReference: string | null;
   lines: { returnLineId: string; acceptedAmount: number }[];
+  creditNotes?: readonly SupplierReturnCreditNoteInput[];
 }
 export interface ReceiptReversalRequest {
   operationKey: string;
@@ -64,6 +65,7 @@ export interface SupplierReturnDraftRecord {
   updatedAt: string;
 }
 export interface SupplierReturnLine {
+  currentOriginalBillId?: string | null;
   batchNumberSnapshot?: string | null;
   returnLineId: string;
   receiptValueId: string;
@@ -98,6 +100,8 @@ export interface SupplierReturnHistoryQuery {
 
 export interface SupplierReturnDetail {
   returnId: string;
+  debitNote?: SupplierReturnDebitNote | null;
+  creditNotes?: readonly SupplierReturnCreditNoteSummary[];
   supplierId: string;
   returnNumber: string;
   status: 'PendingSupplierCredit' | 'CreditAccepted';
@@ -132,6 +136,7 @@ export interface ReceiptReversalResult {
   lots: ReceiptReversalLot[];
 }
 export interface PurchaseReceiptDetail {
+  supplierBillId?: string | null;
   receiptValueId: string;
   inventoryBatchId: string;
   itemId: string;
@@ -160,4 +165,62 @@ export interface PurchaseReceiptDetail {
   reversalEligibilityReasons: string[];
   returns: SupplierReturnDetail[];
   reversals: ReceiptReversalLot[];
+}
+
+export interface SupplierReturnCreditNoteLineInput {
+  readonly returnLineId: string;
+  readonly taxableValue: number | null;
+  readonly taxOverride?: number | null;
+  readonly cess?: number | null;
+}
+
+export interface SupplierReturnCreditNoteInput {
+  readonly originalBillId: string;
+  readonly supplierDocumentNumber: string;
+  readonly supplierDocumentDate: string;
+  readonly roundOff?: number;
+  readonly lines: readonly SupplierReturnCreditNoteLineInput[];
+}
+
+export interface SupplierReturnCreditNoteSummary {
+  readonly id: string;
+  readonly originalBillId: string;
+  readonly supplierDocumentNumber: string;
+  readonly supplierDocumentDate: string;
+  readonly documentTotal: number;
+}
+
+export interface SupplierReturnDebitNote {
+  readonly number: string;
+  readonly businessDate: string;
+  readonly shopName: string;
+  readonly shopGstin: string | null;
+  readonly shopStateCode: string | null;
+  readonly supplierName: string;
+  readonly supplierGstin: string | null;
+  readonly supplierStateCode: string | null;
+  readonly reason: string;
+  readonly total: number;
+  readonly lines: readonly SupplierReturnDebitNoteLine[];
+}
+
+export interface SupplierReturnDebitNoteLine {
+  readonly returnLineId: string;
+  readonly receiptValueId: string;
+  readonly description: string;
+  readonly hsnSac: string | null;
+  readonly uqc: string;
+  readonly quantity: number;
+  readonly originalBillId: string | null;
+  readonly originalDocumentNumber: string | null;
+  readonly originalDocumentDate: string | null;
+  readonly taxableValue: number;
+  readonly ratePercent: number;
+  readonly cessRatePercent: number;
+  readonly igst: number;
+  readonly cgst: number;
+  readonly sgstUtgst: number;
+  readonly cess: number;
+  readonly total: number;
+  readonly reverseCharge: boolean;
 }

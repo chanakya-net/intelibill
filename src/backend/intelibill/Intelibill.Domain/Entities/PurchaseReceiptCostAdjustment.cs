@@ -22,7 +22,7 @@ public sealed class PurchaseReceiptCostAdjustment : BaseEntity
     public decimal RevisedTotalCost { get; private set; }
     public decimal Delta { get; private set; }
     public string Reason { get; private set; } = string.Empty;
-    public Guid SupplierLedgerEntryId { get; private set; }
+    public Guid? SupplierLedgerEntryId { get; private set; }
     public DateTimeOffset PerformedAt { get; private set; }
     public Guid PerformedBy { get; private set; }
 
@@ -35,7 +35,7 @@ public sealed class PurchaseReceiptCostAdjustment : BaseEntity
         decimal priorTotalCost,
         decimal revisedTotalCost,
         string reason,
-        Guid supplierLedgerEntryId,
+        Guid? supplierLedgerEntryId,
         DateTimeOffset performedAt,
         Guid performedBy)
     {

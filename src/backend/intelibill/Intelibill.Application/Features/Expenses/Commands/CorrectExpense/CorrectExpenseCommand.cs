@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.Expenses.DTOs;
 using Intelibill.Application.Features.Tills;
 using Intelibill.Domain.ValueObjects;
 using Intelibill.Domain.Enums;
@@ -14,4 +15,7 @@ public sealed record CorrectExpenseCommand(
     string? Description,
     DateOnly ExpenseDate,
     ExpenseTreatment? Treatment = null,
-    string? OperationKey = null, TillPostingContext? Till = null, TillSettlementEvidence? SettlementEvidence = null);
+    string? OperationKey = null,
+    TillPostingContext? Till = null,
+    TillSettlementEvidence? SettlementEvidence = null,
+    ExpenseGstRequest? Gst = null);

@@ -145,6 +145,8 @@ public static class TenantPolicyManifest
         Tenant("services"),
         Tenant("stock_counts"),
         Tenant("stock_transactions"),
+        Tenant("supplier_bills"),
+        Tenant("gst_inward_lines"),
         Tenant("supplier_ledger_entries"),
         Tenant("suppliers"),
         Tenant("till_close_reviews"),
@@ -160,6 +162,8 @@ public static class TenantPolicyManifest
         Tenant("shop_gst_filing_profile_revisions"),
 
         // ── Tenant child data: ownership derived from the parent ─────────────
+        Child("supplier_bill_lines", "supplier_bill_id", "supplier_bills"),
+        Child("expense_gst_details", "expense_id", "expenses"),
         Child("purchase_order_lines", "purchase_order_id", "purchase_orders"),
         Child("purchase_order_receipt_lines", "purchase_order_receipt_id", "purchase_order_receipts"),
 

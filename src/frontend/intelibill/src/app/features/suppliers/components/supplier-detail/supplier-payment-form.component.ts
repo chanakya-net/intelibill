@@ -88,12 +88,42 @@ export class SupplierPaymentFormComponent {
       error: this.serverError(),
     })),
   );
+  private readonly entered = signal<Readonly<Record<string, number>>>({});
+  readonly targets = computed(() => {
+    const preview = this.settlementPreview();
+    return preview.status === 'ready' ? preview.targets ?? [] : [];
+  });
+  readonly credit = computed(() => {
+    const preview = this.settlementPreview();
+    return preview.status === 'ready' ? preview.credit ?? 0 : 0;
+  });
+  readonly unbilled = computed(() => {
+    const preview = this.settlementPreview();
+    return preview.status === 'ready' ? preview.unbilled ?? 0 : 0;
+  });
+  readonly allocations = computed(() => this.targets().flatMap(target => {
+    const amount = this.entered()[target.id] ?? 0;
+    return amount > 0 ? [{ targetId: target.id, targetType: target.type, amount }] : [];
+  }));
+  readonly allocationsValid = computed(() => {
+    const values = this.entered();
+    const cents = (amount: number) => Math.round(amount * 100);
+    return this.targets().every(target => {
+      const value = values[target.id] ?? 0;
+      return Number.isFinite(value) && value >= 0 && value === cents(value) / 100 && value <= target.open;
+    }) && this.allocations().reduce((sum, value) => sum + cents(value.amount), 0) <= cents(this.amount() ?? 0);
+  });
+
+  setAllocation(id: string, value: string): void {
+    this.entered.update(previous => ({ ...previous, [id]: Number(value) }));
+  }
+
   readonly settlementLimit = computed(() => {
     const preview = this.settlementPreview();
     return preview.status === 'ready' ? preview.limit : null;
   });
   readonly paymentAllowed = computed(() =>
-    canSubmitPayment(this.settlementPreview(), this.amount() ?? 0),
+    this.allocationsValid() && canSubmitPayment(this.settlementPreview(), this.amount() ?? 0),
   );
 
   paymentDateInputValue(): string {
@@ -165,6 +195,7 @@ export class SupplierPaymentFormComponent {
 
     this.paymentSubmitted.emit({
       ...tillFields,
+      ...(this.allocations().length ? { allocations: this.allocations() } : {}),
       amount: this.form.controls.amount.value!,
       paymentDate: formatLocalIsoDate(paymentDate),
       notes: this.nullableTrimmed(this.form.controls.notes.value),

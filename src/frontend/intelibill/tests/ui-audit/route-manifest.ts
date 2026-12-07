@@ -36,6 +36,10 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   })),
   shellRoute('supplier-returns/:returnId', MANAGEMENT_ROLES, () => ({ returnId: 'return-001' })),
   shellRoute('supplier-returns', MANAGEMENT_ROLES),
+  printRoute('supplier-returns/:returnId/debit-note/print', 'supplier-debit-note', () => ({ returnId: 'return-001' })),
+  shellRoute('supplier-bills', MANAGEMENT_ROLES),
+  shellRoute('supplier-bills/new', MANAGEMENT_ROLES),
+  shellRoute('supplier-bills/:billId', MANAGEMENT_ROLES, () => ({ billId: 'ab000000-0000-0000-0000-000000000001' })),
   publicRoute('auth/verify-email', 'form'),
   // Phone sign-in and enrollment. Reachable without a session, and it renders its own unavailable
   // state when the deployment has phone authentication switched off.

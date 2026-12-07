@@ -1,3 +1,4 @@
+using Intelibill.Domain.Enums;
 using Intelibill.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -8,7 +9,10 @@ internal sealed class PurchaseReceiptReversalConfiguration : IEntityTypeConfigur
 {
     public void Configure(EntityTypeBuilder<PurchaseReceiptReversal> b)
     {
-        b.ToTable("purchase_receipt_reversals", t=>t.HasCheckConstraint("ck_purchase_receipt_reversals_amounts", "quantity > 0 AND effective_amount >= 0 AND ((effective_amount = 0 AND supplier_ledger_entry_id IS NULL) OR (effective_amount > 0 AND supplier_ledger_entry_id IS NOT NULL))"));
+        b.ToTable("purchase_receipt_reversals", table => table.HasCheckConstraint(
+            "ck_purchase_receipt_reversals_amounts",
+            "quantity > 0 AND effective_amount >= 0 AND ((payable_basis = 1 AND effective_amount > 0) = (supplier_ledger_entry_id IS NOT NULL))"));
+        b.Property(x => x.PayableBasis).HasDefaultValue(SupplierPayableBasis.ReceiptLots);
         b.HasKey(x=>x.Id);
         b.HasAlternateKey(x=>new{x.Id,x.ShopId});
         b.HasOne<Shop>().WithMany().HasForeignKey(x=>x.ShopId).OnDelete(DeleteBehavior.Restrict);

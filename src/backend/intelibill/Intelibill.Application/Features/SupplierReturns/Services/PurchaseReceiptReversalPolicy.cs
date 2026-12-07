@@ -16,6 +16,8 @@ public sealed class PurchaseReceiptReversalPolicy(ISupplierReturnRepository retu
     public async Task<List<string>> GetReasonsAsync(PurchaseReceiptValue receipt,InventoryBatch batch,decimal allocated,CancellationToken ct)
     {
         var result=new List<string>();
+        if (receipt.SupplierBillId.HasValue)
+            result.Add(Common.Errors.Errors.SupplierBill.LotOnBill.Code);
         if(batch.QuarantinedQuantity > 0 || await dispositions.HasHistoryAsync(receipt.ShopId,batch.Id,ct)) result.Add("PurchaseReceipt.QuarantineHistory");
         if(batch.IsVoided) result.Add("PurchaseReceipt.BatchVoided");
         if(receipt.HasSupplierReturns) result.Add("PurchaseReceipt.HasSupplierReturns");

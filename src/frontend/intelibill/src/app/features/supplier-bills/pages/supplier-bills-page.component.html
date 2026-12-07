@@ -1,0 +1,118 @@
+<section class="ib-table-page">
+  <ib-page-header [title]="'supplierBills.title' | transloco" [subtitle]="'supplierBills.list.subtitle' | transloco">
+    <div ibHeaderActions>
+      <a ibButton variant="primary" routerLink="/supplier-bills/new" [queryParams]="newBillQuery()">
+        <svg lucidePlus aria-hidden="true" />
+        {{ 'supplierBills.actions.record' | transloco }}
+      </a>
+    </div>
+  </ib-page-header>
+
+  <ib-card class="ib-table-fill" [attr.aria-busy]="list().busy">
+    <div class="bill-filters mb-3">
+      <label class="ib-field">
+        <span class="ib-label">{{ 'supplierBills.fields.supplier' | transloco }}</span>
+        <select class="ib-select" [ngModel]="query().supplierId ?? ''" (ngModelChange)="changeFilter({ supplierId: $event })">
+          <option value="">{{ 'supplierBills.list.allSuppliers' | transloco }}</option>
+          @for (supplier of suppliers(); track supplier.supplierId) {
+            <option [value]="supplier.supplierId">{{ supplier.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="ib-field">
+        <span class="ib-label">{{ 'supplierBills.fields.documentType' | transloco }}</span>
+        <select class="ib-select" [ngModel]="query().documentType ?? ''" (ngModelChange)="changeFilter({ documentType: $event })">
+          <option value="">{{ 'supplierBills.list.allTypes' | transloco }}</option>
+          @for (type of types; track type) {
+            <option [value]="type">{{ 'supplierBills.types.' + type | transloco }}</option>
+          }
+        </select>
+      </label>
+      <label class="ib-field">
+        <span class="ib-label">{{ 'supplierBills.fields.status' | transloco }}</span>
+        <select class="ib-select" [ngModel]="query().status ?? ''" (ngModelChange)="changeFilter({ status: $event })">
+          <option value="">{{ 'supplierBills.list.allStatuses' | transloco }}</option>
+          @for (status of statuses; track status) {
+            <option [value]="status">{{ 'supplierBills.status.' + status | transloco }}</option>
+          }
+        </select>
+      </label>
+      <label class="ib-field">
+        <span class="ib-label">{{ 'supplierBills.list.fromDate' | transloco }}</span>
+        <input class="ib-input" type="date" [ngModel]="query().fromDate" (ngModelChange)="changeFilter({ fromDate: $event })" />
+      </label>
+      <label class="ib-field">
+        <span class="ib-label">{{ 'supplierBills.list.toDate' | transloco }}</span>
+        <input class="ib-input" type="date" [ngModel]="query().toDate" (ngModelChange)="changeFilter({ toDate: $event })" />
+      </label>
+    </div>
+    @if (dateInvalid()) {
+      <ib-error-banner [message]="'supplierBills.errors.dateRange' | transloco" />
+    } @else if (list().errorKey; as error) {
+      <ib-error-banner [message]="error | transloco" [retryLabel]="'supplierBills.actions.retry' | transloco" (retry)="reload()" />
+    } @else if (list().busy) {
+      <app-page-skeleton variant="table" [label]="'supplierBills.list.loading' | transloco" />
+    } @else if (list().value?.items?.length) {
+      <div class="bill-table ib-table-viewport ib-table-viewport--fill" tabindex="0" [attr.aria-label]="'supplierBills.title' | transloco">
+        <table class="ib-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'supplierBills.fields.documentNumber' | transloco }}</th>
+              <th scope="col">{{ 'supplierBills.fields.supplier' | transloco }}</th>
+              <th scope="col">{{ 'supplierBills.fields.documentType' | transloco }}</th>
+              <th scope="col">{{ 'supplierBills.fields.documentDate' | transloco }}</th>
+              <th scope="col">{{ 'supplierBills.fields.status' | transloco }}</th>
+              <th scope="col" class="text-right">{{ 'supplierBills.fields.documentTotal' | transloco }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (bill of list().value?.items; track bill.id) {
+              <tr>
+                <td>
+                  <a class="ib-link font-semibold" [routerLink]="['/supplier-bills', bill.id]">{{ bill.supplierDocumentNumber }}</a>
+                </td>
+                <td>{{ bill.supplierLegalName }}</td>
+                <td>{{ 'supplierBills.types.' + bill.documentType | transloco }}</td>
+                <td>{{ bill.supplierDocumentDate | localeBusinessDate }}</td>
+                <td><ib-tag [tone]="bill.status === 'Recorded' ? 'success' : 'neutral'">
+                  {{ 'supplierBills.status.' + bill.status | transloco }}
+                </ib-tag></td>
+                <td class="text-right ib-num">{{ bill.documentTotal | localeMoney }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <ul class="bill-cards ib-table-viewport ib-table-viewport--fill" tabindex="0" [attr.aria-label]="'supplierBills.title' | transloco">
+        @for (bill of list().value?.items; track bill.id) {
+          <li class="grid gap-1 border-b border-[var(--ib-border)] py-3">
+            <div class="flex items-start justify-between gap-2">
+              <a class="ib-link font-semibold wrap-anywhere" [routerLink]="['/supplier-bills', bill.id]">
+                {{ bill.supplierDocumentNumber }}
+              </a>
+              <span class="ib-num font-semibold">{{ bill.documentTotal | localeMoney }}</span>
+            </div>
+            <div>{{ bill.supplierLegalName }}</div>
+            <div class="flex flex-wrap items-center gap-2 text-[var(--ib-muted)]">
+              <span>{{ 'supplierBills.types.' + bill.documentType | transloco }}</span>
+              <span>{{ bill.supplierDocumentDate | localeBusinessDate }}</span>
+              <ib-tag [tone]="bill.status === 'Recorded' ? 'success' : 'neutral'">
+                {{ 'supplierBills.status.' + bill.status | transloco }}
+              </ib-tag>
+            </div>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="text-[var(--ib-muted)]">{{ 'supplierBills.list.empty' | transloco }}</p>
+    }
+    <div class="flex flex-wrap justify-end gap-2 mt-3">
+      <button ibButton variant="secondary" type="button" [disabled]="!hasPrevious() || list().busy" (click)="previous()">
+        {{ 'supplierBills.actions.previous' | transloco }}
+      </button>
+      <button ibButton variant="secondary" type="button" [disabled]="!list().value?.nextCursor || list().busy" (click)="next()">
+        {{ 'supplierBills.actions.next' | transloco }}
+      </button>
+    </div>
+  </ib-card>
+</section>

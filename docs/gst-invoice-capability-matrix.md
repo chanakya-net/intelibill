@@ -97,11 +97,24 @@ the credit note's covering outward GST return (`Gstr1`, or `Iff` for a QRMP regi
 (`GstReturn.DocumentInFiledReturn`). When allowed, the void marks `credit_note_status = Cancelled` and appends positive
 cancellation rows into `gst_outward_lines` in the credit note's original `return_period`.
 
-## Out of scope
+## Domestic inward documents
+
+| Purchase document | Recorded effect |
+|---|---|
+| Supplier invoice or debit note | Positive inward tax facts and declared ITC by tax head. |
+| Supplier credit note | Negative inward facts against the original invoice. |
+| Bill void | Opposite inward amounts in the open void month. The original booking stays in its period. |
+| Reverse-charge purchase | Separate GST and cess obligations. Supplier payable covers the goods or services and round-off. |
+| Operating or capital expense with GST | Single-rate inward expense with eligibility and category. Duplicate registered supplier documents are checked across expenses and bills. |
+| Commercial purchase return debit note | Printable shipment snapshot. Accepting the supplier’s credit note records the inward GST adjustment. |
+
+Line eligibility supports eligible ITC, section 17(5) blocks, rule 42/43 reversals and other ineligibility.
+Import/SEZ purchases and automatic statutory apportionment are outside this workflow. Review 2 accountant sign-off remains pending.
+
+## Outward documents outside scope
 
 IRN e-invoicing and B2C dynamic QR, exports and SEZ supplies, reverse charge, cess, special valuation,
-device-side GST printing, financial credit notes without a return, and outward debit notes. Reverse charge is proposed
-below for Review 2 and stays unavailable until approved and built.
+device-side GST printing, financial credit notes without a return, and outward debit notes. Purchase-side reverse charge is covered above.
 
 ## GST returns and Tally scope under accountant review
 

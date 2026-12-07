@@ -34,6 +34,7 @@ import {
   patchManageBankFormFromDetails,
   patchManageShopFormFromDetails,
 } from '../components/manage-shop/manage-shop-form.helper';
+import { ShopPurchaseBasisComponent } from '../components/manage-shop/shop-purchase-basis.component';
 import { ShopBasicInfoFormComponent } from '../components/manage-shop/shop-basic-info-form.component';
 import { ShopGstFilingProfileComponent } from '../components/manage-shop/shop-gst-filing-profile.component';
 import { ShopLogoUploadComponent } from '../components/manage-shop/shop-logo-upload.component';
@@ -71,6 +72,7 @@ import {
     IbPageHeaderComponent,
     BankAccountFormComponent,
     ExpiryPolicyFormComponent,
+    ShopPurchaseBasisComponent,
     ShopBasicInfoFormComponent,
     ShopGstFilingProfileComponent,
     ShopLogoUploadComponent,
@@ -112,6 +114,8 @@ export class ShopSettingsPageComponent implements OnInit {
   readonly tabs = SHOP_SETTINGS_TABS;
   readonly activeTab = signal<ShopSettingsTab>('general');
   readonly selectedShopId = signal('');
+  readonly activePurchaseSettings = computed(() => this.shopContext.scope()?.shopId === this.selectedShopId());
+  readonly regularShop = computed(() => this.details()?.taxProfile?.taxRegime === 'Regular');
   readonly selectedShopRole = computed(() => this.shops().find((s) => s.shopId === this.selectedShopId())?.role ?? '');
   readonly details = computed(() => {
     const d = this.selectedShopDetails();

@@ -78,6 +78,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Shops.Setup.ShopSetupSampleBuilder>();
         services.AddScoped<Features.Tills.Services.TillLifecycleService>();
         services.AddScoped<Features.Tills.Services.TillSourceSettlementService>();
+        services.AddScoped<Features.Expenses.ExpenseGstStager>();
         services.AddScoped<Features.Tills.Services.TillReadService>();
         services.AddScoped<Features.OfflineReconciliation.Commands.ResolveReconciliationCase.ReconciliationCaseAuthorizer>();
         services.AddScoped<Features.OfflineReconciliation.Commands.ResolveReconciliationCase.ReconciliationExpiryReviewVerifier>();
@@ -88,12 +89,16 @@ public static class DependencyInjection
         services.AddScoped<IItemCatalogStreamingService, ItemCatalogStreamingService>();
         services.AddScoped<IOfflineSalesSnapshotStreamingService, OfflineSalesSnapshotStreamingService>();
 
+        services.AddScoped<Features.SupplierBills.Services.SupplierBillDraftLoader>();
+        services.AddScoped<Features.SupplierBills.Services.SupplierBillPoster>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.SupplierReturnService>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.SupplierReturnHistoryReader>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.SupplierReturnAccess>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.PurchaseReceiptReversalPolicy>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.PurchaseReceiptReversalService>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.SupplierReturnCreditPoster>();
+        services.AddScoped<Features.SupplierReturns.Services.SupplierReturnDebitNotes>();
+        services.AddScoped<Features.SupplierReturns.Services.SupplierReturnCreditNotes>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.SupplierReturnShipper>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.PurchaseReceiptDetailReader>();
         services.AddScoped<Intelibill.Application.Features.SupplierReturns.Services.PurchaseReceiptLotReverser>();
@@ -132,6 +137,7 @@ public static class DependencyInjection
         services.AddScoped<PaymentReceiptPoster>();
         services.AddScoped<SupplierPaymentExpensePoster>();
         services.AddScoped<SupplierPaymentSubjectReader>();
+        services.AddScoped<Features.SupplierBills.Services.SupplierBillCostUpdater>();
         services.AddScoped<ReversalLedgerEntryPoster>();
 
         services.AddScoped<Features.Sales.Services.Cancellations.SaleCancellationPolicy>();

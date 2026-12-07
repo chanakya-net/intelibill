@@ -58,6 +58,17 @@
     <div class="ib-dialog-split__rail">
       @if (currentSupplierId()) {
         <div class="supplier-detail-toolbar">
+          @if (currentSupplier(); as supplier) {
+            @if (!supplier.isSystem) {
+              <a ibButton variant="outline" size="sm" routerLink="/supplier-bills" [queryParams]="{ supplierId: supplier.supplierId }">
+                {{ 'supplierBills.title' | transloco }}
+              </a>
+              <a ibButton variant="outline" size="sm" routerLink="/supplier-bills/new"
+                [queryParams]="{ supplierId: supplier.supplierId, pickLots: 1 }">
+                {{ 'supplierBills.lots.title' | transloco }}
+              </a>
+            }
+          }
           <a
             ibButton
             variant="outline"

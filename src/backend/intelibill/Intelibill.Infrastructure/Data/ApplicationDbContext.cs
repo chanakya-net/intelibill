@@ -88,6 +88,10 @@ public class ApplicationDbContext(
     public DbSet<ShopTillSettingEvent> ShopTillSettingEvents => Set<ShopTillSettingEvent>();
     public DbSet<ShopTallySettings> ShopTallySettings => Set<ShopTallySettings>();
     public DbSet<ShopGstFilingProfileRevision> ShopGstFilingProfileRevisions => Set<ShopGstFilingProfileRevision>();
+    public DbSet<SupplierBill> SupplierBills => Set<SupplierBill>();
+    public DbSet<SupplierBillLine> SupplierBillLines => Set<SupplierBillLine>();
+    public DbSet<ExpenseGstDetail> ExpenseGstDetails => Set<ExpenseGstDetail>();
+    public DbSet<GstInwardLine> GstInwardLines => Set<GstInwardLine>();
     public DbSet<GstOutwardLine> GstOutwardLines => Set<GstOutwardLine>();
     public DbSet<GstReturnPeriod> GstReturnPeriods => Set<GstReturnPeriod>();
     public DbSet<GstReturnPeriodEvent> GstReturnPeriodEvents => Set<GstReturnPeriodEvent>();
@@ -114,6 +118,12 @@ public class ApplicationDbContext(
                 .HasColumnType("xid");
 
             modelBuilder.Entity<InventoryBatch>()
+                .Property(b => b.Version)
+                .IsRowVersion()
+                .HasColumnName("xmin")
+                .HasColumnType("xid");
+
+            modelBuilder.Entity<SupplierBill>()
                 .Property(b => b.Version)
                 .IsRowVersion()
                 .HasColumnName("xmin")

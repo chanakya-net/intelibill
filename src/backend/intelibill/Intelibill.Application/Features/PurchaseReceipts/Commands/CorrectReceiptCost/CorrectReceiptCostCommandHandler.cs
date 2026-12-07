@@ -150,6 +150,8 @@ public sealed class CorrectReceiptCostCommandHandler(
         DateOnly date, CancellationToken cancellationToken)
     {
         var (receipt, batch, supplierId) = source;
+        if (receipt.SupplierBillId.HasValue)
+            return Errors.SupplierBill.LotOnBill;
         var priorTotal = receipt.EffectiveTotalCost;
         // Payments already allocated to this receipt settled part of its payable; the payable cannot
         // fall below them, or the supplier would show as overpaid on a receipt that was settled.
@@ -170,17 +172,22 @@ public sealed class CorrectReceiptCostCommandHandler(
         var delta = applied.Value;
         var reason = command.Reason.Trim();
 
-        var ledgerEntry = SupplierLedgerEntry.Create(
-            command.ActiveShopId,
-            supplierId,
-            batch.Id,
-            SupplierLedgerEntryType.CostAdjusted,
-            delta,
-            date,
-            Truncate($"Receipt cost corrected for batch {batch.BatchNumber}: {reason}", 255),
-            command.ActorUserId);
-        if (ledgerEntry.IsError)
-            return Errors.Inventory.SupplierLedgerEntryInvalid;
+        SupplierLedgerEntry? ledgerEntry = null;
+        if (receipt.PayableBasis == SupplierPayableBasis.ReceiptLots)
+        {
+            var entry = SupplierLedgerEntry.Create(
+                command.ActiveShopId,
+                supplierId,
+                batch.Id,
+                SupplierLedgerEntryType.CostAdjusted,
+                delta,
+                date,
+                Truncate($"Receipt cost corrected for batch {batch.BatchNumber}: {reason}", 255),
+                command.ActorUserId);
+            if (entry.IsError)
+                return Errors.Inventory.SupplierLedgerEntryInvalid;
+            ledgerEntry = entry.Value;
+        }
 
         var adjustment = PurchaseReceiptCostAdjustment.Create(
             command.ActiveShopId,
@@ -189,18 +196,18 @@ public sealed class CorrectReceiptCostCommandHandler(
             priorTotal,
             command.RevisedTotalCost,
             reason,
-            ledgerEntry.Value.Id,
+            ledgerEntry?.Id,
             performedAt,
             command.ActorUserId);
         if (adjustment.IsError)
             return adjustment.Errors;
 
-        return await SaveAsync(command, source, lease, ledgerEntry.Value, adjustment.Value, cancellationToken);
+        return await SaveAsync(command, source, lease, ledgerEntry, adjustment.Value, cancellationToken);
     }
 
     private async Task<ErrorOr<ReceiptCostCorrectionResultDto>> SaveAsync(
         CorrectReceiptCostCommand command, LockedReceipt source, ShopLicenceLease lease,
-        SupplierLedgerEntry ledgerEntry, PurchaseReceiptCostAdjustment adjustment, CancellationToken cancellationToken)
+        SupplierLedgerEntry? ledgerEntry, PurchaseReceiptCostAdjustment adjustment, CancellationToken cancellationToken)
     {
         var (receipt, batch, _) = source;
         await writer.StageCorrectionAsync(command, receipt, batch, ledgerEntry, adjustment, cancellationToken);
@@ -231,7 +238,7 @@ public sealed class CorrectReceiptCostCommandHandler(
             adjustment.PriorTotalCost,
             adjustment.RevisedTotalCost,
             adjustment.Delta,
-            ledgerEntry.Id,
+            ledgerEntry?.Id,
             receipt.Version,
             adjustment.PerformedAt);
     }

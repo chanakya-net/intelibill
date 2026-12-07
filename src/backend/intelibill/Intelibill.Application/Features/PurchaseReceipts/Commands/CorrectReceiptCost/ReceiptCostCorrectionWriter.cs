@@ -15,7 +15,7 @@ public sealed class ReceiptCostCorrectionWriter(
 {
     internal async Task StageCorrectionAsync(
         CorrectReceiptCostCommand command, PurchaseReceiptValue receipt, InventoryBatch batch,
-        SupplierLedgerEntry ledgerEntry, PurchaseReceiptCostAdjustment adjustment, CancellationToken cancellationToken)
+        SupplierLedgerEntry? ledgerEntry, PurchaseReceiptCostAdjustment adjustment, CancellationToken cancellationToken)
     {
         // Written against the version the correction was entered at: a second correction of the
         // same version fails here instead of posting its delta on top of the first. The batch row is
@@ -23,7 +23,8 @@ public sealed class ReceiptCostCorrectionWriter(
         purchaseReceiptValueRepository.Update(receipt);
         batch.MarkUpdatedBy(command.ActorUserId);
         inventoryBatchRepository.Update(batch);
-        await supplierLedgerEntryRepository.AddAsync(ledgerEntry, cancellationToken);
+        if (ledgerEntry is not null)
+            await supplierLedgerEntryRepository.AddAsync(ledgerEntry, cancellationToken);
         await costAdjustmentRepository.AddAsync(adjustment, cancellationToken);
     }
 }

@@ -1,5 +1,5 @@
 import { selectLocalizedError } from './purchase-orders.selectors';
-import { Injectable, Signal, inject } from '@angular/core';
+import { Injectable, Signal, computed, inject } from '@angular/core';
 import { Store } from '@ngrx/store';
 
 import {
@@ -37,6 +37,10 @@ export class PurchaseOrdersFacade {
   readonly localizedError = this.store.selectSignal(selectLocalizedError);
 
   readonly receivingOperations = this.store.selectSignal(selectReceivingOperations);
+  readonly lastReceiptBillEntry = computed(() => {
+    const newest = Object.values(this.receivingOperations()).reverse().find((entry) => entry.status === 'confirmed');
+    return newest?.billEntry ?? null;
+  });
 
   receivingState(correlation: ReceivingCorrelation): ReceivingOperationState | null {
     return this.receivingOperations()[receivingKey(correlation)] ?? null;

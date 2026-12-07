@@ -188,7 +188,7 @@ public sealed class ReversePaymentCommandHandler(
         // Party first: every allocation of this receipt also takes it, so the allocations read next
         // are complete; then the documents they settled, in the same order an allocation locks them.
         var partyLocked = PaymentAuthorization.LockOutcome(await receiptRepository.LockPartyAndTargetsAsync(
-            receipt.ShopId, receipt.PartyType, receipt.PartyId, [], cancellationToken));
+            receipt.ShopId, receipt.PartyType, receipt.PartyId, [], [], cancellationToken));
         if (partyLocked.IsError)
             return partyLocked.Errors;
 
@@ -197,7 +197,8 @@ public sealed class ReversePaymentCommandHandler(
             receipt.ShopId,
             receipt.PartyType,
             receipt.PartyId,
-            allocations.Select(a => a.TargetId).ToList(),
+            allocations.Where(a => a.TargetType != PaymentAllocationTargetType.SupplierBill).Select(a => a.TargetId).ToList(),
+            allocations.Where(a => a.TargetType == PaymentAllocationTargetType.SupplierBill).Select(a => a.TargetId).ToArray(),
             cancellationToken));
         if (locked.IsError)
             return locked.Errors;

@@ -282,6 +282,13 @@
           </div>
         </section>
 
+        @if (activePurchaseSettings()) {
+          <section class="settings-row-card">
+            <h2 class="ib-panel__title">{{ 'purchaseGst.title' | transloco }}</h2>
+            <app-shop-purchase-basis [shopId]="selectedShopId()" [canEdit]="canEditOperating()" [regular]="regularShop()" />
+          </section>
+        }
+
         <section class="settings-row-card">
           <div class="settings-row-meta">
             <h2 class="ib-panel__title">{{ 'expiry.policyTitle' | transloco }}</h2>

@@ -30,7 +30,11 @@ public sealed class GetSupplierEntriesQueryHandler(
         var entries = await ledgerRepository.GetBySupplierAsync(query.ActiveShopId, query.SupplierId, cancellationToken);
 
         var documents=supplierReturns is null?[]:await supplierReturns.GetByLedgerEntriesAsync(query.ActiveShopId,entries.Select(x=>x.Id).ToArray(),cancellationToken);
-        var links=documents.SelectMany(x=>x.Credit!.Lines.Where(l=>l.SupplierLedgerEntryId.HasValue).Select(l=>new {LedgerId=l.SupplierLedgerEntryId!.Value,ReturnId=x.Id})).ToDictionary(x=>x.LedgerId,x=>(Guid?)x.ReturnId);
+        var links = documents.SelectMany(document => document.Credit!.Lines
+            .Where(line => line.SupplierLedgerEntryId.HasValue)
+            .Select(line => new { LedgerId = line.SupplierLedgerEntryId!.Value, ReturnId = document.Id }))
+            .Distinct()
+            .ToDictionary(link => link.LedgerId, link => (Guid?)link.ReturnId);
 
         return entries
             .Select(e => new SupplierLedgerEntryDto(

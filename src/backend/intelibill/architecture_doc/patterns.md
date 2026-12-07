@@ -30,15 +30,16 @@ How code in the merchant API is written. Repository-wide rules are in [`AGENTS.m
 - `ApplicationDbContext` sets `UpdatedAt` on save. Domain events are published after the save, outside the
   transaction: use them for secondary work only, never for anything that must commit with the write.
 
-## Projection rows through the aggregate
+## Append-only projections
 
-When an append-only relational projection must commit atomically with a frozen document (such as `gst_outward_lines`
-for `Sale` invoices, and later credit notes on `SaleReturn` or inward lines on `SupplierBill`), do **not** add a writer
-service dependency to posting handlers. Instead, project the rows through a pure domain projector
-(`GstOutwardProjection`) inside the aggregate's attach method (`Sale.AttachInvoiceDocument(document, returnPeriod)`)
-and persist them via an EF-mapped private collection on the aggregate. This keeps posting handlers within dependency
-limits, guarantees atomicity in the single `SaveChangesAsync`, and makes a document without ledger rows unrepresentable
-through the domain.
+For outward GST documents, attach projection rows through the aggregate. The pure domain projector builds
+`gst_outward_lines` inside `Sale.AttachInvoiceDocument` or the related `SaleReturn` methods. EF saves the
+aggregate's mapped private collection in the same transaction.
+
+Inward originals and reversals share an insert-only repository. The pure `GstInwardLineProjector` builds facts
+from a frozen supplier bill or expense GST detail. The posting collaborator stages these facts with the bill or
+expense and its related writes. The operation owner saves in the ambient financial operation transaction.
+Supplier return acceptance stages all groups and the commercial credit in that same transaction.
 
 ## Posting handlers
 

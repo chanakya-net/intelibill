@@ -10,6 +10,7 @@ import type {
   ReceiptReversalRequest,
   GroupReceiptReversalRequest,
   SupplierReturnDetail,
+  SupplierReturnDebitNote,
   SupplierReturnHistoryPage,
   SupplierReturnHistoryQuery,
   PurchaseReceiptDetail,
@@ -54,6 +55,11 @@ export class SupplierReturnService {
   }
   getReturn(id: string) {
     return this.http.get<SupplierReturnDetail>(E.detail(id));
+  }
+  getDebitNote(owner: ScopeOwner, id: string) {
+    return this.http.get<SupplierReturnDebitNote>(`${E.detail(id)}/debit-note`, {
+      context: scopedRequestContext(owner),
+    });
   }
   getHistoryPage(owner: ScopeOwner, query: SupplierReturnHistoryQuery) {
     return this.http.get<SupplierReturnHistoryPage>(E.page, {

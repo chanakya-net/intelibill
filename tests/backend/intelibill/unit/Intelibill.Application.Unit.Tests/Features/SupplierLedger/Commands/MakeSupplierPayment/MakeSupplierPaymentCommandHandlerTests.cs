@@ -33,7 +33,13 @@ public class MakeSupplierPaymentCommandHandlerTests
     public MakeSupplierPaymentCommandHandlerTests()
     {
         _paymentReceiptRepository
-            .LockPartyAndTargetsAsync(Arg.Any<Guid>(), Arg.Any<PaymentPartyType>(), Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .LockPartyAndTargetsAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<PaymentPartyType>(),
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>())
             .Returns(RowLockOutcome.Acquired);
         _executor.ExecuteAsync(
                 Arg.Any<FinancialOperationScope>(),
@@ -277,7 +283,7 @@ public class MakeSupplierPaymentCommandHandlerTests
 
         Assert.True(result.IsError);
         Assert.Equal("PostingPeriod.Closed", result.FirstError.Code);
-        await _paymentReceiptRepository.DidNotReceiveWithAnyArgs().LockPartyAndTargetsAsync(default, default, default, default!, default);
+        await _paymentReceiptRepository.DidNotReceiveWithAnyArgs().LockPartyAndTargetsAsync(default, default, default, default!, default!, default);
         await _ledgerRepository.DidNotReceive().AddAsync(Arg.Any<SupplierLedgerEntry>(), Arg.Any<CancellationToken>());
         await _expenseRepository.DidNotReceive().AddAsync(Arg.Any<Expense>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());

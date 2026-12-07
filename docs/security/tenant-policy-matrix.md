@@ -15,13 +15,17 @@ production error by granting `BYPASSRLS`.
 | `TenantSecurityClassification` | Meaning | Required database state |
 |---|---|---|
 | `TenantBusinessData` | Merchant data with its own `shop_id`. | RLS enabled and forced, one `<table>_shop_isolation` policy, an index led by the predicate column. |
-| `TenantChildData` | A line table with no `shop_id`; its parent decides ownership. | The same, on the parent key. |
+| `TenantChildData` | A child whose policy checks its parent. A child may also carry a shop key for foreign-key consistency. | The same, on the parent key. |
 | `GlobalIdentityData` | Accounts, sessions, credentials, shop identity and delivery outboxes, read with no shop context. | No RLS, no policy: one would break login, shop switching or invitation acceptance. |
 | `GlobalReferenceData` | Data shared by every shop. | No RLS, no policy. |
 
 A tenant policy states both `USING` and `WITH CHECK` and compares against
 `NULLIF(current_setting('app.active_shop_id', true), '')::uuid`, so an absent context sees and writes nothing
 instead of raising a cast error. `FORCE` is needed because the migrator owns the tables.
+
+Supplier bill headers and inward GST entries use the direct shop policy. Supplier bill lines and GST expense
+details use the parent bill and expense policies. The inward journal also has database triggers that reject
+updates, deletes and truncation. Corrections append new facts.
 
 ## Classify a new table
 

@@ -92,6 +92,7 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
         PaymentPartyType partyType,
         Guid partyId,
         IReadOnlyCollection<Guid> targetIds,
+        IReadOnlyCollection<Guid> supplierBillIds,
         CancellationToken cancellationToken = default)
     {
         if (!Context.Database.IsNpgsql())
@@ -118,6 +119,19 @@ internal sealed class PaymentReceiptRepository(ApplicationDbContext context)
                     .ToListAsync(cancellationToken);
             if (party.Count == 0)
                 return RowLockOutcome.NotFound;
+
+            if (partyType == PaymentPartyType.Supplier && supplierBillIds.Count > 0)
+            {
+                foreach (var billId in supplierBillIds.Distinct().Order())
+                {
+                    await Context.Database.ExecuteSqlAsync(
+                        $"""
+                        UPDATE supplier_bills SET booking_date = booking_date
+                        WHERE id = {billId} AND shop_id = {shopId} AND supplier_id = {partyId}
+                        """,
+                        cancellationToken);
+                }
+            }
 
             foreach (var targetId in ordered)
             {

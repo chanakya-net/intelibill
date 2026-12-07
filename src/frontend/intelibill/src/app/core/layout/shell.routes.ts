@@ -24,6 +24,8 @@ import { PurchaseOrdersEffects } from '../../features/purchase-orders/state/purc
 import { purchaseOrdersFeature } from '../../features/purchase-orders/state/purchase-orders.reducer';
 import { GstReturnsEffects } from '../../features/gst-returns/state/gst-returns.effects';
 import { gstReturnsFeature } from '../../features/gst-returns/state/gst-returns.reducer';
+import { SupplierBillEffects } from '../../features/supplier-bills/state/supplier-bill.effects';
+import { supplierBillFeature } from '../../features/supplier-bills/state/supplier-bill.reducer';
 import { discountsGuard } from '../guards/discounts.guard';
 import { authGuard } from '../guards/auth.guard';
 import { dashboardGuard } from '../guards/dashboard.guard';
@@ -45,6 +47,7 @@ export const shellRoutes: Routes = [
       provideState(bankAccountsFeature),
       provideState(purchaseOrdersFeature),
       provideState(gstReturnsFeature),
+      provideState(supplierBillFeature),
       provideEffects(
         ShopsEffects,
         UsersEffects,
@@ -56,6 +59,7 @@ export const shellRoutes: Routes = [
         BankAccountsEffects,
         PurchaseOrdersEffects,
         GstReturnsEffects,
+        SupplierBillEffects,
       ),
     ],
     children: [
@@ -179,6 +183,10 @@ export const shellRoutes: Routes = [
           import('../../features/supplier-returns/pages/supplier-return-page.component').then(
             (m) => m.SupplierReturnPageComponent,
           ),
+      },
+      {
+        path: 'supplier-bills',
+        loadChildren: () => import('../../features/supplier-bills/supplier-bills.routes').then((m) => m.supplierBillRoutes),
       },
       {
         path: 'supplier-returns/:returnId',

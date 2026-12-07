@@ -1,0 +1,201 @@
+<section class="grid gap-4">
+  <ib-page-header [title]="bill()?.supplierDocumentNumber ?? ('supplierBills.detail.title' | transloco)"
+    [subtitle]="bill()?.supplierLegalName ?? ''">
+    <div ibHeaderMeta>
+      @if (bill(); as doc) {
+        <ib-tag [tone]="doc.status === 'Recorded' ? 'success' : 'neutral'">
+          {{ 'supplierBills.status.' + doc.status | transloco }}
+        </ib-tag>
+      }
+    </div>
+    <div ibHeaderActions class="flex flex-wrap gap-2">
+      <a ibButton variant="secondary" routerLink="/supplier-bills">
+        <svg lucideArrowLeft aria-hidden="true" />
+        {{ 'supplierBills.title' | transloco }}
+      </a>
+      @if (canVoid() && writes.ready() && !pending()) {
+        <button ibButton type="button" variant="danger" (click)="openVoid()">
+          {{ 'supplierBills.actions.void' | transloco }}
+        </button>
+      }
+    </div>
+  </ib-page-header>
+
+  @if (!voidOpen() && writes.errorKey(); as key) {
+    <ib-error-banner [message]="key | transloco" />
+  }
+  @if (pending() && !voidOpen()) {
+    <ib-card [title]="'supplierBills.recovery.title' | transloco">
+      <p>{{ 'supplierBills.recovery.description' | transloco }}</p>
+      <app-supplier-bill-recovery [busy]="writes.busy()" (recover)="recover($event)" />
+    </ib-card>
+  }
+  @if (detail()?.errorKey; as key) {
+    <ib-error-banner [message]="key | transloco" [retryLabel]="'supplierBills.actions.retry' | transloco" (retry)="reload()" />
+  } @else if (bill(); as doc) {
+    <div class="grid gap-4 lg:grid-cols-2">
+      <ib-card [title]="'supplierBills.entry.details' | transloco">
+        <dl class="grid grid-cols-2 gap-3 m-0">
+          <div>
+            <dt class="ib-label">{{ 'supplierBills.fields.documentType' | transloco }}</dt>
+            <dd class="m-0">{{ 'supplierBills.types.' + doc.documentType | transloco }}</dd>
+          </div>
+          <div>
+            <dt class="ib-label">{{ 'supplierBills.fields.documentDate' | transloco }}</dt>
+            <dd class="m-0">{{ doc.supplierDocumentDate | localeBusinessDate }}</dd>
+          </div>
+          <div>
+            <dt class="ib-label">{{ 'supplierBills.fields.bookingDate' | transloco }}</dt>
+            <dd class="m-0">{{ doc.bookingDate | localeBusinessDate }}</dd>
+          </div>
+          <div>
+            <dt class="ib-label">{{ 'supplierBills.fields.placeOfSupply' | transloco }}</dt>
+            <dd class="m-0">{{ placeOfSupply() }}</dd>
+          </div>
+          @if (doc.supplierGstin) {
+            <div>
+              <dt class="ib-label">{{ 'supplierBills.fields.supplierGstin' | transloco }}</dt>
+              <dd class="m-0 break-all">{{ doc.supplierGstin }}</dd>
+            </div>
+          }
+          @if (doc.recipientGstin) {
+            <div>
+              <dt class="ib-label">{{ 'supplierBills.fields.recipientGstin' | transloco }}</dt>
+              <dd class="m-0 break-all">{{ doc.recipientGstin }}</dd>
+            </div>
+          }
+          @if (doc.originalBillId) {
+            <div>
+              <dt class="ib-label">{{ 'supplierBills.fields.originalBill' | transloco }}</dt>
+              <dd class="m-0">
+                <a class="ib-link" [routerLink]="['/supplier-bills', doc.originalBillId]">{{ doc.originalDocumentNumber }}</a>
+              </dd>
+            </div>
+          }
+          @if (doc.externalSelfInvoiceNumber; as number) {
+            <div>
+              <dt class="ib-label">{{ 'supplierBills.fields.selfInvoiceNumber' | transloco }}</dt>
+              <dd class="m-0 break-all">{{ number }}</dd>
+            </div>
+          }
+          @if (doc.externalSelfInvoiceDate; as date) {
+            <div>
+              <dt class="ib-label">{{ 'supplierBills.fields.selfInvoiceDate' | transloco }}</dt>
+              <dd class="m-0">{{ date | localeBusinessDate }}</dd>
+            </div>
+          }
+          @if (doc.notes; as notes) {
+            <div class="col-span-2">
+              <dt class="ib-label">{{ 'supplierBills.fields.notes' | transloco }}</dt>
+              <dd class="m-0 wrap-anywhere">{{ notes }}</dd>
+            </div>
+          }
+          @if (doc.voidedAt; as date) {
+            <div>
+              <dt class="ib-label">{{ 'supplierBills.fields.voidedAt' | transloco }}</dt>
+              <dd class="m-0">{{ date | localeInstant }}</dd>
+            </div>
+          }
+          @if (doc.voidReason; as reason) {
+            <div class="col-span-2">
+              <dt class="ib-label">{{ 'supplierBills.fields.voidReason' | transloco }}</dt>
+              <dd class="m-0 wrap-anywhere">{{ reason }}</dd>
+            </div>
+          }
+        </dl>
+      </ib-card>
+
+      <ib-card [title]="'supplierBills.entry.totals' | transloco">
+        <app-supplier-bill-tax-summary [bill]="doc" />
+        <p class="text-[var(--ib-muted)] m-0 mt-3">
+          @switch (doc.payableEffect) {
+            @case ('Posted') { {{ 'supplierBills.detail.postedPayable' | transloco }} }
+            @case ('CarriedByReturnCredit') { {{ 'supplierBills.detail.returnCreditPayable' | transloco }} }
+            @default { {{ 'supplierBills.detail.taxDocument' | transloco }} }
+          }
+        </p>
+        @if (doc.itcTimeBarred) {
+          <p class="m-0 mt-3" role="status">{{ 'supplierBills.detail.itcTimeBarred' | transloco }}</p>
+        }
+      </ib-card>
+    </div>
+
+    <ib-card [title]="'supplierBills.entry.lines' | transloco">
+      <div class="ib-table-viewport" tabindex="0" [attr.aria-label]="'supplierBills.entry.lines' | transloco">
+        <table class="ib-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'supplierBills.fields.description' | transloco }}</th>
+              <th scope="col">{{ 'supplierBills.fields.hsn' | transloco }}</th>
+              <th scope="col" class="text-right">{{ 'supplierBills.fields.quantity' | transloco }}</th>
+              <th scope="col">{{ 'supplierBills.fields.supplyClass' | transloco }}</th>
+              <th scope="col" class="text-right">{{ 'supplierBills.fields.taxableValue' | transloco }}</th>
+              <th scope="col" class="text-right">{{ 'supplierBills.fields.purchaseRate' | transloco }}</th>
+              <th scope="col" class="text-right">{{ 'supplierBills.fields.igst' | transloco }}</th>
+              <th scope="col" class="text-right">{{ 'supplierBills.fields.cgst' | transloco }}</th>
+              <th scope="col" class="text-right">{{ 'supplierBills.fields.sgstUtgst' | transloco }}</th>
+              <th scope="col" class="text-right">{{ 'supplierBills.fields.cess' | transloco }}</th>
+              <th scope="col">{{ 'supplierBills.fields.itcEligibility' | transloco }}</th>
+              <th scope="col">{{ 'supplierBills.fields.itcNature' | transloco }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of doc.lines; track line.id) {
+              <tr>
+                <td>
+                  @if (line.receiptValueId) {
+                    <a class="ib-link" [routerLink]="['/purchase-receipts', line.receiptValueId]">{{ line.description }}</a>
+                  } @else {
+                    {{ line.description }}
+                  }
+                </td>
+                <td>{{ line.hsnSac }}</td>
+                <td class="text-right ib-num">{{ line.quantity }} {{ line.uqc }}</td>
+                <td>{{ 'supplierBills.classes.' + line.supplyClass | transloco }}</td>
+                <td class="text-right ib-num">{{ line.taxableValue | localeMoney }}</td>
+                <td class="text-right ib-num">{{ line.ratePercent }}%</td>
+                <td class="text-right ib-num">{{ line.igst | localeMoney }}</td>
+                <td class="text-right ib-num">{{ line.cgst | localeMoney }}</td>
+                <td class="text-right ib-num">{{ line.sgstUtgst | localeMoney }}</td>
+                <td class="text-right ib-num">{{ line.cess | localeMoney }}</td>
+                <td>{{ 'supplierBills.eligibility.' + line.itcEligibility | transloco }}</td>
+                <td>{{ 'supplierBills.nature.' + line.itcNature | transloco }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </ib-card>
+  } @else {
+    <app-page-skeleton variant="detail" [label]="'supplierBills.list.loading' | transloco" />
+  }
+  @if (voidOpen()) {
+    <ib-dialog [open]="true" [title]="'supplierBills.actions.void' | transloco" [closeLabel]="'common.close' | transloco"
+      [busy]="writes.busy()" (closed)="closeVoid()">
+      <p>{{ 'supplierBills.detail.voidDescription' | transloco }}</p>
+      @if (writes.errorKey(); as key) {
+        <ib-error-banner [message]="key | transloco" />
+      }
+      @if (pending()) {
+        <p>{{ 'supplierBills.recovery.description' | transloco }}</p>
+        <app-supplier-bill-recovery [busy]="writes.busy()" (recover)="recover($event)" />
+      } @else {
+        <label class="ib-field">
+          <span class="ib-label">{{ 'supplierBills.fields.voidReason' | transloco }}</span>
+          <textarea class="ib-input" rows="3" [disabled]="writes.busy()" required minlength="3" maxlength="255"
+            data-dialog-initial-focus [ngModel]="reason()" (ngModelChange)="reason.set($event)"></textarea>
+        </label>
+      }
+      <div ibDialogFooter class="flex flex-wrap justify-end gap-2">
+        <button ibButton variant="secondary" type="button" [disabled]="writes.busy()" (click)="closeVoid()">
+          {{ 'common.cancel' | transloco }}
+        </button>
+        @if (!pending()) {
+          <button ibButton variant="danger" type="button" [disabled]="writes.busy() || !reasonValid()" (click)="voidBill()">
+            {{ 'supplierBills.actions.void' | transloco }}
+          </button>
+        }
+      </div>
+    </ib-dialog>
+  }
+</section>

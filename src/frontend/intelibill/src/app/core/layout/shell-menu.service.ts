@@ -359,6 +359,14 @@ export class ShellMenuService {
         },
       );
     }
+    if (this.permissions.isOwnerOrManagerOfActiveShop()) {
+      items.push({
+        id: 'supplier-bills',
+        label: this.t('supplierBills.title'),
+        route: '/supplier-bills',
+        icon: LucideClipboardList.icon,
+      });
+    }
     if (this.permissions.canManageSuppliers()) {
       items.push(
         {
@@ -460,6 +468,9 @@ export class ShellMenuService {
     }
     if (this.permissions.canViewInventory()) {
       items.push(this.menuLink('shell.purchaseOrders', 'pi pi-list', '/inventory/purchase-orders'));
+    }
+    if (this.permissions.isOwnerOrManagerOfActiveShop()) {
+      items.push(this.menuLink('supplierBills.title', 'pi pi-file', '/supplier-bills'));
     }
     return items;
   }

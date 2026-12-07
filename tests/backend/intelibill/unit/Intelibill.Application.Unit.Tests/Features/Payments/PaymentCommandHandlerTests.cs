@@ -150,7 +150,7 @@ public class PaymentCommandHandlerTests
             new ReversePaymentCommand(owner.Id, _shop.Id, receipt.Id, "Wrong customer", "rev-1"), CancellationToken.None);
 
         Assert.Equal("PostingPeriod.Closed", result.FirstError.Code);
-        await _receipts.DidNotReceiveWithAnyArgs().LockPartyAndTargetsAsync(default, default, default, default!, default);
+        await _receipts.DidNotReceiveWithAnyArgs().LockPartyAndTargetsAsync(default, default, default, default!, default!, default);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -180,7 +180,7 @@ public class PaymentCommandHandlerTests
 
         Assert.Equal("PostingPeriod.Closed", result.FirstError.Code);
         Assert.False(expense.IsVoided);
-        await _receipts.DidNotReceiveWithAnyArgs().LockPartyAndTargetsAsync(default, default, default, default!, default);
+        await _receipts.DidNotReceiveWithAnyArgs().LockPartyAndTargetsAsync(default, default, default, default!, default!, default);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

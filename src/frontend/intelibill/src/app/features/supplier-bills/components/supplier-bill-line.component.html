@@ -1,0 +1,83 @@
+<fieldset class="bill-line" [disabled]="disabled()">
+  <legend class="font-semibold">{{ 'supplierBills.entry.itemLine' | transloco: { number: number() } }}</legend>
+  <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+    <span class="ib-muted">
+      @if (line().receiptTotalCost !== null) {
+        {{ 'supplierBills.entry.receiptCost' | transloco: { amount: line().receiptTotalCost | localeMoney } }}
+      }
+    </span>
+    <button ibButton type="button" variant="secondary" size="sm" (click)="removed.emit()"
+      [attr.aria-label]="'supplierBills.actions.removeLineNumber' | transloco: { number: number() }">
+      {{ 'supplierBills.actions.removeLine' | transloco }}
+    </button>
+  </div>
+  <div class="bill-line__fields">
+    <label class="ib-field bill-line__description">
+      <span class="ib-label">{{ 'supplierBills.fields.description' | transloco }}</span>
+      <input class="ib-input" required maxlength="200" [ngModel]="line().description"
+        (ngModelChange)="changed.emit({ description: $event })" />
+    </label>
+    <label class="ib-field">
+      <span class="ib-label">{{ 'supplierBills.fields.hsn' | transloco }}</span>
+      <input class="ib-input" required maxlength="8" inputmode="numeric" [ngModel]="line().hsnSac"
+        (ngModelChange)="changed.emit({ hsnSac: $event })" />
+    </label>
+    <label class="ib-field">
+      <span class="ib-label">{{ 'supplierBills.fields.uqc' | transloco }}</span>
+      <select class="ib-select" [ngModel]="line().uqc" (ngModelChange)="changed.emit({ uqc: $event })">
+        @for (unit of units; track unit) {
+          <option [value]="unit">{{ unit }}</option>
+        }
+      </select>
+    </label>
+    <label class="ib-field">
+      <span class="ib-label">{{ 'supplierBills.fields.quantity' | transloco }}</span>
+      <input class="ib-input ib-num" type="number" required min="0.001" step="0.001" [ngModel]="line().quantity"
+        (ngModelChange)="changed.emit({ quantity: $event })" />
+    </label>
+    <label class="ib-field">
+      <span class="ib-label">{{ 'supplierBills.fields.supplyClass' | transloco }}</span>
+      <select class="ib-select" [ngModel]="line().supplyClass" (ngModelChange)="setClass($event)">
+        @for (supplyClass of classes; track supplyClass) {
+          <option [value]="supplyClass">{{ 'supplierBills.classes.' + supplyClass | transloco }}</option>
+        }
+      </select>
+    </label>
+    <label class="ib-field">
+      <span class="ib-label">{{ 'supplierBills.fields.taxableValue' | transloco }}</span>
+      <input class="ib-input ib-num" type="number" required min="0" step="0.01" [ngModel]="line().taxableValue"
+        (ngModelChange)="changed.emit({ taxableValue: $event })" />
+    </label>
+    <label class="ib-field">
+      <span class="ib-label">{{ 'supplierBills.fields.purchaseRate' | transloco }}</span>
+      <input class="ib-input ib-num" type="number" required min="0" step="0.01" [readonly]="!taxable()"
+        [ngModel]="line().ratePercent" (ngModelChange)="changed.emit({ ratePercent: $event })" />
+    </label>
+    <label class="ib-field">
+      <span class="ib-label">{{ 'supplierBills.fields.cessRate' | transloco }}</span>
+      <input class="ib-input ib-num" type="number" min="0" step="0.01" [readonly]="!taxable()"
+        [ngModel]="line().cessRatePercent" (ngModelChange)="changed.emit({ cessRatePercent: $event })" />
+    </label>
+    <label class="ib-field">
+      <span class="ib-label">{{ 'supplierBills.fields.taxOverride' | transloco }}</span>
+      <input class="ib-input ib-num" type="number" min="0" step="0.01" [readonly]="!taxable()"
+        [ngModel]="line().taxOverride" (ngModelChange)="changed.emit({ taxOverride: $event })" />
+    </label>
+    <label class="ib-field">
+      <span class="ib-label">{{ 'supplierBills.fields.itcEligibility' | transloco }}</span>
+      <select class="ib-select" [ngModel]="line().itcEligibility" (ngModelChange)="changed.emit({ itcEligibility: $event })">
+        @for (item of eligibility; track item) {
+          <option [value]="item">{{ 'supplierBills.eligibility.' + item | transloco }}</option>
+        }
+      </select>
+    </label>
+    <label class="ib-field">
+      <span class="ib-label">{{ 'supplierBills.fields.itcNature' | transloco }}</span>
+      <select class="ib-select" [ngModel]="line().itcNature" (ngModelChange)="setNature($event)">
+        @for (item of natures; track item) {
+          <option [value]="item">{{ 'supplierBills.nature.' + item | transloco }}</option>
+        }
+      </select>
+    </label>
+  </div>
+</fieldset>

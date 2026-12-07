@@ -89,7 +89,7 @@ public sealed class RecordCustomerPaymentCommandHandler(
             string.IsNullOrWhiteSpace(command.ExternalReference) ? null : command.ExternalReference.Trim(),
             allocations
                 .OrderBy(a => a.TargetId)
-                .Select(a => new AllocationPayload(a.TargetId, FinancialOperationHasher.NormalizeAmount(a.Amount)))
+                .Select(a => a.ForHash(PaymentAllocationTargetType.CustomerInvoice))
                 .ToList(),
             command.Till));
 
@@ -189,6 +189,7 @@ public sealed class RecordCustomerPaymentCommandHandler(
             PaymentPartyType.Customer,
             command.CustomerId,
             allocationRequests.Select(a => a.TargetId).ToList(),
+            [],
             cancellationToken);
         switch (lockOutcome)
         {
@@ -251,8 +252,7 @@ public sealed class RecordCustomerPaymentCommandHandler(
         ReceiptTenderMethod? Method,
         Guid? BankAccountId,
         string? ExternalReference,
-        IReadOnlyList<AllocationPayload> Allocations,
+        IReadOnlyList<PaymentAllocationRequest> Allocations,
         TillPostingContext? Till);
 
-    private sealed record AllocationPayload(Guid TargetId, decimal Amount);
 }

@@ -6,6 +6,9 @@ public static partial class Errors
 {
     public static class SupplierLedgerEntry
     {
+        public static Error BillRequired =>
+            Error.Validation("SupplierLedgerEntry.BillRequired", "A bill entry needs its supplier bill and no batch.");
+
         public static Error CreditSignInvalid =>
             Error.Validation("SupplierLedgerEntry.CreditSignInvalid", "Supplier return credit must be negative.");
 

@@ -1,25 +1,30 @@
 using ErrorOr;
-using Intelibill.Application.Common.Operations;
+using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Posting;
-using Intelibill.Application.Common.Time;
 using Intelibill.Application.Features.SupplierReturns.DTOs;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
-using Intelibill.Domain.Interfaces;
 using Intelibill.Domain.Interfaces.Repositories;
-using Intelibill.Domain.ValueObjects;
+using ReturnErrors = Intelibill.Domain.Common.Errors.SupplierReturn;
 
 namespace Intelibill.Application.Features.SupplierReturns.Services;
 
 /// <summary>Posts accepted commercial credit once inside the caller's operation transaction.</summary>
 public sealed class SupplierReturnCreditPoster(
     ISupplierReturnRepository returns,
+    ISupplierBillRepository bills,
     ISupplierLedgerEntryRepository ledger,
-    IBusinessClock clock)
+    SupplierReturnCreditNotes creditNotes)
 {
-    private static Error Invalid(string code,string message) => Error.Validation($"SupplierReturn.{code}",message);
-    private static Error Conflict(string code,string message) => Error.Conflict($"SupplierReturn.{code}",message);
-    public async Task<ErrorOr<Success>> PostAsync(
+    internal async Task<InwardPostingRequest> PrepareInwardPostingAsync(
+        Guid shop, DateOnly date, IReadOnlyList<SupplierReturnCreditNoteInput> notes, CancellationToken ct)
+    {
+        var billIds = notes.Select(note => note.OriginalBillId).ToArray();
+        var recipients = await bills.GetRecipientGstinsAsync(shop, billIds, ct);
+        return new InwardPostingRequest(date, RecipientGstins: recipients);
+    }
+
+    internal async Task<ErrorOr<PostedCreditNotes>> PostAsync(
         SupplierReturn document,
         IReadOnlyList<SupplierReturnCreditLineInput> inputs,
         Guid actor,
@@ -27,56 +32,95 @@ public sealed class SupplierReturnCreditPoster(
         string? reference,
         Shop shop,
         IReadOnlyList<PurchaseReceiptValue> rows,
+        IReadOnlyList<SupplierReturnCreditNoteInput> noteInputs,
+        InwardGstReporting reporting,
+        DateTimeOffset now,
+        DateOnly date,
         CancellationToken ct)
     {
-        if(inputs.Count!=document.Lines.Count
-            || inputs.Select(x=>x.ReturnLineId).Distinct().Count()!=inputs.Count
-            || inputs.Any(x=>!document.Lines.Any(l=>l.Id==x.ReturnLineId)))
-            return Invalid("CreditLinesInvalid","Include every shipment line exactly once.");
-        if(document.Status==SupplierReturnStatus.CreditAccepted)
-            return Conflict("CreditAlreadyAccepted","Credit was already accepted.");
-        var history=await returns.GetByReceiptsAsync(shop.Id,rows.Select(x=>x.Id).ToArray(),ct);
-        var now=clock.UtcNow;
-        var date=clock.GetBusinessDate(now,shop.BusinessTimeZoneId);
-        var created=SupplierReturnCredit.Create(shop.Id,document.Id,actor,now,date,shop.BusinessTimeZoneId,reason,reference);
-        if(created.IsError) return created.Errors;
-        var credit=created.Value;
-        foreach(var input in inputs)
+        if (inputs.Count != document.Lines.Count
+            || inputs.Select(input => input.ReturnLineId).Distinct().Count() != inputs.Count
+            || inputs.Any(input => !document.Lines.Any(line => line.Id == input.ReturnLineId)))
         {
-            var line=document.Lines.Single(x=>x.Id==input.ReturnLineId);
-            var receipt=rows.Single(x=>x.Id==line.ReceiptValueId);
-            var prior=history
-                .Where(x=>x.Credit is not null)
-                .SelectMany(x=>x.Credit!.Lines)
-                .Where(x=>x.ReceiptValueId==receipt.Id)
-                .Sum(x=>x.AcceptedAmount);
-            if(input.AcceptedAmount<0
-                || decimal.Round(input.AcceptedAmount,2)!=input.AcceptedAmount
-                || input.AcceptedAmount>receipt.EffectiveTotalCost-prior)
-                return Invalid("CreditLimitExceeded","Accepted credit must not exceed the receipt's remaining effective cost.");
-            SupplierLedgerEntry? entry=null;
-            if(input.AcceptedAmount>0)
-            {
-                var result=SupplierLedgerEntry.Create(
-                    shop.Id,
-                    document.SupplierId,
-                    line.InventoryBatchId,
-                    SupplierLedgerEntryType.SupplierReturnCredit,
-                    -input.AcceptedAmount,
-                    date,
-                    document.ReturnNumber,
-                    actor);
-                if(result.IsError) return result.Errors;
-                entry=result.Value;
-                await ledger.AddAsync(entry,ct);
-            }
-            var fact=SupplierReturnCreditLine.Create(shop.Id,credit.Id,line.Id,receipt.Id,input.AcceptedAmount,entry?.Id);
-            if(fact.IsError) return fact.Errors;
-            credit.AddLine(fact.Value);
+            return Errors.SupplierReturn.CreditLinesInvalid;
         }
-        var accepted=document.AcceptCredit(credit);
-        if(accepted.IsError) return accepted.Errors;
-        await returns.AddCreditAsync(credit,ct);
+
+        if (document.Status == SupplierReturnStatus.CreditAccepted)
+            return ReturnErrors.CreditAlreadyAccepted;
+
+        var created = SupplierReturnCredit.Create(shop.Id, document.Id, actor, now, date, shop.BusinessTimeZoneId, reason, reference);
+        if (created.IsError)
+            return created.Errors;
+
+        var credit = created.Value;
+        var notes = await creditNotes.StageAsync(document, shop, rows, inputs, noteInputs, credit, reporting, ct);
+        if (notes.IsError)
+            return notes.Errors;
+
+        var history = await returns.GetByReceiptsAsync(shop.Id, rows.Select(row => row.Id).ToArray(), ct);
+        var byLot = history.Where(shipment => shipment.Credit is not null).SelectMany(shipment => shipment.Credit!.Lines)
+            .GroupBy(line => line.ReceiptValueId)
+            .ToDictionary(group => group.Key, group => group.Sum(line => line.AcceptedAmount));
+        foreach (var input in inputs)
+        {
+            var line = document.Lines.Single(line => line.Id == input.ReturnLineId);
+            var receipt = rows.Single(row => row.Id == line.ReceiptValueId);
+            var sourceLimit = notes.Value.SourceLimits.GetValueOrDefault(line.Id, receipt.EffectiveTotalCost);
+            var remaining = sourceLimit - byLot.GetValueOrDefault(receipt.Id);
+            var posted = await StageLineAsync(document, credit, line, receipt, input.AcceptedAmount, remaining, notes.Value, ct);
+            if (posted.IsError)
+                return posted.Errors;
+        }
+
+        var accepted = document.AcceptCredit(credit);
+        if (accepted.IsError)
+            return accepted.Errors;
+
+        await returns.AddCreditAsync(credit, ct);
+        return notes.Value;
+    }
+
+    private async Task<ErrorOr<Success>> StageLineAsync(
+        SupplierReturn document,
+        SupplierReturnCredit credit,
+        SupplierReturnLine line,
+        PurchaseReceiptValue receipt,
+        decimal amount,
+        decimal remaining,
+        PostedCreditNotes notes,
+        CancellationToken ct)
+    {
+        if (amount < 0 || decimal.Round(amount, 2) != amount || amount > remaining)
+            return Errors.SupplierReturn.CreditLimitExceeded;
+
+        Guid? ledgerId = null;
+        if (amount > 0m && notes.LedgerByReturnLine.TryGetValue(line.Id, out var sharedEntry))
+        {
+            ledgerId = sharedEntry;
+        }
+        else if (amount > 0m && receipt.PayableBasis == SupplierPayableBasis.ReceiptLots)
+        {
+            var result = SupplierLedgerEntry.Create(
+                credit.ShopId,
+                document.SupplierId,
+                line.InventoryBatchId,
+                SupplierLedgerEntryType.SupplierReturnCredit,
+                -amount,
+                credit.BusinessDate,
+                document.ReturnNumber,
+                credit.CreatedBy);
+            if (result.IsError)
+                return result.Errors;
+
+            ledgerId = result.Value.Id;
+            await ledger.AddAsync(result.Value, ct);
+        }
+
+        var fact = SupplierReturnCreditLine.Create(credit.ShopId, credit.Id, line.Id, receipt.Id, amount, ledgerId);
+        if (fact.IsError)
+            return fact.Errors;
+
+        credit.AddLine(fact.Value);
         return Result.Success;
     }
 }

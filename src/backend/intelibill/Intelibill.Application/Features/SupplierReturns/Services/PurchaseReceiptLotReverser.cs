@@ -28,6 +28,8 @@ public sealed class PurchaseReceiptLotReverser(
         IReadOnlyDictionary<Guid,decimal> allocated,
         CancellationToken token)
     {
+        if (receipt.SupplierBillId.HasValue)
+            return Common.Errors.Errors.SupplierBill.LotOnBill;
         var input=lines.Single(x=>x.ReceiptValueId==receipt.Id);
         var batch=await batches.GetByIdAsync(receipt.InventoryBatchId,token);
         if(batch is null) return Missing;
@@ -78,14 +80,17 @@ public sealed class PurchaseReceiptLotReverser(
             receipt.EffectiveTotalCost,
             movement.Id,
             entry?.Id,
-            reference).Value;
+            reference,
+            receipt.PayableBasis);
+        if (reversal.IsError)
+            return reversal.Errors;
         await movements.AddAsync(movement,token);
-        await reversals.AddAsync(reversal,token);
+        await reversals.AddAsync(reversal.Value,token);
         batch.Void(context.Actor);
         batches.Update(batch);
         inventory.Update(stock);
         receipts.Update(receipt);
-        return reversal;
+        return reversal.Value;
     }
     private async Task<SupplierLedgerEntry?> PostReversalLedgerEntryAsync(
         ReversalContext context,
@@ -95,7 +100,7 @@ public sealed class PurchaseReceiptLotReverser(
         CancellationToken token)
     {
         SupplierLedgerEntry? entry=null;
-        if(receipt.EffectiveTotalCost>0)
+        if (receipt.PayableBasis == SupplierPayableBasis.ReceiptLots && receipt.EffectiveTotalCost > 0m)
         {
             entry=SupplierLedgerEntry.Create(
                 context.ShopId,

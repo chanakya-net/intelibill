@@ -17,6 +17,11 @@
       </div>
 
       <div class="ib-page-header__actions">
+        @if (doc.debitNote) {
+          <a ibButton variant="secondary" [routerLink]="['/supplier-returns', doc.returnId, 'debit-note', 'print']">
+            {{ 'supplierReturnGst.printDebitNote' | transloco }}
+          </a>
+        }
         <button ibButton variant="secondary" type="button" (click)="print()">
           <svg lucidePrinter [size]="15" aria-hidden="true" />
           <span>{{ 'supplierReturns.print' | transloco }}</span>
@@ -50,6 +55,20 @@
       </div>
 
       <div class="ib-page-header__actions">
+        @if (canShip() && !securityNotice() && lots().length === 1) {
+          @if (lots()[0]; as lot) {
+            @if (lot.supplierBillId; as billId) {
+              <a ibButton variant="outline" [routerLink]="['/supplier-bills', billId]">
+                {{ 'supplierBills.actions.viewBill' | transloco }}
+              </a>
+            } @else if (!lot.isVoided && lot.supplierId) {
+              <a ibButton variant="outline" routerLink="/supplier-bills/new"
+                [queryParams]="{ supplierId: lot.supplierId, lotIds: lot.receiptValueId }">
+                {{ 'supplierBills.actions.record' | transloco }}
+              </a>
+            }
+          }
+        }
         <button
           ibButton
           variant="secondary"
@@ -128,7 +147,8 @@
                       [name]="line.returnLineId"
                       min="0"
                       step="0.01"
-                      [(ngModel)]="credits[line.returnLineId]"
+                      [ngModel]="credits[line.returnLineId]"
+                      (ngModelChange)="updateAcceptedCredit(line.returnLineId, $event)"
                       (blur)="save()"
                     />
                   </label>
@@ -160,6 +180,9 @@
                   required
                 ></textarea>
               </label>
+
+              <app-supplier-return-credit-notes [groups]="creditNoteGroups()" [accepted]="credits"
+                (changed)="updateCreditNote($event)" />
 
               <button
                 ibButton
@@ -223,6 +246,15 @@
                 </div>
               </li>
             </ol>
+          </section>
+        }
+
+        @if (doc.creditNotes?.length) {
+          <section class="returns-rail-block returns-rail-block--divider">
+            <h2 class="returns-rail__title">{{ 'supplierReturnGst.creditNotes' | transloco }}</h2>
+            @for (note of doc.creditNotes; track note.id) {
+              <a class="returns-link" [routerLink]="['/supplier-bills', note.id]">{{ note.supplierDocumentNumber }}</a>
+            }
           </section>
         }
 
@@ -305,6 +337,18 @@
                   <td class="receipt-item">
                     <strong>{{ lot.itemName }}</strong>
                     <span class="ib-num">{{ lot.batchNumber }}</span>
+                    @if (canShip() && !securityNotice()) {
+                      @if (lot.supplierBillId; as billId) {
+                        <a class="returns-link" [routerLink]="['/supplier-bills', billId]">
+                          {{ 'supplierBills.actions.viewBill' | transloco }}
+                        </a>
+                      } @else if (!lot.isVoided && lot.supplierId) {
+                        <a class="returns-link" routerLink="/supplier-bills/new"
+                          [queryParams]="{ supplierId: lot.supplierId, lotIds: lot.receiptValueId }">
+                          {{ 'supplierBills.actions.record' | transloco }}
+                        </a>
+                      }
+                    }
                   </td>
                   <td class="ib-table__num">{{ lot.receivedQuantity }}</td>
                   <td class="ib-table__num">{{ lot.availableQuantity }}</td>
@@ -446,7 +490,9 @@
                 </div>
 
                 <div class="returns-form__grid">
-                  @if (owner()) {
+                  @if (owner() && hasSelectedBilledLots()) {
+                    <p class="returns-form__description">{{ 'supplierReturnGst.billedShipmentHint' | transloco }}</p>
+                  } @else if (owner()) {
                     <label class="ib-field">
                       <span class="ib-label">{{ 'supplierReturns.creditMode' | transloco }}</span>
                       <select

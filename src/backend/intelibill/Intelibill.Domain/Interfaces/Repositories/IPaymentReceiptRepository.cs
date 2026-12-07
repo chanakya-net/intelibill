@@ -50,5 +50,6 @@ public interface IPaymentReceiptRepository : IRepository<PaymentReceipt>
         PaymentPartyType partyType,
         Guid partyId,
         IReadOnlyCollection<Guid> targetIds,
+        IReadOnlyCollection<Guid> supplierBillIds,
         CancellationToken cancellationToken = default);
 }

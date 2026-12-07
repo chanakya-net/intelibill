@@ -61,4 +61,9 @@ public enum FinancialOperationType
 
     /// <summary>One filing of a GST return period with its portal ARN.</summary>
     GstReturnFile = 29,
+
+    SupplierBillRecord = 30,
+    SupplierBillVoid = 31,
+    SupplierPayableBasisSwitch = 32,
+    InventoryCostBasisSwitch = 33,
 }

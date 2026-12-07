@@ -1,4 +1,23 @@
 {
+  "purchaseGst": {
+    "confirmSwitch": "Confirm switch",
+    "title": "Purchase accounting",
+    "payable": "Supplier payables",
+    "cost": "Inventory cost",
+    "billBasis": "Settle supplier bills",
+    "lotBasis": "Settle receipt lots",
+    "exclude": "Exclude recoverable GST",
+    "asRecorded": "Use recorded purchase cost",
+    "confirmPayable": "Switch permanently to bill-based settlement? Existing receipt balances stay payable. New receipts become payable when you record the bill.",
+    "confirmCost": "Exclude recoverable GST from tax-inclusive lot costs for future sales once the bill is recorded? Earlier sales keep their recorded cost.",
+    "effective": "Effective from",
+    "failed": "Could not load or save purchase settings.",
+    "unbilled": "Goods received awaiting a bill",
+    "allocate": "Apply payment to documents",
+    "allocationInvalid": "Enter amounts within each open balance and the payment total.",
+    "billRecorded": "Supplier bill recorded",
+    "billVoided": "Supplier bill voided"
+  },
   "recordReferences": {
     "details": "Technical references",
     "consent": "Owner consent to reopen",
@@ -5066,5 +5085,170 @@
         "backfillDetail": "Projected {{count}} sales into the outward GST ledger."
       }
     }
+  },
+  "supplierBills": {
+    "fields": {
+      "supplier": "Supplier",
+      "hsn": "HSN/SAC",
+      "description": "Description",
+      "quantity": "Quantity",
+      "status": "Status",
+      "notes": "Notes",
+      "placeOfSupply": "Place of Supply",
+      "taxableValue": "Taxable Value",
+      "igst": "IGST",
+      "cgst": "CGST",
+      "cess": "Cess",
+      "uqc": "UQC",
+      "supplierGstin": "GSTIN",
+      "originalBill": "Original Invoice",
+      "voidReason": "Reason",
+      "documentType": "Document type",
+      "documentNumber": "Supplier document number",
+      "documentDate": "Document date",
+      "bookingDate": "Booking date",
+      "reverseCharge": "Reverse charge applies",
+      "selfInvoiceNumber": "External self-invoice number",
+      "selfInvoiceDate": "External self-invoice date",
+      "supplyClass": "GST supply class",
+      "purchaseRate": "Purchase GST rate (%)",
+      "cessRate": "Cess rate (%)",
+      "taxOverride": "Printed GST amount (optional)",
+      "itcEligibility": "ITC eligibility",
+      "itcNature": "ITC category",
+      "roundOff": "Round-off",
+      "documentTotal": "Bill total",
+      "enteredTotal": "Printed bill total",
+      "recipientGstin": "Recipient GSTIN",
+      "voidedAt": "Voided at",
+      "utgst": "UTGST",
+      "sgst": "SGST",
+      "sgstUtgst": "SGST / UTGST"
+    },
+    "classes": {
+      "Taxable": "Taxable",
+      "NilRated": "Nil-rated (0% GST)",
+      "Exempt": "Exempt",
+      "NonGst": "Non-GST"
+    },
+    "types": {
+      "Invoice": "Invoice",
+      "DebitNote": "Debit note",
+      "CreditNote": "Credit note"
+    },
+    "status": {
+      "Voided": "Voided",
+      "Recorded": "Recorded"
+    },
+    "actions": {
+      "previous": "Previous",
+      "next": "Next",
+      "retry": "Retry",
+      "record": "Record supplier bill",
+      "viewBill": "View supplier bill",
+      "void": "Void bill",
+      "selectLots": "Select receipt lots",
+      "addLine": "Add line",
+      "removeLine": "Remove line",
+      "removeLineNumber": "Remove line {{number}}",
+      "moreLots": "Load more receipt lots",
+      "moreInvoices": "Load more invoices",
+      "check": "Check status",
+      "retryWrite": "Retry saved request"
+    },
+    "list": {
+      "fromDate": "From date",
+      "toDate": "To date",
+      "loading": "Loading…",
+      "subtitle": "View purchase invoices and supplier notes.",
+      "allSuppliers": "All suppliers",
+      "allTypes": "All types",
+      "allStatuses": "All statuses",
+      "empty": "No supplier bills match these filters."
+    },
+    "title": "Supplier bills",
+    "entry": {
+      "title": "Record a supplier bill",
+      "subtitle": "Enter the amounts shown on the supplier’s document.",
+      "details": "Bill details",
+      "chooseSupplier": "Choose supplier",
+      "shopState": "Shop’s GST state",
+      "chooseOriginal": "Choose an original invoice",
+      "bookingDefault": "Leave blank to book today.",
+      "lines": "Bill lines",
+      "itemLine": "Line {{number}}",
+      "receiptCost": "Receipt cost {{amount}}",
+      "noLines": "Add a line or select received lots.",
+      "totals": "Bill totals",
+      "calculating": "Calculating GST…",
+      "previewHint": "Fill in the document total and line details to calculate GST.",
+      "rcmSummary": "The recipient pays reverse-charge GST and cess separately."
+    },
+    "eligibility": {
+      "Eligible": "Eligible",
+      "Ineligible17_5": "Blocked under section 17(5)",
+      "ReversalRule42_43": "Reversal under rule 42/43",
+      "IneligibleOther": "Ineligible for another reason"
+    },
+    "nature": {
+      "Inputs": "Inputs",
+      "InputServices": "Input services",
+      "CapitalGoods": "Capital goods"
+    },
+    "detail": {
+      "title": "Supplier bill",
+      "taxDocument": "This bill records GST. Supplier balances come from the linked receipt lots.",
+      "voidDescription": "Voiding reverses the bill’s GST entries and releases any linked receipt lots.",
+      "itcTimeBarred": "Review the ITC deadline for this bill. The booking date falls after the ordinary cut-off.",
+      "postedPayable": "Supplier balance posted from this bill.",
+      "returnCreditPayable": "The supplier return carries the balance adjustment."
+    },
+    "lots": {
+      "title": "Unbilled receipts",
+      "empty": "No unbilled lots are available.",
+      "showAll": "Show all supplier lots",
+      "receiptDate": "Received date",
+      "receiptCost": "Receipt cost",
+      "select": "Select",
+      "selectLot": "Select {{description}}, quantity {{quantity}}",
+      "addSelected": "Add selected lots ({{count}})",
+      "batch": "Batch"
+    },
+    "recovery": {
+      "title": "Pending bill operation",
+      "description": "Check the saved request, or retry it using the same operation."
+    },
+    "errors": {
+      "dateRange": "The end date must be on or after the start date.",
+      "loadFailed": "Could not load supplier bill information.",
+      "lotUnavailable": "A receipt lot is no longer available for billing.",
+      "outcomeUnknown": "The server has no confirmed result for this request yet.",
+      "pending": "The saved bill operation is awaiting confirmation.",
+      "storage": "Could not open saved bill operations on this device.",
+      "totalMismatch": "The printed total differs from the calculated bill total.",
+      "writeFailed": "Could not save the supplier bill operation.",
+      "duplicate": "This supplier document is already recorded for this financial year.",
+      "lotsInvoiceOnly": "Receipt lots can be linked to invoices."
+    }
+  },
+  "supplierReturnGst": {
+    "creditNotes": "Supplier credit notes",
+    "creditNoteHint": "Enter one supplier credit note per original invoice.",
+    "billedShipmentHint": "Accept the credit after receiving the supplier’s credit notes for the billed lots.",
+    "printDebitNote": "Print debit note",
+    "debitNote": "Purchase return debit note",
+    "debitNoteNotice": "Commercial document for the returned goods. GST adjustments use the supplier’s credit note.",
+    "debitNoteUnavailable": "This debit note could not be loaded.",
+    "issuedBy": "Issued by",
+    "creditTotalMismatch": "The supplier credit note total must match the accepted credit."
+  },
+  "expenseGst": {
+    "addDetails": "Add GST bill details",
+    "treatmentHint": "GST bill details apply to operating or capital expenses.",
+    "manualSupplier": "Enter supplier manually",
+    "supplierName": "Supplier name",
+    "calculatedAmount": "Calculated expense amount",
+    "detailsInvalid": "Check supplier details, the bill date, and the GST fields.",
+    "amountMismatch": "The expense amount must match the calculated supplier total."
   }
 }

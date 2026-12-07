@@ -14,7 +14,8 @@ internal sealed class RecordExpenseCommandValidator : AbstractValidator<RecordEx
             .WithErrorCode(Errors.Operation.InvalidKey.Code);
 
         RuleFor(x => x.Treatment).Must(t => (Enum.IsDefined(t) && t != ExpenseTreatment.SupplierSettlement))
-            .WithErrorCode("Expense.InvalidTreatment");
+            .WithErrorCode(Errors.Expense.InvalidTreatment.Code)
+            .WithMessage(Errors.Expense.InvalidTreatment.Description);
 
         RuleFor(x => x.CategoryName)
             .NotEmpty().WithErrorCode(Errors.Expense.CategoryNameRequired.Code)

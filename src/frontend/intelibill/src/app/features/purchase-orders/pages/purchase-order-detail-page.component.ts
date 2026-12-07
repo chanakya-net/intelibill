@@ -11,7 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   IbButtonDirective,
   IbConfirmService,
@@ -56,6 +56,7 @@ import { PurchaseOrderBuilderPageComponent } from './purchase-order-builder-page
   imports: [
     CommonModule,
     FormsModule,
+    RouterLink,
     TranslocoPipe,
     PageSkeletonComponent,
     LocaleMoneyPipe,

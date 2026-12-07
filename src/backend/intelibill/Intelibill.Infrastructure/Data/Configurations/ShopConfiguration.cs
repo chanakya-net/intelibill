@@ -58,6 +58,9 @@ internal sealed class ShopConfiguration : IEntityTypeConfiguration<Shop>
             .HasMaxLength(64)
             .HasDefaultValue(BusinessTimeZones.DefaultId);
 
+        builder.Property(s => s.SupplierPayableBasis).HasDefaultValue(SupplierPayableBasis.ReceiptLots);
+        builder.Property(s => s.InventoryCostBasis).HasDefaultValue(InventoryCostBasis.TaxInclusiveAsRecorded);
+
         builder.Property(s => s.TaxRegime)
             .IsRequired();
 

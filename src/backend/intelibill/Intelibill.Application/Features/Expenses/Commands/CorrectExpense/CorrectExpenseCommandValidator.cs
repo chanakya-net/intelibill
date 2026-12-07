@@ -14,7 +14,8 @@ internal sealed class CorrectExpenseCommandValidator : AbstractValidator<Correct
             .WithErrorCode(Errors.Operation.InvalidKey.Code);
 
         RuleFor(x => x.Treatment).Must(t => !t.HasValue || Enum.IsDefined(t.Value))
-            .WithErrorCode("Expense.InvalidTreatment");
+            .WithErrorCode(Errors.Expense.InvalidTreatment.Code)
+            .WithMessage(Errors.Expense.InvalidTreatment.Description);
 
         RuleFor(x => x.CategoryName)
             .NotEmpty().WithErrorCode(Errors.Expense.CategoryNameRequired.Code)

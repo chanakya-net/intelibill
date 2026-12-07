@@ -1,0 +1,19 @@
+.bill-line {
+  min-width: 0;
+  margin: 0;
+  padding: var(--ib-density-card-pad, 1rem);
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+}
+
+.bill-line__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  gap: var(--ib-density-stack-gap, 0.75rem);
+}
+
+@media (min-width: 40rem) {
+  .bill-line__description {
+    grid-column: span 2;
+  }
+}

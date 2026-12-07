@@ -24,6 +24,33 @@ public sealed class Shop : BaseEntity
     /// <summary>The IANA zone the shop reads its business dates in.</summary>
     public string BusinessTimeZoneId { get; private set; } = BusinessTimeZones.DefaultId;
 
+    public SupplierPayableBasis SupplierPayableBasis { get; private set; } = SupplierPayableBasis.ReceiptLots;
+    public DateOnly? SupplierPayableBasisSince { get; private set; }
+    public InventoryCostBasis InventoryCostBasis { get; private set; } = InventoryCostBasis.TaxInclusiveAsRecorded;
+    public DateOnly? InventoryCostBasisSince { get; private set; }
+
+    public ErrorOr<Success> SwitchToSupplierBills(DateOnly businessDate)
+    {
+        if (SupplierPayableBasis == SupplierPayableBasis.SupplierBills)
+            return Errors.ShopPurchaseBasis.PayableBasisAlreadySwitched;
+
+        SupplierPayableBasis = SupplierPayableBasis.SupplierBills;
+        SupplierPayableBasisSince = businessDate;
+        return Result.Success;
+    }
+
+    public ErrorOr<Success> ExcludeRecoverableGstFromCost(DateOnly effectiveFrom)
+    {
+        if (TaxRegime != TaxRegime.Regular)
+            return Errors.ShopPurchaseBasis.RegularShopRequired;
+        if (InventoryCostBasis == InventoryCostBasis.ExcludeRecoverableGst)
+            return Errors.ShopPurchaseBasis.CostBasisAlreadySet;
+
+        InventoryCostBasis = InventoryCostBasis.ExcludeRecoverableGst;
+        InventoryCostBasisSince = effectiveFrom;
+        return Result.Success;
+    }
+
     public TaxRegime TaxRegime { get; private set; }
 
     /// <summary>The series this shop numbers its documents in, unique for its registration and fiscal year.</summary>

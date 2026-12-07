@@ -98,6 +98,13 @@ public sealed class PaymentReceipt : BaseEntity
             ? PaymentAllocationTargetType.CustomerInvoice
             : PaymentAllocationTargetType.SupplierReceipt;
 
+    public bool CanSettle(PaymentAllocationTargetType targetType) => PartyType switch
+    {
+        PaymentPartyType.Customer => targetType == PaymentAllocationTargetType.CustomerInvoice,
+        PaymentPartyType.Supplier => targetType is PaymentAllocationTargetType.SupplierReceipt or PaymentAllocationTargetType.SupplierBill,
+        _ => false,
+    };
+
     private static string? Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

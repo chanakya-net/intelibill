@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Intelibill.Domain.ValueObjects;
 using Intelibill.Domain.Enums;
 
@@ -17,4 +18,6 @@ public sealed record ExpenseDto(
     Guid? OriginalExpenseId,
     Guid? SupplierLedgerEntryId,
     DateTimeOffset CreatedAt,
-    ExpenseTreatment Treatment = ExpenseTreatment.Unclassified, TillSettlementEvidence? SettlementEvidence = null);
+    ExpenseTreatment Treatment = ExpenseTreatment.Unclassified,
+    TillSettlementEvidence? SettlementEvidence = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ExpenseGstDto? Gst = null);

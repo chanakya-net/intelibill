@@ -1,0 +1,104 @@
+<section class="grid gap-4">
+  <ib-page-header [title]="'supplierBills.entry.title' | transloco" [subtitle]="'supplierBills.entry.subtitle' | transloco">
+    <div ibHeaderActions>
+      <a ibButton variant="secondary" routerLink="/supplier-bills">
+        <svg lucideArrowLeft aria-hidden="true" />
+        {{ 'supplierBills.title' | transloco }}
+      </a>
+    </div>
+  </ib-page-header>
+
+  @if (writes.errorKey(); as key) {
+    <ib-error-banner [message]="key | transloco" />
+  }
+  @if (pending()) {
+    <ib-card [title]="'supplierBills.recovery.title' | transloco">
+      <p>{{ 'supplierBills.recovery.description' | transloco }}</p>
+      <app-supplier-bill-recovery [busy]="writes.busy()" (recover)="recover($event)" />
+    </ib-card>
+  } @else {
+    <div class="bill-entry-layout">
+      <div class="min-w-0 grid gap-4">
+        <ib-card [title]="'supplierBills.entry.details' | transloco">
+          @if (facade.suppliers().errorKey; as key) {
+            <ib-error-banner [message]="key | transloco" [retryLabel]="'supplierBills.actions.retry' | transloco"
+              (retry)="loadSuppliers()" />
+          }
+          <app-supplier-bill-fields [entry]="entry()" [suppliers]="suppliers()" [invoices]="invoices()" [disabled]="blocked()"
+            [hasMoreInvoices]="!!facade.invoices().value?.nextCursor" [invoicesBusy]="facade.invoices().busy"
+            [invoicesError]="facade.invoices().errorKey" (moreInvoices)="moreInvoices()" (retryInvoices)="reloadInvoices()"
+            (changed)="changeHeader($event)" />
+        </ib-card>
+
+        <ib-card [title]="'supplierBills.entry.lines' | transloco">
+          <div class="flex flex-wrap gap-2 mb-3">
+            <button ibButton variant="secondary" type="button" [disabled]="!canPick()" (click)="openPicker()">
+              {{ 'supplierBills.actions.selectLots' | transloco }}
+            </button>
+            <button ibButton variant="secondary" type="button" [disabled]="blocked() || remains() <= 0" (click)="addLine()">
+              <svg lucidePlus aria-hidden="true" />
+              {{ 'supplierBills.actions.addLine' | transloco }}
+            </button>
+          </div>
+          @if (seedError(); as key) {
+            <ib-error-banner [message]="key | transloco" [retryLabel]="'supplierBills.actions.retry' | transloco" (retry)="reloadSeed()" />
+          }
+          @if (!lotsCompatible()) {
+            <ib-error-banner [message]="'supplierBills.errors.lotsInvoiceOnly' | transloco" />
+          }
+          @if (sourceMissing()) {
+            <ib-error-banner [message]="'supplierBills.errors.lotUnavailable' | transloco" />
+          }
+          <div class="grid gap-3">
+            @for (line of entry().lines; track line.key; let index = $index) {
+              <app-supplier-bill-line [line]="line" [number]="index + 1" [disabled]="blocked()"
+                (changed)="changeLine(line.key, $event)" (removed)="removeLine(line.key)" />
+            } @empty {
+              <p class="text-[var(--ib-muted)] m-0">{{ 'supplierBills.entry.noLines' | transloco }}</p>
+            }
+          </div>
+        </ib-card>
+      </div>
+      <aside class="bill-entry-summary">
+        <ib-card [title]="'supplierBills.entry.totals' | transloco">
+          <div class="grid gap-3">
+            <label class="ib-field">
+              <span class="ib-label">{{ 'supplierBills.fields.roundOff' | transloco }}</span>
+              <input class="ib-input ib-num" type="number" min="-1" max="1" step="0.01" [ngModel]="entry().roundOff"
+                [disabled]="blocked()" (ngModelChange)="changeHeader({ roundOff: $event })" />
+            </label>
+            <label class="ib-field">
+              <span class="ib-label">{{ 'supplierBills.fields.enteredTotal' | transloco }}</span>
+              <input class="ib-input ib-num" type="number" required min="0" step="0.01" [ngModel]="entry().documentTotal"
+                [disabled]="blocked()" (ngModelChange)="changeHeader({ documentTotal: $event })" />
+            </label>
+            @if (preview()?.busy) {
+              <app-page-skeleton variant="panel" [rows]="2" [label]="'supplierBills.entry.calculating' | transloco" />
+            } @else if (preview()?.errorKey; as key) {
+              <ib-error-banner [message]="key | transloco" />
+            } @else if (preview()?.value; as bill) {
+              <app-supplier-bill-tax-summary [bill]="bill" [entered]="entry().documentTotal" />
+              @if (bill.itcTimeBarred) {
+                <p class="m-0" role="status">{{ 'supplierBills.detail.itcTimeBarred' | transloco }}</p>
+              }
+              @if (!bill.totalMatchesEntered) {
+                <ib-error-banner [message]="'supplierBills.errors.totalMismatch' | transloco" />
+              }
+            } @else {
+              <p class="text-[var(--ib-muted)] m-0">{{ 'supplierBills.entry.previewHint' | transloco }}</p>
+            }
+            <button ibButton type="button" variant="primary" [disabled]="!canRecord()" (click)="record()">
+              {{ 'supplierBills.actions.record' | transloco }}
+            </button>
+          </div>
+        </ib-card>
+      </aside>
+    </div>
+  }
+  @if (pickerOpen()) {
+    <app-unbilled-lots-picker [lots]="availableLots()" [filtered]="filteredLots()" [limit]="remains()"
+      [busy]="!pickerLots() || pickerLots()?.busy === true" [hasMore]="!!pickerLots()?.value?.nextCursor"
+      [error]="pickerLots()?.errorKey ?? ''" (showAll)="showAllLots()" (more)="moreLots()" (retry)="reloadLots()"
+      (added)="addLots($event)" (closed)="closePicker()" />
+  }
+</section>

@@ -69,7 +69,7 @@ public sealed class MakeSupplierPaymentCommandHandler(
             string.IsNullOrWhiteSpace(command.ExternalReference) ? null : command.ExternalReference.Trim(),
             allocations
                 .OrderBy(a => a.TargetId)
-                .Select(a => new AllocationPayload(a.TargetId, FinancialOperationHasher.NormalizeAmount(a.Amount)))
+                .Select(a => a.ForHash(PaymentAllocationTargetType.SupplierReceipt))
                 .ToList(),
             command.Till));
 
@@ -170,7 +170,8 @@ public sealed class MakeSupplierPaymentCommandHandler(
             command.ActiveShopId,
             PaymentPartyType.Supplier,
             command.SupplierId,
-            allocationRequests.Select(a => a.TargetId).ToList(),
+            allocationRequests.Where(a => a.TargetType != PaymentAllocationTargetType.SupplierBill).Select(a => a.TargetId).ToList(),
+            PaymentAllocationTargets.BillIds(allocationRequests),
             cancellationToken);
         switch (lockOutcome)
         {
@@ -239,8 +240,7 @@ public sealed class MakeSupplierPaymentCommandHandler(
         ReceiptTenderMethod? Method,
         Guid? BankAccountId,
         string? ExternalReference,
-        IReadOnlyList<AllocationPayload> Allocations,
+        IReadOnlyList<PaymentAllocationRequest> Allocations,
         TillPostingContext? Till);
 
-    private sealed record AllocationPayload(Guid TargetId, decimal Amount);
 }

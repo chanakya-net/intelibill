@@ -8,6 +8,7 @@ public sealed class SupplierLedgerEntry : BaseEntity
 {
     public Guid ShopId { get; private set; }
     public Guid SupplierId { get; private set; }
+    public Guid? SupplierBillId { get; private set; }
     public Guid? BatchId { get; private set; }
     public SupplierLedgerEntryType EntryType { get; private set; }
     public decimal Amount { get; private set; }
@@ -27,6 +28,9 @@ public sealed class SupplierLedgerEntry : BaseEntity
         string? notes,
         Guid createdBy)
     {
+        if (entryType is SupplierLedgerEntryType.BillRecorded or SupplierLedgerEntryType.BillVoided)
+            return Errors.SupplierLedgerEntry.BillRequired;
+
         var validation = Validate(entryType, batchId, amount);
         if (validation.IsError)
         {
@@ -46,6 +50,32 @@ public sealed class SupplierLedgerEntry : BaseEntity
         };
 
         return entry;
+    }
+
+    public static ErrorOr<SupplierLedgerEntry> CreateForBill(
+        Guid shopId,
+        Guid supplierId,
+        Guid billId,
+        SupplierLedgerEntryType entryType,
+        decimal amount,
+        DateOnly entryDate,
+        Guid actorId)
+    {
+        if (billId == Guid.Empty || entryType is not (SupplierLedgerEntryType.BillRecorded or SupplierLedgerEntryType.BillVoided))
+            return Errors.SupplierLedgerEntry.BillRequired;
+        if (amount == 0m)
+            return Errors.SupplierLedgerEntry.AmountZero;
+
+        return new SupplierLedgerEntry
+        {
+            ShopId = shopId,
+            SupplierId = supplierId,
+            SupplierBillId = billId,
+            EntryType = entryType,
+            Amount = amount,
+            EntryDate = entryDate,
+            CreatedBy = actorId,
+        };
     }
 
     private static string? NormalizeOptional(string? value)

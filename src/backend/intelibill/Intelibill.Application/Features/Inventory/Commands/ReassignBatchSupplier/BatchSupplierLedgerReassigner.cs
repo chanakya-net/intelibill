@@ -30,10 +30,12 @@ public sealed class BatchSupplierLedgerReassigner(
         ReassignBatchSupplierCommand command,
         InventoryBatch batch,
         SupplierLedgerEntry? goodsReceivedEntry,
+        PurchaseReceiptValue? receipt,
         CancellationToken cancellationToken)
     {
-        // A free receipt has no payable; its batch alone records who supplied it.
-        var currentSupplierId = goodsReceivedEntry?.SupplierId ?? (batch.CostPrice == 0 ? batch.SupplierId : null);
+        var currentSupplierId = receipt?.PayableBasis == SupplierPayableBasis.SupplierBills
+            ? receipt.SupplierId
+            : goodsReceivedEntry?.SupplierId ?? (batch.CostPrice == 0m ? batch.SupplierId : null);
         if (currentSupplierId is null)
             return Errors.Inventory.SupplierLedgerEntryInvalid;
 

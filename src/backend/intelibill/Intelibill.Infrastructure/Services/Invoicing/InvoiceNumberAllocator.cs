@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Domain.Common;
+using Intelibill.Domain.Enums;
 using Intelibill.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Errors = Intelibill.Application.Common.Errors.Errors;
@@ -33,7 +34,9 @@ internal sealed class InvoiceNumberAllocator(ApplicationDbContext context) : IIn
         if (context.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Invoice numbers are allocated inside the posting transaction.");
 
-        var prefix = InvoiceNumberFormat.Prefix(series.SeriesCode, series.FiscalYear);
+        // A commercial purchase series is per shop. Its internal code stays outside the editable invoice series space.
+        var code = series.Nature == DocumentNature.DebitNote ? "PDN" : series.SeriesCode;
+        var prefix = InvoiceNumberFormat.Prefix(code, series.FiscalYear);
         await context.Database.ExecuteSqlRawAsync(
             """
             INSERT INTO invoice_sequences

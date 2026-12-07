@@ -1,3 +1,4 @@
+using Intelibill.Application.Common.Gst;
 using Intelibill.Application.Unit.Tests.Common.Time;
 using Intelibill.Application.Common.Operations;
 using Intelibill.Application.Features.Payments.Services;
@@ -21,8 +22,17 @@ public class RecordExpenseCommandHandlerTests
 
     private readonly IPostingPeriodPolicy _postingPeriods = Substitute.For<IPostingPeriodPolicy>();
     private RecordExpenseCommandHandler CreateHandler() =>
-        new(_userRepository, _categoryRepository, _expenseRepository, _postingPeriods, _unitOfWork,
-            new PaymentTransactionRunner(Substitute.For<IFinancialOperationExecutor>(), _unitOfWork), BusinessTestDoubles.DisabledTillSettlement(), Substitute.For<Intelibill.Application.Common.Licensing.IShopLicenceFence>());
+        new(
+            _userRepository,
+            _categoryRepository,
+            _expenseRepository,
+            _postingPeriods,
+            _unitOfWork,
+            new PaymentTransactionRunner(Substitute.For<IFinancialOperationExecutor>(), _unitOfWork),
+            BusinessTestDoubles.DisabledTillSettlement(),
+            Substitute.For<Intelibill.Application.Common.Licensing.IShopLicenceFence>(),
+            ExpenseGstTestDoubles.CreateStager(),
+            Substitute.For<ISupplierGstDocumentGuard>());
 
     private static RecordExpenseCommand CreateCommand(Guid userId, Guid shopId) =>
         new(userId, shopId, "Office Supplies", 250m, "Stationery Store", "Printer paper", new DateOnly(2026, 4, 15));

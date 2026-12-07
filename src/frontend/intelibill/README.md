@@ -8,6 +8,17 @@ only to the [merchant API](../../backend/intelibill/README.md). Shared UI and AP
 The Suppliers directory searches GSTIN prefixes. Supplier add and edit collect GST registration details,
 and customer add and edit offer a registration type when the identifier is entered.
 
+Open Supplier Bills from Stock & Supply or from a supplier's details. Choose receipt lots from the
+supplier, purchase order, or receiving confirmation, or enter a standalone bill. Enter the supplier's
+purchase GST amounts and printed bill total to see the calculated totals before recording. The owner can
+void a recorded bill from its detail page. Reverse-charge bills accept an external self-invoice reference.
+
+For a return of billed lots, open the commercial debit note from the return detail. Enter one supplier
+credit note per original invoice when you accept the credit. For operating or capital expenses, enable
+GST bill details when recording or correcting the expense and reconcile the calculated supplier total.
+Owners manage the payable and inventory cost switches in Shop settings. To exercise the flows in Docker, follow
+the [supplier GST testing guide](tests/supplier-gst-manual.md).
+
 Design, state, storage and offline rules: [architecture_doc/architecture.md](architecture_doc/architecture.md).
 How code is written: [architecture_doc/patterns.md](architecture_doc/patterns.md).
 

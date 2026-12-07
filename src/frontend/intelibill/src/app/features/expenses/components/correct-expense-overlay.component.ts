@@ -29,6 +29,8 @@ import {
   ExpenseDto,
   type ExpenseTreatment,
 } from '../services/expense.service';
+import { ExpenseGstFieldsComponent } from './expense-gst-fields.component';
+import { expenseGstFromDto, expenseGstAmounts, expenseGstPayload, supportsExpenseGst, type ExpenseGstDraft } from '../services/expense-gst.models';
 import { ExpensesFacade } from '../state/expenses.facade';
 
 @Component({
@@ -36,6 +38,7 @@ import { ExpensesFacade } from '../state/expenses.facade';
   standalone: true,
   imports: [
     IbAutocompleteComponent,
+    ExpenseGstFieldsComponent,
     IbButtonDirective,
     IbDialogComponent,
     IbErrorBannerComponent,
@@ -59,6 +62,14 @@ export class CorrectExpenseOverlayComponent implements OnInit {
   );
   readonly treatment = signal<ExpenseTreatment>('Unclassified');
   readonly treatmentChoices = EXPENSE_TREATMENT_CHOICES;
+  protected readonly gstAllowed = computed(() => supportsExpenseGst(this.treatment()));
+  protected readonly gstDraft = signal<ExpenseGstDraft | null>(null);
+  protected readonly gstError = signal('');
+
+  protected changeGst(draft: ExpenseGstDraft | null): void {
+    this.gstDraft.set(draft);
+    this.gstError.set('');
+  }
 
   @Input({ required: true }) expenseId!: string;
   @Input({ required: true }) originalExpense!: ExpenseDto;
@@ -119,6 +130,7 @@ export class CorrectExpenseOverlayComponent implements OnInit {
       this.originalExpense.treatment ??
         (this.originalExpense.supplierLedgerEntryId ? 'SupplierSettlement' : 'Unclassified'),
     );
+    if (this.originalExpense.gst) this.gstDraft.set(expenseGstFromDto(this.originalExpense.gst));
     this.form.patchValue({
       categoryName: this.originalExpense.categoryName,
       amount: this.originalExpense.amount,
@@ -200,6 +212,17 @@ export class CorrectExpenseOverlayComponent implements OnInit {
     this.expensesFacade.clearMutationStatus();
 
     const raw = this.form.getRawValue();
+    const draft = this.gstDraft();
+    const gst = draft ? expenseGstPayload(draft) : null;
+    if (draft && (!this.gstAllowed() || !gst || gst.billDate > this.toIsoDate(raw.expenseDate))) {
+      this.gstError.set(this.gstAllowed() ? 'expenseGst.detailsInvalid' : 'expenseGst.treatmentHint');
+      return;
+    }
+    if (gst && expenseGstAmounts({ ...gst, cessRatePercent: gst.cessRatePercent ?? 0 })?.total !== raw.amount) {
+      this.gstError.set('expenseGst.amountMismatch');
+      return;
+    }
+
     let tillFields: Record<string, unknown>;
     try {
       tillFields = this.tillFields.fields(
@@ -212,6 +235,7 @@ export class CorrectExpenseOverlayComponent implements OnInit {
     }
     this.expensesFacade.correctExpense(this.expenseId, {
       ...tillFields,
+      ...(gst || this.originalExpense.gst ? { gst } : {}),
       ...(this.treatment() === 'SupplierSettlement' ? {} : { treatment: this.treatment() }),
       categoryName: raw.categoryName.trim(),
       amount: raw.amount,

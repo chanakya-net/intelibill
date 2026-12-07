@@ -33,7 +33,7 @@ namespace Intelibill.Infrastructure.Services.Posting;
 /// Every flow locks <c>posting_periods</c> in ascending order before any <c>gst_return_periods</c> row, so no
 /// lock-wait cycle can exist across postings, closes, reopens, prepares and filings.
 /// </remarks>
-internal sealed class PostingPeriodPolicy(
+internal sealed partial class PostingPeriodPolicy(
     ApplicationDbContext context,
     IPostingPeriodRepository periods,
     IGstReturnPeriodRepository gstReturnPeriods,

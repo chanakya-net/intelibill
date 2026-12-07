@@ -1,0 +1,21 @@
+<dl class="grid gap-2 m-0">
+  @for (amount of amounts(); track amount.key) {
+    <div class="flex items-center justify-between gap-2">
+      <dt>{{ 'supplierBills.fields.' + amount.key | transloco }}</dt>
+      <dd class="m-0 ib-num">{{ amount.value | localeMoney }}</dd>
+    </div>
+  }
+  <div class="flex items-center justify-between gap-2 font-semibold">
+    <dt>{{ 'supplierBills.fields.documentTotal' | transloco }}</dt>
+    <dd class="m-0 ib-num">{{ bill().documentTotal | localeMoney }}</dd>
+  </div>
+  @if (entered() !== null) {
+    <div class="flex items-center justify-between gap-2">
+      <dt>{{ 'supplierBills.fields.enteredTotal' | transloco }}</dt>
+      <dd class="m-0 ib-num">{{ entered() | localeMoney }}</dd>
+    </div>
+  }
+</dl>
+@if (bill().reverseCharge) {
+  <p class="text-[var(--ib-muted)] mt-2 mb-0">{{ 'supplierBills.entry.rcmSummary' | transloco }}</p>
+}

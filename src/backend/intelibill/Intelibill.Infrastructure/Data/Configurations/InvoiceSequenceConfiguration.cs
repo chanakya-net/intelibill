@@ -13,7 +13,7 @@ internal sealed class InvoiceSequenceConfiguration : IEntityTypeConfiguration<In
         builder.ToTable("invoice_sequences", table =>
             table.HasCheckConstraint(
                 "ck_invoice_sequences_document_nature",
-                "document_nature IN ('Invoice', 'CreditNote')"));
+                "document_nature IN ('Invoice', 'CreditNote', 'DebitNote')"));
 
         builder.HasKey(sequence => sequence.Id);
 

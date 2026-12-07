@@ -53,6 +53,27 @@
     </div>
   }
 
+  @if (credit()) {
+    <p class="ib-field__hint">{{ 'customers.account.unallocatedCredit' | transloco }} · {{ credit() | localeMoney }}</p>
+  }
+  @if (unbilled()) {
+    <p class="ib-field__hint">{{ 'purchaseGst.unbilled' | transloco }} · {{ unbilled() | localeMoney }}</p>
+  }
+  @if (targets().length) {
+    <fieldset class="ib-field payment-field--wide">
+      <legend class="ib-label">{{ 'purchaseGst.allocate' | transloco }}</legend>
+      @for (target of targets(); track target.id) {
+        <label class="ib-field">
+          <span>{{ target.label }} · {{ target.open | localeMoney }}</span>
+          <input #allocation class="ib-input" type="number" min="0" step="0.01" [max]="target.open"
+            [disabled]="submitting() || tillLocked()" (input)="setAllocation(target.id, allocation.value)" />
+        </label>
+      }
+      @if (!allocationsValid()) {
+        <p role="alert">{{ 'purchaseGst.allocationInvalid' | transloco }}</p>
+      }
+    </fieldset>
+  }
   <label class="ib-field payment-field--wide">
     <span class="ib-label">{{ 'suppliers.paymentNotes' | transloco }}</span>
     <input type="text" class="ib-input" formControlName="notes" />

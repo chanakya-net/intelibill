@@ -31,7 +31,13 @@ public class RecordCustomerPaymentCommandHandlerTests
     public RecordCustomerPaymentCommandHandlerTests()
     {
         _paymentReceiptRepository
-            .LockPartyAndTargetsAsync(Arg.Any<Guid>(), Arg.Any<PaymentPartyType>(), Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .LockPartyAndTargetsAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<PaymentPartyType>(),
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>())
             .Returns(RowLockOutcome.Acquired);
         ExecutorRunsAction();
     }
@@ -301,7 +307,13 @@ public class RecordCustomerPaymentCommandHandlerTests
         _customerRepository.GetByShopAndIdAsync(fixture.shop.Id, fixture.customer.Id, Arg.Any<CancellationToken>())
             .Returns(fixture.customer);
         _paymentReceiptRepository
-            .LockPartyAndTargetsAsync(Arg.Any<Guid>(), Arg.Any<PaymentPartyType>(), Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .LockPartyAndTargetsAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<PaymentPartyType>(),
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>())
             .Returns(RowLockOutcome.TimedOut);
 
         var result = await CreateHandler().HandleAsync(command, CancellationToken.None);
@@ -336,7 +348,7 @@ public class RecordCustomerPaymentCommandHandlerTests
 
         Assert.True(result.IsError);
         Assert.Equal("PostingPeriod.Closed", result.FirstError.Code);
-        await _paymentReceiptRepository.DidNotReceiveWithAnyArgs().LockPartyAndTargetsAsync(default, default, default, default!, default);
+        await _paymentReceiptRepository.DidNotReceiveWithAnyArgs().LockPartyAndTargetsAsync(default, default, default, default!, default!, default);
         await _customerLedgerEntryRepository.DidNotReceive().AddAsync(Arg.Any<CustomerLedgerEntry>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().CommitTransactionAsync(Arg.Any<CancellationToken>());

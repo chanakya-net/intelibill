@@ -8,4 +8,5 @@ public enum PaymentAllocationTargetType
 
     /// <summary>A supplier's purchase receipt liability (<c>purchase_receipt_values.id</c>).</summary>
     SupplierReceipt = 2,
+    SupplierBill = 3,
 }

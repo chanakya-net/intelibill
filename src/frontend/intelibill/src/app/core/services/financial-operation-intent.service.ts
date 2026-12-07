@@ -9,6 +9,8 @@ import { scopedRequestContext } from '../context/scoped-request';
 export type FinancialOperationType =
   | 'customer-payment'
   | 'supplier-payment'
+  | 'supplier-payable-basis-switch'
+  | 'inventory-cost-basis-switch'
   | 'gst-return-prepare'
   | 'gst-return-file';
 

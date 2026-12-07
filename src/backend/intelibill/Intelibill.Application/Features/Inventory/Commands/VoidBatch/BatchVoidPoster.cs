@@ -68,7 +68,7 @@ public sealed class BatchVoidPoster(
         decimal? ledgerReversalAmount = null;
         var reversalAmount = -receiptValue.EffectiveTotalCost;
 
-        if (supplierId.HasValue && reversalAmount != 0)
+        if (receiptValue.PayableBasis == SupplierPayableBasis.ReceiptLots && supplierId.HasValue && reversalAmount != 0)
         {
             ledgerReversalAmount = reversalAmount;
             var ledgerResult = SupplierLedgerEntry.Create(
@@ -114,7 +114,8 @@ public sealed class BatchVoidPoster(
             exactAmount,
             stockTransactionId,
             reversalLedgerId,
-            $"RR-{Guid.NewGuid():N}");
+            $"RR-{Guid.NewGuid():N}",
+            receiptValue.PayableBasis);
         if (fact.IsError)
             return fact.Errors;
 

@@ -77,6 +77,8 @@ public sealed class ReassignBatchSupplierCommandHandler(
             command.ActiveShopId,
             batch.Id,
             cancellationToken);
+        if (receiptValue?.SupplierBillId is not null)
+            return Errors.SupplierBill.LotOnBill;
         if (await HasActiveReceiptAllocationsAsync(command, receiptValue, cancellationToken))
         {
             // The allocations belong to the current supplier's payments; moving the payable would strand them.
@@ -93,6 +95,7 @@ public sealed class ReassignBatchSupplierCommandHandler(
             command,
             batch,
             goodsReceivedEntry,
+            receiptValue,
             cancellationToken);
         if (newSupplierOrError.IsError)
             return newSupplierOrError.Errors;

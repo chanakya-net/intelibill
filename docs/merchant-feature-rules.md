@@ -295,3 +295,25 @@ Regular GST shops inspect and export outward return figures from `gst_outward_li
   `GstReturn.PeriodNotEnded`. Warnings (`NeedsClassReview` for pre-v3 0% lines defaulted to `Exempt`,
   `CreditNoteTimeLimit`, `NumberingGaps`, `PreviousPeriodNotFiled`) and informational items (`CarriedForward`,
   `RefusedSupplyTypes`) surface in the checklist without blocking preparation.
+
+## Supplier bills, payables and inventory cost
+
+A shop can record domestic supplier invoices and supplier debit or credit notes from the supplier’s printed
+document. Each line may refer to a receipt lot. A standalone line requires no stock movement. Booking saves
+the tax and ITC amounts with the bill. On a reverse-charge purchase the supplier payable excludes government-paid GST and cess.
+
+Receipt lots are the default source of supplier balances. An owner can switch the shop permanently to bill-based
+settlement. Existing receipt balances remain payable as receipts. Goods received under the new setting appear as
+unbilled receipt value until billing posts the supplier balance. Payments can settle the old receipts and the new
+bills. A bill with active allocations must have those allocations reversed before an owner can void it.
+A linked lot refuses receipt-level cost correction, void or supplier reassignment. An allowed bill void posts the
+opposite inward figures in the open void month and releases the lot. Previously filed figures remain intact.
+
+Shipping a supplier return freezes the commercial debit note. When the supplier accepts a return of billed lots,
+record one supplier credit note per original invoice in the same acceptance. The return’s settlement basis determines
+which entry adjusts the payable. Recording an expense with GST uses the same supplier document identity check as
+recording a bill. Correcting a GST expense reverses its original inward entry before writing its replacement.
+
+Regular shops may opt into excluding recoverable GST from inventory cost. For linked tax-inclusive lots, an eligible
+bill adjusts the unit cost used by subsequent sales and records a price revision. Voiding the bill restores the basis
+for subsequent sales. Each completed sale retains the cost it used at posting.

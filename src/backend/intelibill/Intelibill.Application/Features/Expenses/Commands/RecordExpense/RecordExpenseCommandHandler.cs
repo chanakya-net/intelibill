@@ -1,3 +1,4 @@
+using Intelibill.Application.Common.Gst;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Common.Operations;
 using Intelibill.Application.Features.Payments.Services;
@@ -22,7 +23,9 @@ public sealed class RecordExpenseCommandHandler(
     IUnitOfWork unitOfWork,
     IPaymentTransactionRunner transactionRunner,
     TillSourceSettlementService settlement,
-    IShopLicenceFence licenceFence)
+    IShopLicenceFence licenceFence,
+    ExpenseGstStager gst,
+    ISupplierGstDocumentGuard gstDocuments)
 {
     [LicenceAction(LicenceAction.NewTrading)]
     public async Task<ErrorOr<ExpenseDto>> HandleAsync(
@@ -30,7 +33,7 @@ public sealed class RecordExpenseCommandHandler(
         CancellationToken cancellationToken)
     {
         if (!Enum.IsDefined(command.Treatment) || command.Treatment == ExpenseTreatment.SupplierSettlement)
-            return Error.Validation("Expense.InvalidTreatment", "Select Unclassified, Operating or CapitalOrOtherExcluded.");
+            return Errors.Expense.InvalidTreatment;
 
         var actor = await userRepository.GetByIdWithDetailsAsync(command.UserId, cancellationToken);
         if (actor is null)
@@ -44,41 +47,56 @@ public sealed class RecordExpenseCommandHandler(
             return Errors.Expense.Forbidden;
 
         var key = FinancialOperationHasher.NormalizeKey(command.OperationKey);
-        return await transactionRunner.RunAsync<ExpenseDto>(key is null ? null : new(command.ShopId, FinancialOperationType.ExpenseRecord, key) { SuspensionAction = LicenceAction.NewTrading },
-            command.UserId, command.ShopId, key is null ? null : ComputeRequestHash(command), ct => PostAsync(command, ct), cancellationToken);
+        if (command.Gst is not null && key is null)
+            return Errors.Expense.GstOperationKeyRequired;
+
+        var scope = key is null ? null : new FinancialOperationScope(command.ShopId, FinancialOperationType.ExpenseRecord, key)
+        {
+            SuspensionAction = LicenceAction.NewTrading,
+        };
+        return await transactionRunner.RunAsync(
+            scope,
+            command.UserId,
+            command.ShopId,
+            key is null ? null : ComputeRequestHash(command),
+            ct => PostAsync(command, ct),
+            cancellationToken);
     }
 
     private async Task<ErrorOr<ExpenseDto>> PostAsync(RecordExpenseCommand command, CancellationToken cancellationToken)
     {
         var licence = await licenceFence.EnterAsync(command.ShopId, LicenceAction.NewTrading, cancellationToken);
-        if (licence.IsError) return licence.Errors;
+        if (licence.IsError)
+            return licence.Errors;
         if (ExpenseLicenceGuard.TradingDenial(licence.Value) is { } denied)
             return denied;
 
-        var fence = await postingPeriodPolicy.AuthorizeForWriteAsync(command.ShopId, command.ExpenseDate, cancellationToken);
+        var fence = command.Gst is null
+            ? await postingPeriodPolicy.AuthorizeForWriteAsync(command.ShopId, command.ExpenseDate, cancellationToken)
+            : await postingPeriodPolicy.AuthorizeForInwardWriteAsync(
+                command.ShopId, new InwardPostingRequest(command.ExpenseDate), cancellationToken);
         if (fence.IsError)
             return fence.Errors;
 
         if (command.TenderLine is not null && command.SettlementEvidence is not null)
-            return Error.Validation("Till.SettlementEvidenceInvalid", "Specify one expense settlement contract.");
-        var evidence = command.SettlementEvidence ?? (command.TenderLine is null ? null :
-            new TillSettlementEvidence(TillSettlementDisposition.MoneyPaid, command.TenderLine, "Expense payment"));
-        if ((await settlement.IsEnabledAsync(command.ShopId, cancellationToken) || command.SettlementEvidence is not null || command.TenderLine is not null) &&
-            (command.Amount <= 0 || !TillMoney.IsValid(command.Amount)))
+            return Errors.Till.SettlementEvidenceInvalid;
+        var evidence = command.SettlementEvidence ?? (command.TenderLine is null
+            ? null
+            : new TillSettlementEvidence(TillSettlementDisposition.MoneyPaid, command.TenderLine, "Expense payment"));
+        var tillEnabled = await settlement.IsEnabledAsync(command.ShopId, cancellationToken);
+        if ((tillEnabled || evidence is not null) && (command.Amount <= 0 || !TillMoney.IsValid(command.Amount)))
             return Errors.Till.AmountInvalid;
-        var acquired = await settlement.AcquireAsync(command.ShopId, command.UserId, command.Till, command.OperationKey,
-            evidence, -command.Amount, command.ExpenseDate, cancellationToken);
-        if (acquired.IsError) return acquired.Errors;
-        if (ExpenseLicenceGuard.TradingDenial(licence.Value) is { } currentDenial) return currentDenial;
 
-        // Upsert category
-        var categoryName = command.CategoryName.Trim();
-        var category = await expenseCategoryRepository.GetByNameAsync(command.ShopId, categoryName, cancellationToken);
-        if (category is null)
-        {
-            category = ExpenseCategory.Create(command.ShopId, categoryName, DateTimeOffset.UtcNow);
-            await expenseCategoryRepository.AddAsync(category, cancellationToken);
-        }
+        var acquired = await settlement.AcquireAsync(
+            command.ShopId, command.UserId, command.Till, command.OperationKey, evidence,
+            -command.Amount, command.ExpenseDate, cancellationToken);
+        if (acquired.IsError)
+            return acquired.Errors;
+
+        if (ExpenseLicenceGuard.TradingDenial(licence.Value) is { } currentDenial)
+            return currentDenial;
+
+        var category = await UpsertCategoryAsync(command.ShopId, command.CategoryName.Trim(), cancellationToken);
 
         var expense = Expense.Create(
             command.ShopId,
@@ -87,35 +105,55 @@ public sealed class RecordExpenseCommandHandler(
             command.PaidTo,
             command.Description,
             command.ExpenseDate,
-            command.UserId, command.Treatment, evidence);
+            command.UserId,
+            command.Treatment,
+            evidence);
+        ErrorOr<ExpenseGstDetail?> gstDetail = command.Gst is null
+            ? (ExpenseGstDetail?)null
+            : await gst.BuildAsync(expense, command.Gst, fence.Value.Inward, cancellationToken);
+        if (gstDetail.IsError)
+            return gstDetail.Errors;
 
-        var appended = await settlement.AppendAsync(acquired.Value, TillMovementSource.Expense, expense.Id,
-            command.UserId, command.OperationKey, evidence, cancellationToken);
-        if (appended.IsError) return appended.Errors;
+        if (gstDetail.Value is { } detail && await gstDocuments.LockAndCheckExpenseAsync(
+                detail.ShopId, detail.SupplierGstin, detail.FiscalYearStart, detail.BillNumberKey, null, cancellationToken))
+        {
+            return Errors.Expense.GstBillDuplicate;
+        }
+
+        await gst.StageAsync(gstDetail.Value, cancellationToken);
+        var appended = await settlement.AppendAsync(
+            acquired.Value, TillMovementSource.Expense, expense.Id, command.UserId, command.OperationKey, evidence, cancellationToken);
+        if (appended.IsError)
+            return appended.Errors;
+
         await expenseRepository.AddAsync(expense, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        return ToDto(expense, category.Name);
+        return ExpenseDtoMapper.Map(expense, category.Name, gstDetail.Value);
     }
 
-    internal static string ComputeRequestHash(RecordExpenseCommand command) => FinancialOperationHasher.Compute(new {
-        command.UserId, CategoryName = command.CategoryName.Trim(), Amount = FinancialOperationHasher.NormalizeAmount(command.Amount),
-        PaidTo = command.PaidTo.Trim(), Description = (string.IsNullOrWhiteSpace(command.Description) ? null : command.Description.Trim()),
-        command.ExpenseDate, command.Treatment, command.Till, command.TenderLine, command.SettlementEvidence });
+    private async Task<ExpenseCategory> UpsertCategoryAsync(Guid shopId, string categoryName, CancellationToken ct)
+    {
+        var category = await expenseCategoryRepository.GetByNameAsync(shopId, categoryName, ct);
+        if (category is not null)
+            return category;
 
-    private static ExpenseDto ToDto(Domain.Entities.Expense e, string categoryName) =>
-        new(
-            e.Id,
-            e.ShopId,
-            e.CategoryId,
-            categoryName,
-            e.Amount,
-            e.PaidTo,
-            e.Description,
-            e.ExpenseDate,
-            e.ActorUserId,
-            e.IsVoided,
-            e.OriginalExpenseId,
-            e.SupplierLedgerEntryId,
-            e.CreatedAt, e.Treatment, e.SettlementEvidence);
+        category = ExpenseCategory.Create(shopId, categoryName, DateTimeOffset.UtcNow);
+        await expenseCategoryRepository.AddAsync(category, ct);
+        return category;
+    }
+
+    internal static string ComputeRequestHash(RecordExpenseCommand command) =>
+        ExpenseIntentHash.Compute(new
+        {
+            command.UserId,
+            CategoryName = command.CategoryName.Trim(),
+            Amount = FinancialOperationHasher.NormalizeAmount(command.Amount),
+            PaidTo = command.PaidTo.Trim(),
+            Description = string.IsNullOrWhiteSpace(command.Description) ? null : command.Description.Trim(),
+            command.ExpenseDate,
+            command.Treatment,
+            command.Till,
+            command.TenderLine,
+            command.SettlementEvidence,
+        }, command.Gst);
 }

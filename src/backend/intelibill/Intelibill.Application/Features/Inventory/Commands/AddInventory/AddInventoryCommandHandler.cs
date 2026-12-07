@@ -127,6 +127,7 @@ public sealed class AddInventoryCommandHandler(
 
         var receiptValue = await poster.StageReceiptValueAsync(
             command,
+            shop,
             item,
             batch,
             effectiveSupplier,

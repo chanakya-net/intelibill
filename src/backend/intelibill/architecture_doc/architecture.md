@@ -150,7 +150,10 @@ API enforces what it receives.
   (`Prepared`, `Filed`, `PostingReopenAcknowledged`; immutable by `gst_return_period_events_reject_mutation` blocking
   `UPDATE`, `DELETE` and `TRUNCATE` with SQLSTATE `23514`). `IPostingPeriodPolicy` computes `GstReporting`
   (carry-forward `return_period` for registered and other buyers) under the posting fence and enforces
-  `AuthorizeGstCancellationAsync` on return voids. Return figures plug in through `IGstReturnFiguresSource`.
+  `AuthorizeGstCancellationAsync` on outward return voids. Inward postings use filed GSTR-3B coverage for the
+  recipient GSTIN. They lock their financial and assigned reporting months together in ascending order, then
+  recheck the assignment before writing. Filing takes the same financial month rows exclusively before changing
+  its status. Return figures plug in through `IGstReturnFiguresSource`.
 - **GSTR-1 & IFF reporting**: `Gstr1ReportLoader` reads `gst_outward_lines` under a `REPEATABLE READ READ ONLY`
   snapshot (`IGstReturnReadStore`, keyset-paged in `ExportReadLimits.PageSize` batches and bounded by
   `ExportReadLimits.SourceRows`), runs the pure `Gstr1ReportAssembler` (B2B, B2CL with dated Notification 02/2024-CT
@@ -160,6 +163,34 @@ API enforces what it receives.
   both `Gstr1` and `Iff`, refusing prepare/file with `GstReturn.Gstr1BlockingIssues` when blocking checklist items
   exist. Once `Filed`, `IGstr1SummaryProvider` and exports serve the immutable `FiledFiguresJson` / `FiledHash`
   snapshot via `Gstr1FiledSnapshotParser`.
+
+## Supplier bills and purchase returns
+
+- `SupplierBill` freezes domestic inward invoices and supplier debit and credit notes. One active document
+  can use a given normalized number per supplier, financial year and document type. A registered supplier's
+  duplicate check also covers its live GST expenses. One active bill can link a receipt lot.
+- Bill booking writes one original row per line to `gst_inward_lines`. Credit note quantities, document
+  values, taxes and ITC are negative. A void preserves the original facts, releases its receipt links and
+  projects one sign-reversed row per original row using the void's business date. New bills, bill voids,
+  supplier credit notes and GST expenses use the first month from the booking month that has no filed GSTR-3B
+  coverage. The booking month and the assigned reporting month must both be financially open. An expense
+  correction reverses its original fact in its recorded reporting month and is refused if that return is filed.
+  The void requires owner
+  authority and is refused when there are active payment allocations or linked supplier adjustments. Tax
+  and cess on a reverse-charge document stay on the tax fact and are excluded from the amount due to its supplier.
+- After the financial operation key and licence fence, writes lock the relevant posting month, the supplier,
+  bill rows in ID order, then receipt lots in ID order. A supplier return credit locks its return row next.
+  The cross-origin supplier document lock is taken before inserting a GST document. Return shipments allocate
+  their commercial debit-note number after the source locks and before committed stock writes.
+- A shipment's `DebitNoteDocument` is an immutable JSON snapshot numbered per shop and financial year with
+  the `PDN` display series. For a billed lot it freezes the original invoice reference and prorates the
+  original quantities and taxes. Shipment of the goods leaves the inward ledger untouched.
+- One acceptance records the supplier's credit notes for all billed groups together. Each group's document total
+  equals the accepted credit for that original invoice. For receipt-lot payables, legacy negative ledger
+  entries carry the accepted credit and its supplier credit note is the GST evidence. For bill-basis payables,
+  each supplier credit note creates a single negative supplier ledger entry shared by its commercial return lines.
+  Accepted return-credit notes are part of the return record and refuse direct bill voids.
+- Import and SEZ purchases, automatic rule 37 reversals and rule 42/43 apportionment are outside this workflow.
 
 ## Offline selling
 
@@ -218,3 +249,11 @@ Unit tests per layer are in `tests/backend/intelibill/unit/`. Integration tests 
 `tests/backend/intelibill/integration/` run the real API against Testcontainers PostgreSQL, one database per
 test; rules for writing them are in [patterns.md](patterns.md#integration-tests). How to run them is in the
 [README](../README.md#build-run-test).
+
+Supplier-payable basis is frozen on receipt. Older open receipt targets remain settleable after switching to bills.
+New receipts on bill basis can link to an invoice without a second stock movement. Payments lock their target
+documents before reading the outstanding balance. An allocation prevents the source bill from being voided.
+
+Inventory cost has its own owner-selected effective date. For a regular shop, an eligible invoice can reduce
+the recorded unit cost of a tax-inclusive lot by recoverable ITC per unit. The cost revision and inward facts
+commit with the bill. Sale items freeze the cost at sale, so subsequent billing or voiding leaves previous margins intact.

@@ -42,7 +42,13 @@ public sealed class ExpensesController : AuthenticatedControllerBase
                 request.Amount,
                 request.PaidTo,
                 request.Description,
-                request.ExpenseDate, request.Treatment, request.OperationKey, request.Till, request.TenderLine, request.SettlementEvidence),
+                request.ExpenseDate,
+                request.Treatment,
+                request.OperationKey,
+                request.Till,
+                request.TenderLine,
+                request.SettlementEvidence,
+                request.Gst),
             cancellationToken);
 
         return result.ToActionResult(sale => CreatedAtAction(nameof(GetExpense), new { id = sale.Id }, sale));
@@ -51,7 +57,10 @@ public sealed class ExpensesController : AuthenticatedControllerBase
     [HttpPost("{id:guid}/correct")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.SourceCorrection)]
-    public async Task<IActionResult> CorrectExpense(Guid id, [FromBody] CorrectExpenseRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> CorrectExpense(
+        Guid id,
+        [FromBody] CorrectExpenseRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
         if (auth is not null) return auth;
@@ -65,7 +74,12 @@ public sealed class ExpensesController : AuthenticatedControllerBase
                 request.Amount,
                 request.PaidTo,
                 request.Description,
-                request.ExpenseDate, request.Treatment, request.OperationKey, request.Till, request.SettlementEvidence),
+                request.ExpenseDate,
+                request.Treatment,
+                request.OperationKey,
+                request.Till,
+                request.SettlementEvidence,
+                request.Gst),
             cancellationToken);
 
         return result.ToActionResult(Ok);
@@ -73,7 +87,12 @@ public sealed class ExpensesController : AuthenticatedControllerBase
 
     [HttpGet]
     [LicenceAction(LicenceAction.History)]
-    public async Task<IActionResult> GetExpenses([FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? status = null, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> GetExpenses(
+        [FromQuery] string? search,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? status = null,
+        CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
         if (auth is not null) return auth;
@@ -129,7 +148,11 @@ public sealed record RecordExpenseRequest(
     string? Description,
     DateOnly ExpenseDate,
     ExpenseTreatment Treatment = ExpenseTreatment.Unclassified,
-    string? OperationKey = null, TillPostingContext? Till = null, TenderLine? TenderLine = null, TillSettlementEvidence? SettlementEvidence = null);
+    string? OperationKey = null,
+    TillPostingContext? Till = null,
+    TenderLine? TenderLine = null,
+    TillSettlementEvidence? SettlementEvidence = null,
+    ExpenseGstRequest? Gst = null);
 
 public sealed record CorrectExpenseRequest(
     string CategoryName,
@@ -138,4 +161,7 @@ public sealed record CorrectExpenseRequest(
     string? Description,
     DateOnly ExpenseDate,
     ExpenseTreatment? Treatment = null,
-    string? OperationKey = null, TillPostingContext? Till = null, TillSettlementEvidence? SettlementEvidence = null);
+    string? OperationKey = null,
+    TillPostingContext? Till = null,
+    TillSettlementEvidence? SettlementEvidence = null,
+    ExpenseGstRequest? Gst = null);

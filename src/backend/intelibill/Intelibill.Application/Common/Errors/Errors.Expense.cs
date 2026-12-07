@@ -6,6 +6,18 @@ public static partial class Errors
 {
     public static class Expense
     {
+        public static Error InvalidTreatment =>
+            Error.Validation("Expense.InvalidTreatment", "Select Unclassified, Operating or CapitalOrOtherExcluded.");
+
+        public static Error GstBillDuplicate =>
+            Error.Conflict("Expense.GstBillDuplicate", "This supplier bill number is already recorded for this financial year.");
+
+        public static Error GstOperationKeyRequired =>
+            Error.Validation("Expense.GstOperationKeyRequired", "Provide an operation key to record or correct GST expense details.");
+
+        public static Error GstProjectionMissing =>
+            Error.Failure("Expense.GstProjectionMissing", "The original GST ledger entry for this expense was not found.");
+
         public static Error CategoryNameRequired =>
             Error.Validation("Expense.CategoryNameRequired", "Category name is required.");
 
