@@ -162,22 +162,42 @@ describe('SalesExportToolbarComponent', () => {
     expect(trigger.disabled).toBe(false);
   });
 
-  it('shows backend errors as export error messages', async () => {
+  it('shows the translated message for an export the server refuses', async () => {
+    const problem = { code: 'Export.DateRangeTooLong', title: 'Export.DateRangeTooLong', status: 400 };
     const responseError = new HttpErrorResponse({
-      status: 500,
-      error: { message: 'Export generation failed' },
+      status: 400,
+      error: new Blob([JSON.stringify(problem)], { type: 'application/problem+json' }),
     });
     salesExportService.exportSales.mockReturnValue(throwError(() => responseError));
+    const transloco = TestBed.inject(TranslocoService);
 
     const fixture = TestBed.createComponent(SalesExportToolbarComponent);
     fixture.detectChanges();
 
     fixture.componentInstance.exportToExcel();
+    await vi.waitFor(() =>
+      expect(fixture.componentInstance.exportError()).toBe(transloco.translate('apiErrors.exportDateRangeTooLong')),
+    );
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.exportError()).toBe('Export generation failed');
-
     const errorText = fixture.nativeElement.querySelector('[data-export-error]')?.textContent;
-    expect(errorText).toContain('Export generation failed');
+    expect(errorText).toContain('Choose a date range of up to 366 days.');
+  });
+
+  it('never shows raw server text for an unrecognised failure', async () => {
+    const responseError = new HttpErrorResponse({
+      status: 500,
+      error: { message: 'Export generation failed' },
+    });
+    salesExportService.exportSales.mockReturnValue(throwError(() => responseError));
+    const transloco = TestBed.inject(TranslocoService);
+
+    const fixture = TestBed.createComponent(SalesExportToolbarComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.exportToExcel();
+    await vi.waitFor(() =>
+      expect(fixture.componentInstance.exportError()).toBe(transloco.translate('sales.export.error.unexpected')),
+    );
   });
 });

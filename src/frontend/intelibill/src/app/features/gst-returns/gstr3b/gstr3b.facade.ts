@@ -9,16 +9,9 @@ import { ApiErrorMessageService } from '../../../core/i18n/api-error-message.ser
 import { BlobDownloadService } from '../../../shared/utils/blob-download.service';
 import { readBlobProblem } from '../../../shared/utils/blob-problem.util';
 import { Gstr3bApi } from './gstr3b-api.service';
+import { GSTR3B_ERROR_KEYS } from './gstr3b-errors';
 import type { Gstr3bAdjustmentInput, Gstr3bExportFormat, Gstr3bView } from './gstr3b.models';
 import { gstr3bActions, gstr3bFeature } from './gstr3b.state';
-
-const ERROR_CODES = {
-  'Gstr3b.ShopNotRegular': 'gstReturns.overview.notApplicableDescription',
-  'GstReturn.NotApplicable': 'gstReturns.overview.notApplicableDescription',
-  'Gstr3b.AdjustmentAlreadyReversed': 'gstReturns.gstr3b.errors.alreadyReversed',
-  'GstReturn.AlreadyFiled': 'gstReturns.gstr3b.errors.alreadyFiled',
-  'Gstr3b.ExportFiledUnavailable': 'gstReturns.gstr3b.errors.filedUnavailable',
-};
 
 @Injectable()
 export class Gstr3bFacade {
@@ -103,6 +96,6 @@ export class Gstr3bFacade {
   }
 
   private resolveError(error: unknown, fallbackKey: string): string {
-    return this.errors.resolve(error, { fallbackKey, codeMap: ERROR_CODES }).messageKey;
+    return this.errors.resolve(error, { fallbackKey, codeMap: GSTR3B_ERROR_KEYS }).messageKey;
   }
 }

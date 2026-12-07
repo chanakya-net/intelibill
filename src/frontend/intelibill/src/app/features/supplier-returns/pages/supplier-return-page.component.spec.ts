@@ -14,6 +14,7 @@ import type {
 } from '../services/supplier-return.models';
 import { SupplierReturnService } from '../services/supplier-return.service';
 import {
+  SUPPLIER_RETURN_ERROR_KEYS,
   SupplierReturnPageComponent,
   validShipmentQuantity,
   validCreditAmount,
@@ -120,5 +121,18 @@ describe('Supplier return completion eligibility', () => {
     expect(page.canAcceptCredit()).toBe(false);
     page.document.set(pending());
     expect(page.canAcceptCredit()).toBe(true);
+  });
+});
+
+describe('Supplier return refusals', () => {
+  it.each([
+    ['SupplierReturn.ReturnRequiresBill', 'supplierReturns.returnRequiresBill'],
+    ['SupplierReturn.CreditLimitExceeded', 'supplierReturns.creditLimitExceeded'],
+    ['SupplierReturn.CreditLinesInvalid', 'supplierReturns.creditLinesInvalid'],
+    ['SupplierReturn.CreditAlreadyAccepted', 'supplierReturns.creditAlreadyAccepted'],
+    ['SupplierReturn.DebitNoteAlreadyIssued', 'supplierReturns.debitNoteAlreadyIssued'],
+    ['SupplierBill.LotOnBill', 'supplierBills.errors.lotOnBill'],
+  ])('explains %s with %s', (code, expectedKey) => {
+    expect(SUPPLIER_RETURN_ERROR_KEYS[code]).toBe(expectedKey);
   });
 });

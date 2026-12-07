@@ -13,7 +13,8 @@ export const TALLY_ERROR_KEYS: Readonly<Record<string, string>> = {
   'TallyExport.ItemModeUnbilledStock': 'tally.errors.itemModeUnbilledStock',
   'TallyExport.ProfileVersionConflict': 'apiErrors.tallyVersionConflict',
   'TallyExport.AllocationSplitImpossible': 'tally.errors.allocationSplitImpossible',
-  'Export.InvalidDateRange': 'tally.errors.selectionInvalid',
+  'Export.InvalidDateRange': 'tally.export.dateOrder',
+  'Export.DateRangeTooLong': 'tally.export.dateLimit',
   'Export.VoucherInvalid': 'tally.errors.voucherInvalid',
   'Export.VoucherUnbalanced': 'tally.errors.voucherInvalid',
 };

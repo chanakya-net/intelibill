@@ -274,6 +274,26 @@ describe('SuppliersEffects', () => {
     );
   });
 
+  it.each([
+    ['Payment.AllocationAmountInvalid', 'paymentSettlement.allocationAmountInvalid'],
+    ['Payment.AllocationTargetRequired', 'paymentSettlement.allocationTargetRequired'],
+    ['Payment.AllocationTargetTypeInvalid', 'paymentSettlement.allocationTargetTypeInvalid'],
+  ])('explains a refused allocation %s on make payment failure', async (code, errorMessage) => {
+    ledgerService.makePayment.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 400, error: { code, title: code } })),
+    );
+
+    const output = firstValueFrom(effects.makePayment$.pipe(take(1)));
+    actions$.next(
+      SuppliersActions.makePaymentRequested({
+        supplierId: 's1',
+        payload: { amount: 500, paymentDate: '2026-04-07', notes: null },
+      }),
+    );
+
+    await expect(output).resolves.toEqual(SuppliersActions.makePaymentFailed({ errorMessage }));
+  });
+
   it('sends a new payment with a durable operation key', async () => {
     ledgerService.makePayment.mockReturnValue(
       of({

@@ -93,6 +93,11 @@ const RECEIPT_COST_ERRORS: Readonly<Record<string, string>> = {
   'PurchaseReceipt.SourceIneligible': 'inventory.receiptCostSourceIneligible',
   'PurchaseReceipt.Busy': 'inventory.receiptCostBusy',
   'Payment.CorrectionBelowAllocated': 'inventory.receiptCostBelowAllocated',
+  'SupplierBill.LotOnBill': 'supplierBills.errors.lotOnBill',
+};
+const VOID_BATCH_ERRORS: Readonly<Record<string, string>> = {
+  [BATCH_CONSUMED]: 'inventory.batchConsumed',
+  'SupplierBill.LotOnBill': 'supplierBills.errors.lotOnBill',
 };
 const RECEIPT_BATCH_VOIDED = 'PurchaseReceipt.BatchVoided';
 /** Matches the server's money column (numeric(10,2)). */
@@ -999,12 +1004,11 @@ export class InventoryBatchesListPageComponent {
           this.showSuccess('inventory.batchVoided');
           this.loadBatches();
         },
-        error: (err: HttpErrorResponse) =>
-          this.showError(
-            this.errorCode(err) === BATCH_CONSUMED
-              ? 'inventory.batchConsumed'
-              : 'inventory.voidBatchError',
-          ),
+        error: (err: HttpErrorResponse) => {
+          const code = this.errorCode(err);
+          const known = code && Object.hasOwn(VOID_BATCH_ERRORS, code);
+          this.showError(known ? VOID_BATCH_ERRORS[code] : 'inventory.voidBatchError');
+        },
       });
   }
 

@@ -77,6 +77,21 @@ import { UiKitStylesComponent } from '../../../shared/styles/ui-kit/ui-kit-style
 const EMPTY_HISTORY: SupplierReturnHistoryPage = { items: [], totalCount: 0, pageNumber: 1, pageSize: 20 };
 const HISTORY_SEARCH_DELAY_MS = 250;
 
+/** Refusals this page explains; anything else shows the operation's fallback message. */
+export const SUPPLIER_RETURN_ERROR_KEYS: Readonly<Record<string, string>> = {
+  'SupplierReturn.SourceIneligible': 'supplierReturns.sourceIneligible',
+  'SupplierReturn.CreditNoteRequired': 'supplierReturnGst.creditNoteHint',
+  'SupplierReturn.CreditNoteLinesInvalid': 'supplierReturnGst.creditNoteHint',
+  'SupplierReturn.CreditNoteTotalMismatch': 'supplierReturnGst.creditTotalMismatch',
+  'SupplierBill.DuplicateDocument': 'supplierBills.errors.duplicate',
+  'SupplierBill.LotOnBill': 'supplierBills.errors.lotOnBill',
+  'SupplierReturn.ReturnRequiresBill': 'supplierReturns.returnRequiresBill',
+  'SupplierReturn.CreditLimitExceeded': 'supplierReturns.creditLimitExceeded',
+  'SupplierReturn.CreditLinesInvalid': 'supplierReturns.creditLinesInvalid',
+  'SupplierReturn.CreditAlreadyAccepted': 'supplierReturns.creditAlreadyAccepted',
+  'SupplierReturn.DebitNoteAlreadyIssued': 'supplierReturns.debitNoteAlreadyIssued',
+};
+
 interface SourceView {
   id: string;
   group: string | null;
@@ -910,18 +925,11 @@ export class SupplierReturnPageComponent implements OnInit {
     if (!this.current(view)) return;
     const licenceError = operatingAccessErrorKey(error);
     const code = error instanceof HttpErrorResponse ? problemCode(error.error) : null;
-    const messages: Readonly<Record<string, string>> = {
-      'SupplierReturn.SourceIneligible': 'supplierReturns.sourceIneligible',
-      'SupplierReturn.CreditNoteRequired': 'supplierReturnGst.creditNoteHint',
-      'SupplierReturn.CreditNoteLinesInvalid': 'supplierReturnGst.creditNoteHint',
-      'SupplierReturn.CreditNoteTotalMismatch': 'supplierReturnGst.creditTotalMismatch',
-      'SupplierBill.DuplicateDocument': 'supplierBills.errors.duplicate',
-    };
     this.access.reportRefusal(error, this.scope);
     this.error.set(
       this.securityNotice()
         ? ''
-        : (licenceError ?? (code && messages[code] ? messages[code] : fallback)),
+        : (licenceError ?? (code && Object.hasOwn(SUPPLIER_RETURN_ERROR_KEYS, code) ? SUPPLIER_RETURN_ERROR_KEYS[code] : fallback)),
     );
   }
 

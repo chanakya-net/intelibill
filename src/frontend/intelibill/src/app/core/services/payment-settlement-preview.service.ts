@@ -29,6 +29,9 @@ type SettlementPreview =
 export const SETTLEMENT_ERROR_KEYS: Readonly<Record<string, string>> = {
   'Payment.SettlementLimitExceeded': 'paymentSettlement.changed',
   'Payment.SettlementSourceIneligible': 'paymentSettlement.sourceIneligible',
+  'Payment.AllocationAmountInvalid': 'paymentSettlement.allocationAmountInvalid',
+  'Payment.AllocationTargetRequired': 'paymentSettlement.allocationTargetRequired',
+  'Payment.AllocationTargetTypeInvalid': 'paymentSettlement.allocationTargetTypeInvalid',
 };
 
 @Injectable({ providedIn: 'root' })

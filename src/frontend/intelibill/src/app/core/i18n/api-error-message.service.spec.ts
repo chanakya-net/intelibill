@@ -147,4 +147,21 @@ describe('ApiErrorMessageService', () => {
   ])('maps GST error code %s to %s', (code, expectedKey) => {
     expect(resolve({ error: { code } }).messageKey).toBe(expectedKey);
   });
+
+  it.each([
+    ['SupplierBill.HasAllocations', 'supplierBills.errors.hasAllocations'],
+    ['SupplierBill.HasLinkedNotes', 'supplierBills.errors.hasLinkedNotes'],
+    ['SupplierBill.ReturnCreditCannotVoid', 'supplierBills.errors.returnCreditCannotVoid'],
+    ['SupplierBill.NotFound', 'supplierBills.errors.notFound'],
+    ['SupplierBill.LotOnBill', 'supplierBills.errors.lotOnBill'],
+    ['SupplierBill.LotSupplierMismatch', 'supplierBills.errors.lotSupplierMismatch'],
+    ['SupplierBill.LotPayableBasisMismatch', 'supplierBills.errors.lotPayableBasisMismatch'],
+    ['Expense.GstAmountOutOfRange', 'expenseGst.amountOutOfRange'],
+    ['Expense.InvalidTreatment', 'expenses.errors.treatmentInvalid'],
+    ['Till.SettlementEvidenceInvalid', 'tills.settlementEvidenceInvalid'],
+    ['Export.InvalidDateRange', 'apiErrors.exportInvalidDateRange'],
+    ['Export.DateRangeTooLong', 'apiErrors.exportDateRangeTooLong'],
+  ])('maps purchase, expense, till and export code %s to %s', (code, expectedKey) => {
+    expect(resolve({ error: { code } }).messageKey).toBe(expectedKey);
+  });
 });

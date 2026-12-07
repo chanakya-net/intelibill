@@ -196,6 +196,7 @@ menu links to this route.
 
 A tracked download records the batch and shows the counts returned with the
 file. History re-downloads the stored file. Separate actions download an
-untracked full date range and generate opening balances for a selected date.
+untracked full date range and generate opening balances for a selected date. Opening balances are a POST with
+the date as a query parameter, because the API records the export as a batch.
 The browser downloads the scoped API files and leaves voucher generation and
 accounting calculations to the merchant API.

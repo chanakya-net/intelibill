@@ -1,5 +1,5 @@
 import { CommonModule, DOCUMENT } from '@angular/common';
-import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { HttpResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,7 +19,9 @@ import { LucideChevronDown, LucideDownload } from '@lucide/angular';
 import { BrnPopover, BrnPopoverContent, BrnPopoverTrigger } from '@spartan-ng/brain/popover';
 import { startWith } from 'rxjs';
 
+import { ApiErrorMessageService } from '../../../core/i18n/api-error-message.service';
 import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
+import { readBlobProblem } from '../../../shared/utils/blob-problem.util';
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
 import {
   SalesExportFormat,
@@ -58,6 +60,7 @@ let exportMenuSequence = 0;
 export class SalesExportToolbarComponent {
   private readonly exportService = inject(SalesExportService);
   private readonly translocoService = inject(TranslocoService);
+  private readonly apiErrors = inject(ApiErrorMessageService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private readonly activeLang = toSignal(
@@ -187,7 +190,7 @@ export class SalesExportToolbarComponent {
         },
         error: (error: unknown) => {
           this.isExporting.set(false);
-          this.exportError.set(this.extractExportError(error));
+          void this.showExportError(error);
         },
       });
   }
@@ -223,29 +226,11 @@ export class SalesExportToolbarComponent {
     return true;
   }
 
-  private extractExportError(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      const responseError = error.error;
-
-      if (typeof responseError === 'string' && responseError.trim().length > 0) {
-        return responseError;
-      }
-
-      if (
-        responseError !== null &&
-        typeof responseError === 'object' &&
-        'message' in responseError &&
-        typeof (responseError as { message?: unknown }).message === 'string'
-      ) {
-        return (responseError as { message: string }).message;
-      }
-
-      if (error.message) {
-        return error.message;
-      }
-    }
-
-    return this.translocoService.translate('sales.export.error.unexpected');
+  /** The export is a blob request, so a refusal's code has to be read back from the blob before it can be translated. */
+  private async showExportError(error: unknown): Promise<void> {
+    const problem = await readBlobProblem(error);
+    const { messageKey } = this.apiErrors.resolve(problem, { fallbackKey: 'sales.export.error.unexpected' });
+    this.exportError.set(this.translocoService.translate(messageKey));
   }
 
   private getDefaultStartDate(referenceDate = new Date()): Date {

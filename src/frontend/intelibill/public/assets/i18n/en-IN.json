@@ -112,7 +112,9 @@
     "gstReturnNotRegularTaxpayer": "GSTR-1 applies only to a shop registered as a regular taxpayer.",
     "exportReadLimitExceeded": "This period has too many records for a single export. Narrow the period and try again.",
     "exportRowLimitExceeded": "This export exceeds the maximum row limit. Narrow the period and try again.",
-    "exportUnsupportedFormat": "This export format is not supported."
+    "exportUnsupportedFormat": "This export format is not supported.",
+    "exportInvalidDateRange": "Start date must be on or before end date.",
+    "exportDateRangeTooLong": "Choose a date range of up to 366 days."
   },
   "common": {
     "pagination": {
@@ -3098,7 +3100,8 @@
     "ledgerResults": "Expense ledger results",
     "errors": {
       "unexpected": "Unable to record or correct this expense. Please try again.",
-      "correctionSourceIneligible": "A restricted correction must keep the original payee, description and date, and cannot increase the amount."
+      "correctionSourceIneligible": "A restricted correction must keep the original payee, description and date, and cannot increase the amount.",
+      "treatmentInvalid": "Choose an expense treatment: Unclassified, Operating or Capital / other excluded."
     },
     "restrictedCorrectionHint": "Trading is restricted. An existing expense can be corrected only with the same payee, description and date, and no higher amount.",
     "treatment": {
@@ -3666,7 +3669,10 @@
     "remainingDue": "Remaining eligible due",
     "unavailable": "The remaining due could not be checked.",
     "changed": "The remaining due changed. Check the updated limit and try again.",
-    "sourceIneligible": "This document is not eligible for settlement on the selected date."
+    "sourceIneligible": "This document is not eligible for settlement on the selected date.",
+    "allocationAmountInvalid": "Enter each applied amount above zero, with at most two decimal places.",
+    "allocationTargetRequired": "Choose the document to apply each amount to.",
+    "allocationTargetTypeInvalid": "This payment cannot be applied to that kind of document. Refresh the open documents and try again."
   },
   "financialOperations": {
     "pending": {
@@ -3732,6 +3738,11 @@
     "unknown": "The outcome is uncertain. Editing is locked. Check or retry the exact saved operation. A missing lookup does not prove failure.",
     "rejected": "The request was refused. Your fields were retained. Review the refreshed stock and receipt before submitting again.",
     "sourceIneligible": "The recorded receipt or shipment dates do not support this operation, or the source record is incomplete. Your entries have been kept.",
+    "returnRequiresBill": "Record the supplier bill for these receipt lots before accepting the credit.",
+    "creditLimitExceeded": "The accepted credit cannot be more than the receipt's remaining cost. Lower the credit amount.",
+    "creditLinesInvalid": "Include every shipment line exactly once. Refresh the shipment and try again.",
+    "creditAlreadyAccepted": "Supplier credit has already been accepted for this shipment. Refresh to see it.",
+    "debitNoteAlreadyIssued": "The purchase debit note for this return has already been issued.",
     "checkRetry": "Check / retry saved operation",
     "backToReturns": "Returns",
     "totalAcceptedCredit": "Total accepted credit",
@@ -3813,6 +3824,7 @@
     "overrideRequired": "Provide a reason before acting for another cashier.",
     "tenderRequired": "Select the actual recorded tender.",
     "evidenceRequired": "Choose a session and concrete settlement evidence, including a reason where required.",
+    "settlementEvidenceInvalid": "Check the till settlement: choose how the money moved and give a reason. Select a till and tender only when money actually moved.",
     "noMovementRequired": "A zero difference requires explicit no physical movement.",
     "open": "Open session",
     "till": "Physical till",
@@ -5189,7 +5201,13 @@
         "write": "Could not save the adjustment.",
         "alreadyReversed": "This adjustment has already been reversed.",
         "alreadyFiled": "This return has already been filed.",
-        "filedUnavailable": "The filed snapshot is unavailable."
+        "filedUnavailable": "The filed snapshot is unavailable.",
+        "periodInvalid": "Choose a valid month or quarter for the worksheet.",
+        "periodNotForFrequency": "This period does not match the shop's GST filing frequency. Choose a month or quarter that matches it.",
+        "adjustmentNotFound": "This adjustment was not found. Reload the worksheet and try again.",
+        "rcmOffsetSourceUnavailable": "Choose an eligible reverse-charge source document that has its required evidence recorded.",
+        "rcmOffsetExceedsEligible": "The offset is more than the eligible tax left on this source document. Enter a smaller amount.",
+        "exportViewInvalid": "Choose the current or the filed worksheet to download."
       },
       "title": "GSTR-3B worksheet",
       "draftNotice": "Draft worksheet for accountant review. Record the ARN after filing on the GST portal.",
@@ -5725,6 +5743,13 @@
       "placeOfSupplyMismatch": "A debit or credit note must use the place of supply of its original bill.",
       "writeFailed": "Could not save the supplier bill operation.",
       "duplicate": "This supplier document is already recorded for this financial year.",
+      "hasAllocations": "Payments are applied to this bill. Reverse those payments before voiding it.",
+      "hasLinkedNotes": "Debit or credit notes are recorded against this bill. Void them before voiding the bill.",
+      "returnCreditCannotVoid": "This credit note belongs to an accepted supplier return and cannot be voided on its own.",
+      "notFound": "This supplier bill was not found. Refresh and try again.",
+      "lotOnBill": "This receipt lot is on a supplier bill. Correct it through the bill or a supplier return.",
+      "lotSupplierMismatch": "Every receipt lot on a bill must come from the bill's supplier. Remove lots from other suppliers.",
+      "lotPayableBasisMismatch": "A bill cannot mix lots recorded before and after the switch to bill-based settlement. Record them on separate bills.",
       "lotsInvoiceOnly": "Receipt lots can be linked to invoices."
     }
   },
@@ -5746,6 +5771,7 @@
     "supplierName": "Supplier name",
     "calculatedAmount": "Calculated expense amount",
     "detailsInvalid": "Check supplier details, the bill date, and the GST fields.",
-    "amountMismatch": "The expense amount must match the calculated supplier total."
+    "amountMismatch": "The expense amount must match the calculated supplier total.",
+    "amountOutOfRange": "Enter an expense amount above zero and no more than 99,999,999.99."
   }
 }
