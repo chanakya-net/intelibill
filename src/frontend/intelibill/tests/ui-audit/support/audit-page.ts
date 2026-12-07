@@ -86,6 +86,7 @@ export interface MockExternalRequestsOptions {
   readonly authenticated?: boolean;
   readonly locale?: string;
   readonly localStorageEntries?: Readonly<Record<string, string>>;
+  readonly preserveLocalStorage?: boolean;
   readonly accounts?: readonly MockBankAccount[];
   readonly bankAccountsState?: 'ready' | 'loading' | 'error';
   readonly bankAccountErrorStatus?: number;
@@ -311,8 +312,8 @@ export async function mockExternalRequests(
 ): Promise<void> {
   if (options.authenticated) {
     await page.addInitScript(
-      ({ locale, localStorageEntries }) => {
-        localStorage.clear();
+      ({ locale, localStorageEntries, preserveLocalStorage }) => {
+        if (!preserveLocalStorage) localStorage.clear();
         sessionStorage.clear();
         // Keep proactive refresh within Chromium's timer range.
         const now = Date.now();
@@ -352,6 +353,7 @@ export async function mockExternalRequests(
       {
         locale: options.locale ?? 'en-IN',
         localStorageEntries: options.localStorageEntries ?? {},
+        preserveLocalStorage: options.preserveLocalStorage ?? false,
       },
     );
   }

@@ -18,7 +18,7 @@ namespace Intelibill.Integration.Tests;
 /// a denied write is proved to have changed nothing.
 /// </summary>
 [Collection("Integration Tests")]
-public sealed class TenantRowLevelSecurityTests(PostgreSqlTestFixture fixture) : IAsyncLifetime, IDisposable
+public sealed partial class TenantRowLevelSecurityTests(PostgreSqlTestFixture fixture) : IAsyncLifetime, IDisposable
 {
     private const string SharedPassword = "Pass123!Aa";
 

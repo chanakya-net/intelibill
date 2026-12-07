@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { GSTR2B_ERROR_CODES } from './gstr2b/gstr2b.errors';
 
 import bn from '../../../../public/assets/i18n/bn-IN.json';
 import en from '../../../../public/assets/i18n/en-IN.json';
@@ -123,7 +124,12 @@ describe('GST returns feature i18n coverage', () => {
 
   it.each(allLocales)('%s defines every GST returns and API error key', (code, locale) => {
     expect(leaves(locale['gstReturns']).sort()).toEqual(leaves(en.gstReturns).sort());
-    for (const key of REQUIRED_GST_RETURN_KEYS) {
+    const required = [
+      ...REQUIRED_GST_RETURN_KEYS,
+      ...Object.values(GSTR2B_ERROR_CODES),
+      ...leaves(en.gstReturns.gstr2b, 'gstReturns.gstr2b'),
+    ];
+    for (const key of required) {
       const value = resolve(locale, key);
       expect(typeof value, `${code} missing ${key}`).toBe('string');
       expect((value as string).trim().length, `${code} empty ${key}`).toBeGreaterThan(0);

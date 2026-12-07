@@ -286,6 +286,15 @@ Review 1 and 2.
 
 ## GSTR-2B outcomes and proposed advice
 
+GSTR-2B imports portal JSON and reconciles B2B, B2BA, CDNR and CDNRA against recorded supplier bills.
+ISD, ISDA, IMPG and IMPGSEZ are retained for portal totals. The document number comparison ignores case,
+common separators and leading zeros within number runs. The default amount tolerance is ₹1 inclusive
+per comparable figure. Dates are exact and raw differences remain visible.
+
+Reconciliation and IMS advice are available as separate Excel workbooks. Section 17(5) cases request
+manual review for IMS. A GSTIN mismatch remains pending for ITC until the supplier identity is corrected.
+The GSTR-3B worksheet and portal submission are outside this reconciliation workflow.
+
 | Outcome | Review action | Worksheet handling |
 |---|---|---|
 | Matched | Accept if eligible. | Include eligible amount. |

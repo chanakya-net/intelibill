@@ -8,6 +8,13 @@
     </div>
   </ib-page-header>
 
+  @if (gstr2bPrefill(); as prefill) {
+    <p>{{ 'gstReturns.gstr2b.bookingHint' | transloco }}</p>
+    <a ibButton variant="secondary" routerLink="/reports/gst/gstr2b" [queryParams]="{ period: prefill.period, case: prefill.caseId }">
+      {{ 'gstReturns.gstr2b.caseDetail' | transloco }}
+    </a>
+  }
+
   @if (writes.errorKey(); as key) {
     <ib-error-banner [message]="key | transloco" />
   }

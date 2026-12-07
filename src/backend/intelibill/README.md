@@ -59,6 +59,27 @@ credit and unbilled receipt value. Payment allocations use `targetType: Supplier
   line in the group with its taxable value and optional GST and cess overrides. Returns of unbilled legacy
   receipt lots still take the existing commercial credit fields.
 
+### GSTR-2B reconciliation
+
+Owner and manager requests under `/api/gst-returns/gstr2b` use a GST statement month written `YYYY-MM`.
+Reads use History access. Writes use SourceCorrection with a completed source month and an operation ID.
+
+| Method and path | Input or result |
+|---|---|
+| `POST /imports` | `{ operationId, period, format: "json", document }`. Send the original JSON as the document member. |
+| `GET /imports?period=` | Version history for the current GSTIN. |
+| `GET /summary?period=` | Current version, outcome counts, portal and books totals, and rematch status. |
+| `GET /matches?period=&outcome=&page=&pageSize=` | Paged portal and books comparisons. |
+| `GET /cases?period=&status=&outcome=&supplierGstin=&page=&pageSize=` | Paged cases for the registration and month. |
+| `GET /cases/{caseId}` | Case evidence, available actions and audit events. |
+| `POST /cases/{caseId}/actions` | `operationId`, `expectedVersion`, `action`, `reason`, and evidence IDs when needed. |
+| `POST /{period}/rematch` | Reconcile against the current books with `operationId`. |
+| `GET /export?period=&kind=&format=xlsx` | `kind=reconciliation` or `kind=ims-advice`. |
+
+Set `GstReturns:Gstr2b:AmountTolerance` and `GstReturns:Gstr2b:DateToleranceDays` to override the default
+₹1 inclusive and exact-date comparison. An upload accepts up to 20,000 supported documents with a 16 MiB
+request limit. Upload the portal JSON. Excel is available for both report downloads.
+
 ## Build, run, test
 
 Run from the repository root.

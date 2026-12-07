@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { billingRoutes } from '../../features/billing/billing.routes';
-import { gstReturnsRoutes } from '../../features/gst-returns/gst-returns.routes';
+import { gstReturnsGuard, gstReturnsRoutes } from '../../features/gst-returns/gst-returns.routes';
 import { shellRoutes } from './shell.routes';
 
 describe('shell routes', () => {
@@ -69,7 +69,7 @@ describe('shell routes', () => {
     }
   });
 
-  it('registers GST returns area lazily under reports/gst with overview and gstr1 children', () => {
+  it('registers GST returns area lazily under reports/gst with guarded GSTR-2B reconciliation', () => {
     const childRoutes = shellRoutes.find((route) => route.path === '')?.children ?? [];
     const gstRoute = childRoutes.find((route) => route.path === 'reports/gst');
 
@@ -80,5 +80,9 @@ describe('shell routes', () => {
     const gstr1 = gstReturnsRoutes.find((candidate) => candidate.path === 'gstr1');
     expect(overview?.loadComponent).toBeDefined();
     expect(gstr1?.loadComponent).toBeDefined();
+
+    const gstr2b = gstReturnsRoutes.find((candidate) => candidate.path === 'gstr2b');
+    expect(gstr2b?.loadComponent).toBeDefined();
+    expect(gstr2b?.canActivate).toContain(gstReturnsGuard);
   });
 });

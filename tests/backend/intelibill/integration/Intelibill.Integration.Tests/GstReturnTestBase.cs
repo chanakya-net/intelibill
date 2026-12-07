@@ -16,8 +16,13 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Intelibill.Integration.Tests;
 
-public abstract class GstReturnTestBase(PostgreSqlTestFixture fixture)
-    : BusinessPostingPeriodTestBase(fixture, RegisterTestFiguresSources)
+public abstract class GstReturnTestBase(
+    PostgreSqlTestFixture fixture, Action<IServiceCollection>? extraServices = null)
+    : BusinessPostingPeriodTestBase(fixture, services =>
+    {
+        RegisterTestFiguresSources(services);
+        extraServices?.Invoke(services);
+    })
 {
     private protected const string ValidArn = "AA291026123456A";
     private protected const string SecondValidArn = "AA291126654321B";

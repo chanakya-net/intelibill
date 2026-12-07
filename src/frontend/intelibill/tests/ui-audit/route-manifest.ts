@@ -145,6 +145,7 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   shellRoute('sales/profit-loss', MANAGEMENT_ROLES),
   shellRoute('reports/gst', MANAGEMENT_ROLES),
   shellRoute('reports/gst/gstr1', MANAGEMENT_ROLES),
+  shellRoute('reports/gst/gstr2b', MANAGEMENT_ROLES),
   shellRoute('sales/credit-notes'),
   shellRoute('sales/offline-reconciliation'),
   shellRoute('sales'),

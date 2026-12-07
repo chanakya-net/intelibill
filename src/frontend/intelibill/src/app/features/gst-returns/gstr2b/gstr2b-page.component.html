@@ -1,0 +1,105 @@
+<section class="gstr2b-page">
+  <ib-page-header [title]="'gstReturns.gstr2b.title' | transloco">
+    <div ibHeaderActions class="flex flex-wrap items-end gap-3">
+      <a ibButton variant="outline" routerLink="/reports/gst">{{ 'gstReturns.title' | transloco }}</a>
+      <label for="gstr2b-period">{{ 'gstReturns.gstr2b.period' | transloco }}</label>
+      <input class="ib-input" #periodField id="gstr2b-period" type="month" [value]="state().period" [disabled]="state().writeBusy"
+        (change)="setPeriod(periodField.value)" />
+      <button ibButton type="button" variant="outline" [disabled]="state().writeBusy" (click)="facade.refresh()">
+        {{ 'gstReturns.gstr2b.reload' | transloco }}
+      </button>
+    </div>
+  </ib-page-header>
+  @if (state().summary.value?.recipientGstin; as gstin) {
+    <p class="ib-num">{{ 'gstReturns.gstr2b.recipient' | transloco:{ gstin } }}</p>
+  }
+  @if (filed()) {
+    <p role="status">{{ 'gstReturns.gstr2b.filed' | transloco }}</p>
+  }
+  @if (state().writeBusy) {
+    <p role="status">{{ 'common.loading' | transloco }}</p>
+  }
+  @if (state().writeError; as key) {
+    <p role="alert">{{ key | transloco }}</p>
+  }
+  @if (state().summary.error; as key) {
+    <p role="alert">{{ key | transloco }}</p>
+  }
+
+  <ib-segmented-control [options]="tabOptions()" [value]="tab()"
+    [ariaLabel]="'gstReturns.gstr2b.title' | transloco" (valueChange)="tab.set($event)" />
+
+  @switch (tab()) {
+    @case ('import') {
+      <section class="ib-panel">
+        <h2>{{ 'gstReturns.gstr2b.tabs.import' | transloco }}</h2>
+        <app-gstr2b-upload [period]="state().period" [scopeEpoch]="scopeEpoch()"
+          [disabled]="blocked()" (submitted)="facade.upload($event)" />
+      </section>
+      <section class="ib-panel">
+        <h2>{{ 'gstReturns.gstr2b.versions' | transloco }}</h2>
+        @if (state().imports.busy) {
+          <p role="status">{{ 'common.loading' | transloco }}</p>
+        } @else if (state().imports.error; as key) {
+          <p role="alert">{{ key | transloco }}</p>
+        } @else {
+          <ul>
+            @for (item of state().imports.value; track item.id) {
+              <li>
+                {{ 'gstReturns.gstr2b.versionNumber' | transloco:{ version: item.version } }}
+                · {{ item.importedAt | date:'medium' }}
+                @if (item.isCurrent) { · {{ 'gstReturns.gstr2b.current' | transloco }} }
+              </li>
+            } @empty {
+              <li>{{ 'gstReturns.gstr2b.noImport' | transloco }}</li>
+            }
+          </ul>
+        }
+      </section>
+    }
+    @case ('summary') {
+      @if (state().summary.busy) {
+        <p role="status">{{ 'common.loading' | transloco }}</p>
+      } @else if (state().summary.value; as summary) {
+        <app-gstr2b-summary [summary]="summary" [disabled]="state().writeBusy"
+          (rematch)="facade.rematch()" (download)="facade.export($event)" />
+      }
+    }
+    @case ('matches') {
+      <section class="ib-panel">
+        @if (state().matches.error; as key) {
+          <p role="alert">{{ key | transloco }}</p>
+        }
+        <app-gstr2b-records kind="matches" [query]="state().matchesQuery"
+          [result]="state().matches.value" [busy]="state().matches.busy" (changed)="facade.page('matches', $event)" />
+      </section>
+    }
+    @case ('cases') {
+      @if (state().detail.error; as key) {
+        <p role="alert">{{ key | transloco }}</p>
+      }
+      @if (state().detail.busy) {
+        <p role="status">{{ 'common.loading' | transloco }}</p>
+      }
+      @if (state().detail.value; as detail) {
+        <app-gstr2b-detail [detail]="detail" (closed)="closeCase()" />
+        @if (bookingError(); as key) {
+          <p role="alert">{{ key | transloco }}</p>
+        }
+        @if (!filed() && detail.availableActions.length) {
+          <app-gstr2b-action [detail]="detail" [disabled]="actionBlocked()" [candidates]="candidates()"
+            [candidatesBusy]="billsBusy()" [hasMoreBills]="hasMoreBills()" [billsError]="billsError()"
+            [bookedBillId]="bookedBillId()" (findBills)="loadBills()" (moreBills)="loadBills(true)"
+            (startBooking)="bookBill(detail)" (submitted)="submitAction(detail.id, $event)" />
+        }
+      }
+      <section class="ib-panel">
+        @if (state().cases.error; as key) {
+          <p role="alert">{{ key | transloco }}</p>
+        }
+        <app-gstr2b-records kind="cases" [query]="state().casesQuery" [result]="state().cases.value" [busy]="state().cases.busy"
+          (changed)="facade.page('cases', $event)" (selected)="openCase($event)" />
+      </section>
+    }
+  }
+</section>

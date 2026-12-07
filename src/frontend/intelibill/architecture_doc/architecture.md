@@ -152,3 +152,14 @@ Unit specs sit beside the code. Browser suites cover screens against a mocked AP
 with its service worker, onboarding against a fixture API, scoped palette/mode coverage across desktop and phone, and
 a smoke run against a real API. Contract files in `tests/contracts/` are shared with the merchant API. Commands are
 in the [README](../README.md#ui-audits).
+
+## GSTR-2B reconciliation
+
+The lazy owner/manager route `/reports/gst/gstr2b` uses the `gstr2b` NgRx slice for summary, import history,
+paged matches and cases, and case details. Scoped reads discard stale responses and reset on shop changes.
+The browser sends the original JSON document text. The import operation ID includes the shop, user, month,
+document fingerprint and the import version observed when submitting. The browser stores only an opaque
+fingerprint and the pending operation ID until the response is confirmed. Reselecting the file after a lost
+response recovers the same ID without storing the source file. Rematch and case actions use stable intent IDs. The supplier bill entry form owns bill booking
+and returns the recorded bill ID via a scope-bound in-memory handoff. Saving the case action links that bill.
+Filed GSTR-3B months permit review and workbook downloads.

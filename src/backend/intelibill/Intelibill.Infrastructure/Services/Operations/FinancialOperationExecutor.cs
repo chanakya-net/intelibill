@@ -113,6 +113,7 @@ internal sealed class FinancialOperationExecutor(ApplicationDbContext context, I
                 or FinancialOperationType.PurchaseOrderReceipt or FinancialOperationType.PostingPeriodClose
                 or FinancialOperationType.SupplierBillRecord or FinancialOperationType.SupplierBillVoid
                 or FinancialOperationType.InventoryCostBasisSwitch or FinancialOperationType.SupplierPayableBasisSwitch
+                or FinancialOperationType.Gstr2bImport or FinancialOperationType.Gstr2bRematch or FinancialOperationType.Gstr2bCaseAction
                 or FinancialOperationType.PostingPeriodReopen
                 or FinancialOperationType.ReconciliationResolution or FinancialOperationType.OfflineRecoverySubmission)
             {

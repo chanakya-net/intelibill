@@ -1,3 +1,5 @@
+using Intelibill.Application.Features.GstReturns.Gstr2b.ReadModels;
+using Intelibill.Infrastructure.Services.GstReturns;
 using Intelibill.Shared.Web.Persistence;
 using Intelibill.Infrastructure.Billing;
 using Intelibill.Application.Common.Interfaces;
@@ -89,6 +91,8 @@ public static class DependencyInjection
         // dropped would leave app.active_shop_id unset and every policy inert.
         // One covers statements outside a transaction and the other the start of each
         // transaction; neither writes anything that outlives the transaction.
+        services.AddScoped<Application.Features.GstReturns.Gstr2b.Queries.IGstr2bWorkbookRenderer,
+            Services.Exports.Gstr2bWorkbookRenderer>();
         services.AddScoped<IInterceptor, TenantContextCommandInterceptor>();
         services.AddScoped<IInterceptor, TenantContextTransactionInterceptor>();
         services.AddSingleton<RequestDatabaseTelemetryAccessor>();
@@ -162,6 +166,8 @@ public static class DependencyInjection
         services.AddScoped<ISupplierRepository, SupplierRepository>();
         services.AddScoped<ISupplierBillRepository, SupplierBillRepository>();
         services.AddScoped<IGstInwardLineRepository, GstInwardLineRepository>();
+        services.AddScoped<IGstr2bRepository, Gstr2bRepository>();
+        services.AddScoped<IGstr2bItcReadModel, Gstr2bItcReadModel>();
         services.AddScoped<Application.Features.SupplierBills.Services.ISupplierBillLock, Services.SupplierBills.SupplierBillLock>();
         services.AddScoped<ICustomerRepository, CustomerRepository>();
         services.AddScoped<ICustomerLedgerEntryRepository, CustomerLedgerEntryRepository>();

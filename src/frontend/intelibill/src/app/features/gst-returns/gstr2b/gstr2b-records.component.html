@@ -1,0 +1,81 @@
+<div class="flex flex-wrap items-end gap-3">
+  <label>
+    {{ 'gstReturns.gstr2b.outcomeLabel' | transloco }}
+    <select class="ib-select" [ngModel]="query().outcome ?? ''" (ngModelChange)="outcome($event)">
+      <option value="">{{ 'gstReturns.gstr2b.all' | transloco }}</option>
+      @for (value of outcomes; track value) {
+        <option [value]="value">{{ ('gstReturns.gstr2b.outcome.' + value) | transloco }}</option>
+      }
+    </select>
+  </label>
+  @if (caseList()) {
+    <label>
+      {{ 'gstReturns.gstr2b.statusLabel' | transloco }}
+      <select class="ib-select" [ngModel]="query().status ?? ''" (ngModelChange)="status($event)">
+        <option value="">{{ 'gstReturns.gstr2b.all' | transloco }}</option>
+        <option value="Open">{{ 'gstReturns.gstr2b.status.Open' | transloco }}</option>
+        <option value="Resolved">{{ 'gstReturns.gstr2b.status.Resolved' | transloco }}</option>
+      </select>
+    </label>
+    <form (ngSubmit)="gstin(gstinField.value)">
+      <label for="gstr2b-case-gstin">{{ 'gstReturns.gstr2b.supplierGstin' | transloco }}</label>
+      <input class="ib-input" #gstinField id="gstr2b-case-gstin" [value]="query().supplierGstin ?? ''" maxlength="15" />
+      <button ibButton type="submit" variant="outline">{{ 'gstReturns.gstr2b.filter' | transloco }}</button>
+    </form>
+  }
+</div>
+
+@if (busy()) {
+  <p role="status">{{ 'common.loading' | transloco }}</p>
+} @else if (result(); as pageResult) {
+  @if (pageResult.items.length) {
+    <div class="ib-table-viewport my-3" role="region" tabindex="0"
+      [attr.aria-label]="('gstReturns.gstr2b.tabs.' + kind()) | transloco">
+      <table class="w-full">
+        <thead>
+          <tr>
+            <th class="p-2 text-start" scope="col">{{ 'gstReturns.gstr2b.document' | transloco }}</th>
+            <th class="p-2 text-start" scope="col">{{ 'gstReturns.gstr2b.outcomeLabel' | transloco }}</th>
+            @if (caseList()) {
+              <th class="p-2 text-start" scope="col">{{ 'gstReturns.gstr2b.statusLabel' | transloco }}</th>
+            } @else {
+              <th class="p-2 text-start" scope="col">{{ 'gstReturns.gstr2b.ims.title' | transloco }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of pageResult.items; track row.id) {
+            <tr>
+              <th class="p-2 text-start" scope="row">
+                @if ('status' in row) {
+                  <button ibButton variant="outline" type="button" [id]="'gstr2b-open-case-' + row.id"
+                    (click)="selected.emit(row.id)">{{ row.matchKey }}</button>
+                } @else {
+                  {{ row.portal?.documentNumber ?? row.books?.documentNumber ?? row.matchKey }}
+                }
+              </th>
+              <td class="p-2 text-start">{{ ('gstReturns.gstr2b.outcome.' + row.outcome) | transloco }}</td>
+              @if ('status' in row) {
+                <td class="p-2 text-start">{{ ('gstReturns.gstr2b.status.' + row.status) | transloco }}</td>
+              } @else {
+                <td class="p-2 text-start">{{ ('gstReturns.gstr2b.ims.' + row.imsAdvice) | transloco }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p>{{ 'gstReturns.gstr2b.empty' | transloco }}</p>
+  }
+  <nav class="flex flex-wrap items-center gap-3" [attr.aria-label]="'gstReturns.gstr2b.pagination' | transloco">
+    <button ibButton type="button" variant="outline" [disabled]="pagination().previous < 1" (click)="page(pagination().previous)">
+      {{ 'gstReturns.gstr2b.previous' | transloco }}
+    </button>
+    <span>{{ 'gstReturns.gstr2b.page' | transloco:pagination() }}</span>
+    <button ibButton type="button" variant="outline" [disabled]="pagination().next > pagination().pages"
+      (click)="page(pagination().next)">
+      {{ 'gstReturns.gstr2b.next' | transloco }}
+    </button>
+  </nav>
+}

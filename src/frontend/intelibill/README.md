@@ -19,6 +19,11 @@ GST bill details when recording or correcting the expense and reconcile the calc
 Owners manage the payable and inventory cost switches in Shop settings. To exercise the flows in Docker, follow
 the [supplier GST testing guide](tests/supplier-gst-manual.md).
 
+Owners and managers can open GST Returns → GSTR-2B reconciliation to import a GST portal JSON statement for
+a return month, review import history, rematch supplier bills, resolve cases, and download reconciliation and
+IMS advice workbooks. Apply IMS decisions manually on the GST portal.
+Follow the [local GSTR-2B testing guide](tests/gstr2b-manual.md) to exercise import, cases and downloads.
+
 Design, state, storage and offline rules: [architecture_doc/architecture.md](architecture_doc/architecture.md).
 How code is written: [architecture_doc/patterns.md](architecture_doc/patterns.md).
 

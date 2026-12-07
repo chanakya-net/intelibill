@@ -317,3 +317,14 @@ recording a bill. Correcting a GST expense reverses its original inward entry be
 Regular shops may opt into excluding recoverable GST from inventory cost. For linked tax-inclusive lots, an eligible
 bill adjusts the unit cost used by subsequent sales and records a price revision. Voiding the bill restores the basis
 for subsequent sales. Each completed sale retains the cost it used at posting.
+
+## GSTR-2B reconciliation
+
+Owners and managers import a closed month's GSTR-2B portal JSON for the active GST registration. A repeated
+upload of the current file returns that version. An updated statement produces a new version and retains the
+old one. Once the covering GSTR-3B is filed, importing, rematching and case changes are refused.
+
+Book changes are surfaced on the reconciliation summary. Use **Rematch** to recalculate outcomes. The
+reviewer can link genuine evidence, record and link a new supplier bill, mark credit ineligible, defer it
+or flag the supplier. Deferral leaves credit pending for a later month's reconciliation. Each action has an
+audit event. IMS advice is exported for review and applied independently on the GST portal.

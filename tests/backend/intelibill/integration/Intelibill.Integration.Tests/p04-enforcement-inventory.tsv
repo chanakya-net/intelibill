@@ -40,6 +40,15 @@ handler	Intelibill.Application.Features.GstLedger.BackfillGstOutwardLinesCommand
 handler	Intelibill.Application.Features.GstLedger.GetGstOutwardLedgerGapsQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.GstReturns.Gstr1.Queries.ExportGstr1.ExportGstr1QueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.GstReturns.Gstr1.Queries.GetGstr1Summary.GetGstr1SummaryQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Commands.ImportGstr2bCommandHandler.HandleAsync	SourceCorrection	M09	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Commands.RematchGstr2bCommandHandler.HandleAsync	SourceCorrection	M09	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Commands.TakeGstr2bCaseActionCommandHandler.HandleAsync	SourceCorrection	M09	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.ExportGstr2bQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bCaseQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bCasesQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bImportsQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bMatchesQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bSummaryQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.GstReturns.Periods.Commands.FileGstReturn.FileGstReturnCommandHandler.HandleAsync	SourceCorrection	M09	-
 handler	Intelibill.Application.Features.GstReturns.Periods.Commands.PrepareGstReturn.PrepareGstReturnCommandHandler.HandleAsync	SourceCorrection	M09	-
 handler	Intelibill.Application.Features.GstReturns.Periods.Queries.GetGstReturnPeriod.GetGstReturnPeriodQueryHandler.HandleAsync	History	M05	-
@@ -247,6 +256,15 @@ route	GET api/expiry-policies/readiness	History	M05	protected/request
 route	GET api/exports/profit-loss	History	M05	protected/request
 route	GET api/exports/sales	History	M05	protected/request
 route	GET api/financial-operations/{operationType}/{operationKey}	Recovery	M12	protected/request
+route	GET api/gst-returns/gstr2b/cases	History	M05	protected/request
+route	GET api/gst-returns/gstr2b/cases/{caseId:guid}	History	M05	protected/request
+route	GET api/gst-returns/gstr2b/export	History	M05	protected/request
+route	GET api/gst-returns/gstr2b/imports	History	M05	protected/request
+route	GET api/gst-returns/gstr2b/matches	History	M05	protected/request
+route	GET api/gst-returns/gstr2b/summary	History	M05	protected/request
+route	POST api/gst-returns/gstr2b/cases/{caseId:guid}/actions	SourceCorrection	M09	protected/recover-then-source
+route	POST api/gst-returns/gstr2b/imports	SourceCorrection	M09	protected/recover-then-source
+route	POST api/gst-returns/gstr2b/{period}/rematch	SourceCorrection	M09	protected/recover-then-source
 route	GET api/gst-returns/periods	History	M05	protected/request
 route	GET api/gst-returns/{returnType}/{period}	History	M05	protected/request
 route	GET api/gst-returns/{returnType}/{period}/gstr1	History	M05	protected/request

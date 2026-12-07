@@ -68,3 +68,11 @@ Each test gets its own database, and tests run in parallel within and across cla
 - join `[Collection(SerialIntegrationTestGroup.Name)]` if it observes process-wide state or asserts short
   wall-clock windows;
 - ask for `productionLockBudgets: true` only when a single request must give up on a held lock.
+
+## Bounded raw JSON uploads
+
+The GSTR-2B command receives the exact `JsonElement.GetRawText()` from a bounded upload envelope.
+It validates the entire supported statement before any write. Use a digest of the original UTF-8 text
+for version comparison and hash the period, registration and digest for financial-operation recovery.
+The archive keeps original text. Public reads project import metadata and computed figures so neither
+operation replay nor ordinary report logging carries the upload body.

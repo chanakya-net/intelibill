@@ -62,6 +62,17 @@ public static class DependencyInjection
         services.AddScoped<Features.Tills.Services.TillDtoBuilder>();
         services.AddScoped<Features.Shops.TillSettings.ShopTillSettingsService>();
         services.AddScoped<Features.GstReturns.Periods.Services.GstReturnTransitionRunner>();
+        services.AddScoped<Features.GstReturns.Gstr2b.Services.Gstr2bAccess>();
+        services.AddScoped<Features.GstReturns.Gstr2b.Commands.Gstr2bWriteScope>();
+        services.AddScoped<Features.GstReturns.Gstr2b.Commands.Gstr2bCaseActionVerifier>();
+        services.AddScoped<Features.GstReturns.Gstr2b.Services.Gstr2bCaseSync>();
+        services.AddScoped<Features.GstReturns.Gstr2b.Services.Gstr2bPeriodSynchronizer>();
+        services.AddScoped<Features.GstReturns.Gstr2b.Queries.Gstr2bReadService>();
+        services.AddOptions<Features.GstReturns.Gstr2b.Matching.Gstr2bMatchingOptions>()
+            .BindConfiguration("GstReturns:Gstr2b")
+            .Validate(options => options.AmountTolerance is >= 0m and <= 100m && options.DateToleranceDays is >= 0 and <= 31,
+                "GSTR-2B matching tolerances are outside the supported range.")
+            .ValidateOnStart();
         services.AddScoped<Features.GstReturns.Gstr1.Services.Gstr1ReportLoader>();
         services.AddScoped<Features.GstReturns.Gstr1.Services.IGstr1SummaryProvider,
             Features.GstReturns.Gstr1.Services.Gstr1SummaryProvider>();

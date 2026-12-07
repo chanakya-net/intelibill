@@ -192,6 +192,25 @@ API enforces what it receives.
   Accepted return-credit notes are part of the return record and refuse direct bill voids.
 - Import and SEZ purchases, automatic rule 37 reversals and rule 42/43 apportionment are outside this workflow.
 
+## GSTR-2B reconciliation
+
+- A statement is scoped to shop, recipient GSTIN and its portal month. Each changed upload keeps a new
+  current version. The original JSON text and its SHA-256 digest are retained. Parsed lines and case events
+  are immutable. Matching is deterministic and persists one result per included document or bill.
+- A shop's GSTIN and filing profile select the covering monthly or quarterly GSTR-3B. Writers reserve
+  the operation, enter the licence fence and lock that return row before the current import and its cases.
+  A filed return refuses writes. Re-import, rematch and case actions save with their operation receipt.
+- Supplier GSTIN, normalized bill number, financial year and document kind identify comparable records.
+  An exact key can still have tax, date, place-of-supply or reverse-charge differences. Ambiguous candidates
+  require review. Explicit pair evidence survives re-import while its assessed facts stay the same.
+- The task 12 seam `IGstr2bItcReadModel` reads claims, portal totals and current import status by
+  `Gstr2bPeriodKey`. Ordinary claims require genuine available portal evidence and an eligible, active bill
+  of the same supplier GSTIN and tax treatment. Within a QRMP quarter, the earliest eligible monthly
+  statement owns the credit regardless of preparation status. Across separate returns, a prepared or filed
+  earlier GSTR-3B excludes its prior claims from later returns. RCM evidence is marked separately. Manual
+  ineligibility and deferral exclude the affected bill or portal document from the month's claims. Frozen
+  book ITC amounts are returned by tax head.
+
 ## Offline selling
 
 A device reserves a range of invoice numbers, sells without a connection and syncs later. The design follows from

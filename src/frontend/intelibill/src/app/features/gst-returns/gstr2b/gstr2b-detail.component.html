@@ -1,0 +1,73 @@
+<section class="ib-panel">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 id="gstr2b-case-detail-title" tabindex="-1">{{ 'gstReturns.gstr2b.caseDetail' | transloco }}</h2>
+    <button ibButton type="button" variant="outline" (click)="closed.emit()">{{ 'gstReturns.gstr2b.close' | transloco }}</button>
+  </div>
+  <p>{{ ('gstReturns.gstr2b.outcome.' + detail().outcome) | transloco }}</p>
+  @if (detail().supplierFlagged) {
+    <p>{{ 'gstReturns.gstr2b.supplierFlagged' | transloco }}</p>
+  }
+  @if (detail().deferredToPeriod; as period) {
+    <p>{{ 'gstReturns.gstr2b.deferredTo' | transloco:{ period } }}</p>
+  }
+  @for (item of metadataDifferences(); track item.flag) {
+    <p>{{ ('gstReturns.gstr2b.difference.' + item.label) | transloco }}</p>
+  }
+  <div class="ib-table-viewport my-3" role="region" tabindex="0" [attr.aria-label]="'gstReturns.gstr2b.caseDetail' | transloco">
+    <table class="w-full">
+      <thead>
+        <tr>
+          <th class="p-2 text-start" scope="col">{{ 'gstReturns.gstr2b.amount' | transloco }}</th>
+          <th class="p-2 text-start" scope="col">{{ 'gstReturns.gstr2b.portal' | transloco }}</th>
+          <th class="p-2 text-start" scope="col">{{ 'gstReturns.gstr2b.books' | transloco }}</th>
+          <th class="p-2 text-start" scope="col">{{ 'gstReturns.gstr2b.delta' | transloco }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th class="p-2 text-start" scope="row">{{ 'gstReturns.gstr2b.document' | transloco }}</th>
+          <td class="p-2 text-start">{{ detail().portal?.documentNumber }}</td>
+          <td class="p-2 text-start">
+            @if (detail().books; as bill) {
+              <a class="underline" [routerLink]="['/supplier-bills', bill.id]">{{ bill.documentNumber }}</a>
+            }
+          </td>
+          <td class="p-2 text-start"></td>
+        </tr>
+        <tr>
+          <th class="p-2 text-start" scope="row">{{ 'gstReturns.gstr2b.date' | transloco }}</th>
+          <td class="p-2 text-start">{{ detail().portal?.documentDate | date:'mediumDate' }}</td>
+          <td class="p-2 text-start">{{ detail().books?.documentDate | date:'mediumDate' }}</td>
+          <td class="p-2 text-start"></td>
+        </tr>
+        <tr>
+          <th class="p-2 text-start" scope="row">{{ 'gstReturns.gstr2b.supplierGstin' | transloco }}</th>
+          <td class="p-2 text-start">{{ detail().portal?.supplierGstin }}</td>
+          <td class="p-2 text-start">{{ detail().books?.supplierGstin }}</td>
+          <td class="p-2 text-start"></td>
+        </tr>
+        @for (row of differences(); track row.field) {
+          <tr [class.font-semibold]="row.differs">
+            <th class="p-2 text-start" scope="row">{{ ('gstReturns.gstr2b.heads.' + row.field) | transloco }}</th>
+            <td class="ib-num p-2 text-start">{{ row.portal | number:'1.2-2' }}</td>
+            <td class="ib-num p-2 text-start">{{ row.books | number:'1.2-2' }}</td>
+            <td class="ib-num p-2 text-start">{{ row.delta | number:'1.2-2' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <h3>{{ 'gstReturns.gstr2b.events' | transloco }}</h3>
+  @if (!detail().events.length) {
+    <p>{{ 'gstReturns.gstr2b.empty' | transloco }}</p>
+  }
+  <ol>
+    @for (event of detail().events; track event.id) {
+      <li>
+        <strong>{{ ('gstReturns.gstr2b.action.' + event.action) | transloco }}</strong>
+        <time [attr.datetime]="event.occurredAt">{{ event.occurredAt | date:'medium' }}</time>
+        @if (event.reason) { <p>{{ event.reason }}</p> }
+      </li>
+    }
+  </ol>
+</section>

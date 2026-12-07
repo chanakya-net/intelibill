@@ -66,4 +66,7 @@ public enum FinancialOperationType
     SupplierBillVoid = 31,
     SupplierPayableBasisSwitch = 32,
     InventoryCostBasisSwitch = 33,
+    Gstr2bImport = 34,
+    Gstr2bRematch = 35,
+    Gstr2bCaseAction = 36,
 }

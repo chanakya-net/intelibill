@@ -7,6 +7,7 @@ import { IbButtonDirective, IbCardComponent, IbErrorBannerComponent, IbPageHeade
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowLeft, LucidePlus } from '@lucide/angular';
 
+import { Gstr2bBookingHandoff, type Gstr2bBookingPrefill } from '../../../core/services/gstr2b-booking-handoff.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { SupplierBillFieldsComponent } from '../components/supplier-bill-fields.component';
@@ -36,10 +37,15 @@ import { SupplierBillFacade } from '../state/supplier-bill.facade';
 export class SupplierBillEntryPageComponent {
   private readonly context = inject(ShopContextService);
   private readonly route = inject(ActivatedRoute);
+  private readonly gstr2b = inject(Gstr2bBookingHandoff);
   private readonly router = inject(Router);
   protected readonly facade = inject(SupplierBillFacade);
   protected readonly writes = inject(SupplierBillWriteSession);
   private readonly params = toSignal(this.route.queryParamMap);
+  protected readonly gstr2bPrefill = computed(() => {
+    const prefill = this.gstr2b.prefill();
+    return prefill && prefill.caseId === this.params()?.get('gstr2bCase') ? prefill : null;
+  });
   private readonly edited = signal<{ readonly view: string; readonly entry: BillEntry } | null>(null);
   private readonly pickerView = signal('');
   private readonly expandedLotFilter = signal('');
@@ -48,10 +54,10 @@ export class SupplierBillEntryPageComponent {
     const params = this.params();
     return JSON.stringify([
       scope?.epoch, params?.get('supplierId'), params?.get('lotIds'),
-      params?.get('purchaseOrderId'), params?.get('purchaseOrderReceiptId'),
+      params?.get('purchaseOrderId'), params?.get('purchaseOrderReceiptId'), params?.get('gstr2bCase'),
     ]);
   });
-  private readonly routeSupplierId = computed(() => this.params()?.get('supplierId') ?? '');
+  private readonly routeSupplierId = computed(() => this.params()?.get('supplierId') ?? this.gstr2bPrefill()?.supplierId ?? '');
   private readonly routeLotIds = computed(() => [
     ...new Set((this.params()?.get('lotIds') ?? '').split(',').map((id) => id.trim().toLowerCase()).filter(Boolean)),
   ]);
@@ -79,7 +85,10 @@ export class SupplierBillEntryPageComponent {
     const edit = this.edited();
     if (edit?.view === this.view()) return edit.entry;
 
-    return addReceiptLots(newBillEntry(this.supplierId()), this.seed()?.value?.items ?? []);
+    const entry = newBillEntry(this.supplierId());
+    const prefill = this.gstr2bPrefill();
+    if (prefill) return applyGstr2bPrefill(entry, prefill);
+    return addReceiptLots(entry, this.seed()?.value?.items ?? []);
   });
   protected readonly sourceMissing = computed(() => {
     const seeded = this.seed()?.value;
@@ -242,20 +251,46 @@ export class SupplierBillEntryPageComponent {
 
   protected async record(): Promise<void> {
     const request = this.request();
-    if (this.canRecord() && request) await this.openResult(await this.writes.record(request));
+    const prefill = this.gstr2bPrefill();
+    if (this.canRecord() && request) await this.openResult(await this.writes.record(request), prefill);
   }
 
   protected async recover(action: 'check' | 'retry'): Promise<void> {
-    await this.openResult(await this.writes.recover(action));
+    const prefill = this.gstr2bPrefill();
+    const pending = this.writes.pending()?.pending?.payload.payload;
+    const matches = prefill && pending?.kind === 'record'
+      && pending.request.supplierDocumentNumber === prefill.supplierDocumentNumber
+      && pending.request.supplierDocumentDate === prefill.supplierDocumentDate
+      && (!prefill.supplierId || pending.request.supplierId === prefill.supplierId);
+    await this.openResult(await this.writes.recover(action), matches ? prefill : null);
   }
 
   private update(entry: BillEntry): void {
     this.edited.set({ view: this.view(), entry });
   }
 
-  private async openResult(result: SupplierBillWriteResult | null): Promise<void> {
-    if (result) await this.router.navigate(['/supplier-bills', result.id]);
+  private async openResult(result: SupplierBillWriteResult | null, prefill: Gstr2bBookingPrefill | null): Promise<void> {
+    if (!result) return;
+    if (prefill && this.gstr2b.finish(prefill, result.id)) {
+      await this.router.navigate(['/reports/gst/gstr2b'], { queryParams: { period: prefill.period, case: prefill.caseId } });
+      return;
+    }
+    await this.router.navigate(['/supplier-bills', result.id]);
   }
+}
+
+function applyGstr2bPrefill(entry: BillEntry, prefill: Gstr2bBookingPrefill): BillEntry {
+  const {
+    supplierDocumentNumber,
+    supplierDocumentDate,
+    bookingDate,
+    documentType,
+    placeOfSupplyStateCode,
+    reverseCharge,
+    documentTotal,
+  } = prefill;
+  return { ...entry, supplierDocumentNumber, supplierDocumentDate, bookingDate, documentType, placeOfSupplyStateCode,
+    reverseCharge, documentTotal };
 }
 
 function sameRequest(left: unknown, right: unknown): boolean {

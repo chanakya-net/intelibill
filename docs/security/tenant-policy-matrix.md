@@ -27,6 +27,14 @@ Supplier bill headers and inward GST entries use the direct shop policy. Supplie
 details use the parent bill and expense policies. The inward journal also has database triggers that reject
 updates, deletes and truncation. Corrections append new facts.
 
+GSTR-2B imports, lines, matches, match cases and case events use the direct shop policy. Composite foreign
+keys retain the shop and GST registration across statement, line and case references. The shop policy on
+its own does not select a GST registration. Queries and mutation locks also scope by the recipient GSTIN.
+Portal lines and case events reject updates, deletes and truncation.
+
+The five GSTR-2B tables use direct shop isolation. Their period and evidence foreign keys also include the
+shop and recipient registration. PostgreSQL prevents changing or truncating imported lines and case events.
+
 ## Classify a new table
 
 1. Add one entry to `TenantPolicyManifest.Entries`: `Tenant`, `Child`, or `Exempt` with a written reason.
