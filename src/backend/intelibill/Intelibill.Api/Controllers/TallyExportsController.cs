@@ -77,7 +77,9 @@ public sealed class TallyExportsController(IMessageBus bus) : AuthenticatedContr
         return result.ToActionResult(Download);
     }
 
-    [HttpGet("opening-balances")]
+    // POST, not GET: the export records a batch, takes locks and freezes party ledger names. The date stays a query
+    // parameter so the request shape matches the other Tally downloads.
+    [HttpPost("opening-balances")]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> OpeningBalances([FromQuery] DateOnly asOf, CancellationToken ct)
     {

@@ -268,7 +268,6 @@ route	GET api/expiry-policies/readiness	History	M05	protected/request
 route	GET api/exports/profit-loss	History	M05	protected/request
 route	GET api/exports/sales	History	M05	protected/request
 route	GET api/shops/{shopId:guid}/tally-profile	History	M05	protected/request
-route	GET api/exports/tally/opening-balances	History	M05	protected/request
 route	GET api/exports/tally/batches/{id:guid}/file	History	M05	protected/request
 route	GET api/exports/tally/batches	History	M05	protected/request
 route	GET api/exports/tally	History	M05	protected/request
@@ -548,6 +547,7 @@ writer	Intelibill.Infrastructure.Services.Auth.PendingInvitationUserCleanupWorke
 writer	Intelibill.Infrastructure.Services.RateLimiting.RateLimitBucketCleanupWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.StockIntake.InboundRowExecutor	NewTrading	M03	-
 route	POST api/exports/tally/batches	History	M05	protected/request
+route	POST api/exports/tally/opening-balances	History	M05	protected/request
 route	PUT api/shops/{shopId:guid}/tally-profile	BasicShopSetup	M02	protected/source
 route	PUT api/shops/{shopId:guid}/tally-profile/ledger-mappings	BasicShopSetup	M02	protected/source
 writer	Intelibill.Infrastructure.Services.Exports.TallyExportRetentionWorker	InternalService	internal	-

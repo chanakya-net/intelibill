@@ -61,7 +61,9 @@ describe('TallyExportService', () => {
     const { service, http, release } = setup();
     const response = firstValueFrom(service.openingBalances(owner, '2026-10-31'));
     const pending = http.expectOne(`${API_BASE_URL}/exports/tally/opening-balances?asOf=2026-10-31`);
-    expect(pending.request.method).toBe('GET');
+    expect(pending.request.method).toBe('POST');
+    expect(pending.request.body).toBeNull();
+    expect(pending.request.responseType).toBe('blob');
     expect(pending.request.context.get(REQUEST_SCOPE)).toEqual(owner);
     pending.flush(new Blob(['<ENVELOPE />']));
 

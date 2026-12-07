@@ -212,6 +212,25 @@ public sealed class TallyExportTrackingTests(PostgreSqlTestFixture fixture) : IA
             item.GetProperty("id").GetGuid() == oldId && !item.GetProperty("canDownload").GetBoolean());
     }
 
+    [Fact]
+    public async Task OpeningBalances_RecordABatchOnPostAndRefuseGet()
+    {
+        using var client = CreateClient();
+        var (shopId, token) = await TenantRowLevelSecurityTests.CreateShopWithTokenAsync(client, "tally-opening");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        await SetProfileAsync(client, shopId);
+        var url = FormattableString.Invariant($"/api/exports/tally/opening-balances?asOf={BusinessDates.Today:yyyy-MM-dd}");
+
+        using var read = await client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, read.StatusCode);
+
+        using var export = await client.PostAsync(url, content: null);
+        Assert.True(export.IsSuccessStatusCode, await export.Content.ReadAsStringAsync());
+        var batchId = export.Headers.GetValues("X-Tally-Batch-Id").Single();
+        using var download = await client.GetAsync($"/api/exports/tally/batches/{batchId}/file");
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+    }
+
     private static object Expense(decimal amount) => new
     {
         categoryName = "Rent",

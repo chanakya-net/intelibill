@@ -55,7 +55,8 @@ export class TallyExportService {
   openingBalances(owner: ScopeOwner, asOf: string): Observable<TallyGeneratedDownload> {
     return defer(() => {
       const lease = this.shop.beginMutation();
-      return this.http.get(EXPORT_ENDPOINTS.tallyOpeningBalances, {
+      // A POST because the export records a batch; the date stays a query parameter and there is no body.
+      return this.http.post(EXPORT_ENDPOINTS.tallyOpeningBalances, null, {
         context: scopedRequestContext(owner),
         params: { asOf },
         observe: 'response',
