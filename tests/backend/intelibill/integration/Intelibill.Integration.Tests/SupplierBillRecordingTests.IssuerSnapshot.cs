@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Intelibill.Infrastructure.Data;
@@ -84,7 +83,7 @@ public sealed partial class SupplierBillRecordingTests
     }
 
     [Fact]
-    public async Task LinkedNoteRejectsAnExpenseWithTheOriginalIssuerAndSameDocumentKey()
+    public async Task LinkedNoteIsRecordedBesideAnExpenseInvoiceWithTheOriginalIssuerAndSameDocumentKey()
     {
         var (client, supplier) = await CreateSut();
         using var scope = client;
@@ -115,10 +114,10 @@ public sealed partial class SupplierBillRecordingTests
             },
         }));
 
+        // An expense is always an invoice, so the supplier's credit note with the same number is a different document.
         var note = SupplierDocumentRequest(supplier, "CreditNote", "CN-0012", originalId);
-        using var conflict = await client.PostAsJsonAsync("/api/supplier-bills", note);
-        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
-        Assert.Contains("SupplierBill.DuplicateDocument", await conflict.Content.ReadAsStringAsync());
+        var recorded = await JsonAsync(await client.PostAsJsonAsync("/api/supplier-bills", note));
+        Assert.NotEqual(Guid.Empty, recorded.GetProperty("id").GetGuid());
     }
 
     private static object SupplierDocumentRequest(

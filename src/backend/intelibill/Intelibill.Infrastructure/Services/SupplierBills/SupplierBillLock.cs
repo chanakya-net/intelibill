@@ -39,12 +39,12 @@ internal sealed class SupplierBillLock(ApplicationDbContext db, ISupplierGstDocu
     }
 
     public Task<bool> LockDocumentAndCheckExpenseAsync(SupplierBill bill, CancellationToken ct) =>
-        documents.LockAndCheckOtherOriginAsync(
+        documents.LockAndCheckExpenseForBillAsync(
             bill.ShopId,
             bill.SupplierGstin,
             bill.FiscalYearStart,
             bill.SupplierDocumentNumberKey,
-            GstInwardDocSource.SupplierBill,
+            bill.DocumentType,
             ct);
 
     public async Task LockLotsAsync(Guid shopId, Guid supplierId, IReadOnlyCollection<Guid> lotIds, CancellationToken ct)

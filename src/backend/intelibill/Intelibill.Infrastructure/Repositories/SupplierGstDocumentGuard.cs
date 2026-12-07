@@ -10,12 +10,12 @@ internal sealed class SupplierGstDocumentGuard(ApplicationDbContext db) : ISuppl
 {
     private const long SupplierGstDocumentLockSeed = 84_615_329;
 
-    public async Task<bool> LockAndCheckOtherOriginAsync(
+    public async Task<bool> LockAndCheckExpenseForBillAsync(
         Guid shopId,
         string? supplierGstin,
         DateOnly fiscalYearStart,
         string documentNumberKey,
-        GstInwardDocSource origin,
+        SupplierBillDocumentType documentType,
         CancellationToken ct)
     {
         if (supplierGstin is null)
@@ -23,9 +23,8 @@ internal sealed class SupplierGstDocumentGuard(ApplicationDbContext db) : ISuppl
 
         await LockAsync(shopId, supplierGstin, fiscalYearStart, documentNumberKey, ct);
 
-        return origin is GstInwardDocSource.Expense
-            ? await HasBillAsync(shopId, supplierGstin, fiscalYearStart, documentNumberKey, ct)
-            : await HasExpenseAsync(shopId, supplierGstin, fiscalYearStart, documentNumberKey, replacedExpenseId: null, ct);
+        return documentType is SupplierBillDocumentType.Invoice
+            && await HasExpenseAsync(shopId, supplierGstin, fiscalYearStart, documentNumberKey, replacedExpenseId: null, ct);
     }
 
     public async Task<bool> LockAndCheckExpenseAsync(
@@ -41,7 +40,7 @@ internal sealed class SupplierGstDocumentGuard(ApplicationDbContext db) : ISuppl
 
         await LockAsync(shopId, supplierGstin, fiscalYearStart, documentNumberKey, ct);
 
-        return await HasBillAsync(shopId, supplierGstin, fiscalYearStart, documentNumberKey, ct)
+        return await HasInvoiceBillAsync(shopId, supplierGstin, fiscalYearStart, documentNumberKey, ct)
             || await HasExpenseAsync(shopId, supplierGstin, fiscalYearStart, documentNumberKey, replacedExpenseId, ct);
     }
 
@@ -60,10 +59,11 @@ internal sealed class SupplierGstDocumentGuard(ApplicationDbContext db) : ISuppl
         await db.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {previous}, true)", ct);
     }
 
-    private Task<bool> HasBillAsync(Guid shopId, string gstin, DateOnly fiscalYearStart, string numberKey, CancellationToken ct) =>
+    private Task<bool> HasInvoiceBillAsync(Guid shopId, string gstin, DateOnly fiscalYearStart, string numberKey, CancellationToken ct) =>
         db.SupplierBills.AnyAsync(bill =>
             bill.ShopId == shopId && bill.SupplierGstin == gstin && bill.FiscalYearStart == fiscalYearStart
-            && bill.SupplierDocumentNumberKey == numberKey && bill.Status == SupplierBillStatus.Recorded, ct);
+            && bill.SupplierDocumentNumberKey == numberKey && bill.Status == SupplierBillStatus.Recorded
+            && bill.DocumentType == SupplierBillDocumentType.Invoice, ct);
 
     private Task<bool> HasExpenseAsync(
         Guid shopId,
