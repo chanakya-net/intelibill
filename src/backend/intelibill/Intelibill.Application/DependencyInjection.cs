@@ -178,6 +178,7 @@ public static class DependencyInjection
         services.AddScoped<ReconciliationCaseMapper>();
         services.AddScoped<OfflineSaleTillSettler>();
         services.AddScoped<OfflineSaleCustomerReviewer>();
+        services.AddScoped<OfflineSaleIssuingContextReader>();
         services.AddScoped<OfflineSaleStockAndDuePoster>();
         services.AddScoped<OfflineSaleReceiptReader>();
         services.AddScoped<Features.OfflineReconciliation.Commands.SubmitRecoveryBundle.RecoveryOperatorAuthorizer>();
