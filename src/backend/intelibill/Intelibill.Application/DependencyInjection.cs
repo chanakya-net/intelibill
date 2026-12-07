@@ -62,6 +62,14 @@ public static class DependencyInjection
         services.AddScoped<Features.Tills.Services.TillDtoBuilder>();
         services.AddScoped<Features.Shops.TillSettings.ShopTillSettingsService>();
         services.AddScoped<Features.GstReturns.Periods.Services.GstReturnTransitionRunner>();
+        services.AddOptions<Features.GstReturns.Gstr3b.Gstr3bOptions>()
+            .BindConfiguration("GstReturns:Gstr3b")
+            .Validate(options => options.DifferenceThreshold >= 0, "The GSTR-3B difference threshold must be nonnegative.")
+            .ValidateOnStart();
+        services.AddScoped<Features.GstReturns.Gstr3b.Gstr3bWorksheetService>();
+        services.AddScoped<Features.GstReturns.Gstr3b.Gstr3bWorksheetBuilder>();
+        services.AddScoped<Common.Gst.IGstReturnFiguresSource, Features.GstReturns.Gstr3b.Gstr3bFiguresSource>();
+        Features.GstReturns.Gstr3b.Gstr3bWriteRegistration.AddGstr3bWrites(services);
         services.AddScoped<Features.GstReturns.Gstr2b.Services.Gstr2bAccess>();
         services.AddScoped<Features.GstReturns.Gstr2b.Commands.Gstr2bWriteScope>();
         services.AddScoped<Features.GstReturns.Gstr2b.Commands.Gstr2bCaseActionVerifier>();

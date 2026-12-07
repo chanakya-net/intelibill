@@ -152,6 +152,7 @@ public static class TenantPolicyManifest
         Tenant("gstr2b_matches"),
         Tenant("gstr2b_match_cases"),
         Tenant("gstr2b_match_case_events"),
+        Tenant("gstr3b_adjustments"),
         Tenant("supplier_ledger_entries"),
         Tenant("suppliers"),
         Tenant("till_close_reviews"),

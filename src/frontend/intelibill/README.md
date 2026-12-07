@@ -22,6 +22,7 @@ the [supplier GST testing guide](tests/supplier-gst-manual.md).
 Owners and managers can open GST Returns → GSTR-2B reconciliation to import a GST portal JSON statement for
 a return month, review import history, rematch supplier bills, resolve cases, and download reconciliation and
 IMS advice workbooks. Apply IMS decisions manually on the GST portal.
+The reconciliation totals compare documents from the upload with supplier bills.
 Follow the [local GSTR-2B testing guide](tests/gstr2b-manual.md) to exercise import, cases and downloads.
 
 Design, state, storage and offline rules: [architecture_doc/architecture.md](architecture_doc/architecture.md).
@@ -112,3 +113,9 @@ Playwright suites under `tests/ui-audit/`. Install the browser once with `bun ru
 | `bun run audit:ui:release` | The production build with service workers on. Build first. Only when explicitly requested. |
 | `bun run audit:ui:live` | A smoke run against a real API. Copy `tests/ui-audit/live/live.env.example` first. |
 | `bun run audit:ui:onboarding` | Guided onboarding against a fixture merchant API on its own PostgreSQL. Needs the build, Docker and the .NET SDK. |
+
+Owners and managers can open GST Returns → GSTR-3B worksheet to review the books alongside the available GST return
+comparisons and download Excel or PDF. Select a financial year and an applicable monthly or quarterly period.
+The worksheet is a draft for accountant review. Owners can prepare the return and record the ARN after external
+filing. Filed figures are available as a frozen snapshot alongside the current worksheet.
+Follow the [local GSTR-3B testing guide](tests/gstr3b-manual.md) to check figures, snapshots and downloads.

@@ -327,4 +327,18 @@ old one. Once the covering GSTR-3B is filed, importing, rematching and case chan
 Book changes are surfaced on the reconciliation summary. Use **Rematch** to recalculate outcomes. The
 reviewer can link genuine evidence, record and link a new supplier bill, mark credit ineligible, defer it
 or flag the supplier. Deferral leaves credit pending for a later month's reconciliation. Each action has an
-audit event. IMS advice is exported for review and applied independently on the GST portal.
+audit event. A confirmed link stays with the exact portal evidence selected by the reviewer. IMS advice is
+exported for review and applied independently on the GST portal. Reverse-charge records have no IMS action.
+## GSTR-3B worksheet
+
+The worksheet is available to owners and managers of Regular GST shops. It shows books, available portal
+comparison figures and exact differences. QRMP uses the single combined quarter-end GSTR-2B statement.
+Without a statement, comparator cells are unavailable. Books ITC uses eligible reconciled evidence and
+held amounts remain visible separately.
+
+For reverse charge, the books liability remains visible even if required self-invoice details are missing.
+For 4A(3), select the eligible bill or expense and enter its GST portal offset reference in the period
+claiming the credit. The adjustment cannot exceed the document's remaining eligible tax per head after
+offsets in any return period. An adjustment or reversal keeps its actor, timestamp and reason. If it changes the prepared figures, the owner prepares again before recording external filing.
+After filing, the snapshot remains frozen and adjustment writes are refused. Excel and PDF use the same
+snapshot and comparison as the worksheet.

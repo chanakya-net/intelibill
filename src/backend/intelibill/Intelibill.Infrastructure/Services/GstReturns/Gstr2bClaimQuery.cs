@@ -71,23 +71,29 @@ internal static class Gstr2bClaimQuery
             : monthStart;
     }
 
+    internal static bool UsesCombinedQuarterStatement(Gstr2bPeriodKey key, DateOnly periodStart) =>
+        key.ReturnPeriod.FirstDay != periodStart && key.ReturnPeriod.Month % 3 == 0;
+
     internal static IQueryable<Guid?> EarlierClaimedBillIds(
-        ApplicationDbContext context, Gstr2bPeriodKey key, DateOnly filingPeriodStart)
+        ApplicationDbContext context, Gstr2bPeriodKey key, DateOnly filingPeriodStart,
+        bool includeCurrentPeriod = true, bool forMatching = false)
     {
         var filingStartMonth = GstReturnMonth.Of(filingPeriodStart).Value;
         var earlierReturns = context.GstReturnPeriods.AsNoTracking().Where(period => period.ShopId == key.ShopId
             && period.Gstin == key.RecipientGstin && period.ReturnType == GstReturnType.Gstr3b
             && (period.Status == GstReturnStatus.Prepared || period.Status == GstReturnStatus.Filed)
-            && period.PeriodEnd < filingPeriodStart);
+            && period.PeriodEnd < filingPeriodStart
+            && (!forMatching || period.PreparedFiguresJson == null || !EF.Functions.JsonExists(period.PreparedFiguresJson, "claimedCredits")));
         var eligibleBookLines = EligibleBookLines(context, key);
 
         // Inside one return, the earliest eligible statement owns the credit regardless of preparation status.
         // An earlier independent return owns the credit only after it reaches Prepared or Filed.
         return from evidence in ForRegistration(context, key)
                where evidence.Month < key.ReturnPeriod.Value
-                   && (evidence.Month >= filingStartMonth || earlierReturns.Any(period =>
+                   && ((includeCurrentPeriod && evidence.Month >= filingStartMonth) || earlierReturns.Any(period =>
                        evidence.Month >= (period.PeriodStart.Year * 100 + period.PeriodStart.Month)
-                       && evidence.Month <= (period.PeriodEnd.Year * 100 + period.PeriodEnd.Month)))
+                       && evidence.Month <= (period.PeriodEnd.Year * 100 + period.PeriodEnd.Month)
+                       && (includeCurrentPeriod || evidence.Month == (period.PeriodEnd.Year * 100 + period.PeriodEnd.Month))))
                    && eligibleBookLines.Any(line => line.SupplierBillId == evidence.SupplierBillId)
                select (Guid?)evidence.SupplierBillId;
     }

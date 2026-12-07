@@ -1,0 +1,12 @@
+.adjustment-form,
+.adjustment-amounts,
+.adjustment-amounts label {
+  display: grid;
+  gap: .5rem;
+}
+.adjustment-amounts {
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+}
+.adjustment-form :is(input, textarea, select) {
+  width: 100%;
+}

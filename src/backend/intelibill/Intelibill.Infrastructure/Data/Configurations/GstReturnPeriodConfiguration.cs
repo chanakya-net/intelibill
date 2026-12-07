@@ -27,6 +27,7 @@ internal sealed class GstReturnPeriodConfiguration : IEntityTypeConfiguration<Gs
         });
 
         builder.HasKey(p => p.Id);
+        builder.HasAlternateKey(p => new { p.ShopId, p.Id });
 
         builder.Property(p => p.ShopId).IsRequired();
         builder.Property(p => p.Gstin).HasMaxLength(Gstin.Length).IsRequired();
@@ -36,6 +37,7 @@ internal sealed class GstReturnPeriodConfiguration : IEntityTypeConfiguration<Gs
         builder.Property(p => p.PeriodEnd).IsRequired();
         builder.Property(p => p.Status).IsRequired();
 
+        builder.Property(p => p.PreparedFiguresJson).HasColumnType("jsonb");
         builder.Property(p => p.PreparedHash).HasMaxLength(GstArn.HashLength);
         builder.Property(p => p.Arn).HasMaxLength(GstArn.Length);
         builder.Property(p => p.FiledFiguresJson).HasColumnType("jsonb");

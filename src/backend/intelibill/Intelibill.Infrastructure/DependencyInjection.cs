@@ -162,6 +162,8 @@ public static class DependencyInjection
         services.AddScoped<IGstOutwardLineRepository, GstOutwardLineRepository>();
         services.AddScoped<IGstOutwardLedgerReader, GstOutwardLedgerReader>();
         services.AddScoped<IGstReturnPeriodRepository, GstReturnPeriodRepository>();
+        services.AddScoped<Application.Features.GstReturns.Gstr3b.IGstr3bSourceReader, Gstr3bSourceReader>();
+        services.AddScoped<IGstr3bAdjustmentRepository, Gstr3bAdjustmentRepository>();
         services.AddScoped<Application.Features.Shops.Setup.IShopSetupReadRepository, ShopSetupReadRepository>();
         services.AddScoped<ISupplierRepository, SupplierRepository>();
         services.AddScoped<ISupplierBillRepository, SupplierBillRepository>();
@@ -305,6 +307,8 @@ public static class DependencyInjection
         services.AddScoped<ISalesTallyXmlExportRenderer, Services.Exports.SalesTallyXmlExportRenderer>();
         services.AddScoped<IProfitLossExcelExportRenderer, Services.Exports.ProfitLossExcelExportRenderer>();
         services.AddScoped<IBarcodeLabelPdfRenderer, BarcodeLabelPdfRenderer>();
+        services.AddSingleton<Application.Features.GstReturns.Gstr3b.IGstr3bExcelRenderer, Gstr3bExcelRenderer>();
+        services.AddSingleton<Application.Features.GstReturns.Gstr3b.IGstr3bPdfRenderer, Gstr3bPdfExportRenderer>();
         services.AddScoped<Application.Features.GstReturns.Gstr1.Services.IGstReturnReadStore,
             Services.GstReturns.GstReturnReadStore>();
         services.AddSingleton<Application.Features.GstReturns.Gstr1.Services.IGstr1JsonRenderer,

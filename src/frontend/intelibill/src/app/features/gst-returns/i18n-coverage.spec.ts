@@ -128,6 +128,7 @@ describe('GST returns feature i18n coverage', () => {
       ...REQUIRED_GST_RETURN_KEYS,
       ...Object.values(GSTR2B_ERROR_CODES),
       ...leaves(en.gstReturns.gstr2b, 'gstReturns.gstr2b'),
+      ...leaves(en.gstReturns.gstr3b, 'gstReturns.gstr3b'),
     ];
     for (const key of required) {
       const value = resolve(locale, key);

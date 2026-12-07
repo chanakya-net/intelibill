@@ -119,6 +119,7 @@ public sealed class Gstr2bWorkbookRenderer : IGstr2bWorkbookRenderer
     {
         "NoPortalDocument" => "Follow up with the supplier. No matching portal document was found.",
         "ReviewPortalAvailability" => "Review the ITC availability shown by the portal.",
+        "ReverseChargeOutsideIms" => "Reverse-charge records are reviewed outside IMS.",
         "VerifySupplierGstin" => "Check the supplier GSTIN against the invoice.",
         "ReviewSection175" => "Review the section 17(5) treatment with your accountant.",
         "PairConfirmed" => "A reviewer confirmed the document pair.",

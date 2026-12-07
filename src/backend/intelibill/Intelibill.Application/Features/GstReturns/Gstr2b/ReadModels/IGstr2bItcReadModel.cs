@@ -23,7 +23,9 @@ public sealed record Gstr2bItcClaim(
     public bool IsOrdinaryClaim => !ReverseCharge;
 }
 
-public sealed record Gstr2bAutoPopulatedTotals(IReadOnlyList<Gstr2bAutoPopulatedBucket> Buckets);
+public sealed record Gstr2bAutoPopulatedTotals(
+    IReadOnlyList<Gstr2bAutoPopulatedBucket> Buckets,
+    IReadOnlyList<Gstr2bSection> AmendmentsNeedingPortalSummary);
 
 public sealed record Gstr2bAutoPopulatedBucket(
     Gstr2bSection Section,

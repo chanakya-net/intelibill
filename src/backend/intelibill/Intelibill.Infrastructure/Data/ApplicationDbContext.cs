@@ -95,6 +95,7 @@ public class ApplicationDbContext(
     public DbSet<GstOutwardLine> GstOutwardLines => Set<GstOutwardLine>();
     public DbSet<GstReturnPeriod> GstReturnPeriods => Set<GstReturnPeriod>();
     public DbSet<GstReturnPeriodEvent> GstReturnPeriodEvents => Set<GstReturnPeriodEvent>();
+    public DbSet<Gstr3bAdjustment> Gstr3bAdjustments => Set<Gstr3bAdjustment>();
     public DbSet<Gstr2bImport> Gstr2bImports => Set<Gstr2bImport>();
     public DbSet<Gstr2bLine> Gstr2bLines => Set<Gstr2bLine>();
     public DbSet<Gstr2bMatchCase> Gstr2bMatchCases => Set<Gstr2bMatchCase>();

@@ -39,7 +39,8 @@ public sealed class Gstr1ReportLoader(
         GstReturnType returnType,
         DateOnly periodStart,
         string formatLabel,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool useCurrentTransaction = false)
     {
         if (returnType is not (GstReturnType.Gstr1 or GstReturnType.Iff))
         {
@@ -92,7 +93,9 @@ public sealed class Gstr1ReportLoader(
         }
 
         var minHsnDigits = HsnDigitRule.MinimumDigits(profile?.TurnoverBand, shop.EInvoiceStatus);
-        await using var snapshot = await readStore.OpenSnapshotAsync(cancellationToken);
+        await using var snapshot = useCurrentTransaction
+            ? readStore.UseCurrentTransaction()
+            : await readStore.OpenSnapshotAsync(cancellationToken);
         return await AssembleFromSnapshotAsync(
             snapshot,
             key,

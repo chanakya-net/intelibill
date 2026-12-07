@@ -35,6 +35,7 @@ export class GstReturnFileDialogComponent {
   readonly periodEnd = input<string | null>(null);
   readonly submitting = input(false);
   readonly errorKey = input('');
+  readonly external = input(false);
 
   readonly confirm = output<GstReturnFileConfirmPayload>();
   readonly cancelled = output<void>();

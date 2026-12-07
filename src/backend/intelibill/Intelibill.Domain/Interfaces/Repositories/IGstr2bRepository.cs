@@ -13,6 +13,8 @@ public interface IGstr2bRepository
     Task<IReadOnlyList<Gstr2bLine>> ListLinesAsync(Gstr2bPeriodKey key, Guid importId, CancellationToken ct);
     Task<IReadOnlyList<Gstr2bLine>> ListLinesByIdsAsync(
         Gstr2bPeriodKey key, Guid importId, IReadOnlyCollection<Guid> ids, CancellationToken ct);
+    Task<IReadOnlyList<Gstr2bLine>> ListHistoricalLinesByIdsAsync(
+        Gstr2bPeriodKey key, IReadOnlyCollection<Guid> ids, CancellationToken ct);
     Task<IReadOnlyList<Gstr2bLine>> ListLinesByMatchKeyAsync(
         Gstr2bPeriodKey key, Guid importId, string matchKey, int limit, CancellationToken ct);
     Task<IReadOnlyList<Gstr2bLine>> ListUnpairedLinesForSupplierAsync(
@@ -44,6 +46,8 @@ public interface IGstr2bRepository
         Gstr2bPeriodKey key, Gstr2bReviewSubjects subjects, CancellationToken ct);
     Task<int> CountOpenCasesAsync(Gstr2bPeriodKey key, CancellationToken ct);
     Task<IReadOnlyList<Gstr2bMatchCaseEvent>> ListCaseEventsAsync(Gstr2bPeriodKey key, Guid caseId, int limit, CancellationToken ct);
+    Task<IReadOnlyList<Gstr2bReviewedSelection>> ListConfirmedSelectionsAsync(
+        Gstr2bPeriodKey key, IReadOnlyCollection<Guid> caseIds, CancellationToken ct);
     void AddCase(Gstr2bMatchCase matchCase);
     void AddCaseEvent(Gstr2bMatchCaseEvent caseEvent);
 }
@@ -65,6 +69,7 @@ public sealed record Gstr2bImportHeader(
 
 public sealed record Gstr2bPage<T>(IReadOnlyList<T> Items, int Total);
 public sealed record Gstr2bMatchCount(Gstr2bMatchOutcome Outcome, int Count);
+public sealed record Gstr2bReviewedSelection(Guid CaseId, Guid LineId);
 
 public sealed record Gstr2bReviewSubjects(
     IReadOnlyCollection<string> MatchKeys, IReadOnlyCollection<Guid> LineIds, IReadOnlyCollection<Guid> BillIds);

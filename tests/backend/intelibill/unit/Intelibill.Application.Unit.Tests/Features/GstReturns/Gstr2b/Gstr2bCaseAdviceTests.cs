@@ -24,7 +24,17 @@ public sealed class Gstr2bCaseAdviceTests
         Gstr2bIneligibilityReason? reason,
         ImsAdvice expected)
     {
-        Assert.Equal(expected, ImsAdviceRules.Advise(outcome, eligibility, resolution, reason).Advice);
+        var portal = eligibility is { } availability
+            ? new Gstr2bPortalAdviceContext(availability, false)
+            : (Gstr2bPortalAdviceContext?)null;
+        Assert.Equal(expected, ImsAdviceRules.Advise(outcome, portal, resolution, reason).Advice);
+    }
+
+    [Fact]
+    public void MatchedReverseChargeHasNoImsAction()
+    {
+        var portal = new Gstr2bPortalAdviceContext(Gstr2bItcAvailability.Available, ReverseCharge: true);
+        Assert.Equal(ImsAdvice.NoAction, ImsAdviceRules.Advise(Gstr2bMatchOutcome.Matched, portal, null, null).Advice);
     }
 
     [Fact]

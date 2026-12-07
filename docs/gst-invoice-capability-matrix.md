@@ -1,6 +1,9 @@
 # GST Invoice Capability Matrix
 
-Status: **Review 1 completed via owner-authorized AI statutory & technical review (not a licensed CA sign-off)** on 2026-12-06; **Review 2 remains pending** before inward/3B scope is enabled. These are product scope choices for the documents Intelibill issues, not licensed tax advice. Invoice and Review 1 rules were cross-checked on 2026-12-06; Review 2 proposals remain draft until reviewed. Revalidate statutory amendments before public merchant release or obtain external CA sign-off if required.
+**Review 1** received owner acceptance on 2026-12-06 after an AI statutory and technical review.
+**Review 2** received owner-authorized AI sign-off for the revised implementation scope on 2026-12-07
+under AI-REVIEW-2-2026-12-07. The owner reports that TallyPrime import works. Formal accountant approval,
+native GST report classification and repeat-import verification remain open.
 
 ## Seller profile (declared by the shop owner)
 
@@ -118,7 +121,9 @@ device-side GST printing, financial credit notes without a return, and outward d
 
 ## GST returns and Tally scope under accountant review
 
-Review 1 covers invoices, outward returns and initial Tally vouchers. Review 2 covers inward supplies, ITC, GSTR-3B and the remaining Tally vouchers. The proposed tax treatments and synthetic figures await both dated reviews.
+Review 1 covers invoices, outward returns and initial Tally vouchers. Review 2 covers inward supplies, ITC,
+GSTR-3B and the remaining Tally vouchers. Packet R2-2026-12-07 records the approved AI revisions for 20 synthetic cases.
+The original draft figures remain reference inputs where the approved worked outcomes differ.
 
 ### Filing profile
 
@@ -293,6 +298,8 @@ per comparable figure. Dates are exact and raw differences remain visible.
 
 Reconciliation and IMS advice are available as separate Excel workbooks. Section 17(5) cases request
 manual review for IMS. A GSTIN mismatch remains pending for ITC until the supplier identity is corrected.
+Reverse-charge records have no IMS action. The worksheet comparison reads amendment tax deltas from the
+portal summary and flags amendment sections with missing or unreadable summary values for review.
 The GSTR-3B worksheet and portal submission are outside this reconciliation workflow.
 
 | Outcome | Review action | Worksheet handling |
@@ -310,7 +317,7 @@ The GSTR-3B worksheet and portal submission are outside this reconciliation work
 |---|---|
 | GSTR-1 | Offline-tool JSON and Excel. The draft shows outstanding issues. |
 | GSTR-3B | Excel and PDF worksheets. Both include missing-reference warnings and recorded RCM liability. |
-| GSTR-2B | Portal JSON import, Excel fallback. |
+| GSTR-2B | Phase 1 imports portal JSON. Excel import is deferred. Reconciliation and IMS advice export to Excel. |
 | Tally | TallyPrime XML masters and vouchers, accounts-only first. |
 
 ## R-OUT scope decisions for review
@@ -400,6 +407,6 @@ The owner retains the signed email or PDF privately. Record the rule and example
 | Review | Scope submitted | Rule and example IDs submitted | Decision | Approval date | Statutory as of | Private reference |
 |---|---|---|---|---|---|---|
 | 1 | Invoices, outward, initial Tally | R-PRF, CLS, HSN, B2CL, CN, DOC, PER, RND, Review 1 TLY/OUT. Invoice 1–12, all G1, TV-1–9. | Approved (AI statutory & technical review; owner-accepted, not a licensed CA) | 2026-12-06 | 2026-12-06 | AI-REVIEW-1-2026-12-06 |
-| 2 | Inward, 3B, remaining Tally | R-RCM, ITC, 2B, COST, applicable TLY/OUT. All G3, IN-ITC180-1, IN-COST-1, TV-10–15. | Pending | — | — | — |
+| 2 | Inward, 3B, remaining Tally | R-RCM, ITC, 2B, COST, applicable TLY/OUT. All G3, IN-ITC180-1, IN-COST-1, TV-10–15. | Approved for implementation by owner-authorized AI review. Native Tally GST classification, repeat-import checks and TV-13/2 GST credit remain open. Formal accountant approval remains open. | 2026-12-07 | 2026-12-07 | AI-REVIEW-2-2026-12-07 |
 
 Portal references for the reviewer. [GSTR-1 portal guide](https://tutorial.gst.gov.in/userguide/returns/Creation_of_Outward_Supplies_Return_in_GSTR-1.htm) · [GST Portal HSN and document-series advisory](https://tutorial.gst.gov.in/downloads/news/updated_advisory_hsn_table12_25042025.pdf) · [GSTR-3B portal guide](https://tutorial.gst.gov.in/userguide/returns/Create_and_Submit_GSTR3B.htm) · [GSTR-2B portal FAQ](https://tutorial.gst.gov.in/userguide/returns/FAQ_gstr2b.htm) · [IMS portal FAQ](https://tutorial.gst.gov.in/userguide/returns/FAQ_IMS_Dashboard.htm)

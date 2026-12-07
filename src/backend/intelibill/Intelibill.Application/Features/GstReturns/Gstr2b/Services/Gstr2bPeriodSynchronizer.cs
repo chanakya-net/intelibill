@@ -29,7 +29,8 @@ public sealed class Gstr2bPeriodSynchronizer(
 
         var books = candidates.Select(ToBookDocument).ToArray();
         var lineById = lines.ToDictionary(line => line.Id);
-        var pairs = Gstr2bCaseSync.RestorePairs(cases, lines, candidates.Select(candidate => candidate.SupplierBillId).ToHashSet());
+        var liveBooks = candidates.Select(candidate => candidate.SupplierBillId).ToHashSet();
+        var pairs = await caseSync.RestorePairsAsync(current.Key, cases, lineById, liveBooks, ct);
         var plan = Gstr2bMatcher.Match(lines, books, pairs.Select(pair => pair.Link).ToArray(), options.Value);
         var confirmedKeys = pairs.ToDictionary(pair => pair.Link.Gstr2bLineId, pair => pair.Case.MatchKey);
         var matches = plan.Matches.Select(match => Gstr2bMatch.Create(

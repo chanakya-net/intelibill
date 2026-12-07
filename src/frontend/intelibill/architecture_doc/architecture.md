@@ -155,6 +155,9 @@ in the [README](../README.md#ui-audits).
 
 ## GSTR-2B reconciliation
 
+Case deep links pair a month with a case ID. The detail response must belong to the selected month before
+the store displays its evidence and actions.
+
 The lazy owner/manager route `/reports/gst/gstr2b` uses the `gstr2b` NgRx slice for summary, import history,
 paged matches and cases, and case details. Scoped reads discard stale responses and reset on shop changes.
 The browser sends the original JSON document text. The import operation ID includes the shop, user, month,
@@ -163,3 +166,12 @@ fingerprint and the pending operation ID until the response is confirmed. Resele
 response recovers the same ID without storing the source file. Rematch and case actions use stable intent IDs. The supplier bill entry form owns bill booking
 and returns the recorded bill ID via a scope-bound in-memory handoff. Saving the case action links that bill.
 Filed GSTR-3B months permit review and workbook downloads.
+
+## GSTR-3B worksheet
+
+The lazy route `/reports/gst/gstr3b` combines the GST Returns overview's fiscal periods with a scoped `gstr3b`
+NgRx slice for worksheet reads, snapshot selection, adjustment feedback and downloads. The worksheet API uses
+calendar quarter identifiers, while the shared prepare and external-filing flows use the quarter's first month.
+The page shows available statement sources, readiness warnings, state and recipient breakdowns, and the audited
+adjustment history. An unavailable comparison is distinct from zero. Prepared and filed figures are returned
+by the API with their hashes. The page opens filed figures by default when a filed snapshot exists.

@@ -3,6 +3,8 @@ import { provideEffects } from '@ngrx/effects';
 import { provideState } from '@ngrx/store';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 
+import { Gstr3bFacade } from './gstr3b/gstr3b.facade';
+import { gstr3bFeature } from './gstr3b/gstr3b.state';
 import { Gstr2bEffects } from './gstr2b/gstr2b.effects';
 import { Gstr2bFacade } from './gstr2b/gstr2b.facade';
 import { gstr2bFeature } from './gstr2b/gstr2b.state';
@@ -18,6 +20,12 @@ export const gstReturnsGuard: CanActivateFn = () => {
 };
 
 export const gstReturnsRoutes: Routes = [
+  {
+    path: 'gstr3b',
+    canActivate: [gstReturnsGuard],
+    providers: [provideState(gstr3bFeature), Gstr3bFacade],
+    loadComponent: () => import('./gstr3b/gstr3b-page.component').then((m) => m.Gstr3bPageComponent),
+  },
   {
     path: 'gstr2b',
     canActivate: [gstReturnsGuard],

@@ -132,7 +132,10 @@ public sealed class Gstr2bReadService(Gstr2bAccess access, IGstReturnPeriodRepos
         var outcome = portal is not null && book is not null && portal.SupplierGstin != book.SupplierGstin
             ? Gstr2bMatchOutcome.GstinMismatch
             : match.Outcome;
-        var advice = ImsAdviceRules.Advise(outcome, portal?.ItcAvailability, resolution, item?.IneligibilityReason);
+        var portalContext = portal is null
+            ? (Gstr2bPortalAdviceContext?)null
+            : new Gstr2bPortalAdviceContext(portal.ItcAvailability, portal.ReverseCharge);
+        var advice = ImsAdviceRules.Advise(outcome, portalContext, resolution, item?.IneligibilityReason);
         return new Gstr2bMatchDto(match.Id, match.MatchKey, outcome, match.Gstr2bLineId, match.SupplierBillId,
             portal is null ? null : Gstr2bDocumentDto.From(portal), book is null ? null : Gstr2bDocumentDto.From(book),
             match.Differences, Gstr2bMoneyDto.From(match.Deltas, DocumentDifference(portal, book)), match.IsUserConfirmed,

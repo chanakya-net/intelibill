@@ -22,6 +22,9 @@ public static class Gstr2bJsonParser
         new("impgsez", Gstr2bSection.ImpgSez, "boe", ReadBillOfEntry),
     ];
 
+    private static readonly HashSet<string> SupportedSections = Sections.Select(section => section.Name)
+        .Append("itcrev").ToHashSet(StringComparer.Ordinal);
+
     public static ErrorOr<Gstr2bStatement> Parse(string json)
     {
         try
@@ -53,7 +56,7 @@ public static class Gstr2bJsonParser
         }
     }
 
-    private static JsonElement FindStatement(JsonElement root)
+    internal static JsonElement FindStatement(JsonElement root)
     {
         var body = RequireObject(root, "JSON");
         // The GSTN file and GSP wrappers can add success/checksum envelopes around the same statement.
@@ -95,6 +98,12 @@ public static class Gstr2bJsonParser
         List<Gstr2bDocumentData> rows,
         Gstr2bItcAvailability? availability)
     {
+        if (sectionData.EnumerateObject().Any(property => !SupportedSections.Contains(property.Name)
+            && HasDocumentRows(property.Value)))
+        {
+            throw new Gstr2bJsonFieldException("docdata.unsupportedSection");
+        }
+
         foreach (var reader in Sections)
         {
             var section = Field(sectionData, reader.Name);
@@ -108,6 +117,13 @@ public static class Gstr2bJsonParser
             }
         }
     }
+
+    private static bool HasDocumentRows(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Array => value.GetArrayLength() != 0,
+        JsonValueKind.Object => value.EnumerateObject().Any(property => HasDocumentRows(property.Value)),
+        _ => false,
+    };
 
     private static void ReadGroup(
         JsonElement group,

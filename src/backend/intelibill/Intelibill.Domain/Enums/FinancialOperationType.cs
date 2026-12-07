@@ -69,4 +69,6 @@ public enum FinancialOperationType
     Gstr2bImport = 34,
     Gstr2bRematch = 35,
     Gstr2bCaseAction = 36,
+    Gstr3bAdjustment = 37,
+    Gstr3bAdjustmentReversal = 38,
 }

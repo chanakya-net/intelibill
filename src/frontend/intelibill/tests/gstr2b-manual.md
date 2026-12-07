@@ -14,6 +14,8 @@ Select a completed month with an unfiled GSTR-3B. Use a disposable shop and synt
 4. In **Import**, choose the JSON file and select **Import statement**. In **Matches**, confirm the uploaded and booked invoice show **Matched**. Check the version and portal-versus-books totals in **Summary**.
 5. Re-upload the same bytes. Version stays the same. Change the test file's `val` and an item tax or taxable amount, then upload it. A second version becomes current and the old version stays listed. Upload the first file again to create another version and restore its results.
 6. Change only the recipient GSTIN to a different valid test GSTIN, or choose another month while retaining the file's original month. Expect a validation message and an unchanged version list.
+7. Add a populated unsupported document section such as `ecom` to a copy of the fixture. Expect the upload
+   to be refused and the previous version to stay current.
 
 For a local fixture, replace the two GSTIN placeholders with values from the disposable shop and supplier. Use the same invoice number, date and amounts for the bill:
 
@@ -53,6 +55,8 @@ The example uses Karnataka for both sides. For another state, adapt the state co
 4. For a case with a numerical difference, open both sides and compare the exact delta. **Link to bill** records an explicit review of the existing pair. A supplier GSTIN mismatch stays pending for ITC even after a link.
 5. For a separate eligible-looking case, choose **Mark ineligible → Section 17(5)**. Import a revised statement that fixes the amount. The case must retain the ineligibility decision for the month and show manual review in the IMS workbook.
 6. Add or void a supplier bill eligible for this month and reopen **Summary**. Check the books-changed notice, select **Rematch**, and verify the matches and cases refresh.
+7. After returning from the supplier bill form, change only the `period` parameter in the case URL to a
+   different month. The case details should be unavailable and its actions should be hidden.
 
 ## 3. Export and verify access
 
@@ -60,8 +64,19 @@ The example uses Karnataka for both sides. For another state, adapt the state co
 2. Sign in as staff in a disposable shop. The reconciliation navigation is hidden and the route denies access.
 3. For a pre-seeded filed GSTR-3B integration fixture, import, rematch and case writes return `GstReturn.AlreadyFiled`. Previous imports and reports remain readable. The local app can exercise this refusal through the backend integration test before the production GSTR-3B worksheet is implemented.
 
+To rebuild the prepared registration stack from this worktree:
+
+```sh
+COMPOSE_PROJECT_NAME=intelibill-gst09 INTELIBILL_CONTAINER_PREFIX=intelibill_gst09 \
+  scripts/dev/start-registration-stack.sh build merchant-migrate backend frontend
+COMPOSE_PROJECT_NAME=intelibill-gst09 INTELIBILL_CONTAINER_PREFIX=intelibill_gst09 \
+  scripts/dev/start-registration-stack.sh up -d --no-build --wait frontend
+curl -f http://localhost:5277/health/ready
+```
+
 To run the focused backend checks from the worktree:
 
 ```sh
-dotnet test --project tests/backend/intelibill/integration/Intelibill.Integration.Tests -- --filter-class '*Gstr2bImportTests'
+dotnet test --project tests/backend/intelibill/integration/Intelibill.Integration.Tests -- \
+  --filter-class '*Gstr2bImportTests' --filter-class '*Gstr2bItcReadModelTests'
 ```

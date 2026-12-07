@@ -10,6 +10,9 @@
       </p>
     }
     <div ibHeaderActions class="gst-overview-page__controls">
+      <a ibButton variant="outline" size="sm" routerLink="/reports/gst/gstr3b" [queryParams]="{ fy: selectedFiscalYear() }">
+        {{ 'gstReturns.gstr3b.title' | transloco }}
+      </a>
       <a ibButton variant="outline" size="sm" routerLink="/reports/gst/gstr2b">
         {{ 'gstReturns.gstr2b.navigation' | transloco }}
       </a>

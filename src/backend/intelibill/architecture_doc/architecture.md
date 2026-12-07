@@ -202,7 +202,8 @@ API enforces what it receives.
   A filed return refuses writes. Re-import, rematch and case actions save with their operation receipt.
 - Supplier GSTIN, normalized bill number, financial year and document kind identify comparable records.
   An exact key can still have tax, date, place-of-supply or reverse-charge differences. Ambiguous candidates
-  require review. Explicit pair evidence survives re-import while its assessed facts stay the same.
+  require review. A pairing survives re-import only when its selected raw document number, IRN, kind and
+  assessed facts identify a unique entry in the replacement statement.
 - The task 12 seam `IGstr2bItcReadModel` reads claims, portal totals and current import status by
   `Gstr2bPeriodKey`. Ordinary claims require genuine available portal evidence and an eligible, active bill
   of the same supplier GSTIN and tax treatment. Within a QRMP quarter, the earliest eligible monthly
@@ -210,6 +211,27 @@ API enforces what it receives.
   earlier GSTR-3B excludes its prior claims from later returns. RCM evidence is marked separately. Manual
   ineligibility and deferral exclude the affected bill or portal document from the month's claims. Frozen
   book ITC amounts are returned by tax head.
+- The worksheet seam reads amendment tax deltas from the portal summary. A section appears in
+  `AmendmentsNeedingPortalSummary` when the required summary values are missing or unreadable. The
+  reconciliation comparison shows signed uploaded-document values, including the full revised value of
+  an amendment. It serves a different purpose from the portal's GSTR-3B comparison figures.
+
+## GSTR-3B worksheet
+
+- Reads signed outward and inward ledger aggregates by shop, GSTIN and assigned reporting month.
+  Regular shops use the filing-profile period. The read path shares a repeatable-read snapshot with the
+  GSTR-1 comparison loader. Preparation and filing read under the existing return transaction and locks.
+- The GSTR-1 comparison adds earlier filed IFF reports once for QRMP. The inward comparison uses the
+  combined quarter-end GSTR-2B statement. Missing statements or affected amendment summaries leave
+  comparison cells unavailable. Eligible matched book credit is capped by available portal tax per head.
+- `Gstr3bWorksheetBuilder` calculates worksheet rows and warnings. Owner or manager adjustment entries
+  are append-only. Reversals offset one earlier entry within the same shop and return period.
+  A document-scoped lock serializes RCM offsets and caps them per head across return periods.
+- `Gstr3bFiguresSource` produces canonical figures and a SHA-256 digest. It records the set of bills whose
+  ordinary ITC contributed to the snapshot. A registration-scoped lock serializes reservation of those
+  bills during prepare and file, including out-of-order returns. Preparation and filing store
+  each snapshot with its hash. Filing rechecks the prepared hash. Worksheet, Excel and PDF render the
+  same current or immutable filed figures.
 
 ## Offline selling
 

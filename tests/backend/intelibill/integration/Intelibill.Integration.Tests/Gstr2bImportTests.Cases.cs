@@ -5,6 +5,7 @@ using Intelibill.Application.Features.GstReturns.Gstr2b.ReadModels;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.ValueObjects;
 using Intelibill.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Intelibill.Integration.Tests;
@@ -98,6 +99,138 @@ public sealed partial class Gstr2bImportTests
         Assert.True(next.IsSuccessStatusCode, await next.Content.ReadAsStringAsync());
         using var matches = await GetJsonAsync(shop, $"{Route}/matches?period=2026-11");
         Assert.Empty(matches.RootElement.GetProperty("items").EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData("BILL/0001", "first-reference", true)]
+    [InlineData("BILL-1", "first-reference", false)]
+    [InlineData("BILL/0001", "second-reference", false)]
+    public async Task Reimport_RestoresOnlyThePortalDocumentExplicitlySelected(string number, string irn, bool sameEvidence)
+    {
+        using var shop = await OpenShopAsync();
+        Clock.Set(Utc(2026, 11, 18, 8, 0));
+        var gstin = await ReadGstinAsync(shop);
+        var supplier = TestTaxProfile.NewGstin();
+        var bill = await RecordBillAsync(shop, await CreateSupplierAsync(shop, supplier));
+        await ImportAsync(shop, ReviewStatement(gstin, supplier, [("BILL/0001", "first-reference"), ("BILL-1", "second-reference")]),
+            Guid.NewGuid());
+        var item = await OnlyCaseAsync(shop);
+        var id = item.GetProperty("id").GetGuid();
+        using var detail = await GetJsonAsync(shop, $"{Route}/cases/{id}");
+        var selected = Assert.Single(detail.RootElement.GetProperty("portalChoices").EnumerateArray(),
+            choice => choice.GetProperty("documentNumber").GetString() == "BILL/0001");
+        using var linked = await SendAsync(shop, HttpMethod.Post, $"{Route}/cases/{id}/actions", new
+        {
+            operationId = Guid.NewGuid(), expectedVersion = item.GetProperty("version").GetUInt32(),
+            action = "LinkToBill", reason = "Confirmed the printed document", supplierBillId = bill,
+            gstr2bLineId = selected.GetProperty("id").GetGuid(),
+        });
+        Assert.True(linked.IsSuccessStatusCode, await linked.Content.ReadAsStringAsync());
+
+        await ImportAsync(shop, ReviewStatement(gstin, supplier, [(number, irn)]), Guid.NewGuid());
+
+        var refreshed = await OnlyCaseAsync(shop);
+        Assert.Equal(sameEvidence ? "Resolved" : "Open", refreshed.GetProperty("status").GetString());
+        Assert.Equal(sameEvidence ? 1 : 0, (await ClaimsAsync(shop, gstin, new GstReturnMonth(202610))).Count);
+    }
+
+    private static JsonElement ReviewStatement(string gstin, string supplier, (string Number, string Irn)[] documents) =>
+        JsonSerializer.SerializeToElement(new
+        {
+            gstin, rtnprd = "102026",
+            docdata = new
+            {
+                b2b = new[] { new
+                {
+                    ctin = supplier,
+                    inv = documents.Select(document => new
+                    {
+                        inum = document.Number, irn = document.Irn, dt = "18-10-2026",
+                        val = 168m, pos = "29", rev = "N", itcavl = "Y", txval = 150m, cgst = 9m, sgst = 9m,
+                    }),
+                } },
+            },
+        });
+
+    [Fact]
+    public async Task Rematch_UsesTheAuditSelectionWhenALegacyConfirmationPointsToAnotherDocument()
+    {
+        using var shop = await OpenShopAsync();
+        Clock.Set(Utc(2026, 11, 18, 8, 0));
+        var gstin = await ReadGstinAsync(shop);
+        var supplier = TestTaxProfile.NewGstin();
+        var bill = await RecordBillAsync(shop, await CreateSupplierAsync(shop, supplier));
+        await ImportAsync(shop, ReviewStatement(gstin, supplier, [("BILL/0001", "first-reference"), ("BILL-1", "second-reference")]),
+            Guid.NewGuid());
+        var item = await OnlyCaseAsync(shop);
+        var id = item.GetProperty("id").GetGuid();
+        using var detail = await GetJsonAsync(shop, $"{Route}/cases/{id}");
+        var choices = detail.RootElement.GetProperty("portalChoices").EnumerateArray().ToArray();
+        var original = Assert.Single(choices, choice => choice.GetProperty("documentNumber").GetString() == "BILL/0001")
+            .GetProperty("id").GetGuid();
+        var replacement = Assert.Single(choices, choice => choice.GetProperty("documentNumber").GetString() == "BILL-1")
+            .GetProperty("id").GetGuid();
+        using var linked = await SendAsync(shop, HttpMethod.Post, $"{Route}/cases/{id}/actions", new
+        {
+            operationId = Guid.NewGuid(), expectedVersion = item.GetProperty("version").GetUInt32(),
+            action = "LinkToBill", reason = "Confirmed the original printed document", supplierBillId = bill, gstr2bLineId = original,
+        });
+        linked.EnsureSuccessStatusCode();
+        await SetLegacySelectionAsync(shop, id, replacement);
+
+        using var rematched = await SendAsync(shop, HttpMethod.Post, $"{Route}/{October}/rematch", new { operationId = Guid.NewGuid() });
+        Assert.True(rematched.IsSuccessStatusCode, await rematched.Content.ReadAsStringAsync());
+        var claims = await ClaimsAsync(shop, gstin, new GstReturnMonth(202610));
+        Assert.Equal(original, Assert.Single(claims).Gstr2bLineId);
+    }
+
+    private async Task SetLegacySelectionAsync(Shop shop, Guid caseId, Guid lineId)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await scope.ServiceProvider.GetRequiredService<ITenantWriteScope>().EnterAsync(shop.ShopId);
+        var item = await db.Gstr2bMatchCases.AsTracking().SingleAsync(item => item.Id == caseId);
+        item.RefreshLinkedLine(lineId, new string('a', 64));
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+    }
+
+    [Fact]
+    public async Task ReverseChargeRecord_DoesNotSuggestAnImsAction()
+    {
+        using var shop = await OpenShopAsync();
+        Clock.Set(Utc(2026, 11, 18, 8, 0));
+        var gstin = await ReadGstinAsync(shop);
+        var supplier = TestTaxProfile.NewGstin();
+        var statement = JsonSerializer.SerializeToElement(new
+        {
+            gstin, rtnprd = "102026",
+            docdata = new
+            {
+                b2b = new[] { new
+                {
+                    ctin = supplier,
+                    inv = new[] { new
+                    {
+                        inum = "RCM-01", dt = "18-10-2026", val = 100m, pos = "29",
+                        rev = "Y", itcavl = "Y", txval = 100m, cgst = 9m, sgst = 9m,
+                    } },
+                } },
+            },
+        });
+        await ImportAsync(shop, statement, Guid.NewGuid());
+        var item = await OnlyCaseAsync(shop);
+        using var reviewed = await SendAsync(shop, HttpMethod.Post, $"{Route}/cases/{item.GetProperty("id").GetGuid()}/actions", new
+        {
+            operationId = Guid.NewGuid(), expectedVersion = item.GetProperty("version").GetUInt32(),
+            action = "MarkIneligible", ineligibilityReason = "NotOurInvoice", reason = "Investigate the reverse-charge bill",
+        });
+        reviewed.EnsureSuccessStatusCode();
+
+        using var matches = await GetJsonAsync(shop, $"{Route}/matches?period={October}");
+        var match = Assert.Single(matches.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal("NoAction", match.GetProperty("imsAdvice").GetString());
     }
 
     [Theory]

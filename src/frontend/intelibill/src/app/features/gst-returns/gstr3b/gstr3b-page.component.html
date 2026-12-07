@@ -1,0 +1,128 @@
+<section class="worksheet-page ib-table-page">
+  <ib-page-header [title]="'gstReturns.gstr3b.title' | transloco" [subtitle]="'gstReturns.gstr3b.draftNotice' | transloco">
+    <div ibHeaderActions class="worksheet-toolbar">
+      <a ibButton variant="outline" size="sm" routerLink="/reports/gst">{{ 'gstReturns.title' | transloco }}</a>
+      <button type="button" ibButton variant="outline" size="sm" [disabled]="busy() || listLoading()" (click)="refresh()">
+        {{ 'gstReturns.overview.refresh' | transloco }}
+      </button>
+    </div>
+  </ib-page-header>
+
+  <div class="worksheet-toolbar">
+    <ib-select
+      size="sm"
+      [options]="fiscalYears()"
+      [value]="fiscalYear()"
+      [ariaLabel]="'gstReturns.overview.fiscalYear' | transloco"
+      [disabled]="busy()"
+      (valueChange)="changeFiscalYear($event)"
+    />
+    <ib-select
+      size="sm"
+      [options]="periodOptions()"
+      [value]="selected()?.period ?? null"
+      [ariaLabel]="'gstReturns.gstr3b.period' | transloco"
+      [disabled]="busy() || periodOptions().length === 0"
+      (valueChange)="changePeriod($event)"
+    />
+  </div>
+
+  @if (state().loadError || (transitionError() && !fileDialogOpen())) {
+    <ib-error-banner
+      [message]="(state().loadError || transitionError()) | transloco"
+      [retryLabel]="'gstReturns.overview.retry' | transloco"
+      (retry)="refresh()"
+    />
+  }
+  @if (state().operationError && !adjustment()) {
+    <ib-error-banner [message]="state().operationError | transloco" />
+  }
+
+  @if (listLoading() || (state().loading && !worksheet())) {
+    <app-page-skeleton variant="table" [rows]="6" [label]="'common.loading' | transloco" />
+  } @else if (overview() && !overview()?.applicable) {
+    <p class="ib-panel worksheet-panel">{{ 'gstReturns.overview.notApplicableDescription' | transloco }}</p>
+  } @else if (worksheet(); as sheet) {
+    <div class="ib-panel worksheet-panel">
+      <div class="worksheet-toolbar worksheet-toolbar--between">
+        <div class="worksheet-toolbar">
+          <span class="ib-num">{{ sheet.gstin }}</span>
+          <ib-tag [tone]="sheet.status === 'Filed' ? 'success' : 'neutral'">
+            {{ ('gstReturns.overview.status.' + sheet.status.toLowerCase()) | transloco }}
+          </ib-tag>
+          <code>{{ hash() }}</code>
+        </div>
+        <div class="worksheet-toolbar">
+          @if (isOwner() && sheet.canPrepare && state().view === 'current') {
+            <button type="button" ibButton variant="outline" size="sm" [disabled]="busy()" (click)="prepare()">
+              {{ 'gstReturns.gstr1.actions.markPrepared' | transloco }}
+            </button>
+          }
+          @if (isOwner() && sheet.canFile) {
+            <button type="button" ibButton variant="primary" size="sm" [disabled]="busy()" (click)="openFiling()">
+              {{ 'gstReturns.gstr3b.recordFiling' | transloco }}
+            </button>
+          }
+          @if (state().view !== 'prepared') {
+            <button type="button" ibButton variant="outline" size="sm" [disabled]="busy()" (click)="download('xlsx')">
+              {{ 'gstReturns.gstr3b.excel' | transloco }}
+            </button>
+            <button type="button" ibButton variant="outline" size="sm" [disabled]="busy()" (click)="download('pdf')">
+              {{ 'gstReturns.gstr3b.pdf' | transloco }}
+            </button>
+          }
+        </div>
+      </div>
+      @if (sheet.filed || sheet.prepared) {
+        <div class="worksheet-toolbar">
+          <button type="button" ibButton variant="outline" size="sm" [disabled]="busy()"
+            [attr.aria-pressed]="state().view === 'current'" (click)="worksheetFacade.selectView('current')">
+            {{ 'gstReturns.gstr3b.current' | transloco }}
+          </button>
+          @if (sheet.prepared) {
+            <button type="button" ibButton variant="outline" size="sm" [disabled]="busy()"
+              [attr.aria-pressed]="state().view === 'prepared'" (click)="worksheetFacade.selectView('prepared')">
+              {{ 'gstReturns.gstr3b.prepared' | transloco }}
+            </button>
+          }
+          @if (sheet.filed) {
+            <button type="button" ibButton variant="outline" size="sm" [disabled]="busy()"
+              [attr.aria-pressed]="state().view === 'filed'" (click)="worksheetFacade.selectView('filed')">
+              {{ 'gstReturns.gstr3b.filed' | transloco }}
+            </button>
+          }
+        </div>
+      }
+      @if (sheet.changedSinceFiling) {
+        <p class="worksheet-warning">{{ 'gstReturns.gstr3b.changed' | transloco }}</p>
+      }
+    </div>
+    @if (figures(); as visible) {
+      <app-gstr3b-figures [figures]="visible" [periodEnd]="sheet.periodEnd" [editable]="editable() && !busy()"
+        (record)="showAdjustment($event)" (reverse)="showAdjustment($event)" (reclaim)="addReclaim($event)" />
+    }
+  } @else if (overview() && !selected()) {
+    <p class="ib-panel worksheet-panel">{{ 'gstReturns.gstr3b.empty' | transloco }}</p>
+  }
+
+  @if (fileDialogOpen()) {
+    <app-gst-return-file-dialog
+      [open]="true"
+      [external]="true"
+      [returnTypeLabel]="'gstReturns.gstr3b.title' | transloco"
+      [periodLabel]="selectionLabel()"
+      [preparedHash]="worksheet()?.preparedHash ?? null"
+      [periodEnd]="selected()?.periodEnd ?? null"
+      [submitting]="transitioning()"
+      [errorKey]="transitionError()"
+      (confirm)="confirmFiling($event)"
+      (cancelled)="closeFiling()"
+    />
+  }
+  @if (adjustment(); as target) {
+    <app-gstr3b-adjustment-dialog [target]="target" [initialAmounts]="adjustmentAmounts()"
+      [rcmDocuments]="figures()?.rcmDocuments ?? []"
+      [busy]="busy()" [errorKey]="state().operationError"
+      (save)="saveAdjustment($event)" (cancelled)="showAdjustment(null)" />
+  }
+</section>

@@ -54,6 +54,10 @@ internal sealed partial class Gstr2bRepository(ApplicationDbContext context, IGs
         Gstr2bPeriodKey key, Guid importId, IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
         ids.Count == 0 ? [] : await ScopedLines(key, importId).Where(line => ids.Contains(line.Id)).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Gstr2bLine>> ListHistoricalLinesByIdsAsync(
+        Gstr2bPeriodKey key, IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+        ids.Count == 0 ? [] : await ScopedLines(key).Where(line => ids.Contains(line.Id)).ToListAsync(ct);
+
     public async Task<IReadOnlyList<Gstr2bLine>> ListLinesByMatchKeyAsync(
         Gstr2bPeriodKey key, Guid importId, string matchKey, int limit, CancellationToken ct)
     {
@@ -135,8 +139,11 @@ internal sealed partial class Gstr2bRepository(ApplicationDbContext context, IGs
             && import.RecipientGstin == key.RecipientGstin && import.ReturnPeriodValue == key.ReturnPeriod.Value);
 
     private IQueryable<Gstr2bLine> ScopedLines(Gstr2bPeriodKey key, Guid importId) =>
-        context.Gstr2bLines.AsNoTracking().Where(line => line.ImportId == importId
-            && line.ShopId == key.ShopId && line.RecipientGstin == key.RecipientGstin && line.ReturnPeriodValue == key.ReturnPeriod.Value);
+        ScopedLines(key).Where(line => line.ImportId == importId);
+
+    private IQueryable<Gstr2bLine> ScopedLines(Gstr2bPeriodKey key) =>
+        context.Gstr2bLines.AsNoTracking().Where(line => line.ShopId == key.ShopId
+            && line.RecipientGstin == key.RecipientGstin && line.ReturnPeriodValue == key.ReturnPeriod.Value);
 
     private IQueryable<Gstr2bMatch> ScopedMatches(Gstr2bPeriodKey key, Guid importId) =>
         context.Gstr2bMatches.AsNoTracking().Where(match => match.ImportId == importId

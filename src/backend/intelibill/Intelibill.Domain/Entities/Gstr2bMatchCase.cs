@@ -187,7 +187,11 @@ public sealed class Gstr2bMatchCase : BaseEntity
 
     public void SetEvidenceHash(string hash) => EvidenceHash = hash;
 
-    public void RefreshLinkedLine(Guid lineId) => LinkedGstr2bLineId = lineId;
+    public void RefreshLinkedLine(Guid lineId, string evidenceHash)
+    {
+        LinkedGstr2bLineId = lineId;
+        LinkedEvidenceHash = evidenceHash;
+    }
 
     private ErrorOr<string> ValidateOpenAction(string reason)
     {

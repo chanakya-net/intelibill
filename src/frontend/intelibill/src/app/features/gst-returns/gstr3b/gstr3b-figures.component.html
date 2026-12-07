@@ -1,0 +1,204 @@
+<section class="ib-panel worksheet-panel" aria-labelledby="gstr3b-sources">
+  <h2 id="gstr3b-sources">{{ 'gstReturns.gstr3b.sources' | transloco }}</h2>
+  <ul class="worksheet-facts">
+    <li>{{ ('gstReturns.gstr3b.source.' + figures().gstr1Source) | transloco }}</li>
+    @for (statement of figures().statements; track statement.period) {
+      <li>
+        {{ 'gstReturns.gstr3b.statement' | transloco: { period: statement.period, version: statement.version } }}
+        @if (statement.generatedOn) {
+          <span>{{ statement.generatedOn | date:'mediumDate':'UTC' }}</span>
+        }
+      </li>
+    } @empty {
+      <li>{{ 'gstReturns.gstr3b.checklist.Gstr2bNotImported' | transloco }}</li>
+    }
+    <li>
+      <a routerLink="/reports/gst/gstr2b" [queryParams]="{ period: statementPeriod() }">
+        {{ 'gstReturns.gstr3b.openCases' | transloco: { count: openCaseCount() } }}
+      </a>
+      @if (openCaseCount()) {
+        · {{ 'gstReturns.gstr3b.openCasesTax' | transloco }} {{ totalTax(figures().openCases) | number:'1.2-2' }}
+      }
+    </li>
+    @if (figures().onlyInBooks) {
+      <li>{{ 'gstReturns.gstr3b.onlyInBooks' | transloco }} {{ totalTax(figures().onlyInBooks) | number:'1.2-2' }}</li>
+    }
+    @if (figures().heldItc; as withheld) {
+      @if (totalTax(withheld)) {
+        <li>
+          {{ 'gstReturns.gstr3b.checklist.BooksItcAbovePortal' | transloco }}
+          <ng-container *ngTemplateOutlet="money; context: { $implicit: withheld, keys: amountKeys.slice(1) }" />
+        </li>
+      }
+    }
+    @if (figures().unregisteredRcm) {
+      <li>{{ 'gstReturns.gstr3b.unregisteredRcm' | transloco }} {{ totalTax(figures().unregisteredRcm) | number:'1.2-2' }}</li>
+    }
+  </ul>
+  @if (figures().checklist.length || figures().rcmReferences?.length) {
+    <h3>{{ 'gstReturns.gstr3b.checklistTitle' | transloco }}</h3>
+    <ul class="worksheet-facts">
+      @for (item of figures().checklist; track item.code) {
+        <li>
+          {{ ('gstReturns.gstr3b.checklist.' + item.code) | transloco }}
+          @if (item.count !== null && item.count > 0) { <strong>({{ item.count | number }})</strong> }
+        </li>
+      }
+      @for (reference of figures().rcmReferences ?? []; track $index) {
+        <li><bdi>{{ reference.documentNumber }}</bdi> · {{ rcmMissingKey(reference) | transloco }}</li>
+      }
+    </ul>
+  }
+</section>
+
+<section class="ib-panel worksheet-panel" aria-labelledby="gstr3b-figures">
+  <h2 id="gstr3b-figures">{{ 'gstReturns.gstr3b.figures' | transloco }}</h2>
+  <div class="worksheet-table-scroll" tabindex="0" role="region" [attr.aria-label]="'gstReturns.gstr3b.figures' | transloco">
+    <table class="worksheet-table worksheet-table--figures">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'gstReturns.gstr3b.rowLabel' | transloco }}</th>
+          <th scope="col">{{ 'gstReturns.gstr3b.books' | transloco }}</th>
+          <th scope="col">{{ 'gstReturns.gstr3b.auto' | transloco }}</th>
+          <th scope="col">{{ 'gstReturns.gstr3b.difference' | transloco }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.code) {
+          <tr>
+            <th scope="row">
+              {{ ('gstReturns.gstr3b.row.' + row.code) | transloco }}
+              @if (editable() && row.allowedBases.length) {
+                <button type="button" ibButton variant="outline" size="sm" class="worksheet-row-action" (click)="record.emit(row)">
+                  {{ 'gstReturns.gstr3b.add' | transloco }}
+                </button>
+              }
+            </th>
+            @if (row.code === 'R51' || row.code === 'R61') {
+              <td colspan="3">{{ 'gstReturns.gstr3b.portalComputed' | transloco }}</td>
+            } @else {
+              <td><ng-container *ngTemplateOutlet="money; context: { $implicit: row.books, keys: keysFor(row) }" /></td>
+              <td><ng-container *ngTemplateOutlet="money; context: { $implicit: row.autoPopulated, keys: keysFor(row) }" /></td>
+              <td [class.worksheet-difference]="row.hasDifference">
+                <ng-container *ngTemplateOutlet="money; context: { $implicit: row.difference, keys: keysFor(row) }" />
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="ib-panel worksheet-panel" aria-labelledby="gstr3b-pos">
+  <h2 id="gstr3b-pos">{{ 'gstReturns.gstr3b.row.R32' | transloco }}</h2>
+  @if (figures().posRows.length) {
+    <div class="worksheet-table-scroll" tabindex="0" role="region" [attr.aria-label]="'gstReturns.gstr3b.row.R32' | transloco">
+      <table class="worksheet-table worksheet-table--figures">
+        <thead><tr>
+          <th scope="col">{{ 'gstReturns.gstr3b.pos' | transloco }}</th>
+          <th scope="col">{{ 'gstReturns.gstr3b.books' | transloco }}</th>
+          <th scope="col">{{ 'gstReturns.gstr3b.auto' | transloco }}</th>
+          <th scope="col">{{ 'gstReturns.gstr3b.difference' | transloco }}</th>
+        </tr></thead>
+        <tbody>
+          @for (row of figures().posRows; track row.placeOfSupply + ':' + row.buyerType) {
+            <tr>
+              <th scope="row">{{ row.placeOfSupply }} · {{ ('gstReturns.gstr3b.buyer.' + row.buyerType) | transloco }}</th>
+              <td><ng-container *ngTemplateOutlet="money; context: { $implicit: row.books, keys: ['taxableValue', 'igst'] }" /></td>
+              <td>
+                <ng-container *ngTemplateOutlet="money; context: { $implicit: row.autoPopulated, keys: ['taxableValue', 'igst'] }" />
+              </td>
+              <td [class.worksheet-difference]="row.hasDifference">
+                <ng-container *ngTemplateOutlet="money; context: { $implicit: row.difference, keys: ['taxableValue', 'igst'] }" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p>{{ 'gstReturns.gstr3b.noPos' | transloco }}</p>
+  }
+</section>
+
+<section class="ib-panel worksheet-panel" aria-labelledby="gstr3b-inward">
+  <h2 id="gstr3b-inward">{{ 'gstReturns.gstr3b.inward' | transloco }}</h2>
+  <table class="worksheet-table">
+    <thead><tr>
+      <th scope="col">{{ 'gstReturns.gstr3b.rowLabel' | transloco }}</th>
+      <th scope="col">{{ 'gstReturns.gstr3b.interstate' | transloco }}</th>
+      <th scope="col">{{ 'gstReturns.gstr3b.intrastate' | transloco }}</th>
+    </tr></thead>
+    <tbody>
+      @for (row of inwardRows(); track row.code) {
+        <tr>
+          <th scope="row">{{ ('gstReturns.gstr3b.row.' + row.code) | transloco }}</th>
+          <td class="ib-num">{{ row.books?.taxableValue | number:'1.2-2' }}</td>
+          <td class="ib-num">{{ row.intrastateValue | number:'1.2-2' }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
+
+<section class="ib-panel worksheet-panel" aria-labelledby="gstr3b-adjustments">
+  <h2 id="gstr3b-adjustments">{{ 'gstReturns.gstr3b.adjustments' | transloco }}</h2>
+  @for (item of figures().adjustments; track item.id) {
+    <article class="worksheet-ledger-row">
+      <div>
+        <strong>{{ ('gstReturns.gstr3b.row.' + item.row) | transloco }}</strong>
+        · {{ ('gstReturns.gstr3b.basis.' + item.basis) | transloco }}
+        @if (item.reversesAdjustmentId) {
+          · {{ 'gstReturns.gstr3b.reversal' | transloco }}
+        } @else if (reversed().has(item.id)) {
+          · {{ 'gstReturns.gstr3b.reversed' | transloco }}
+        }
+        <p class="worksheet-reason">{{ item.reason }}</p>
+        @if (item.rcmDocumentId && item.offsetReference) {
+          <p class="worksheet-reason"><bdi>{{ documentNumber(item.rcmDocumentId) }}</bdi> · <bdi>{{ item.offsetReference }}</bdi></p>
+        }
+        <small>{{ item.createdAt | date:'medium' }} · <bdi>{{ item.createdBy }}</bdi></small>
+      </div>
+      <ng-container *ngTemplateOutlet="money; context: { $implicit: item.amounts, keys: amountKeys }" />
+      @if (editable() && !item.reversesAdjustmentId && !reversed().has(item.id)) {
+        <button type="button" ibButton variant="outline" size="sm" (click)="reverse.emit(item)">
+          {{ 'gstReturns.gstr3b.reverse' | transloco }}
+        </button>
+      }
+    </article>
+  } @empty {
+    <p>{{ 'gstReturns.gstr3b.noAdjustments' | transloco }}</p>
+  }
+</section>
+
+@if (figures().reclaimSuggestions.length) {
+  <section class="ib-panel worksheet-panel" aria-labelledby="gstr3b-suggestions">
+    <h2 id="gstr3b-suggestions">{{ 'gstReturns.gstr3b.reclaimSuggestions' | transloco }}</h2>
+    <p>{{ 'gstReturns.gstr3b.reclaimHint' | transloco }}</p>
+    @for (item of figures().reclaimSuggestions; track item.caseId) {
+      <article class="worksheet-ledger-row">
+        <div><bdi>{{ item.supplierGstin }}</bdi> · <bdi>{{ item.documentNumber }}</bdi></div>
+        <ng-container *ngTemplateOutlet="money; context: { $implicit: item.amounts, keys: amountKeys }" />
+        @if (canReclaim()) {
+          <button type="button" ibButton variant="outline" size="sm" (click)="reclaim.emit(item)">
+            {{ 'gstReturns.gstr3b.add' | transloco }}
+          </button>
+        }
+      </article>
+    }
+  </section>
+}
+
+<ng-template #money let-amounts let-keys="keys">
+  @if (amounts) {
+    <dl class="worksheet-amounts">
+      @for (key of keys; track key) {
+        <dt>{{ ('gstReturns.gstr3b.amount.' + key) | transloco }}</dt>
+        <dd class="ib-num">{{ amounts[key] | number:'1.2-2' }}</dd>
+      }
+    </dl>
+  } @else {
+    <span>{{ 'gstReturns.gstr3b.unavailable' | transloco }}</span>
+  }
+</ng-template>

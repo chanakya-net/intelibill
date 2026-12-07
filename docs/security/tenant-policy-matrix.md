@@ -35,6 +35,13 @@ Portal lines and case events reject updates, deletes and truncation.
 The five GSTR-2B tables use direct shop isolation. Their period and evidence foreign keys also include the
 shop and recipient registration. PostgreSQL prevents changing or truncating imported lines and case events.
 
+GSTR-3B adjustments use direct shop isolation and a composite foreign key to the shop's return period.
+Reversals reference an adjustment in the same shop and period. The table rejects updates, deletes and truncation.
+
+GSTR-3B adjustments use direct shop isolation. Composite references bind each adjustment to its shop
+and return period and bind a reversal to an original in the same scope. The ledger mutation trigger
+refuses updates, deletes and truncation.
+
 ## Classify a new table
 
 1. Add one entry to `TenantPolicyManifest.Entries`: `Tenant`, `Child`, or `Exempt` with a written reason.

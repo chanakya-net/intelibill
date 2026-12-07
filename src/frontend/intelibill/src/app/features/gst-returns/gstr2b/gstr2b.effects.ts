@@ -30,7 +30,9 @@ export class Gstr2bEffects {
     if (scope !== this.shop.scope()) return EMPTY;
     return this.response(request).pipe(
       filter(() => scope === this.shop.scope()),
-      map((result) => gstr2bActions.readSuccess({ id, result })),
+      map((result) => result.kind === 'detail' && result.value.period !== request.period
+        ? gstr2bActions.readFailure({ id, kind, error: 'apiErrors.gstr2b.CaseNotFound' })
+        : gstr2bActions.readSuccess({ id, result })),
       catchError((error: unknown) => {
         if ((kind === 'matches' || kind === 'cases') && error instanceof HttpErrorResponse
           && hasProblemCode(error, 'Gstr2b.NotImported')) {

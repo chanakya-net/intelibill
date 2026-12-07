@@ -49,6 +49,10 @@ handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bCases
 handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bImportsQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bMatchesQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bSummaryQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr3b.ExportGstr3bWorksheetQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr3b.GetGstr3bWorksheetQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.GstReturns.Gstr3b.RecordGstr3bAdjustmentCommandHandler.HandleAsync	SourceCorrection	M09	-
+handler	Intelibill.Application.Features.GstReturns.Gstr3b.ReverseGstr3bAdjustmentCommandHandler.HandleAsync	SourceCorrection	M09	-
 handler	Intelibill.Application.Features.GstReturns.Periods.Commands.FileGstReturn.FileGstReturnCommandHandler.HandleAsync	SourceCorrection	M09	-
 handler	Intelibill.Application.Features.GstReturns.Periods.Commands.PrepareGstReturn.PrepareGstReturnCommandHandler.HandleAsync	SourceCorrection	M09	-
 handler	Intelibill.Application.Features.GstReturns.Periods.Queries.GetGstReturnPeriod.GetGstReturnPeriodQueryHandler.HandleAsync	History	M05	-
@@ -265,6 +269,10 @@ route	GET api/gst-returns/gstr2b/summary	History	M05	protected/request
 route	POST api/gst-returns/gstr2b/cases/{caseId:guid}/actions	SourceCorrection	M09	protected/recover-then-source
 route	POST api/gst-returns/gstr2b/imports	SourceCorrection	M09	protected/recover-then-source
 route	POST api/gst-returns/gstr2b/{period}/rematch	SourceCorrection	M09	protected/recover-then-source
+route	GET api/gst-returns/gstr3b	History	M05	protected/request
+route	GET api/gst-returns/gstr3b/export	History	M05	protected/request
+route	POST api/gst-returns/gstr3b/adjustments/{adjustmentId:guid}/reverse	SourceCorrection	M09	protected/request
+route	POST api/gst-returns/gstr3b/{period}/adjustments	SourceCorrection	M09	protected/request
 route	GET api/gst-returns/periods	History	M05	protected/request
 route	GET api/gst-returns/{returnType}/{period}	History	M05	protected/request
 route	GET api/gst-returns/{returnType}/{period}/gstr1	History	M05	protected/request

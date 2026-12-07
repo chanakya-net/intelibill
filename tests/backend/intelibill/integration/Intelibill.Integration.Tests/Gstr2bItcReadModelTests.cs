@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Features.GstReturns.Gstr2b.ReadModels;
+using Intelibill.Application.Features.GstReturns.Gstr3b;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -73,6 +75,87 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
         var status = await sut.GetStatusAsync(key, TestContext.Current.CancellationToken);
         Assert.True(status.Imported);
         Assert.Equal(1, status.ImportVersion);
+    }
+
+    [Theory]
+    [InlineData("itcavl", Gstr2bItcAvailability.Available)]
+    [InlineData("itcrev", Gstr2bItcAvailability.Reversal)]
+    public async Task AmendmentPortalTotalsUseThePublishedDeltaAndNeverTheRevisedDocumentValue(
+        string summaryGroup, Gstr2bItcAvailability availability)
+    {
+        using var shop = await OpenShopAsync();
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var repository = scope.ServiceProvider.GetRequiredService<IGstr2bRepository>();
+        var sut = scope.ServiceProvider.GetRequiredService<IGstr2bItcReadModel>();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await scope.ServiceProvider.GetRequiredService<ITenantWriteScope>().EnterAsync(shop.ShopId);
+
+        var key = new Gstr2bPeriodKey(shop.ShopId, TestTaxProfile.NewGstin(), new GstReturnMonth(202610));
+        var monthly = key with { ReturnPeriod = new GstReturnMonth(202611) };
+        var statement = JsonSerializer.Serialize(new { data = new
+        {
+            docdata = new { },
+            itcsumm = new Dictionary<string, object>
+            {
+                [summaryGroup] = new { nonrevsup = new { b2ba = new { igst = "-20.00", cgst = 0, sgst = 0, cess = 0 } } },
+            },
+        } });
+        var supplierGstin = TestTaxProfile.NewGstin();
+        AddAmendment(repository, key, supplierGstin, statement, availability: availability);
+        AddAmendment(repository, monthly, supplierGstin, "{}");
+        await db.SaveChangesAsync();
+
+        var ct = TestContext.Current.CancellationToken;
+        var totals = await sut.GetAutoPopulatedTotalsAsync(key, ct);
+        var delta = Assert.Single(totals.Buckets);
+        Assert.Equal(-20m, delta.Amounts.Igst);
+        Assert.Equal(availability, delta.Availability);
+        Assert.Empty(totals.AmendmentsNeedingPortalSummary);
+        var noPortalSummary = await sut.GetAutoPopulatedTotalsAsync(monthly, ct);
+        Assert.Empty(noPortalSummary.Buckets);
+        Assert.Equal(Gstr2bSection.B2ba, Assert.Single(noPortalSummary.AmendmentsNeedingPortalSummary));
+    }
+
+    [Fact]
+    public async Task MixedIsdAmendmentsUseThePortalDeltaOnce()
+    {
+        using var shop = await OpenShopAsync();
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var repository = scope.ServiceProvider.GetRequiredService<IGstr2bRepository>();
+        var sut = scope.ServiceProvider.GetRequiredService<IGstr2bItcReadModel>();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await scope.ServiceProvider.GetRequiredService<ITenantWriteScope>().EnterAsync(shop.ShopId);
+
+        var key = new Gstr2bPeriodKey(shop.ShopId, TestTaxProfile.NewGstin(), new GstReturnMonth(202610));
+        const string statement = """
+            {"docdata":{},"itcsumm":{"itcavl":{"isdsup":{"isda":{"igst":20,"cgst":0,"sgst":0,"cess":0}}}}}
+            """;
+        var supplierGstin = TestTaxProfile.NewGstin();
+        AddAmendment(repository, key, supplierGstin, statement, Gstr2bSection.Isda,
+            [Gstr2bDocumentKind.IsdDocument, Gstr2bDocumentKind.DebitNote]);
+        await db.SaveChangesAsync();
+
+        var totals = await sut.GetAutoPopulatedTotalsAsync(key, TestContext.Current.CancellationToken);
+        var bucket = Assert.Single(totals.Buckets);
+        Assert.Equal(2, bucket.DocumentCount);
+        Assert.Equal(20m, bucket.Amounts.Igst);
+    }
+
+    private static void AddAmendment(
+        IGstr2bRepository repository, Gstr2bPeriodKey key, string supplierGstin, string statement,
+        Gstr2bSection section = Gstr2bSection.B2ba, Gstr2bDocumentKind[]? kinds = null,
+        Gstr2bItcAvailability availability = Gstr2bItcAvailability.Available)
+    {
+        var documentKinds = kinds ?? [Gstr2bDocumentKind.Invoice];
+        var import = Gstr2bImport.Create(key, 1, Gstr2bSourceFormat.Json, null, null, new string('a', 64), statement, documentKinds.Length,
+            default, Guid.NewGuid(), Now);
+        var lines = documentKinds.Select(kind => Gstr2bLine.Create(import, new Gstr2bDocumentData(section, kind,
+            supplierGstin, null, null, null, "INV-1", new DateOnly(2026, 9, 8), "INV-1", new DateOnly(2026, 9, 8),
+            580m, "29", false, availability, null, new Gstr2bAmounts(500m, 80m, 0m, 0m, 0m), null, null)))
+            .ToArray();
+        repository.AddImport(import, lines);
     }
 
     [Fact]
@@ -163,6 +246,83 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
         Assert.Empty(await repository.ListBookCandidatesAsync(november, 100, ct));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LaterPreparedWorksheetReservesOnlyTheCreditSupportedInThatPeriod(bool partial)
+    {
+        using var shop = await OpenShopAsync();
+        var gstin = await ScalarAsync<string>("SELECT gst_number FROM shops WHERE id = @id", ("id", shop.ShopId));
+        var january = new Gstr2bPeriodKey(shop.ShopId, gstin, new GstReturnMonth(202601));
+        var february = january with { ReturnPeriod = new GstReturnMonth(202602) };
+        var februaryKey = new GstReturnPeriodKey(shop.ShopId, gstin, GstReturnType.Gstr3b, GstPeriodKind.Month,
+            february.ReturnPeriod.FirstDay, february.ReturnPeriod.LastDay);
+        var januaryKey = februaryKey with { PeriodStart = january.ReturnPeriod.FirstDay, PeriodEnd = january.ReturnPeriod.LastDay };
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var repository = scope.ServiceProvider.GetRequiredService<IGstr2bRepository>();
+        var worksheet = scope.ServiceProvider.GetRequiredService<IGstr3bSourceReader>();
+        var ct = TestContext.Current.CancellationToken;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await scope.ServiceProvider.GetRequiredService<ITenantWriteScope>().EnterAsync(shop.ShopId);
+        var bill = AddBill(db, january, AddSupplier(db, shop.ShopId), "INV-501", new DateOnly(2026, 1, 8), ItcEligibility.Eligible);
+        await AddMatchesAsync(repository, january, [new(bill, Gstr2bItcAvailability.Available)]);
+        var firstClaim = partial ? 8.5m : 9m;
+        await AddMatchesAsync(repository, february, [new(bill, Gstr2bItcAvailability.Available, Cgst: firstClaim)]);
+        await db.SaveChangesAsync(ct);
+
+        var available = await worksheet.ReadAsync(februaryKey, ct);
+        Assert.Equal(firstClaim, available.InwardComparison.EligibleClaims.Cgst);
+        Assert.Equal(bill.Id, Assert.Single(available.InwardComparison.ClaimedCredits ?? []).BillId);
+        var figures = new Gstr3bFiguresSource(worksheet, scope.ServiceProvider.GetRequiredService<Gstr3bWorksheetBuilder>());
+        var snapshot = await figures.ComputeAsync(februaryKey, ct);
+        Assert.False(snapshot.IsError);
+        var prepared = GstReturnPeriod.Open(shop.ShopId, gstin, GstReturnType.Gstr3b, GstPeriodKind.Month, februaryKey.PeriodStart);
+        var result = prepared.Prepare(snapshot.Value, Guid.NewGuid(), Now, new DateOnly(2026, 11, 18));
+        Assert.False(result.IsError);
+        db.GstReturnPeriods.Add(prepared);
+        await db.SaveChangesAsync(ct);
+
+        var earlier = await worksheet.ReadAsync(januaryKey, ct);
+        Assert.Equal(9m - firstClaim, earlier.InwardComparison.EligibleClaims.Cgst);
+        Assert.Equal(partial ? 1 : 0, earlier.InwardComparison.ClaimedCredits?.Count ?? 0);
+    }
+
+    [Fact]
+    public async Task CombinedQuarterStatementCanMatchABillInAnOldInterimImport()
+    {
+        using var shop = await OpenShopAsync();
+        Clock.Set(Utc(2026, 9, 29, 8, 0));
+        await DeclareQrmpAsync(shop, new DateOnly(2026, 10, 1));
+        var gstin = await ScalarAsync<string>("SELECT gst_number FROM shops WHERE id = @id", ("id", shop.ShopId));
+        var october = new Gstr2bPeriodKey(shop.ShopId, gstin, new GstReturnMonth(202610));
+        var december = october with { ReturnPeriod = new GstReturnMonth(202612) };
+        var reportKey = new GstReturnPeriodKey(shop.ShopId, gstin, GstReturnType.Gstr3b, GstPeriodKind.Quarter,
+            october.ReturnPeriod.FirstDay, december.ReturnPeriod.LastDay);
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var repository = scope.ServiceProvider.GetRequiredService<IGstr2bRepository>();
+        var worksheet = scope.ServiceProvider.GetRequiredService<IGstr3bSourceReader>();
+        var ct = TestContext.Current.CancellationToken;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await scope.ServiceProvider.GetRequiredService<ITenantWriteScope>().EnterAsync(shop.ShopId);
+        var bill = AddBill(db, october, AddSupplier(db, shop.ShopId), "INV-602", new DateOnly(2026, 10, 8), ItcEligibility.Eligible);
+        await AddMatchesAsync(repository, october, [new(bill, Gstr2bItcAvailability.Available)]);
+        await db.SaveChangesAsync(ct);
+
+        Assert.Contains(await repository.ListBookCandidatesAsync(december, 100, ct), candidate => candidate.SupplierBillId == bill.Id);
+        Assert.Null((await worksheet.ReadAsync(reportKey, ct)).InwardComparison.Statement);
+
+        await AddMatchesAsync(repository, december, [new(bill, Gstr2bItcAvailability.Available)]);
+        await db.SaveChangesAsync(ct);
+        var combined = await worksheet.ReadAsync(reportKey, ct);
+
+        Assert.Equal("2026-12", combined.InwardComparison.Statement?.Period);
+        Assert.Equal(bill.Id, Assert.Single(combined.InwardComparison.ClaimedCredits ?? []).BillId);
+        Assert.Equal(9m, combined.InwardComparison.EligibleClaims.Cgst);
+    }
+
     private static Supplier AddSupplier(ApplicationDbContext db, Guid shopId)
     {
         var profile = SupplierGstProfile.Create(SupplierRegistrationType.Regular, TestTaxProfile.NewGstin(), "29", null, null);
@@ -207,7 +367,7 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
             var line = Gstr2bLine.Create(import, new Gstr2bDocumentData(Gstr2bSection.B2b, Gstr2bDocumentKind.Invoice,
                 input.SupplierGstin ?? bill.SupplierGstin, null, null, null, bill.SupplierDocumentNumber,
                 bill.SupplierDocumentDate, null, null, bill.DocumentTotal, "29", bill.ReverseCharge, input.Availability,
-                null, new Gstr2bAmounts(100m, 0m, 9m, 9m, 0m), null, null));
+                null, new Gstr2bAmounts(100m, 0m, input.Cgst, 9m, 0m), null, null));
             lines.Add(line);
             if (input.IsReportable)
             {
@@ -226,5 +386,6 @@ public sealed class Gstr2bItcReadModelTests(PostgreSqlTestFixture fixture) : Gst
         Gstr2bItcAvailability Availability,
         Gstr2bMatchOutcome Outcome = Gstr2bMatchOutcome.Matched,
         string? SupplierGstin = null,
-        bool IsReportable = true);
+        bool IsReportable = true,
+        decimal Cgst = 9m);
 }

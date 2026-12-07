@@ -34,7 +34,9 @@ internal sealed partial class Gstr2bRepository
 
     private IQueryable<SupplierBill> EligibleBooks(Gstr2bPeriodKey key, DateOnly filingPeriodStart)
     {
-        var earlierBillIds = Gstr2bClaimQuery.EarlierClaimedBillIds(context, key, filingPeriodStart);
+        var quarterEnd = Gstr2bClaimQuery.UsesCombinedQuarterStatement(key, filingPeriodStart);
+        var earlierBillIds = Gstr2bClaimQuery.EarlierClaimedBillIds(
+            context, key, filingPeriodStart, includeCurrentPeriod: !quarterEnd, forMatching: true);
         return ScopedBooks(key).Where(bill => bill.Status == SupplierBillStatus.Recorded && !earlierBillIds.Contains(bill.Id));
     }
 

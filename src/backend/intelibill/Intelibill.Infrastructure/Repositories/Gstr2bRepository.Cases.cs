@@ -98,6 +98,24 @@ internal sealed partial class Gstr2bRepository
             && item.ShopId == key.ShopId && item.RecipientGstin == key.RecipientGstin && item.ReturnPeriodValue == key.ReturnPeriod.Value)
             .OrderByDescending(item => item.OccurredAt).ThenByDescending(item => item.Id).Take(limit).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Gstr2bReviewedSelection>> ListConfirmedSelectionsAsync(
+        Gstr2bPeriodKey key, IReadOnlyCollection<Guid> caseIds, CancellationToken ct)
+    {
+        if (caseIds.Count == 0)
+            return [];
+
+        var audit = context.Gstr2bMatchCaseEvents.AsNoTracking().Where(entry =>
+            entry.ShopId == key.ShopId && entry.RecipientGstin == key.RecipientGstin && entry.ReturnPeriodValue == key.ReturnPeriod.Value
+            && entry.LinkedGstr2bLineId.HasValue);
+        var cases = ScopedCases(key).AsNoTracking().Where(item => caseIds.Contains(item.Id));
+        return await (from item in cases
+                      join entry in audit on item.Id equals entry.CaseId
+                      where entry.Action == item.Resolution && entry.OccurredAt == item.ResolvedAt
+                          && entry.LinkedSupplierBillId == item.LinkedSupplierBillId
+                      select new Gstr2bReviewedSelection(item.Id, entry.LinkedGstr2bLineId!.Value))
+            .Distinct().ToListAsync(ct);
+    }
+
     public void AddCase(Gstr2bMatchCase matchCase) => context.Gstr2bMatchCases.Add(matchCase);
 
     public void AddCaseEvent(Gstr2bMatchCaseEvent caseEvent) => context.Gstr2bMatchCaseEvents.Add(caseEvent);

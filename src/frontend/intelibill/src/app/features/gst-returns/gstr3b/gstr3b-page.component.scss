@@ -1,0 +1,26 @@
+.worksheet-page,
+.worksheet-panel {
+  display: grid;
+  gap: var(--ib-space-4, 1rem);
+  min-width: 0;
+}
+
+.worksheet-panel {
+  padding: var(--ib-space-4, 1rem);
+}
+
+.worksheet-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ib-space-2, .5rem);
+}
+
+.worksheet-toolbar--between {
+  justify-content: space-between;
+}
+
+.worksheet-warning {
+  margin: 0;
+  font-weight: 600;
+}

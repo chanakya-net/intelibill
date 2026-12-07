@@ -91,6 +91,16 @@ test('shows available case actions and records a keyboard-submitted audit event'
   }]);
 });
 
+test('keeps a bookmarked case from opening under a different statement month', async ({ page }) => {
+  const fixture = await setup(page);
+  const detailsRead = page.waitForResponse((response) => response.url().endsWith('/cases/' + caseId));
+  await page.goto('/reports/gst/gstr2b?period=2026-10&case=' + caseId);
+  await detailsRead;
+  await expect(page.getByText('Could not load reconciliation. Refresh and try again.')).toBeVisible();
+  await expect(page.getByLabel('Case action')).toHaveCount(0);
+  expect(fixture.actions).toEqual([]);
+});
+
 test('records a prefilled supplier bill and returns to confirm linking it to the case', async ({ page }) => {
   const fixture = await setup(page);
   await openCase(page);

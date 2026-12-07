@@ -25,6 +25,7 @@ public sealed class GstReturnPeriod : BaseEntity
 
     public DateTimeOffset? PreparedAt { get; private set; }
     public Guid? PreparedByUserId { get; private set; }
+    public string? PreparedFiguresJson { get; private set; }
     public string? PreparedHash { get; private set; }
 
     public DateTimeOffset? FiledAt { get; private set; }
@@ -132,6 +133,7 @@ public sealed class GstReturnPeriod : BaseEntity
         PreparedAt = now;
         PreparedByUserId = actorUserId;
         PreparedHash = normalizedCurrentHash;
+        PreparedFiguresJson = ReturnType == GstReturnType.Gstr3b ? figures.CanonicalJson : null;
 
         return GstReturnPeriodEvent.Record(
             this,

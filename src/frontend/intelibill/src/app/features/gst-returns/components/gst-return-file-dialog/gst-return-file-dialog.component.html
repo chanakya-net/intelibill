@@ -1,6 +1,6 @@
 <ib-dialog
   [open]="open()"
-  [title]="'gstReturns.file.title' | transloco"
+  [title]="(external() ? 'gstReturns.gstr3b.recordFiling' : 'gstReturns.file.title') | transloco"
   [subtitle]="
     'gstReturns.file.subtitle'
       | transloco: { returnType: returnTypeLabel(), period: periodLabel() }
@@ -69,7 +69,7 @@
     </div>
 
     <p class="gst-file-form__warning">
-      {{ 'gstReturns.file.permanentNotice' | transloco }}
+      {{ (external() ? 'gstReturns.gstr3b.filingNotice' : 'gstReturns.file.permanentNotice') | transloco }}
     </p>
   </form>
 
@@ -92,7 +92,7 @@
       [disabled]="!canSubmit()"
       (click)="onSubmit()"
     >
-      {{ 'gstReturns.file.confirm' | transloco }}
+      {{ (external() ? 'gstReturns.gstr3b.recordFiling' : 'gstReturns.file.confirm') | transloco }}
     </button>
   </ng-container>
 </ib-dialog>

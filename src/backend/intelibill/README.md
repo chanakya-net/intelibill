@@ -79,6 +79,24 @@ Reads use History access. Writes use SourceCorrection with a completed source mo
 Set `GstReturns:Gstr2b:AmountTolerance` and `GstReturns:Gstr2b:DateToleranceDays` to override the default
 ₹1 inclusive and exact-date comparison. An upload accepts up to 20,000 supported documents with a 16 MiB
 request limit. Upload the portal JSON. Excel is available for both report downloads.
+Uploads that contain populated, unsupported document sections are refused to preserve the current complete import.
+
+### GSTR-3B worksheet
+
+Owner and manager reads use `/api/gst-returns/gstr3b`. Select `period=YYYY-MM` for monthly shops or
+`YYYY-QN` for a calendar-aligned QRMP quarter.
+
+- `GET ?period=` returns current, prepared and filed figures where available.
+- `GET /export?period=&format=xlsx|pdf&view=current|filed` exports the same view and figures hash.
+  A filed return defaults to the filed snapshot.
+- `POST /{period}/adjustments` records an audited adjustment with an operation ID, row, basis, tax amounts
+  and reason. `POST /adjustments/{id}/reverse` offsets it with a new event. Both use SourceCorrection access.
+- Owners record preparation and external filing through the existing GST return endpoints. A changed hash
+  requires a fresh preparation. Filed adjustments are read-only.
+
+`GstReturns:Gstr3b:DifferenceThreshold` defaults to ₹1.00. The worksheet shows exact paise differences
+and highlights amounts above this threshold. For a walkthrough, see the
+[local worksheet testing guide](../../frontend/intelibill/tests/gstr3b-manual.md).
 
 ## Build, run, test
 

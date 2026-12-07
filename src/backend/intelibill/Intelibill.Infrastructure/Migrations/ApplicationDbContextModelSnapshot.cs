@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207073008_Gstr2bReconciliation";
+    public override string LastMigrationId => "20261207100602_Gstr3bAdjustments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2086,6 +2086,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("prepared_by_user_id");
 
+                b.Property<string>("PreparedFiguresJson")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("prepared_figures_json");
+
                 b.Property<string>("PreparedHash")
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)")
@@ -2115,6 +2119,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_gst_return_periods");
+
+                b.HasAlternateKey("ShopId", "Id")
+                    .HasName("ak_gst_return_periods_shop_id_id");
 
                 b.HasIndex("ShopId", "PeriodStart")
                     .HasDatabaseName("ix_gst_return_periods_shop_id_period_start");
@@ -2877,6 +2884,114 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("gstr2b_match_case_events", t =>
                     {
                         t.HasCheckConstraint("ck_gstr2b_case_event_enums", "action BETWEEN 1 AND 7 AND from_status IN (1, 2) AND to_status IN (1, 2)");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.Gstr3bAdjustment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Basis")
+                    .HasColumnType("integer")
+                    .HasColumnName("basis");
+
+                b.Property<decimal>("Cess")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("cess");
+
+                b.Property<decimal>("Cgst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("cgst");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("CreatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by");
+
+                b.Property<decimal>("Igst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("igst");
+
+                b.Property<string>("OffsetReference")
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("offset_reference");
+
+                b.Property<Guid?>("RcmDocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("rcm_document_id");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason");
+
+                b.Property<Guid>("ReturnPeriodId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("return_period_id");
+
+                b.Property<Guid?>("ReversesAdjustmentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("reverses_adjustment_id");
+
+                b.Property<int>("Row")
+                    .HasColumnType("integer")
+                    .HasColumnName("row");
+
+                b.Property<decimal>("Sgst")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("sgst");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<decimal?>("TaxableValue")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("taxable_value");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_gstr3b_adjustments");
+
+                b.HasAlternateKey("ShopId", "ReturnPeriodId", "Id")
+                    .HasName("ak_gstr3b_adjustments_shop_id_return_period_id_id");
+
+                b.HasIndex("ReversesAdjustmentId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_gstr3b_adjustments_reverses_adjustment_id")
+                    .HasFilter("reverses_adjustment_id IS NOT NULL");
+
+                b.HasIndex("ShopId", "RcmDocumentId")
+                    .HasDatabaseName("ix_gstr3b_adjustments_shop_id_rcm_document_id")
+                    .HasFilter("rcm_document_id IS NOT NULL");
+
+                b.HasIndex("ShopId", "ReturnPeriodId", "CreatedAt")
+                    .HasDatabaseName("ix_gstr3b_adjustments_shop_id_return_period_id_created_at");
+
+                b.HasIndex("ShopId", "ReturnPeriodId", "ReversesAdjustmentId")
+                    .HasDatabaseName("ix_gstr3b_adjustments_shop_id_return_period_id_reverses_adjust");
+
+                b.ToTable("gstr3b_adjustments", t =>
+                    {
+                        t.HasCheckConstraint("ck_gstr3b_adjustment_amounts", "coalesce(taxable_value, 0) >= 0 AND igst >= 0 AND cgst >= 0 AND cess >= 0 AND sgst >= 0 AND igst + cgst + sgst + cess > 0");
+
+                        t.HasCheckConstraint("ck_gstr3b_adjustment_reason", "length(btrim(reason)) > 0");
                     });
             });
 
@@ -10553,6 +10668,24 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("Id", "ShopId", "RecipientGstin", "ReturnPeriodValue")
                     .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_gstr2b_event_line");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.Gstr3bAdjustment", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.GstReturnPeriod", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId", "ReturnPeriodId")
+                    .HasPrincipalKey("ShopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_gstr3b_adjustments_gst_return_periods_shop_id_return_period");
+
+                b.HasOne("Intelibill.Domain.Entities.Gstr3bAdjustment", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId", "ReturnPeriodId", "ReversesAdjustmentId")
+                    .HasPrincipalKey("ShopId", "ReturnPeriodId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_gstr3b_adjustments_gstr3b_adjustments_shop_id_return_period");
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.HsnCache", b =>

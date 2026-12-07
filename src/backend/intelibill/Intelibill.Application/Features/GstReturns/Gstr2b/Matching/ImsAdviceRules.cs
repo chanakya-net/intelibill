@@ -6,14 +6,17 @@ public static class ImsAdviceRules
 {
     public static (ImsAdvice Advice, string ReasonKey) Advise(
         Gstr2bMatchOutcome outcome,
-        Gstr2bItcAvailability? availability,
+        Gstr2bPortalAdviceContext? portal,
         Gstr2bCaseAction? resolution,
         Gstr2bIneligibilityReason? reason)
     {
-        if (outcome == Gstr2bMatchOutcome.OnlyInBooks || availability is null)
+        if (outcome == Gstr2bMatchOutcome.OnlyInBooks || portal is null)
             return (ImsAdvice.NoAction, "NoPortalDocument");
 
-        if (availability != Gstr2bItcAvailability.Available)
+        if (portal.Value.ReverseCharge)
+            return (ImsAdvice.NoAction, "ReverseChargeOutsideIms");
+
+        if (portal.Value.Availability != Gstr2bItcAvailability.Available)
             return (ImsAdvice.NoAction, "ReviewPortalAvailability");
 
         if (resolution == Gstr2bCaseAction.MarkIneligible)
@@ -43,3 +46,5 @@ public static class ImsAdviceRules
             _ => (ImsAdvice.NoAction, "ReviewIneligibility"),
         };
 }
+
+public readonly record struct Gstr2bPortalAdviceContext(Gstr2bItcAvailability Availability, bool ReverseCharge);

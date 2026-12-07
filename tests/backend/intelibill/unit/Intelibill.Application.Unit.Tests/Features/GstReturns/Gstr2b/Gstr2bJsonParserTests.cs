@@ -29,6 +29,14 @@ public sealed class Gstr2bJsonParserTests
     }
 
     [Fact]
+    public void RefusesPopulatedUnsupportedSectionsRatherThanImportingPartialDocuments()
+    {
+        Assert.True(Parse(TradeSection + ""","ecom":[{"document":"ECO-1"}]""").IsError);
+        Assert.True(Parse(""" "impga":[{"boenum":123}] """).IsError);
+        Assert.False(Parse(TradeSection + ""","ecom":[]""").IsError);
+    }
+
+    [Fact]
     public void RejectsMalformedKnownSectionsAndInvalidMoney()
     {
         var malformedSections = new[]

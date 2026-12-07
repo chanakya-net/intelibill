@@ -43,7 +43,7 @@ internal sealed partial class GstReturnReadSnapshot
             returnCustomers);
     }
 
-    private async Task<(int Count, IReadOnlyList<string> Samples)> ReadSnapshotlessSalesAsync(
+    internal async Task<(int Count, IReadOnlyList<string> Samples)> ReadSnapshotlessSalesAsync(
         Guid shopId,
         DateOnly fromDate,
         DateOnly toDate,
@@ -109,7 +109,7 @@ internal sealed partial class GstReturnReadSnapshot
         return (count, samples);
     }
 
-    private async Task<(int Count, IReadOnlyList<string> Samples)> ReadUnprojectedSalesAsync(
+    internal async Task<(int Count, IReadOnlyList<string> Samples)> ReadUnprojectedSalesAsync(
         Guid shopId,
         DateOnly fromDate,
         DateOnly toDate,

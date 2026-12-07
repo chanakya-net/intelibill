@@ -9,7 +9,10 @@ internal static class Gstr2bEvidence
     public static string Of(Gstr2bLine line) => FinancialOperationHasher.Compute(new
     {
         line.Section,
+        line.DocumentKind,
         line.MatchKey,
+        line.DocumentNumber,
+        line.Irn,
         line.OriginalDocumentNumber,
         line.OriginalDocumentDate,
         line.DocumentDate,
