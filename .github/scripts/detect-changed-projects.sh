@@ -79,6 +79,11 @@ classify() {
     src/backend/licensing/* | tests/backend/licensing/* | tests/contracts/licensing/*)
       licensing_backend=true
       ;;
+    # Merchant backend unit tests and the merchant web specs both read these contracts.
+    tests/contracts/*)
+      merchant_backend=true
+      merchant_web=true
+      ;;
     tests/backend/shared/*)
       shared_regressions=true
       ;;

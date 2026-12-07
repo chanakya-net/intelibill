@@ -19,6 +19,7 @@ run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number && for
       - src/frontend/shared/**
       - tests/backend/intelibill/**
       - tests/release/**
+      - tests/contracts/**
       - Directory.Build.props
       - Directory.Packages.props
       - global.json
@@ -50,6 +51,7 @@ run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number && for
       - src/frontend/shared/**
       - tests/backend/intelibill/**
       - tests/release/**
+      - tests/contracts/**
       - Directory.Build.props
       - Directory.Packages.props
       - global.json
