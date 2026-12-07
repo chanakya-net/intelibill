@@ -1,5 +1,6 @@
 using Intelibill.Application.Features.Exports.Sales.Services;
 using Intelibill.Application.Features.GstReturns.Gstr1.Services;
+using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Policies;
 using Intelibill.Domain.ValueObjects;
@@ -167,8 +168,9 @@ internal sealed partial class GstReturnReadSnapshot
         DateOnly toDate,
         CancellationToken ct)
     {
-        var startUtc = new DateTimeOffset(fromDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var endUtcExclusive = new DateTimeOffset(toDate.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        // The period's dates are business (IST) days, so the window runs from IST midnight to IST midnight.
+        var startUtc = BusinessCalendar.StartOf(fromDate);
+        var endUtcExclusive = BusinessCalendar.StartOf(toDate.AddDays(1));
 
         var query = db.ReconciliationIssues
             .AsNoTracking()

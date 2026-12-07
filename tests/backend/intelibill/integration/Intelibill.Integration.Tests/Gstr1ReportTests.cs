@@ -319,6 +319,38 @@ public sealed class Gstr1ReportTests(PostgreSqlTestFixture fixture)
         return (itemId, batchId, barcode);
     }
 
+    [Fact]
+    public async Task LeaseExpiringJustAfterIstMidnight_IsReportedInTheNewMonthsDocumentSummary()
+    {
+        using var shop = await OpenShopAsync();
+        Clock.Set(Utc(2026, 11, 25, 10, 0));
+        await ReserveLeaseNumbersAsync(shop, 1);
+
+        // 2026-11-30T20:00Z is 01:30 IST on 1 December, so the unused numbers belong to December's Table 13.
+        await SetLeaseExpiryAsync(shop, Utc(2026, 11, 30, 20, 0));
+        Clock.Set(Utc(2026, 12, 5, 10, 0));
+
+        var november = await GetGstr1SummaryAsync(shop, "gstr1", "2026-11");
+        var december = await GetGstr1SummaryAsync(shop, "gstr1", "2026-12");
+
+        Assert.Equal(0, november.GetProperty("sectionCounts").GetProperty("docs").GetInt32());
+        Assert.Equal(1, december.GetProperty("sectionCounts").GetProperty("docs").GetInt32());
+    }
+
+    private async Task SetLeaseExpiryAsync(Shop shop, DateTimeOffset expiresAt)
+    {
+        await using var connection = new Npgsql.NpgsqlConnection(_factory.MigratorConnectionString);
+        await connection.OpenAsync();
+        await using var scope = new Npgsql.NpgsqlCommand("SELECT set_config('app.active_shop_id', @shop, false)", connection);
+        scope.Parameters.AddWithValue("shop", shop.ShopId.ToString("D"));
+        await scope.ExecuteNonQueryAsync();
+        await using var update = new Npgsql.NpgsqlCommand(
+            "UPDATE invoice_leases SET expires_at = @at WHERE shop_id = @shop", connection);
+        update.Parameters.AddWithValue("at", expiresAt);
+        update.Parameters.AddWithValue("shop", shop.ShopId);
+        Assert.Equal(1, await update.ExecuteNonQueryAsync());
+    }
+
     private static async Task<JsonElement> GetGstr1SummaryAsync(Shop shop, string slug, string period)
     {
         using var response = await SendAsync(shop, HttpMethod.Get, $"/api/gst-returns/{slug}/{period}/gstr1");

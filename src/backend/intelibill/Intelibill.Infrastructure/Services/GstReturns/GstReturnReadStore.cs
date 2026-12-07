@@ -1,6 +1,7 @@
 using System.Data;
 using Intelibill.Application.Features.Exports.Sales.Services;
 using Intelibill.Application.Features.GstReturns.Gstr1.Services;
+using Intelibill.Domain.Common;
 using Intelibill.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -134,46 +135,85 @@ internal sealed partial class GstReturnReadSnapshot(
         DateOnly periodEnd,
         CancellationToken cancellationToken)
     {
-        var startUtc = new DateTimeOffset(periodStart.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var endUtcExclusive = new DateTimeOffset(
-            periodEnd.AddDays(1).ToDateTime(TimeOnly.MinValue),
-            TimeSpan.Zero);
+        // Return periods are business (IST) months: a lease expiring at 01:30 IST on the 1st belongs to that month,
+        // although it is still the previous day in UTC.
+        var start = BusinessCalendar.StartOf(periodStart);
+        var endExclusive = BusinessCalendar.StartOf(periodEnd.AddDays(1));
+        var leases = new List<ExpiredLeaseRow>();
+        Guid? after = null;
+        while (true)
+        {
+            var page = await ReadExpiredLeasePageAsync(shopId, start, endExclusive, after, cancellationToken);
+            leases.AddRange(page);
+            if (page.Count < ExportReadLimits.PageSize)
+            {
+                break;
+            }
 
-        var leases = await db.InvoiceLeases
+            after = page[^1].Id;
+        }
+
+        return leases
+            .OrderBy(l => l.FiscalYearStart)
+            .ThenBy(l => l.Prefix, StringComparer.Ordinal)
+            .ThenBy(l => l.RangeStart)
+            .Select(ToFact)
+            .ToArray();
+    }
+
+    private async Task<List<ExpiredLeaseRow>> ReadExpiredLeasePageAsync(
+        Guid shopId,
+        DateTimeOffset start,
+        DateTimeOffset endExclusive,
+        Guid? after,
+        CancellationToken cancellationToken)
+    {
+        var query = db.InvoiceLeases
             .AsNoTracking()
             .Where(l => l.ShopId == shopId
-                && l.ExpiresAt >= startUtc
-                && l.ExpiresAt < endUtcExclusive)
-            .OrderBy(l => l.FiscalYearStart)
-            .ThenBy(l => l.Prefix)
-            .ThenBy(l => l.RangeStart)
+                && l.ExpiresAt >= start
+                && l.ExpiresAt < endExclusive);
+        if (after is { } lastId)
+        {
+            query = query.Where(l => l.Id.CompareTo(lastId) > 0);
+        }
+
+        return await query
+            .OrderBy(l => l.Id)
             .Take(ExportReadLimits.PageSize)
-            .Select(l => new
-            {
-                Series = l.InvoiceSequence.SeriesCode,
+            .Select(l => new ExpiredLeaseRow(
+                l.Id,
+                l.InvoiceSequence.SeriesCode,
                 l.Prefix,
                 l.FiscalYearStart,
                 l.NumberPadding,
                 l.RangeStart,
                 l.RangeEnd,
-                l.NextNumber,
-            })
+                l.NextNumber))
             .ToListAsync(cancellationToken);
-
-        return leases
-            .Select(l =>
-            {
-                var rangeSize = Math.Max(0, l.RangeEnd - l.RangeStart + 1);
-                var used = Math.Clamp(l.NextNumber - l.RangeStart, 0, rangeSize);
-                return new Gstr1ExpiredLeaseFact(
-                    l.Series,
-                    l.Prefix,
-                    l.FiscalYearStart,
-                    l.NumberPadding,
-                    l.RangeStart,
-                    l.RangeEnd,
-                    used);
-            })
-            .ToArray();
     }
+
+    private static Gstr1ExpiredLeaseFact ToFact(ExpiredLeaseRow lease)
+    {
+        var rangeSize = Math.Max(0, lease.RangeEnd - lease.RangeStart + 1);
+        var used = Math.Clamp(lease.NextNumber - lease.RangeStart, 0, rangeSize);
+        return new Gstr1ExpiredLeaseFact(
+            lease.Series,
+            lease.Prefix,
+            lease.FiscalYearStart,
+            lease.NumberPadding,
+            lease.RangeStart,
+            lease.RangeEnd,
+            used);
+    }
+
+    private sealed record ExpiredLeaseRow(
+        Guid Id,
+        string Series,
+        string Prefix,
+        int FiscalYearStart,
+        int NumberPadding,
+        int RangeStart,
+        int RangeEnd,
+        int NextNumber);
 }
