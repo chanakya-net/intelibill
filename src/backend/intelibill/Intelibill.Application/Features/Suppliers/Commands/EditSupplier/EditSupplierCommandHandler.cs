@@ -89,10 +89,7 @@ public sealed class EditSupplierCommandHandler(
             command.Name,
             command.ContactPersonName,
             command.ContactPersonPhone,
-            command.Address,
-            command.City,
-            command.State,
-            command.Pin,
+            new(command.Address, command.City, command.State, command.Pin),
             command.IsActive,
             command.IsPreferred);
 

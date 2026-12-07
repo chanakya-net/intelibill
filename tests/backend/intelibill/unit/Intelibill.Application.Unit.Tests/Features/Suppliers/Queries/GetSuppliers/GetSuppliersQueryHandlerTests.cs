@@ -37,7 +37,7 @@ public class GetSuppliersQueryHandlerTests
 
         _userRepository.GetByIdWithDetailsAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
 
-        var supplier = Supplier.Create(shop.Id, "Test Supplier", null, null, "Addr", "City", "State", "560001", true, false);
+        var supplier = Supplier.Create(shop.Id, "Test Supplier", null, null, new("Addr", "City", "State", "560001"), true, false);
         _supplierRepository.GetByShopIdAsync(shop.Id, false, Arg.Any<CancellationToken>())
             .Returns(new[] { supplier });
 
@@ -65,8 +65,8 @@ public class GetSuppliersQueryHandlerTests
 
         var suppliers = new[]
         {
-            Supplier.Create(shop.Id, "A Supplier", null, null, "Address", "City", "State", "560001", true, false),
-            Supplier.Create(shop.Id, "B Supplier", "Person", "+919999999999", "Address 2", "City", "State", "560002", true, true),
+            Supplier.Create(shop.Id, "A Supplier", null, null, new("Address", "City", "State", "560001"), true, false),
+            Supplier.Create(shop.Id, "B Supplier", "Person", "+919999999999", new("Address 2", "City", "State", "560002"), true, true),
         };
         _supplierRepository.GetByShopIdAsync(shop.Id, false, Arg.Any<CancellationToken>()).Returns(suppliers);
 

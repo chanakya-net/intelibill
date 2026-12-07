@@ -350,10 +350,7 @@ public sealed class ItemsProductDetailsTests(PostgreSqlTestFixture fixture) : It
                 supplier.Name,
                 supplier.ContactPersonName,
                 supplier.ContactPersonPhone,
-                supplier.Address,
-                supplier.City,
-                supplier.State,
-                supplier.Pin,
+                new(supplier.Address, supplier.City, supplier.State, supplier.Pin),
                 isActive: false,
                 supplier.IsPreferred);
 

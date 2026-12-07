@@ -307,7 +307,7 @@ public class CreatePurchaseOrderDraftCommandHandlerTests
     {
         var (actor, shop) = MakeOwner();
         var otherShop = Shop.Create("Other", "Addr", "City", "State", "560001", null, null, null);
-        var supplier = Supplier.Create(otherShop.Id, "Other Supplier", null, null, null, null, null, null, true, false);
+        var supplier = Supplier.Create(otherShop.Id, "Other Supplier", null, null, new(null, null, null, null), true, false);
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _supplierRepository.GetByIdAsync(supplier.Id, Arg.Any<CancellationToken>()).Returns(supplier);
 

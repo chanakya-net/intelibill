@@ -76,7 +76,7 @@ public class GetSupplierEntriesQueryHandlerTests
         var shopId = Guid.NewGuid();
         var user = User.CreateWithEmail("user@test.com", "pass", "T", "U");
         user.AddShopMembership(ShopMembership.Create(shopId, userId, ShopRole.Owner, false));
-        var supplier = Supplier.Create(Guid.NewGuid(), "Other Shop Supplier", null, null, "Addr", "City", "State", "560001", true, false);
+        var supplier = Supplier.Create(Guid.NewGuid(), "Other Shop Supplier", null, null, new("Addr", "City", "State", "560001"), true, false);
 
         _userRepository.GetByIdWithDetailsAsync(userId, Arg.Any<CancellationToken>())
             .Returns(user);
@@ -98,7 +98,7 @@ public class GetSupplierEntriesQueryHandlerTests
         var shopId = Guid.NewGuid();
         var user = User.CreateWithEmail("user@test.com", "pass", "T", "U");
         user.AddShopMembership(ShopMembership.Create(shopId, userId, ShopRole.Manager, false));
-        var supplier = Supplier.Create(shopId, "Fresh Foods", null, null, "Addr", "City", "State", "560001", true, false);
+        var supplier = Supplier.Create(shopId, "Fresh Foods", null, null, new("Addr", "City", "State", "560001"), true, false);
         var entry = SupplierLedgerEntry.Create(shopId, supplier.Id, null, SupplierLedgerEntryType.PaymentMade, 500m, DateOnly.FromDateTime(DateTime.UtcNow), null, userId).Value;
 
         _userRepository.GetByIdWithDetailsAsync(userId, Arg.Any<CancellationToken>())

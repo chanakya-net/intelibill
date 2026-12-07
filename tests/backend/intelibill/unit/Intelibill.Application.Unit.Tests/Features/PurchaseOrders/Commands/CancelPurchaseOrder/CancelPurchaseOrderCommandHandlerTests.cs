@@ -64,7 +64,7 @@ public class CancelPurchaseOrderCommandHandlerTests
     public async Task HandleAsync_WhenAlreadyCancelled_ReturnsCannotCancelInvalidStatus()
     {
         var (actor, shop) = MakeOwner();
-        var supplier = Supplier.Create(shop.Id, "Acme", null, null, null, null, null, null, true, false);
+        var supplier = Supplier.Create(shop.Id, "Acme", null, null, new(null, null, null, null), true, false);
         var po = PurchaseOrder.CreateDraft(shop.Id, "PO-2026-000001", supplier.Id, null, null, null, null);
         po.AddLine(Guid.NewGuid(), "Widget", 5, 10m);
         po.Place(supplier.Id);
@@ -121,7 +121,7 @@ public class CancelPurchaseOrderCommandHandlerTests
     public async Task HandleAsync_WhenNullReason_ReturnsCancellationReasonRequired()
     {
         var (actor, shop) = MakeOwner();
-        var supplier = Supplier.Create(shop.Id, "Acme", null, null, null, null, null, null, true, false);
+        var supplier = Supplier.Create(shop.Id, "Acme", null, null, new(null, null, null, null), true, false);
         var po = PurchaseOrder.CreateDraft(shop.Id, "PO-2026-000001", supplier.Id, null, null, null, null);
         po.AddLine(Guid.NewGuid(), "Widget", 5, 10m);
         po.Place(supplier.Id);
@@ -141,7 +141,7 @@ public class CancelPurchaseOrderCommandHandlerTests
     public async Task HandleAsync_WhenBlankReason_ReturnsCancellationReasonRequired()
     {
         var (actor, shop) = MakeOwner();
-        var supplier = Supplier.Create(shop.Id, "Acme", null, null, null, null, null, null, true, false);
+        var supplier = Supplier.Create(shop.Id, "Acme", null, null, new(null, null, null, null), true, false);
         var po = PurchaseOrder.CreateDraft(shop.Id, "PO-2026-000001", supplier.Id, null, null, null, null);
         po.AddLine(Guid.NewGuid(), "Widget", 5, 10m);
         po.Place(supplier.Id);
@@ -161,7 +161,7 @@ public class CancelPurchaseOrderCommandHandlerTests
     public async Task HandleAsync_PlacedWithZeroReceived_CancelsAndSaves()
     {
         var (actor, shop) = MakeOwner();
-        var supplier = Supplier.Create(shop.Id, "Acme", null, null, null, null, null, null, true, false);
+        var supplier = Supplier.Create(shop.Id, "Acme", null, null, new(null, null, null, null), true, false);
         var po = PurchaseOrder.CreateDraft(shop.Id, "PO-2026-000001", supplier.Id, null, null, null, null);
         po.AddLine(Guid.NewGuid(), "Widget", 5, 10m);
         po.Place(supplier.Id);

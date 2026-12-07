@@ -72,7 +72,7 @@ public class PlacePurchaseOrderCommandHandlerTests
         var (actor, shop) = MakeOwner();
         var supplierId = Guid.NewGuid();
         var po = MakeDraftWithLine(shop.Id, supplierId);
-        var supplier = Supplier.Create(shop.Id, "Acme", null, null, null, null, null, null, true, false);
+        var supplier = Supplier.Create(shop.Id, "Acme", null, null, new(null, null, null, null), true, false);
         po.Place(supplier.Id);
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
@@ -128,7 +128,7 @@ public class PlacePurchaseOrderCommandHandlerTests
     public async Task HandleAsync_WhenSupplierIsInactive_ReturnsSupplierInvalidForPlacement()
     {
         var (actor, shop) = MakeOwner();
-        var inactiveSupplier = Supplier.Create(shop.Id, "Inactive Co", null, null, null, null, null, null, false, false);
+        var inactiveSupplier = Supplier.Create(shop.Id, "Inactive Co", null, null, new(null, null, null, null), false, false);
         var po = PurchaseOrder.CreateDraft(shop.Id, "PO-2026-000001", inactiveSupplier.Id, null, null, null, null);
         po.AddLine(Guid.NewGuid(), "Widget", 1, 10m);
 
@@ -149,7 +149,7 @@ public class PlacePurchaseOrderCommandHandlerTests
     {
         var (actor, shop) = MakeOwner();
         var otherShop = Shop.Create("Other", "Addr", "City", "State", "560001", null, null, null);
-        var otherSupplier = Supplier.Create(otherShop.Id, "Other Supplier", null, null, null, null, null, null, true, false);
+        var otherSupplier = Supplier.Create(otherShop.Id, "Other Supplier", null, null, new(null, null, null, null), true, false);
         var po = PurchaseOrder.CreateDraft(shop.Id, "PO-2026-000001", otherSupplier.Id, null, null, null, null);
         po.AddLine(Guid.NewGuid(), "Widget", 1, 10m);
 
@@ -169,7 +169,7 @@ public class PlacePurchaseOrderCommandHandlerTests
     public async Task HandleAsync_WhenNoLines_ReturnsAtLeastOneLineRequired()
     {
         var (actor, shop) = MakeOwner();
-        var supplier = Supplier.Create(shop.Id, "Acme", null, null, null, null, null, null, true, false);
+        var supplier = Supplier.Create(shop.Id, "Acme", null, null, new(null, null, null, null), true, false);
         var po = PurchaseOrder.CreateDraft(shop.Id, "PO-2026-000001", supplier.Id, null, null, null, null);
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
@@ -188,7 +188,7 @@ public class PlacePurchaseOrderCommandHandlerTests
     public async Task HandleAsync_ValidOwner_PlacesPoAndSaves()
     {
         var (actor, shop) = MakeOwner();
-        var supplier = Supplier.Create(shop.Id, "Acme", null, null, null, null, null, null, true, false);
+        var supplier = Supplier.Create(shop.Id, "Acme", null, null, new(null, null, null, null), true, false);
         var po = PurchaseOrder.CreateDraft(shop.Id, "PO-2026-000001", supplier.Id, null, null, null, null);
         po.AddLine(Guid.NewGuid(), "Widget", 5, 10m);
 
@@ -213,7 +213,7 @@ public class PlacePurchaseOrderCommandHandlerTests
         var shop = Shop.Create("Main", "Addr", "City", "State", "560001", null, null, null);
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Manager, true));
 
-        var supplier = Supplier.Create(shop.Id, "Acme", null, null, null, null, null, null, true, false);
+        var supplier = Supplier.Create(shop.Id, "Acme", null, null, new(null, null, null, null), true, false);
         var po = PurchaseOrder.CreateDraft(shop.Id, "PO-2026-000001", supplier.Id, null, null, null, null);
         po.AddLine(Guid.NewGuid(), "Widget", 2, 50m);
 

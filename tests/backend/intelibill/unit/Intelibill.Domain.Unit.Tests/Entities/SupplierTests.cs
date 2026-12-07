@@ -14,10 +14,7 @@ public class SupplierTests
             "  Fresh Foods Pvt Ltd  ",
             "  Ramesh Kumar  ",
             "  +919876543210  ",
-            "  12 Market Road  ",
-            "  Bengaluru  ",
-            "  Karnataka  ",
-            "  560001  ",
+            new("  12 Market Road  ", "  Bengaluru  ", "  Karnataka  ", "  560001  "),
             true,
             false);
 
@@ -41,10 +38,7 @@ public class SupplierTests
             "Supplier",
             "   ",
             null,
-            "Address",
-            "City",
-            "State",
-            "560001",
+            new("Address", "City", "State", "560001"),
             true,
             true);
 
@@ -60,10 +54,7 @@ public class SupplierTests
             "Supplier",
             "Name",
             "+919999999999",
-            "Address",
-            "City",
-            "State",
-            "560001",
+            new("Address", "City", "State", "560001"),
             true,
             false);
 
@@ -71,10 +62,7 @@ public class SupplierTests
             "  Updated Supplier  ",
             "  New Contact  ",
             "  +918888888888  ",
-            "  42 MG Road  ",
-            "  Mysuru  ",
-            "  Karnataka  ",
-            "  570001  ",
+            new("  42 MG Road  ", "  Mysuru  ", "  Karnataka  ", "  570001  "),
             false,
             true);
 

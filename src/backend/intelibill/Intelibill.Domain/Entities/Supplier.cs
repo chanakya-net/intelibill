@@ -24,10 +24,7 @@ public sealed class Supplier : BaseEntity
         string name,
         string? contactPersonName,
         string? contactPersonPhone,
-        string? address,
-        string? city,
-        string? state,
-        string? pin,
+        SupplierAddress address,
         bool isActive,
         bool isPreferred,
         bool isSystem = false)
@@ -38,10 +35,10 @@ public sealed class Supplier : BaseEntity
             Name = name.Trim(),
             ContactPersonName = NormalizeOptional(contactPersonName),
             ContactPersonPhone = NormalizeOptional(contactPersonPhone),
-            Address = NormalizeOptional(address),
-            City = NormalizeOptional(city),
-            State = NormalizeOptional(state),
-            Pin = NormalizeOptional(pin),
+            Address = NormalizeOptional(address.Address),
+            City = NormalizeOptional(address.City),
+            State = NormalizeOptional(address.State),
+            Pin = NormalizeOptional(address.Pin),
             IsSystem = isSystem,
             IsActive = isActive,
             IsPreferred = isPreferred,
@@ -55,10 +52,7 @@ public sealed class Supplier : BaseEntity
             "Unknown Supplier",
             null,
             null,
-            null,
-            null,
-            null,
-            null,
+            new(null, null, null, null),
             isActive: true,
             isPreferred: false,
             isSystem: true);
@@ -68,20 +62,17 @@ public sealed class Supplier : BaseEntity
         string name,
         string? contactPersonName,
         string? contactPersonPhone,
-        string? address,
-        string? city,
-        string? state,
-        string? pin,
+        SupplierAddress address,
         bool isActive,
         bool isPreferred)
     {
         Name = name.Trim();
         ContactPersonName = NormalizeOptional(contactPersonName);
         ContactPersonPhone = NormalizeOptional(contactPersonPhone);
-        Address = NormalizeOptional(address);
-        City = NormalizeOptional(city);
-        State = NormalizeOptional(state);
-        Pin = NormalizeOptional(pin);
+        Address = NormalizeOptional(address.Address);
+        City = NormalizeOptional(address.City);
+        State = NormalizeOptional(address.State);
+        Pin = NormalizeOptional(address.Pin);
         IsActive = isActive;
         IsPreferred = isPreferred;
     }

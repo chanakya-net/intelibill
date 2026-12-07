@@ -57,7 +57,7 @@ public class GetProductDetailsByNameOrBarcodeQueryHandlerTests
 
         var item = Item.Create(shop.Id, "Rice", "Premium Rice", "kg", "111", true, owner.Id);
         item.UpdateTaxDefaults("1001", 18m, false);
-        var supplier = Supplier.Create(owner.Id, "Acme Foods", null, null, "Street", "City", "State", "560001", true, false);
+        var supplier = Supplier.Create(owner.Id, "Acme Foods", null, null, new("Street", "City", "State", "560001"), true, false);
         var batch = CreateBatch(shop.Id, item.Id, owner.Id, supplier.Id, costPrice: 80m, mrp: 120m, salesPrice: 100m, taxRatePercent: 5m, taxIncluded: true);
 
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
@@ -96,7 +96,7 @@ public class GetProductDetailsByNameOrBarcodeQueryHandlerTests
         var barcode = CreateQrLikeBarcode();
         var item = Item.Create(shop.Id, "Tea", null, "box", barcode, true, owner.Id);
         item.UpdateTaxDefaults("0902", 18m, true);
-        var inactiveSupplier = Supplier.Create(owner.Id, "Old Supplier", null, null, "Street", "City", "State", "560001", false, false);
+        var inactiveSupplier = Supplier.Create(owner.Id, "Old Supplier", null, null, new("Street", "City", "State", "560001"), false, false);
         var batch = CreateBatch(shop.Id, item.Id, owner.Id, inactiveSupplier.Id, costPrice: 20m, mrp: 30m, salesPrice: 25m, taxRatePercent: 12m, taxIncluded: true);
 
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);

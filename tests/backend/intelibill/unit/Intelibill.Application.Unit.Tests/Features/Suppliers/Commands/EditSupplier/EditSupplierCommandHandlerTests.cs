@@ -55,7 +55,7 @@ public class EditSupplierCommandHandlerTests
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
         var otherShopId = Guid.NewGuid();
-        var supplier = Supplier.Create(otherShopId, "Other", null, null, "Addr", "City", "State", "560001", true, false);
+        var supplier = Supplier.Create(otherShopId, "Other", null, null, new("Addr", "City", "State", "560001"), true, false);
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _supplierRepository.GetByIdAsync(supplier.Id, Arg.Any<CancellationToken>()).Returns(supplier);
@@ -77,7 +77,7 @@ public class EditSupplierCommandHandlerTests
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
         var supplier = Supplier.Create(
-            shop.Id, "Old", "Person", "+919999999999", "Old Address", "City", "State", "560001", true, false);
+            shop.Id, "Old", "Person", "+919999999999", new("Old Address", "City", "State", "560001"), true, false);
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _supplierRepository.GetByIdAsync(supplier.Id, Arg.Any<CancellationToken>()).Returns(supplier);

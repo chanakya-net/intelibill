@@ -41,10 +41,7 @@ public sealed class AddSupplierCommandHandler(
             command.Name,
             command.ContactPersonName,
             command.ContactPersonPhone,
-            command.Address,
-            command.City,
-            command.State,
-            command.Pin,
+            new(command.Address, command.City, command.State, command.Pin),
             command.IsActive,
             command.IsPreferred,
             isSystem: false);
