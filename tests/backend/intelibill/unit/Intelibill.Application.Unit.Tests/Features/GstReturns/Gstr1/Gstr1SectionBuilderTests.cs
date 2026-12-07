@@ -229,6 +229,48 @@ public sealed class Gstr1SectionBuilderTests
         Assert.Equal(["A/2627/000010"], item.Samples);
     }
 
+    [Fact]
+    public void Assemble_ExemptsNonGstLinesFromMissingHsnChecklist_WhileFlaggingOtherSupplyClasses()
+    {
+        var key = new GstReturnPeriodKey(
+            Guid.NewGuid(), SellerGstin, GstReturnType.Gstr1, GstPeriodKind.Month,
+            new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31));
+
+        var allowedMixedRows = new[]
+        {
+            MakeRow("GQ/2627/000006", new(2026, 12, 7), null, "29", false, 1,
+                GstSupplyClass.NilRated, "100190", "NOS", 1m, 0m, 200m, 0m, 0m, 0m, 600m, returnPeriod: 202612),
+            MakeRow("GQ/2627/000006", new(2026, 12, 7), null, "29", false, 2,
+                GstSupplyClass.Exempt, "100290", "NOS", 1m, 0m, 200m, 0m, 0m, 0m, 600m, returnPeriod: 202612),
+            MakeRow("GQ/2627/000006", new(2026, 12, 7), null, "29", false, 3,
+                GstSupplyClass.NonGst, null, "NOS", 1m, 0m, 200m, 0m, 0m, 0m, 600m, returnPeriod: 202612),
+        };
+
+        var cleanReport = Gstr1ReportAssembler.Assemble(new Gstr1SourceInput(
+            key, GstFilingFrequency.Monthly, Today: new DateOnly(2027, 1, 5), MinimumHsnDigits: 6,
+            allowedMixedRows, [], EmptyFacts()));
+
+        Assert.DoesNotContain(cleanReport.Checklist, c => c.Code == Gstr1ChecklistCodes.MissingHsn);
+        var exemp = Assert.Single(cleanReport.Exemp);
+        Assert.Equal(200m, exemp.NilRated);
+        Assert.Equal(200m, exemp.Exempt);
+        Assert.Equal(200m, exemp.NonGst);
+
+        var rowsWithMissingExemptHsn = allowedMixedRows.Append(
+            MakeRow("GQ/2627/000007", new(2026, 12, 8), null, "29", false, 1,
+                GstSupplyClass.Exempt, null, "NOS", 1m, 0m, 100m, 0m, 0m, 0m, 100m, returnPeriod: 202612))
+            .ToArray();
+
+        var flaggedReport = Gstr1ReportAssembler.Assemble(new Gstr1SourceInput(
+            key, GstFilingFrequency.Monthly, Today: new DateOnly(2027, 1, 5), MinimumHsnDigits: 6,
+            rowsWithMissingExemptHsn, [], EmptyFacts()));
+
+        var missingHsn = Assert.Single(flaggedReport.Checklist, c => c.Code == Gstr1ChecklistCodes.MissingHsn);
+        Assert.Equal(Gstr1ChecklistSeverity.Blocking, missingHsn.Severity);
+        Assert.Equal(1, missingHsn.Count);
+        Assert.Equal(["GQ/2627/000007"], missingHsn.Samples);
+    }
+
     private static Gstr1OutwardRow MakeRow(
         string docNumber,
         DateOnly docDate,

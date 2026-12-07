@@ -86,8 +86,11 @@ public static class Gstr1ChecklistBuilder
         Gstr1SourceInput input,
         IReadOnlyList<ClassifiedGstr1Document> activeDocs)
     {
+        // Match checkout (InvoiceRegularParticulars) and catalogue rules: NonGst supplies do not require an HSN/SAC.
         var missingHsnDocs = activeDocs
-            .Where(doc => doc.Lines.Any(line => !HsnCode.HasAtLeastDigits(line.HsnSac, input.MinimumHsnDigits)))
+            .Where(doc => doc.Lines.Any(line =>
+                line.SupplyClass != GstSupplyClass.NonGst
+                && !HsnCode.HasAtLeastDigits(line.HsnSac, input.MinimumHsnDigits)))
             .Select(doc => doc.DocNumber)
             .Distinct(StringComparer.Ordinal)
             .OrderBy(n => n, StringComparer.Ordinal)

@@ -209,6 +209,116 @@ public sealed class Gstr1ReportTests(PostgreSqlTestFixture fixture)
         Assert.Equal("GstReturn.NotRegularTaxpayer", await ReadErrorCodeAsync(compResp));
     }
 
+    [Fact]
+    public async Task NonGstLineWithoutHsn_DoesNotTriggerMissingHsnBlocker_AndAllowsPrepare()
+    {
+        using var shop = await OpenShopAsync();
+        Clock.Set(Utc(2026, 10, 5, 10, 0));
+
+        var (nonGstItemId, nonGstBatchId, nonGstBarcode) = await AddZeroTaxStockAsync(shop, "Non-GST Goods", null, "NonGst");
+        var (exemptItemId, exemptBatchId, exemptBarcode) = await AddZeroTaxStockAsync(shop, "Exempt Goods", "100290", "Exempt");
+        Assert.NotEqual(Guid.Empty, nonGstItemId);
+        Assert.NotEqual(Guid.Empty, exemptItemId);
+
+        using var saleResp = await SendAsync(shop, HttpMethod.Post, "/api/sales", new
+        {
+            idempotencyKey = Guid.NewGuid().ToString(),
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 400m,
+            dueAmount = 0m,
+            items = new object[]
+            {
+                new
+                {
+                    barcode = nonGstBarcode,
+                    batchNumber = "B-001",
+                    itemName = "Non-GST Goods",
+                    quantity = 1m,
+                    costPrice = 100m,
+                    salesPrice = 200m,
+                    mrp = 200m,
+                    taxRatePercent = 0m,
+                    isPriceIncludingTax = false,
+                    inventoryBatchId = nonGstBatchId,
+                },
+                new
+                {
+                    barcode = exemptBarcode,
+                    batchNumber = "B-001",
+                    itemName = "Exempt Goods",
+                    quantity = 1m,
+                    costPrice = 100m,
+                    salesPrice = 200m,
+                    mrp = 200m,
+                    taxRatePercent = 0m,
+                    isPriceIncludingTax = false,
+                    inventoryBatchId = exemptBatchId,
+                },
+            },
+        });
+        var saleBody = await saleResp.Content.ReadAsStringAsync();
+        Assert.True(saleResp.StatusCode == HttpStatusCode.Created, saleBody);
+
+        Clock.Set(Utc(2026, 11, 5, 10, 0));
+
+        var summary = await GetGstr1SummaryAsync(shop, "gstr1", "2026-10");
+        Assert.False(summary.GetProperty("isDraft").GetBoolean());
+        Assert.DoesNotContain(
+            summary.GetProperty("checklist").EnumerateArray(),
+            c => c.GetProperty("code").GetString() == "MissingHsn");
+        var exemp = Assert.Single(summary.GetProperty("sections").GetProperty("exemp").EnumerateArray());
+        Assert.Equal(200m, exemp.GetProperty("exempt").GetDecimal());
+        Assert.Equal(200m, exemp.GetProperty("nonGst").GetDecimal());
+
+        using var prepareResp = await SendAsync(shop, HttpMethod.Post, "/api/gst-returns/gstr1/2026-10/prepare", new
+        {
+            expectedHash = summary.GetProperty("figuresHash").GetString()!,
+            operationKey = $"prep-nongst-{Guid.NewGuid():N}",
+        });
+        var prepareBody = await prepareResp.Content.ReadAsStringAsync();
+        Assert.True(prepareResp.StatusCode == HttpStatusCode.OK, prepareBody);
+    }
+
+    private static async Task<(Guid ItemId, Guid BatchId, string Barcode)> AddZeroTaxStockAsync(
+        Shop shop,
+        string name,
+        string? hsnCode,
+        string supplyClass)
+    {
+        var barcode = $"NG-{Guid.NewGuid():N}"[..16];
+        using var inbound = await SendAsync(shop, HttpMethod.Post, "/api/inventory/inbound", new
+        {
+            itemName = name,
+            barcode,
+            batchNumber = "B-001",
+            hsnCode = hsnCode ?? "1006",
+            uom = "pcs",
+            quantity = 5m,
+            totalPurchaseCost = 500m,
+            mrp = 200m,
+            salesPrice = 200m,
+        });
+        var inboundBody = await inbound.Content.ReadAsStringAsync();
+        Assert.True(inbound.IsSuccessStatusCode, inboundBody);
+        var inboundJson = JsonElement.Parse(inboundBody);
+        var itemId = inboundJson.GetProperty("itemId").GetGuid();
+        var batchId = inboundJson.GetProperty("inventoryBatchId").GetGuid();
+
+        using var patch = await SendAsync(shop, HttpMethod.Patch, $"/api/items/{itemId}", new
+        {
+            name,
+            barcode,
+            description = (string?)null,
+            uom = "pcs",
+            hsnCode,
+            defaultTaxRatePercent = 0m,
+            supplyClass,
+        });
+        var patchBody = await patch.Content.ReadAsStringAsync();
+        Assert.True(patch.IsSuccessStatusCode, patchBody);
+        return (itemId, batchId, barcode);
+    }
+
     private static async Task<JsonElement> GetGstr1SummaryAsync(Shop shop, string slug, string period)
     {
         using var response = await SendAsync(shop, HttpMethod.Get, $"/api/gst-returns/{slug}/{period}/gstr1");
