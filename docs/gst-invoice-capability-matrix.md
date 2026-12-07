@@ -106,9 +106,9 @@ cancellation rows into `gst_outward_lines` in the credit note's original `return
 |---|---|
 | Supplier invoice or debit note | Positive inward tax facts and declared ITC by tax head. |
 | Supplier credit note | Negative inward facts against the original invoice. |
-| Bill void | Opposite inward amounts in the open void month. The original booking stays in its period. |
+| Bill void | Opposite inward amounts in the open void month. The original booking stays in its period. ITC that a filed GSTR-3B already claimed for the bill is taken back in 4B(2) of the return covering the void month. |
 | Reverse-charge purchase | Separate GST and cess obligations. Supplier payable covers the goods or services and round-off. |
-| Operating or capital expense with GST | Single-rate inward expense with eligibility and category. Duplicate registered supplier documents are checked across expenses and bills. |
+| Operating or capital expense with GST | Single-rate inward expense with eligibility and category. An expense is always an invoice, so the duplicate check against bills covers only the supplier's invoices; a debit or credit note may reuse the number. |
 | Commercial purchase return debit note | Printable shipment snapshot. Accepting the supplier’s credit note records the inward GST adjustment. |
 
 Line eligibility supports eligible ITC, section 17(5) blocks, rule 42/43 reversals and other ineligibility.
@@ -189,7 +189,7 @@ Review 1.
 |---|---|
 | R-DOC-1 | **Built.** Reportable outward natures in phase 1: Tax Invoices and Bills of Supply (Table 13 `doc_num: 1` "Invoices for outward supply", one row per distinct series) and Credit Notes (`doc_num: 5`). Unregistered-seller commercial receipts (`R-CN-9`) are excluded. |
 | R-DOC-2 | **Built.** Table 13 reports series, nature, `from`, `to`, `totnum`, `cancel`, `net_issue` per period owning the issued/cancelled documents. |
-| R-DOC-3 | **Built.** A series row covers only numbers the period accounts for: documents issued in it, plus the unused tail of offline leases that expired in it, counted as `cancel` (e.g., `200 / 163 / 37` when the 37 used numbers sync that month), so no number is reused or reported twice (CGST Rule 46). Other numbers inside the row's span may be in use elsewhere (an open lease, another month), so they raise the `NumberingGaps` warning and are never counted as `cancel`. |
+| R-DOC-3 | **Built.** A series row covers only numbers the period accounts for: documents issued in it, plus the unused tail of offline leases that expired in it (the IST month of the expiry instant), counted as `cancel` (e.g., `200 / 163 / 37` when the 37 used numbers sync that month), so no number is reused or reported twice (CGST Rule 46). Other numbers inside the row's span may be in use elsewhere (an open lease, another month), so they raise the `NumberingGaps` warning and are never counted as `cancel`. |
 | R-DOC-4 | **Built.** Snapshot-less GST sales (`SnapshotlessSales`) and unprojected GST sales (`UnprojectedSales`) surface as blocking GSTR-1 checklist items and refuse `prepare` (`GstReturn.Gstr1BlockingIssues`) until resolved; draft summary and export remain accessible and identify affected sales. |
 | R-DOC-5 | **Built.** Cancelled credit notes are excluded from value tables and counted as `cancel` in their own credit-note series (`doc_num: 5`). |
 
@@ -289,7 +289,7 @@ Review 1 and 2.
 | 3.1(d) | Recorded reverse-charge liability. Show missing required external self-invoice references in both exports. | R-RCM-1 through R-RCM-3 |
 | 3.2 | Interstate outward figures split by place of supply and recipient class | R-B2CL-1, R-CLS-1 |
 | 4A(3), 4A(5) | Eligible reverse-charge ITC and eligible ordinary domestic purchase ITC respectively | R-RCM-2, R-ITC-1, R-ITC-2 |
-| 4B(1), 4B(2), 4C | Permanent and temporary reversals, then net ITC. Confirm row eligibility and amounts. | R-ITC-1, R-ITC-2 |
+| 4B(1), 4B(2), 4C | Permanent and temporary reversals, then net ITC. 4B(2) also takes back credit a filed return claimed for a bill since voided (4B(1) is limited to rules 38, 42, 43 and section 17(5)); it is not reclaimable. Confirm row eligibility and amounts. | R-ITC-1, R-ITC-2 |
 | 4D(1), 4D(2) | Confirm treatment of earlier temporary reversals reclaimed and time/POS-ineligible ITC separately. | R-ITC-1, R-ITC-4 |
 | 5 | Exempt, composition and non-GST inward by inter/intrastate status | R-ITC-1 |
 | 3.1(b), 3.1.1, import/ISD rows, 5.1 and 6.1 | See the scope register for unsupported and portal-completed entries | R-OUT |

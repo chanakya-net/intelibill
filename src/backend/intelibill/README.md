@@ -15,7 +15,7 @@ profile and replace ledger mappings at `PUT /api/shops/{shopId}/tally-profile/le
 Owners and Managers can export masters, vouchers or both at `GET /api/exports/tally`, track a full or
 only-new export at `POST /api/exports/tally/batches`, list batches at `GET /api/exports/tally/batches`,
 re-download one at `GET /api/exports/tally/batches/{id}/file`, and download opening balances at
-`GET /api/exports/tally/opening-balances?asOf=yyyy-MM-dd`. For both, the ZIP contains `1-masters.xml`
+`POST /api/exports/tally/opening-balances?asOf=yyyy-MM-dd` (a POST because it records a batch). For both, the ZIP contains `1-masters.xml`
 and `2-vouchers.xml`. The sales endpoint now supports Excel and PDF. See the
 [TallyPrime test guide](../../frontend/intelibill/tests/tally-export-manual.md) for local verification.
 Shop GST filing profiles live at `GET/PUT /api/shops/{shopId}/gst-filing-profile` (Owner declares revisions,

@@ -79,7 +79,8 @@ positive charge after credit. Licensing owns the credit calculation and the deci
 - **Recorded facts**: what has been issued or posted is never edited. A void, return, reversal or correction is a
   new fact, dated when it is made, so a closed period never changes. Issued invoice snapshots use `version: 3`
   (`IssuedInvoiceSnapshot.CurrentVersion = 3`), recording `SupplyClass` and `SaleItemId` on each line and freezing
-  the active `TurnoverBand` in `InvoiceSellerProfile` (and on offline `InvoiceLease` reservations). Online sales
+  the active `TurnoverBand` in `InvoiceSellerProfile` (and on offline `InvoiceLease` reservations; an offline sale
+  on a lease without a frozen profile reads the band in force on its business date). Online sales
   always resolve line HSN/SAC from the item or service master and refuse client mismatches (`Sale.HsnCodeMismatch`);
   offline sync preserves the device-printed HSN/SAC and emits a warning when it differs from the master. Regular-seller
   returns that reverse taxable value or output tax on a documented invoice freeze an `IssuedCreditNoteSnapshot`
@@ -163,7 +164,9 @@ positive charge after credit. Licensing owns the credit calculation and the deci
   its status. Return figures plug in through `IGstReturnFiguresSource`.
 - **GSTR-1 & IFF reporting**: `Gstr1ReportLoader` reads `gst_outward_lines` under a `REPEATABLE READ READ ONLY`
   snapshot (`IGstReturnReadStore`, keyset-paged in `ExportReadLimits.PageSize` batches and bounded by
-  `ExportReadLimits.SourceRows`), runs the pure `Gstr1ReportAssembler` (B2B, B2CL with dated Notification 02/2024-CT
+  `ExportReadLimits.StatutoryReturnRows`, which is higher than the download limit because a return cannot be narrowed),
+  reads offline leases that expired between IST midnights of the period, runs the pure `Gstr1ReportAssembler`
+  (B2B, B2CL with dated Notification 02/2024-CT
   threshold, B2CS net of non-B2CL credit notes, CDNR, CDNUR, Table 8 EXEMP, Table 12 `hsn_b2b`/`hsn_b2c`, Table 13
   `doc_issue`, and 12-item pre-filing checklist), and renders deterministic portal JSON (`IGstr1JsonRenderer` + SHA-256
   `X-Gst-Figures-Hash`) and 9-sheet ClosedXML Excel (`IGstr1ExcelRenderer`). `Gstr1FiguresSource` is registered for
@@ -175,7 +178,10 @@ positive charge after credit. Licensing owns the credit calculation and the deci
 
 - `SupplierBill` freezes domestic inward invoices and supplier debit and credit notes. One active document
   can use a given normalized number per supplier, financial year and document type. A registered supplier's
-  duplicate check also covers its live GST expenses. One active bill can link a receipt lot.
+  invoices are also checked against its live GST expenses, which are always invoices; its debit and credit notes are
+  not. One active bill can link a receipt lot, for the whole received quantity or for no more than the quantity
+  received less what was already shipped back. A shorter bill spreads its recoverable ITC over the received units
+  less those shipped back; a whole-receipt bill spreads it over every received unit.
 - Bill booking writes one original row per line to `gst_inward_lines`. Credit note quantities, document
   values, taxes and ITC are negative. A void preserves the original facts, releases its receipt links and
   projects one sign-reversed row per original row using the void's business date. New bills, bill voids,
@@ -231,7 +237,10 @@ positive charge after credit. Licensing owns the credit calculation and the deci
 - The GSTR-1 comparison adds earlier filed IFF reports once for QRMP. The inward comparison uses the
   combined quarter-end GSTR-2B statement. Missing statements or affected amendment summaries leave
   comparison cells unavailable. Eligible matched book credit is capped by available portal tax per head.
-- `Gstr3bWorksheetBuilder` calculates worksheet rows and warnings. Owner or manager adjustment entries
+- `Gstr3bWorksheetBuilder` calculates worksheet rows and warnings. When a bill whose credit a filed GSTR-3B
+  claimed is voided, the return whose months hold the void's reversal rows takes the frozen claimed amount back in
+  4B(2). Each void books its reversal in one month, so a bill is taken back once. Prepared returns do not count:
+  filing recomputes their figures, which no longer claim the voided bill. Owner or manager adjustment entries
   are append-only. Reversals offset one earlier entry within the same shop and return period.
   A document-scoped lock serializes RCM offsets and caps them per head across return periods.
 - `Gstr3bFiguresSource` produces canonical figures and a SHA-256 digest. It records the set of bills whose

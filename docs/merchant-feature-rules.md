@@ -144,7 +144,8 @@ read; no file is ever truncated.
 | Sales export date window | 366 days | `SalesExportRange.MaxDays` |
 | PDF logical rows | 2,000 | `ExportReadLimits.PdfRows` |
 | XLSX and Tally XML logical rows | 50,000 | `ExportReadLimits.FileRows` |
-| Distinct source records per export (sales & GSTR-1) | 50,000 | `ExportReadLimits.SourceRows` |
+| Distinct source records per export (sales, Tally) | 50,000 | `ExportReadLimits.SourceRows` |
+| Outward rows read for a statutory return (GSTR-1, IFF, GSTR-3B outward) | 300,000 | `ExportReadLimits.StatutoryReturnRows` |
 | Customer and supplier directory page | 100, default 20 | directory query validators |
 | Directory search text | 200 characters | directory query validators |
 
@@ -178,8 +179,9 @@ An item-mode voucher export requires receiving evidence linked to posted supplie
   the next incremental file and re-download the original from history if the earlier import needs to be repeated.
   If the company already has files from the retired sales export, verify overlapping voucher IDs and ledger names
   in a backup company before importing the first tracked file.
-- **Bounds:** exports share the 366-day window and 50,000 source/output limits. Opening balances use an as-of date
-  and the same row limits. Party balances include open bill allocations and on-account balances. Cash uses the
+- **Bounds:** exports share the 366-day window and 50,000 source/output limits. A start after the end is refused with
+  `Export.InvalidDateRange`; a range over 366 days with `Export.DateRangeTooLong`. Opening balances are a `POST`
+  (the export records a batch and freezes party names), take an as-of date and use the same row limits. Party balances include open bill allocations and on-account balances. Cash uses the
   latest counted close for each till through the cutoff, and bank openings are zero. Item-mode opening includes
   reconstructable batch quantities and stock value. Use a fresh company or back up existing balances before import.
 - **History:** the original file is available for 90 days. A periodic cleanup removes expired file bytes and keeps
@@ -285,8 +287,9 @@ Regular GST shops inspect and export outward return figures from `gst_outward_li
   download `GET /api/gst-returns/{returnType}/{period}/gstr1/export?format=json|xlsx` (`History`), which returns
   `GSTR1_{gstin}_{fp}.json|xlsx` (or `IFF_{gstin}_{fp}.json|xlsx`, with `fp` = `MMYYYY` of the period's ending month)
   and exposes the canonical SHA-256 hash in `X-Gst-Figures-Hash`.
-- **Snapshot & limits:** Reads run in a `REPEATABLE READ READ ONLY` transaction, capped at `ExportReadLimits.SourceRows`
-  (50,000 source ledger rows; `Export.ReadLimitExceeded`) and paged in `ExportReadLimits.PageSize` (1,000) keyset batches.
+- **Snapshot & limits:** Reads run in a `REPEATABLE READ READ ONLY` transaction, capped at
+  `ExportReadLimits.StatutoryReturnRows` (300,000 outward ledger rows, enough for a busy QRMP quarter; a return cannot
+  be narrowed like a download; `Export.ReadLimitExceeded` beyond it) and paged in `ExportReadLimits.PageSize` (1,000) keyset batches.
   Once a period is `Filed`, summary and exports serve the immutable `FiledFiguresJson` / `FiledHash` snapshot.
 - **Pre-filing checklist & prepare lock:** Blocking items (`SnapshotlessSales`, `UnprojectedSales`, `MissingHsn`,
   `InvalidBuyerGstin`, `GstinChangedInPeriod`) refuse `prepare` with `GstReturn.Gstr1BlockingIssues` while draft
