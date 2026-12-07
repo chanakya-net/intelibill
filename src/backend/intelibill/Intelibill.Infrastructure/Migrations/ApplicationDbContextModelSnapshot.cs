@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206183248_GstReturnPeriods";
+    public override string LastMigrationId => "20261207053856_SupplierGstProfile";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -731,6 +731,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(32)")
                     .HasColumnName("phone_number");
 
+                b.Property<string>("RegistrationType")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("registration_type");
+
                 b.Property<Guid>("ShopId")
                     .HasColumnType("uuid")
                     .HasColumnName("shop_id");
@@ -743,6 +748,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("updated_at");
+
+                b.Property<string>("Uin")
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("uin");
 
                 b.HasKey("Id")
                     .HasName("pk_customers");
@@ -761,6 +771,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_customers_credit_policy_mode", "credit_policy_mode IN (1, 2)");
 
                         t.HasCheckConstraint("ck_customers_credit_terms_days", "credit_terms_days IS NULL OR credit_terms_days BETWEEN 0 AND 365");
+
+                        t.HasCheckConstraint("ck_customers_registration_gstin", "CASE WHEN registration_type = 'UIN' THEN uin IS NOT NULL AND gstin IS NULL ELSE uin IS NULL AND (registration_type IS NULL OR (registration_type <> 'UNREGISTERED') = (gstin IS NOT NULL)) END");
+
+                        t.HasCheckConstraint("ck_customers_registration_type", "registration_type IN ('REGULAR', 'COMPOSITION', 'UNREGISTERED', 'UIN', 'SEZ')");
                     });
             });
 
@@ -6998,6 +7012,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<string>("Gstin")
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("gstin");
+
                 b.Property<bool>("IsActive")
                     .HasColumnType("boolean")
                     .HasColumnName("is_active");
@@ -7012,25 +7031,43 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue(false)
                     .HasColumnName("is_system");
 
+                b.Property<string>("LegalName")
+                    .HasMaxLength(180)
+                    .HasColumnType("character varying(180)")
+                    .HasColumnName("legal_name");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(180)
                     .HasColumnType("character varying(180)")
                     .HasColumnName("name");
 
+                b.Property<string>("Pan")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("pan");
+
                 b.Property<string>("Pin")
                     .HasMaxLength(16)
                     .HasColumnType("character varying(16)")
                     .HasColumnName("pin");
 
+                b.Property<string>("RegistrationType")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("UNREGISTERED")
+                    .HasColumnName("registration_type");
+
                 b.Property<Guid>("ShopId")
                     .HasColumnType("uuid")
                     .HasColumnName("shop_id");
 
-                b.Property<string>("State")
-                    .HasMaxLength(120)
-                    .HasColumnType("character varying(120)")
-                    .HasColumnName("state");
+                b.Property<string>("StateCode")
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)")
+                    .HasColumnName("state_code");
 
                 b.Property<DateTimeOffset?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -7045,6 +7082,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ShopId")
                     .HasDatabaseName("ix_suppliers_shop_id");
 
+                b.HasIndex("ShopId", "Gstin")
+                    .IsUnique()
+                    .HasDatabaseName("ux_suppliers_shop_gstin")
+                    .HasFilter("gstin IS NOT NULL");
+
                 b.HasIndex("ShopId", "IsActive")
                     .HasDatabaseName("ix_suppliers_shop_id_is_active");
 
@@ -7053,7 +7095,14 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_suppliers_shop_id_is_system")
                     .HasFilter("is_system = true");
 
-                b.ToTable("suppliers");
+                b.ToTable("suppliers", t =>
+                    {
+                        t.HasCheckConstraint("ck_suppliers_gstin_required", "(registration_type IN ('REGULAR', 'COMPOSITION', 'SEZ')) = (gstin IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_suppliers_overseas_gst_profile", "CASE WHEN registration_type = 'OVERSEAS' THEN state_code IS NOT DISTINCT FROM '96' AND pan IS NULL ELSE state_code IS DISTINCT FROM '96' END");
+
+                        t.HasCheckConstraint("ck_suppliers_registration_type", "registration_type IN ('REGULAR', 'COMPOSITION', 'UNREGISTERED', 'OVERSEAS', 'SEZ')");
+                    });
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.SupplierLedgerEntry", b =>

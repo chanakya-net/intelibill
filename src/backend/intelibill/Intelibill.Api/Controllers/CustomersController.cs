@@ -90,7 +90,9 @@ public sealed class CustomersController : AuthenticatedControllerBase
                 request.CreditPolicyMode,
                 request.Gstin,
                 request.StateCode,
-                request.CreditTermsDays),
+                request.CreditTermsDays,
+                request.RegistrationType,
+                request.Uin),
             cancellationToken);
 
         return result.ToActionResult(customer => CreatedAtAction(nameof(GetCustomers), customer));
@@ -117,7 +119,9 @@ public sealed class CustomersController : AuthenticatedControllerBase
                 request.Gstin,
                 request.StateCode,
                 request.CreditTermsDays,
-                UserId),
+                UserId,
+                request.RegistrationType,
+                request.Uin),
             cancellationToken);
 
         return result.ToActionResult(Ok);
@@ -195,7 +199,9 @@ public sealed record AddCustomerRequest(
     decimal CreditLimit = 0m,
     string? Gstin = null,
     string? StateCode = null,
-    int? CreditTermsDays = null);
+    int? CreditTermsDays = null,
+    CustomerRegistrationType? RegistrationType = null,
+    string? Uin = null);
 
 /// <summary>Replaces the customer's details: an absent GSTIN, state or terms records none.</summary>
 /// <param name="CreditPolicyMode">Required; a request without one is refused as invalid.</param>
@@ -208,7 +214,9 @@ public sealed record EditCustomerRequest(
     CreditPolicyMode CreditPolicyMode,
     string? Gstin = null,
     string? StateCode = null,
-    int? CreditTermsDays = null);
+    int? CreditTermsDays = null,
+    CustomerRegistrationType? RegistrationType = null,
+    string? Uin = null);
 
 /// <param name="OperationKey">
 /// Required durable identity of this payment. A retry with the same key replays the committed result.

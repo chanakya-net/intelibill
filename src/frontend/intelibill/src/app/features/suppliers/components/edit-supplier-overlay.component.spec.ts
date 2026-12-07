@@ -42,7 +42,7 @@ describe('EditSupplierOverlayComponent', () => {
       contactPersonPhone: '+919999999999',
       address: 'Address',
       city: 'City',
-      state: 'State',
+      stateCode: '29', stateName: 'Karnataka', registrationType: 'Unregistered', gstin: null, pan: null, legalName: null,
       pin: '560001',
       isSystem: false,
       isActive,
@@ -82,7 +82,7 @@ describe('EditSupplierOverlayComponent', () => {
       name: '   ',
       address: '   ',
       city: '   ',
-      state: '   ',
+      gst: { stateCode: '' },
       pin: '   ',
     });
 
@@ -111,7 +111,7 @@ describe('EditSupplierOverlayComponent', () => {
     component.form.controls.contactPersonPhone.setValue('+919999999998');
     component.form.controls.address.setValue(' 42 MG Road ');
     component.form.controls.city.setValue(' Bengaluru ');
-    component.form.controls.state.setValue(' Karnataka ');
+    component.form.controls.gst.controls.stateCode.setValue('29');
     component.form.controls.pin.setValue(' 560001 ');
     component.form.controls.isActive.setValue(false);
     component.form.controls.isPreferred.setValue(true);
@@ -126,7 +126,11 @@ describe('EditSupplierOverlayComponent', () => {
       contactPersonPhone: '+919999999998',
       address: '42 MG Road',
       city: 'Bengaluru',
-      state: 'Karnataka',
+      stateCode: '29',
+      registrationType: 'Unregistered',
+      gstin: null,
+      pan: null,
+      legalName: null,
       pin: '560001',
       isActive: false,
       isPreferred: true,

@@ -1,3 +1,4 @@
+using Intelibill.Tests.Fixtures;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Unit.Tests.Common.Time;
 using Intelibill.Application.Common.Posting;
@@ -63,7 +64,7 @@ public class MakeSupplierPaymentCommandHandlerTests
         var membership = ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true);
         owner.AddShopMembership(membership);
         shop.AddMembership(membership);
-        var supplier = Supplier.Create(shop.Id, "Fresh Foods", null, null, new("42 MG Road", "Bengaluru", "Karnataka", "560001"), true, false);
+        var supplier = Supplier.Create(shop.Id, "Fresh Foods", null, null, new("42 MG Road", "Bengaluru", "560001"), TestSupplierProfiles.Karnataka, true, false);
         return (owner, shop, supplier);
     }
 
@@ -188,7 +189,7 @@ public class MakeSupplierPaymentCommandHandlerTests
     public async Task HandleAsync_SupplierBelongsToDifferentShop_ReturnsSupplierNotFound()
     {
         var (owner, shop, _) = BuildOwnerShopSupplier();
-        var foreignSupplier = Supplier.Create(Guid.NewGuid(), "Other Foods", null, null, new("1 Main St", "Chennai", "TN", "600001"), true, false);
+        var foreignSupplier = Supplier.Create(Guid.NewGuid(), "Other Foods", null, null, new("1 Main St", "Chennai", "600001"), TestSupplierProfiles.Karnataka, true, false);
 
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
         _supplierRepository.GetByIdAsync(foreignSupplier.Id, Arg.Any<CancellationToken>()).Returns(foreignSupplier);
@@ -226,7 +227,7 @@ public class MakeSupplierPaymentCommandHandlerTests
     public async Task HandleAsync_SupplierInOtherShopWithOperationKey_NeverReachesReceipt()
     {
         var (owner, shop, _) = BuildOwnerShopSupplier();
-        var foreign = Supplier.Create(Guid.NewGuid(), "Other", null, null, new("1 Road", "Pune", "Maharashtra", "411001"), true, false);
+        var foreign = Supplier.Create(Guid.NewGuid(), "Other", null, null, new("1 Road", "Pune", "411001"), TestSupplierProfiles.Karnataka, true, false);
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
         _supplierRepository.GetByIdAsync(foreign.Id, Arg.Any<CancellationToken>()).Returns(foreign);
 

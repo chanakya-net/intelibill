@@ -61,7 +61,7 @@ public sealed class ProfitEconomicsTests(PostgreSqlTestFixture fixture) : IAsync
         using var client = Client();
         var shop = await ShopAsync(client);
         var supplier = await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/suppliers", new {
-            name = "Supplier", contactPerson = "Contact", contactPhone = "+919876543211", address = "Market", city = "Bengaluru", state = "Karnataka", pin = "560002", isPreferred = true }));
+            name = "Supplier", contactPerson = "Contact", contactPhone = "+919876543211", address = "Market", city = "Bengaluru", stateCode = "29", pin = "560002", isPreferred = true }));
         var supplierId = supplier.GetProperty("supplierId").GetGuid();
         var barcode = "ECON-" + Guid.NewGuid().ToString("N");
         await ReadAsync(await SendAsync(client, shop.Token, HttpMethod.Post, "/api/items", new { name = "Goods", barcode, hsnCode = "1006", uom = "KG", quantityScale = 3, supplierId, isActive = true }));

@@ -72,23 +72,37 @@
         </label>
 
         <label class="ib-field">
-          <span class="ib-label">{{ 'customers.gstinOptional' | transloco }}</span>
+          <span class="ib-label">{{ (usesUin() ? 'customers.gst.uin' : 'customers.gstinOptional') | transloco }}</span>
           <input
             type="text"
             class="ib-input edit-customer-overlay__mono"
             formControlName="gstin"
             [attr.aria-describedby]="fieldError('gstin') ? 'edit-customer-overlay-gstin-error' : null"
             [attr.aria-invalid]="fieldError('gstin') ? 'true' : null"
-            [placeholder]="'shops.placeholders.gst' | transloco"
+            [placeholder]="usesUin() ? '' : ('shops.placeholders.gst' | transloco)"
           />
-          @if (
-            form.controls.gstin.touched &&
-            (form.controls.gstin.hasError('pattern') ||
-              form.controls.gstin.hasError('gstinChecksum'))
-          ) {
+          @if (form.controls.gstin.touched && form.hasError('gstinInvalid')) {
             <small class="ib-field__error">{{ 'customers.validation.gstinInvalid' | transloco }}</small>
           }
+          @if (form.controls.gstin.touched && form.hasError('uinInvalid')) {
+            <small class="ib-field__error">{{ 'errors.customers.uinInvalid' | transloco }}</small>
+          }
+          @if (form.controls.gstin.touched && form.hasError('gstinNotAllowed')) {
+            <small class="ib-field__error">{{ 'errors.customers.gstinNotAllowed' | transloco }}</small>
+          }
         </label>
+
+        @if (hasGstIdentifier()) {
+          <label class="ib-field">
+            <span class="ib-label">{{ 'customers.gst.registrationType' | transloco }}</span>
+            <select class="ib-select" formControlName="registrationType">
+              <option value="">{{ 'customers.gst.derive' | transloco }}</option>
+              @for (type of registrationTypes; track type) {
+                <option [value]="type">{{ ('suppliers.gst.types.' + type) | transloco }}</option>
+              }
+            </select>
+          </label>
+        }
 
         <div class="ib-field">
           <label for="edit-customer-state" class="ib-label">

@@ -353,6 +353,8 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
 
         public bool IsConcurrencyConflict(Exception exception) => inner.IsConcurrencyConflict(exception);
 
+        public bool IsUniqueViolation(Exception exception, string constraintName) =>
+            inner.IsUniqueViolation(exception, constraintName);
         public bool IsWriteFailure(Exception exception) => inner.IsWriteFailure(exception);
 
         public IReadOnlyList<object> ConflictedEntities(Exception exception) => inner.ConflictedEntities(exception);

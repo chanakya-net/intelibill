@@ -1,3 +1,4 @@
+using Intelibill.Tests.Fixtures;
 using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
@@ -53,7 +54,7 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
         for (var i = 0; i < count; i++)
         {
             db.Customers.Add(Customer.Create(_shop, $"Same name", $"{i:0000000000}", i == count - 1 ? "Target %_\\ literal" : "Road", i % 2 == 0, i + 1));
-            db.Suppliers.Add(Supplier.Create(_shop, "Same name", i == count - 1 ? "Target %_\\ literal" : null, $"{i:0000000000}", new("Road", "City", null, null), i % 2 == 0, i % 3 == 0));
+            db.Suppliers.Add(Supplier.Create(_shop, "Same name", i == count - 1 ? "Target %_\\ literal" : null, $"{i:0000000000}", new("Road", "City", null), TestSupplierProfiles.Karnataka, i % 2 == 0, i % 3 == 0));
         }
         await db.SaveChangesAsync();
     }
@@ -124,7 +125,7 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
         await using var db = Owner();
         var foreignShop = Shop.Create("Other", "Road", "City", "State", "560001", null, null, null);
         var customer = Customer.Create(foreignShop.Id, "Foreign", "123", null);
-        var supplier = Supplier.Create(foreignShop.Id, "Foreign", null, null, new(null, null, null, null), true, false);
+        var supplier = Supplier.Create(foreignShop.Id, "Foreign", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
         db.AddRange(foreignShop, customer, supplier);
         await db.SaveChangesAsync();
         foreach (var party in new[] { "customers", "suppliers" })
@@ -244,7 +245,7 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
         {
             var actor = await db.ShopMemberships.Where(m => m.ShopId == _shop).Select(m => m.UserId).FirstAsync();
             var customers = Enumerable.Range(0, 10000).Select(i => Customer.Create(_shop, $"Party {i:00000}", $"{i:0000000000}", i >= 9900 ? "Late target" : "Road", i % 2 == 0, 5)).ToArray();
-            var suppliers = Enumerable.Range(0, 10000).Select(i => Supplier.Create(_shop, $"Party {i:00000}", i >= 9900 ? "Late target" : null, $"{i:0000000000}", new("Road", "City", null, null), i % 2 == 0, i % 3 == 0)).ToArray();
+            var suppliers = Enumerable.Range(0, 10000).Select(i => Supplier.Create(_shop, $"Party {i:00000}", i >= 9900 ? "Late target" : null, $"{i:0000000000}", new("Road", "City", null), TestSupplierProfiles.Karnataka, i % 2 == 0, i % 3 == 0)).ToArray();
             db.AddRange(customers);
             db.AddRange(suppliers);
             foreach (var customer in customers)

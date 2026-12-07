@@ -74,7 +74,7 @@ public sealed partial class SupplierReturnGateLicensingTests
         var shop = await CreateShopAsync(client);
         var supplier = (await PostAsync(client, "/api/suppliers", new
         {
-            name = "Source supplier", address = "42 MG Road", city = "Bengaluru", state = "Karnataka",
+            name = "Source supplier", address = "42 MG Road", city = "Bengaluru", stateCode = "29",
             pin = "560001", isActive = true, isPreferred = false,
         })).GetProperty("supplierId").GetGuid();
         var barcode = $"SR-{Guid.NewGuid():N}";

@@ -1,3 +1,4 @@
+using Intelibill.Tests.Fixtures;
 using Intelibill.Application.Unit.Tests.Common.Licensing;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Errors;
@@ -64,7 +65,7 @@ public class CancelPurchaseOrderCommandHandlerTests
     public async Task HandleAsync_WhenAlreadyCancelled_ReturnsCannotCancelInvalidStatus()
     {
         var (actor, shop) = MakeOwner();
-        var supplier = Supplier.Create(shop.Id, "Acme", null, null, new(null, null, null, null), true, false);
+        var supplier = Supplier.Create(shop.Id, "Acme", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
         var po = PurchaseOrder.CreateDraft(shop.Id, "PO-2026-000001", supplier.Id, null, null, null, null);
         po.AddLine(Guid.NewGuid(), "Widget", 5, 10m);
         po.Place(supplier.Id);
@@ -121,7 +122,7 @@ public class CancelPurchaseOrderCommandHandlerTests
     public async Task HandleAsync_WhenNullReason_ReturnsCancellationReasonRequired()
     {
         var (actor, shop) = MakeOwner();
-        var supplier = Supplier.Create(shop.Id, "Acme", null, null, new(null, null, null, null), true, false);
+        var supplier = Supplier.Create(shop.Id, "Acme", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
         var po = PurchaseOrder.CreateDraft(shop.Id, "PO-2026-000001", supplier.Id, null, null, null, null);
         po.AddLine(Guid.NewGuid(), "Widget", 5, 10m);
         po.Place(supplier.Id);
@@ -141,7 +142,7 @@ public class CancelPurchaseOrderCommandHandlerTests
     public async Task HandleAsync_WhenBlankReason_ReturnsCancellationReasonRequired()
     {
         var (actor, shop) = MakeOwner();
-        var supplier = Supplier.Create(shop.Id, "Acme", null, null, new(null, null, null, null), true, false);
+        var supplier = Supplier.Create(shop.Id, "Acme", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
         var po = PurchaseOrder.CreateDraft(shop.Id, "PO-2026-000001", supplier.Id, null, null, null, null);
         po.AddLine(Guid.NewGuid(), "Widget", 5, 10m);
         po.Place(supplier.Id);
@@ -161,7 +162,7 @@ public class CancelPurchaseOrderCommandHandlerTests
     public async Task HandleAsync_PlacedWithZeroReceived_CancelsAndSaves()
     {
         var (actor, shop) = MakeOwner();
-        var supplier = Supplier.Create(shop.Id, "Acme", null, null, new(null, null, null, null), true, false);
+        var supplier = Supplier.Create(shop.Id, "Acme", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
         var po = PurchaseOrder.CreateDraft(shop.Id, "PO-2026-000001", supplier.Id, null, null, null, null);
         po.AddLine(Guid.NewGuid(), "Widget", 5, 10m);
         po.Place(supplier.Id);

@@ -1,5 +1,6 @@
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Domain.Entities;
 
@@ -11,7 +12,11 @@ public sealed class Supplier : BaseEntity
     public string? ContactPersonPhone { get; private set; }
     public string? Address { get; private set; }
     public string? City { get; private set; }
-    public string? State { get; private set; }
+    public SupplierRegistrationType RegistrationType { get; private set; }
+    public string? Gstin { get; private set; }
+    public string? StateCode { get; private set; }
+    public string? Pan { get; private set; }
+    public string? LegalName { get; private set; }
     public string? Pin { get; private set; }
     public bool IsSystem { get; private set; }
     public bool IsActive { get; private set; }
@@ -25,11 +30,11 @@ public sealed class Supplier : BaseEntity
         string? contactPersonName,
         string? contactPersonPhone,
         SupplierAddress address,
+        SupplierGstProfile gstProfile,
         bool isActive,
-        bool isPreferred,
-        bool isSystem = false)
+        bool isPreferred)
     {
-        return new Supplier
+        var supplier = new Supplier
         {
             ShopId = shopId,
             Name = name.Trim(),
@@ -37,25 +42,27 @@ public sealed class Supplier : BaseEntity
             ContactPersonPhone = NormalizeOptional(contactPersonPhone),
             Address = NormalizeOptional(address.Address),
             City = NormalizeOptional(address.City),
-            State = NormalizeOptional(address.State),
             Pin = NormalizeOptional(address.Pin),
-            IsSystem = isSystem,
             IsActive = isActive,
             IsPreferred = isPreferred,
         };
+        supplier.SetGstProfile(gstProfile);
+        return supplier;
     }
 
     public static Supplier CreateUnknownSystemSupplier(Guid shopId)
     {
-        return Create(
+        var supplier = Create(
             shopId,
             "Unknown Supplier",
             null,
             null,
-            new(null, null, null, null),
+            new(null, null, null),
+            SupplierGstProfile.SystemSupplier,
             isActive: true,
-            isPreferred: false,
-            isSystem: true);
+            isPreferred: false);
+        supplier.IsSystem = true;
+        return supplier;
     }
 
     public void Update(
@@ -63,6 +70,7 @@ public sealed class Supplier : BaseEntity
         string? contactPersonName,
         string? contactPersonPhone,
         SupplierAddress address,
+        SupplierGstProfile gstProfile,
         bool isActive,
         bool isPreferred)
     {
@@ -71,10 +79,19 @@ public sealed class Supplier : BaseEntity
         ContactPersonPhone = NormalizeOptional(contactPersonPhone);
         Address = NormalizeOptional(address.Address);
         City = NormalizeOptional(address.City);
-        State = NormalizeOptional(address.State);
+        SetGstProfile(gstProfile);
         Pin = NormalizeOptional(address.Pin);
         IsActive = isActive;
         IsPreferred = isPreferred;
+    }
+
+    private void SetGstProfile(SupplierGstProfile profile)
+    {
+        RegistrationType = profile.RegistrationType;
+        Gstin = profile.Gstin;
+        StateCode = profile.StateCode;
+        Pan = profile.Pan;
+        LegalName = profile.LegalName;
     }
 
     private static string? NormalizeOptional(string? value)

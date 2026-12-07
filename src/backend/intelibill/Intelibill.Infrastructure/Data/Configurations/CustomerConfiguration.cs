@@ -1,5 +1,6 @@
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
+using Intelibill.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -32,8 +33,16 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(c => c.Gstin)
             .HasMaxLength(Gstin.Length);
 
+        builder.Property(c => c.Uin).HasMaxLength(Gstin.Length);
+
         builder.Property(c => c.StateCode)
             .HasMaxLength(2);
+
+        builder.Property(c => c.RegistrationType)
+            .HasConversion(
+                type => type.ToString()!.ToUpperInvariant(),
+                value => Enum.Parse<CustomerRegistrationType>(value, true))
+            .HasMaxLength(16);
 
         builder.Property(c => c.CreditLimit)
             .IsRequired()
@@ -48,6 +57,12 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
 
         builder.ToTable("customers", t =>
         {
+            t.HasCheckConstraint("ck_customers_registration_type",
+                "registration_type IN ('REGULAR', 'COMPOSITION', 'UNREGISTERED', 'UIN', 'SEZ')");
+            t.HasCheckConstraint("ck_customers_registration_gstin",
+                "CASE WHEN registration_type = 'UIN' THEN uin IS NOT NULL AND gstin IS NULL "
+                + "ELSE uin IS NULL AND (registration_type IS NULL OR "
+                + "(registration_type <> 'UNREGISTERED') = (gstin IS NOT NULL)) END");
             t.HasCheckConstraint("ck_customers_credit_policy_mode", "credit_policy_mode IN (1, 2)");
             t.HasCheckConstraint("ck_customers_credit_terms_days", "credit_terms_days IS NULL OR credit_terms_days BETWEEN 0 AND 365");
         });

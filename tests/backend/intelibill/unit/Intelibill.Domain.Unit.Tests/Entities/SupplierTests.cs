@@ -1,3 +1,4 @@
+using Intelibill.Tests.Fixtures;
 using Intelibill.Domain.Entities;
 
 namespace Intelibill.Domain.Unit.Tests.Entities;
@@ -14,7 +15,7 @@ public class SupplierTests
             "  Fresh Foods Pvt Ltd  ",
             "  Ramesh Kumar  ",
             "  +919876543210  ",
-            new("  12 Market Road  ", "  Bengaluru  ", "  Karnataka  ", "  560001  "),
+            new("  12 Market Road  ", "  Bengaluru  ", "  560001  "), TestSupplierProfiles.Karnataka,
             true,
             false);
 
@@ -24,7 +25,7 @@ public class SupplierTests
         Assert.Equal("+919876543210", supplier.ContactPersonPhone);
         Assert.Equal("12 Market Road", supplier.Address);
         Assert.Equal("Bengaluru", supplier.City);
-        Assert.Equal("Karnataka", supplier.State);
+        Assert.Equal("29", supplier.StateCode);
         Assert.Equal("560001", supplier.Pin);
         Assert.True(supplier.IsActive);
         Assert.False(supplier.IsPreferred);
@@ -38,7 +39,7 @@ public class SupplierTests
             "Supplier",
             "   ",
             null,
-            new("Address", "City", "State", "560001"),
+            new("Address", "City", "560001"), TestSupplierProfiles.Karnataka,
             true,
             true);
 
@@ -54,7 +55,7 @@ public class SupplierTests
             "Supplier",
             "Name",
             "+919999999999",
-            new("Address", "City", "State", "560001"),
+            new("Address", "City", "560001"), TestSupplierProfiles.Karnataka,
             true,
             false);
 
@@ -62,7 +63,7 @@ public class SupplierTests
             "  Updated Supplier  ",
             "  New Contact  ",
             "  +918888888888  ",
-            new("  42 MG Road  ", "  Mysuru  ", "  Karnataka  ", "  570001  "),
+            new("  42 MG Road  ", "  Mysuru  ", "  570001  "), TestSupplierProfiles.Karnataka,
             false,
             true);
 
@@ -71,7 +72,7 @@ public class SupplierTests
         Assert.Equal("+918888888888", supplier.ContactPersonPhone);
         Assert.Equal("42 MG Road", supplier.Address);
         Assert.Equal("Mysuru", supplier.City);
-        Assert.Equal("Karnataka", supplier.State);
+        Assert.Equal("29", supplier.StateCode);
         Assert.Equal("570001", supplier.Pin);
         Assert.False(supplier.IsActive);
         Assert.True(supplier.IsPreferred);

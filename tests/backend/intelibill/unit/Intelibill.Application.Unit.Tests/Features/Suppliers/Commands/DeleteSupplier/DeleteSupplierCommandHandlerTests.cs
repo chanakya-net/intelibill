@@ -1,3 +1,4 @@
+using Intelibill.Tests.Fixtures;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Unit.Tests.Common.Licensing;
 using Intelibill.Application.Common.Errors;
@@ -43,7 +44,7 @@ public class DeleteSupplierCommandHandlerTests
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
         var otherShopId = Guid.NewGuid();
-        var supplier = Supplier.Create(otherShopId, "Other Shop Supplier", null, null, new("Addr", "City", "State", "560001"), true, false);
+        var supplier = Supplier.Create(otherShopId, "Other Shop Supplier", null, null, new("Addr", "City", "560001"), TestSupplierProfiles.Karnataka, true, false);
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _supplierRepository.GetByIdAsync(supplier.Id, Arg.Any<CancellationToken>()).Returns(supplier);

@@ -5,6 +5,9 @@ offline selling for shop owners and staff. It is a client-rendered Angular PWA (
 only to the [merchant API](../../backend/intelibill/README.md). Shared UI and API types come from
 [`@intelibill/ui` and `@intelibill/api`](../shared/README.md).
 
+The Suppliers directory searches GSTIN prefixes. Supplier add and edit collect GST registration details,
+and customer add and edit offer a registration type when the identifier is entered.
+
 Design, state, storage and offline rules: [architecture_doc/architecture.md](architecture_doc/architecture.md).
 How code is written: [architecture_doc/patterns.md](architecture_doc/patterns.md).
 

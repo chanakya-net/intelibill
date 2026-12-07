@@ -1,3 +1,4 @@
+using Intelibill.Tests.Fixtures;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Infrastructure.Data;
@@ -23,10 +24,10 @@ public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture) : IAsync
         var other = Shop.Create("Foreign", "Road", "City", "State", "560001", null, null, null);
         var customer = Customer.Create(shop.Id, "Positive", "123", null);
         var negative = Customer.Create(shop.Id, "Negative", "124", null);
-        var supplier = Supplier.Create(shop.Id, "Positive", null, null, new(null, null, null, null), true, false);
-        var supplierCredit = Supplier.Create(shop.Id, "Credit", null, null, new(null, null, null, null), true, false);
+        var supplier = Supplier.Create(shop.Id, "Positive", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var supplierCredit = Supplier.Create(shop.Id, "Credit", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
         var foreignCustomer = Customer.Create(other.Id, "Foreign", "999", null);
-        var foreignSupplier = Supplier.Create(other.Id, "Foreign", null, null, new(null, null, null, null), true, false);
+        var foreignSupplier = Supplier.Create(other.Id, "Foreign", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
         owner.AddRange(foreignCustomer, foreignSupplier,
             CustomerLedgerEntry.Create(other.Id, foreignCustomer.Id, null, CustomerLedgerEntryType.ReturnCreditReversal, 1000, new(2026, 6, 1), null, user.Id).Value,
             SupplierLedgerEntry.Create(other.Id, foreignSupplier.Id, null, SupplierLedgerEntryType.RecordAdjusted, 1000, new(2026, 6, 1), null, user.Id).Value);

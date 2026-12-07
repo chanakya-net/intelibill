@@ -134,7 +134,7 @@ public sealed class ProfitLossControllerTests(PostgreSqlTestFixture fixture) : I
             contactPhone = "+919876543211",
             address = "Supplier Street",
             city = "City",
-            state = "State",
+            stateCode = "29",
             pin = "560002",
             isPreferred = true,
         });

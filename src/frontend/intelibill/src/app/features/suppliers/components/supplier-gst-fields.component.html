@@ -1,0 +1,56 @@
+<div class="ib-form-grid" [formGroup]="form()">
+  <label class="ib-field">
+    <span class="ib-label">{{ 'suppliers.gst.registrationType' | transloco }}</span>
+    <select class="ib-select" formControlName="registrationType" (change)="onRegistrationChange()">
+      @for (type of registrationTypes; track type) {
+        <option [value]="type">{{ ('suppliers.gst.types.' + type) | transloco }}</option>
+      }
+    </select>
+  </label>
+
+  @if (needsGstin()) {
+    <label class="ib-field">
+      <span class="ib-label">{{ 'shops.taxProfile.gstin' | transloco }}</span>
+      <input
+        type="text"
+        class="ib-input"
+        formControlName="gstin"
+        maxlength="15"
+        autocapitalize="characters"
+        spellcheck="false"
+        aria-required="true"
+        (input)="onGstinInput($event)"
+      />
+    </label>
+  }
+
+  <label class="ib-field">
+    <span class="ib-label">{{ 'suppliers.state' | transloco }}</span>
+    @if (overseas()) {
+      <input class="ib-input" [value]="'suppliers.gst.foreignCountry' | transloco" readonly />
+    } @else {
+      <select class="ib-select" formControlName="stateCode">
+        <option value="">{{ 'suppliers.gst.chooseState' | transloco }}</option>
+        @for (state of states; track state.value) {
+          <option [value]="state.value">{{ state.name }}</option>
+        }
+      </select>
+    }
+  </label>
+
+  @if (!overseas()) {
+    <label class="ib-field">
+      <span class="ib-label">{{ 'suppliers.gst.pan' | transloco }}</span>
+      <input type="text" class="ib-input" formControlName="pan" maxlength="10" autocapitalize="characters" spellcheck="false" />
+    </label>
+  }
+
+  <label class="ib-field ib-form-grid__wide">
+    <span class="ib-label">{{ 'suppliers.gst.legalName' | transloco }}</span>
+    <input type="text" class="ib-input" formControlName="legalName" maxlength="180" />
+  </label>
+
+  @if (errorKey(); as key) {
+    <small class="ib-field__error ib-form-grid__wide" role="status">{{ key | transloco }}</small>
+  }
+</div>

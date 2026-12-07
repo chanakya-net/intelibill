@@ -13,6 +13,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
+import { SupplierGstFieldsComponent } from './supplier-gst-fields.component';
+import { createSupplierGstForm, supplierGstRequest } from './supplier-gst-form';
 import { SuppliersFacade } from '../state/suppliers.facade';
 
 @Component({
@@ -26,6 +28,7 @@ import { SuppliersFacade } from '../state/suppliers.facade';
     IbDialogComponent,
     IbErrorBannerComponent,
     DefinitionAccessNoticeComponent,
+    SupplierGstFieldsComponent,
   ],
   templateUrl: './add-supplier-overlay.component.html',
   styleUrl: './add-supplier-overlay.component.scss',
@@ -46,7 +49,7 @@ export class AddSupplierOverlayComponent implements OnInit {
     contactPersonPhone: ['', InputValidators.phoneNumber({ required: false, maxLength: 32 })],
     address: ['', InputValidators.requiredText(320)],
     city: ['', InputValidators.requiredText(120)],
-    state: ['', InputValidators.requiredText(120)],
+    gst: createSupplierGstForm(),
     pin: ['', InputValidators.requiredText(16)],
     isActive: [true],
     isPreferred: [false],
@@ -80,7 +83,7 @@ export class AddSupplierOverlayComponent implements OnInit {
       contactPersonPhone: this.nullableTrimmed(this.form.controls.contactPersonPhone.value),
       address: this.form.controls.address.value.trim(),
       city: this.form.controls.city.value.trim(),
-      state: this.form.controls.state.value.trim(),
+      ...supplierGstRequest(this.form.controls.gst),
       pin: this.form.controls.pin.value.trim(),
       isActive: this.form.controls.isActive.value,
       isPreferred: this.form.controls.isPreferred.value,

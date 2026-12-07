@@ -11,7 +11,7 @@ public class AddSupplierCommandValidatorTests
     private readonly AddSupplierCommandValidator _v = new();
 
     private static AddSupplierCommand Valid() =>
-        new(new SessionClaims(Guid.NewGuid(), Guid.NewGuid(), 0, 0, Guid.NewGuid(), "Owner"), "Supplier Name", null, null, "123 Main St", "Mumbai", "Maharashtra", "400001", true, false);
+        new(new SessionClaims(Guid.NewGuid(), Guid.NewGuid(), 0, 0, Guid.NewGuid(), "Owner"), "Supplier Name", null, null, "123 Main St", "Mumbai", "27", "400001", true, false);
 
     [Fact] public void Validate_WhenNameEmpty_ReturnsError() =>
         _v.TestValidate(Valid() with { Name = "" }).ShouldHaveValidationErrorFor(x => x.Name);
@@ -37,13 +37,13 @@ public class EditSupplierCommandValidatorTests
     private readonly EditSupplierCommandValidator _v = new();
 
     private static EditSupplierCommand Valid() =>
-        new(new SessionClaims(Guid.NewGuid(), Guid.NewGuid(), 0, 0, Guid.NewGuid(), "Owner"), Guid.NewGuid(), "Supplier Name", null, null, "123 Main St", "Mumbai", "Maharashtra", "400001", true, false);
+        new(new SessionClaims(Guid.NewGuid(), Guid.NewGuid(), 0, 0, Guid.NewGuid(), "Owner"), Guid.NewGuid(), "Supplier Name", null, null, "123 Main St", "Mumbai", "27", "400001", true, false);
 
     [Fact] public void Validate_WhenNameEmpty_ReturnsError() =>
         _v.TestValidate(Valid() with { Name = "" }).ShouldHaveValidationErrorFor(x => x.Name);
 
     [Fact] public void Validate_WhenStateEmpty_ReturnsError() =>
-        _v.TestValidate(Valid() with { State = "" }).ShouldHaveValidationErrorFor(x => x.State);
+        _v.TestValidate(Valid() with { StateCode = "" }).ShouldHaveValidationErrorFor(x => x.StateCode);
 
     [Fact] public void Validate_WhenValid_NoErrors() =>
         _v.TestValidate(Valid()).ShouldNotHaveAnyValidationErrors();

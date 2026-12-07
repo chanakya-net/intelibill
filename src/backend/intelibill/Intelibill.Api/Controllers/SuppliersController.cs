@@ -103,10 +103,14 @@ public sealed class SuppliersController : AuthenticatedControllerBase
                 request.ContactPersonPhone,
                 request.Address,
                 request.City,
-                request.State,
+                request.StateCode,
                 request.Pin,
                 request.IsActive,
-                request.IsPreferred),
+                request.IsPreferred,
+                request.RegistrationType,
+                request.Gstin,
+                request.Pan,
+                request.LegalName),
             cancellationToken);
 
         return result.ToActionResult(supplier => CreatedAtAction(nameof(GetSuppliers), supplier));
@@ -132,10 +136,14 @@ public sealed class SuppliersController : AuthenticatedControllerBase
                 request.ContactPersonPhone,
                 request.Address,
                 request.City,
-                request.State,
+                request.StateCode,
                 request.Pin,
                 request.IsActive,
-                request.IsPreferred),
+                request.IsPreferred,
+                request.RegistrationType,
+                request.Gstin,
+                request.Pan,
+                request.LegalName),
             cancellationToken);
 
         return result.ToActionResult(Ok);
@@ -192,10 +200,14 @@ public sealed record AddSupplierRequest(
     string? ContactPersonPhone,
     string Address,
     string City,
-    string State,
+    string? StateCode,
     string Pin,
     bool IsActive,
-    bool IsPreferred);
+    bool IsPreferred,
+    SupplierRegistrationType RegistrationType = SupplierRegistrationType.Unregistered,
+    string? Gstin = null,
+    string? Pan = null,
+    string? LegalName = null);
 
 public sealed record EditSupplierRequest(
     string Name,
@@ -203,10 +215,14 @@ public sealed record EditSupplierRequest(
     string? ContactPersonPhone,
     string Address,
     string City,
-    string State,
+    string? StateCode,
     string Pin,
     bool IsActive,
-    bool IsPreferred);
+    bool IsPreferred,
+    SupplierRegistrationType RegistrationType = SupplierRegistrationType.Unregistered,
+    string? Gstin = null,
+    string? Pan = null,
+    string? LegalName = null);
 
 /// <param name="OperationKey">
 /// Required durable identity of this payment. A retry with the same key replays the committed result.

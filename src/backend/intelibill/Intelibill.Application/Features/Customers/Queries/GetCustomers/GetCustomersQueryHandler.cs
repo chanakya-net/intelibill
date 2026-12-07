@@ -60,7 +60,10 @@ public sealed class GetCustomersQueryHandler(
                 m?.CurrentMonthRevenue ?? 0m)
             {
                 Gstin = c.Gstin,
+                Uin = c.Uin,
                 StateCode = c.StateCode,
+                RegistrationType = c.RegistrationType,
+                EffectiveRegistrationType = c.EffectiveRegistrationType,
                 CreditPolicyMode = c.CreditPolicyMode,
                 CreditTermsDays = c.CreditTermsDays,
             };

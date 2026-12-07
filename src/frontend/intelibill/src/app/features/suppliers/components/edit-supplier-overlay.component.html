@@ -46,6 +46,7 @@
           <input type="text" class="ib-input" formControlName="address" />
         </label>
       </div>
+      <app-supplier-gst-fields [form]="form.controls.gst" />
     </div>
 
     <div class="ib-dialog-split__rail">
@@ -53,11 +54,6 @@
         <label class="ib-field ib-form-grid__wide">
           <span class="ib-label">{{ 'suppliers.city' | transloco }}</span>
           <input type="text" class="ib-input" formControlName="city" />
-        </label>
-
-        <label class="ib-field">
-          <span class="ib-label">{{ 'suppliers.state' | transloco }}</span>
-          <input type="text" class="ib-input" formControlName="state" />
         </label>
 
         <label class="ib-field">

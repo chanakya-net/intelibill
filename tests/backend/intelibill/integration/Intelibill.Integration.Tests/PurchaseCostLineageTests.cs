@@ -407,7 +407,7 @@ public sealed class PurchaseCostLineageTests(PostgreSqlTestFixture fixture) : IA
             contactPersonPhone = "+919999999999",
             address = "42 MG Road",
             city = "Bengaluru",
-            state = "Karnataka",
+            stateCode = "29",
             pin = "560001",
             amount = 0m,
             status = 0,

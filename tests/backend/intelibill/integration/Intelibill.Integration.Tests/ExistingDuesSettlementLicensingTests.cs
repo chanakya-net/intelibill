@@ -164,7 +164,7 @@ public sealed partial class ExistingDuesSettlementLicensingTests
         }
 
         using var supplier = await client.PostAsJsonAsync("/api/suppliers", new
-            { name = $"Supplier {Guid.NewGuid():N}"[..20], address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pin = "560001", isActive = true }, Ct);
+            { name = $"Supplier {Guid.NewGuid():N}"[..20], address = "42 MG Road", city = "Bengaluru", stateCode = "29", pin = "560001", isActive = true }, Ct);
         var body = await ReadSuccessAsync(supplier);
         return (body.TryGetProperty("supplierId", out var id) ? id : body.GetProperty("id")).GetGuid();
     }

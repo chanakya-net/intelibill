@@ -1,3 +1,4 @@
+using Intelibill.Tests.Fixtures;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -350,7 +351,7 @@ public sealed class ItemsProductDetailsTests(PostgreSqlTestFixture fixture) : It
                 supplier.Name,
                 supplier.ContactPersonName,
                 supplier.ContactPersonPhone,
-                new(supplier.Address, supplier.City, supplier.State, supplier.Pin),
+                new(supplier.Address, supplier.City, supplier.Pin), TestSupplierProfiles.Karnataka,
                 isActive: false,
                 supplier.IsPreferred);
 

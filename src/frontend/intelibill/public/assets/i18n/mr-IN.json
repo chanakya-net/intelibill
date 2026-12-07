@@ -514,6 +514,21 @@
     "invitationSwitchToSetPassword": "साइन आउट करा आणि पासवर्ड सेट करा"
   },
   "suppliers": {
+    "gst": {
+      "registrationType": "जीएसटी नोंदणीचा प्रकार",
+      "types": {
+        "Unregistered": "नोंदणी नसलेले",
+        "Regular": "नियमित",
+        "Composition": "कंपोझिशन",
+        "Sez": "एसईझेड",
+        "Overseas": "परदेशी",
+        "Uin": "यूआयएन धारक"
+      },
+      "foreignCountry": "इतर देश (96)",
+      "chooseState": "राज्य निवडा",
+      "pan": "पॅन (ऐच्छिक)",
+      "legalName": "कायदेशीर नाव (ऐच्छिक)"
+    },
     "supplierDirectory": "पुरवठादार निर्देशिका",
     "title": "पुरवठादार",
     "subtitle": "मालकाने जोडलेले पुरवठादार सर्व मालकीच्या दुकानांमध्ये उपलब्ध आहेत.",
@@ -577,7 +592,7 @@
     "paymentNotes": "टिपणी (पर्यायी)",
     "recordPayment": "देयक नोंदवा",
     "paymentActions": "देयक",
-    "searchPlaceholder": "पुरवठादार शोधा...",
+    "searchPlaceholder": "नाव किंवा जीएसटीआयएनने पुरवठादार शोधा…",
     "balanceLabels": {
       "amountDue": "देय रक्कम: {{ amount }}",
       "extraPayment": "अतिरिक्त पेमेंट: {{ amount }}",
@@ -596,6 +611,11 @@
     }
   },
   "customers": {
+    "gst": {
+      "registrationType": "जीएसटी नोंदणीचा प्रकार",
+      "derive": "स्वयंचलित (नियमित)",
+      "uin": "यूआयएन"
+    },
     "customerDirectory": "ग्राहक निर्देशिका",
     "title": "ग्राहक",
     "subtitle": "तुम्ही जोडलेले ग्राहक तुमच्या सर्व दुकानांमध्ये उपलब्ध आहेत.",
@@ -1407,6 +1427,19 @@
       "cannotModifyOwnMembership": "तुम्ही या स्क्रीनवरून तुमचे स्वतःचे सदस्यत्व बदलू शकत नाही."
     },
     "suppliers": {
+      "stateRequired": "राज्य निवडा",
+      "gstinInvalid": "तपासणी अंकासह वैध जीएसटीआयएन प्रविष्ट करा.",
+      "gstinRequired": "पुरवठादाराचा जीएसटीआयएन प्रविष्ट करा.",
+      "gstinNotAllowed": "या नोंदणी प्रकाराला जीएसटीआयएन लागू नाही.",
+      "stateCodeInvalid": "भारतातील राज्य किंवा केंद्रशासित प्रदेश निवडा.",
+      "gstinStateMismatch": "जीएसटीआयएन दुसऱ्या राज्याचा आहे.",
+      "gstinAlreadyUsed": "या दुकानातील दुसरा पुरवठादार हा जीएसटीआयएन वापरत आहे.",
+      "panInvalid": "वैध १० वर्णांचा पॅन प्रविष्ट करा.",
+      "panGstinMismatch": "पॅन जीएसटीआयएनशी जुळला पाहिजे.",
+      "panNotAllowed": "परदेशी पुरवठादाराला पॅन लागू नाही.",
+      "overseasStateInvalid": "परदेशी पुरवठादाराचा राज्य कोड 96 आहे.",
+      "registrationTypeInvalid": "वैध जीएसटी नोंदणी प्रकार निवडा.",
+      "legalNameTooLong": "कायदेशीर नावासाठी कमाल १८० वर्ण वापरा.",
       "unableToLoadSuppliers": "आत्ता पुरवठादार लोड करणे अशक्य. कृपया पुन्हा प्रयत्न करा.",
       "onlyOwnerCanManageSuppliers": "या दुकानासाठी फक्त मालक पुरवठादार जोडू किंवा संपादित करू शकतो.",
       "supplierNotFound": "पुरवठादार आता अस्तित्वात नाही.",
@@ -1472,6 +1505,10 @@
       "unableToDelete": "आत्ता बँक खाते हटवता येत नाही. पुन्हा प्रयत्न करा."
     },
     "customers": {
+      "registrationTypeInvalid": "वैध जीएसटी नोंदणी प्रकार निवडा.",
+      "registrationTypeNeedsGstin": "या नोंदणी प्रकारासाठी जीएसटीआयएन किंवा यूआयएन प्रविष्ट करा.",
+      "gstinNotAllowed": "नोंदणी नसलेल्या ग्राहकाकडे जीएसटीआयएन असू शकत नाही.",
+      "uinInvalid": "वैध राज्य कोडने सुरू होणारा १५ वर्णांचा यूआयएन प्रविष्ट करा.",
       "loadFailed": "ग्राहक लोड करण्यात अक्षम.",
       "addFailed": "ग्राहक जोडण्यात अक्षम.",
       "editFailed": "ग्राहक अपडेट करण्यात अक्षम.",

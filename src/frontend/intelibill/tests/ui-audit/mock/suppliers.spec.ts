@@ -16,9 +16,9 @@ const LONG_SUPPLIER: Supplier = {
   contactPersonPhone: '+919999999999999999999',
   address: 'Plot Number 123, Sector 456, Very Long Street Name, Long Locality, Long District, Long State, Very Long Postal Code',
   city: 'Long City Name',
-  state: 'Long State Name',
+  stateCode: '29', stateName: 'Long State Name', registrationType: 'Regular', pan: null, legalName: null,
   pin: '560001',
-  gstNumber: '29ABCDE1234F1Z5',
+  gstin: '29ABCDE1234F1ZW',
   isSystem: false,
   isActive: true,
   isPreferred: true,
@@ -33,9 +33,9 @@ const FILTER_SUPPLIERS: readonly Supplier[] = [
     contactPersonPhone: '+919876543210',
     address: 'Active Street',
     city: 'Active City',
-    state: 'Active State',
+    stateCode: '29', stateName: 'Active State', registrationType: 'Regular', pan: null, legalName: null,
     pin: '560001',
-    gstNumber: '29ACTIVE1234F1Z5',
+    gstin: '29AACDE1234F1ZY',
     isSystem: false,
     isActive: true,
     isPreferred: false,
@@ -48,9 +48,9 @@ const FILTER_SUPPLIERS: readonly Supplier[] = [
     contactPersonPhone: '+919123456789',
     address: 'Inactive Street',
     city: 'Inactive City',
-    state: 'Inactive State',
+    stateCode: '27', stateName: 'Inactive State', registrationType: 'Regular', pan: null, legalName: null,
     pin: '560002',
-    gstNumber: '29INACTV1234F1Z5',
+    gstin: '27BADDE1234F1Z0',
     isSystem: false,
     isActive: false,
     isPreferred: true,
@@ -135,7 +135,7 @@ test.describe('suppliers', () => {
         contactPersonPhone: '123',
         address: 'Created Street',
         city: 'Created City',
-        state: 'Created State',
+        stateCode: '29',
         pin: '560003',
       });
       await addOverlay.getByRole('button', { name: /add supplier/i }).click();
@@ -348,7 +348,7 @@ async function fillSupplierForm(
     contactPersonPhone: string;
     address: string;
     city: string;
-    state: string;
+    stateCode: string;
     pin: string;
   },
 ): Promise<void> {
@@ -357,7 +357,7 @@ async function fillSupplierForm(
   await overlay.locator('input[formcontrolname="contactPersonPhone"]').fill(values.contactPersonPhone);
   await overlay.locator('input[formcontrolname="address"]').fill(values.address);
   await overlay.locator('input[formcontrolname="city"]').fill(values.city);
-  await overlay.locator('input[formcontrolname="state"]').fill(values.state);
+  await overlay.locator('select[formcontrolname="stateCode"]').selectOption(values.stateCode);
   await overlay.locator('input[formcontrolname="pin"]').fill(values.pin);
 }
 

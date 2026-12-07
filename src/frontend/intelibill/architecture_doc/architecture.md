@@ -29,6 +29,7 @@ Boundaries:
 | Web server | Serves the built files and proxies `/api` and `/hubs` to the merchant API on the page's origin. |
 | Shell | Signed-in layout, navigation and the routes of every feature. |
 | Features | One area each (sales, stock, purchasing, parties, tills, reports, shops, billing, gst-returns): routes, state, pages. Shop settings hosts tax profile and GST filing profile declarations (for Regular GST shops) on the tax tab, and till sessions, TallyPrime export company settings, and expiry policy on the operations tab. The `gst-returns` feature (`reports/gst` and `reports/gst/gstr1`, NgRx slice `gstReturns`) serves owner/manager GST return period tracking, prepare/file transitions using idempotent operation keys (filed returns are terminal in phase 1), GSTR-1 / IFF section inspection, pre-export checklist (including legacy pre-v3 0% `NeedsClassReview` notices and owner outward-ledger backfill), and portal JSON / offline-tool Excel downloads. |
+| Party GST profiles | Supplier add and edit share the OnPush `SupplierGstFieldsComponent` and form validation. The directory and details show GSTIN and registration type. Customer add and edit use the same customer identifier validation for GSTIN and UIN. |
 | Session and shop context | Sign-in, renewal and the tab's current user and shop. |
 | Browser storage | Drafts, pending writes and the offline sales data. |
 | Service worker | Offline copy of the app's own files. |

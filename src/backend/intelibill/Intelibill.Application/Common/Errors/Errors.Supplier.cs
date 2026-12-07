@@ -15,14 +15,14 @@ public static partial class Errors
         public static Error CityRequired =>
             Error.Validation("Supplier.CityRequired", "Supplier city is required.");
 
-        public static Error StateRequired =>
-            Error.Validation("Supplier.StateRequired", "Supplier state is required.");
-
         public static Error PinRequired =>
             Error.Validation("Supplier.PinRequired", "Supplier pin is required.");
 
         public static Error ContactPersonPhoneInvalid =>
             Error.Validation("Supplier.ContactPersonPhoneInvalid", "Contact person phone must contain 7 to 15 digits and may include leading +.");
+
+        public static Error GstinAlreadyUsed =>
+            Error.Conflict("Supplier.GstinAlreadyUsed", "Another supplier in this shop already uses this GSTIN.");
 
         public static Error SupplierNotFound =>
             Error.NotFound("Supplier.SupplierNotFound", "Supplier was not found.");

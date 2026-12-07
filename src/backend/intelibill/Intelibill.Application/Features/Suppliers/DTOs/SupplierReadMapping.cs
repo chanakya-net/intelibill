@@ -1,5 +1,7 @@
+using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Interfaces.Repositories;
+using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Application.Features.Suppliers.DTOs;
 
@@ -20,10 +22,19 @@ internal static class SupplierReadMapping
             supplier.ContactPersonPhone,
             supplier.Address,
             supplier.City,
-            supplier.State,
+            supplier.StateCode,
             supplier.Pin,
             supplier.IsSystem,
             supplier.IsActive,
             supplier.IsPreferred,
-            balanceDue);
+            balanceDue)
+        {
+            StateName = supplier.StateCode == SupplierGstProfile.OverseasStateCode
+                ? "Other countries"
+                : GstStateCodes.Find(supplier.StateCode)?.Name,
+            RegistrationType = supplier.RegistrationType,
+            Gstin = supplier.Gstin,
+            Pan = supplier.Pan,
+            LegalName = supplier.LegalName,
+        };
 }

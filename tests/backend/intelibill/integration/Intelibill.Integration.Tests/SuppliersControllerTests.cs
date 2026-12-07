@@ -97,7 +97,7 @@ public sealed class SuppliersControllerTests(PostgreSqlTestFixture fixture) : IA
             contactPersonPhone = "+919999999999",
             address = "42 MG Road",
             city = "Bengaluru",
-            state = "Karnataka",
+            stateCode = "29",
             pin = "560001",
             isActive = true,
             isPreferred = true,
@@ -117,6 +117,70 @@ public sealed class SuppliersControllerTests(PostgreSqlTestFixture fixture) : IA
     }
 
     [Fact]
+    public async Task RegisteredSupplier_RoundTripsProfileAndDirectoryMatchesGstinPrefix()
+    {
+        using var client = CreateClient();
+        var (_, ownerToken) = await CreateShopAsync(client, await RegisterAsync(client));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        const string gstin = "29ABCDE1234F1ZW";
+        using var response = await client.PostAsJsonAsync("/api/suppliers", RegisteredSupplier("Profile supplier", gstin));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var saved = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var id = saved.GetProperty("supplierId").GetGuid();
+        var detail = await client.GetFromJsonAsync<JsonElement>($"/api/suppliers/{id}");
+        Assert.Equal(gstin, detail.GetProperty("gstin").GetString());
+        Assert.Equal("Composition", detail.GetProperty("registrationType").GetString());
+        Assert.Equal("29", detail.GetProperty("stateCode").GetString());
+        Assert.Equal("Karnataka", detail.GetProperty("stateName").GetString());
+        Assert.Equal("ABCDE1234F", detail.GetProperty("pan").GetString());
+        Assert.Equal("Test Legal Name", detail.GetProperty("legalName").GetString());
+
+        using var update = await client.PutAsJsonAsync($"/api/suppliers/{id}", RegisteredSupplier("Renamed supplier", gstin));
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        var directory = await client.GetFromJsonAsync<JsonElement>("/api/suppliers/directory?search=29abcde");
+        var hit = Assert.Single(directory.GetProperty("items").EnumerateArray());
+        Assert.Equal(id, hit.GetProperty("supplierId").GetGuid());
+        Assert.Equal("Renamed supplier", hit.GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task SupplierGstin_IsUniqueUnderConcurrentRequestsAndScopedToShop()
+    {
+        using var client = CreateClient();
+        var (_, ownerToken) = await CreateShopAsync(client, await RegisterAsync(client));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        const string gstin = "29ABCDE1234F1ZW";
+        var responses = await Task.WhenAll(
+            client.PostAsJsonAsync("/api/suppliers", RegisteredSupplier("First", gstin)),
+            client.PostAsJsonAsync("/api/suppliers", RegisteredSupplier("Second", gstin)));
+
+        using var created = Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
+        using var conflict = Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict);
+        var error = await conflict.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Supplier.GstinAlreadyUsed", error.GetProperty("title").GetString());
+
+        using var otherShop = CreateClient();
+        var (_, otherToken) = await CreateShopAsync(otherShop, await RegisterAsync(otherShop));
+        otherShop.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", otherToken);
+        using var accepted = await otherShop.PostAsJsonAsync("/api/suppliers", RegisteredSupplier("Other", gstin));
+        Assert.Equal(HttpStatusCode.Created, accepted.StatusCode);
+    }
+
+    private static object RegisteredSupplier(string name, string gstin) => new
+    {
+        name,
+        gstin,
+        registrationType = "Composition",
+        legalName = "Test Legal Name",
+        pan = "abcde1234f",
+        address = "42 MG Road",
+        city = "Bengaluru",
+        pin = "560001",
+        isActive = false,
+    };
+
+    [Fact]
     public async Task AddSupplier_WithoutOwnerClaim_Returns403()
     {
         using var client = CreateClient();
@@ -131,7 +195,7 @@ public sealed class SuppliersControllerTests(PostgreSqlTestFixture fixture) : IA
             contactPersonPhone = "+919999999999",
             address = "42 MG Road",
             city = "Bengaluru",
-            state = "Karnataka",
+            stateCode = "29",
             pin = "560001",
             isActive = true,
             isPreferred = false,
@@ -157,7 +221,7 @@ public sealed class SuppliersControllerTests(PostgreSqlTestFixture fixture) : IA
             contactPersonPhone = "+919999999999",
             address = "42 MG Road",
             city = "Bengaluru",
-            state = "Karnataka",
+            stateCode = "29",
             pin = "560001",
             isActive = true,
             isPreferred = true,
@@ -180,7 +244,7 @@ public sealed class SuppliersControllerTests(PostgreSqlTestFixture fixture) : IA
             contactPersonPhone = "+918888888888",
             address = "43 MG Road",
             city = "Bengaluru",
-            state = "Karnataka",
+            stateCode = "29",
             pin = "560002",
             isActive = false,
             isPreferred = false,
@@ -216,7 +280,7 @@ public sealed class SuppliersControllerTests(PostgreSqlTestFixture fixture) : IA
             contactPersonPhone = "+919999999999",
             address = "42 MG Road",
             city = "Bengaluru",
-            state = "Karnataka",
+            stateCode = "29",
             pin = "560001",
             isActive = true,
             isPreferred = true,
@@ -291,7 +355,7 @@ public sealed class SuppliersControllerTests(PostgreSqlTestFixture fixture) : IA
             contactPersonPhone = "+919999999999",
             address = "42 MG Road",
             city = "Bengaluru",
-            state = "Karnataka",
+            stateCode = "29",
             pin = "560001",
             isActive = true,
             isPreferred = true,
@@ -363,7 +427,7 @@ public sealed class SuppliersControllerTests(PostgreSqlTestFixture fixture) : IA
             contactPersonPhone = (string?)null,
             address = "1 Test St",
             city = "Bengaluru",
-            state = "Karnataka",
+            stateCode = "29",
             pin = "560001",
             isActive = true,
             isPreferred = false,

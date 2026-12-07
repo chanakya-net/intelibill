@@ -132,6 +132,14 @@ API enforces what it receives.
 - GST filing profile revisions (`shop_gst_filing_profile_revisions`) are tenant-isolated and append-only, protected
   from `UPDATE` and `DELETE` by an immutability trigger (`till_reject_fact_mutation`). Other features read the active
   profile or history exclusively through `IGstFilingProfileReader`.
+- **Party GST profiles**: registered suppliers require a checksum-valid GSTIN. Its prefix determines the GST state,
+  and an optional PAN must match the embedded PAN. Domestic unregistered suppliers have a state and no GSTIN.
+  Overseas suppliers use code 96 without GSTIN or PAN. Supplier GSTIN is unique per shop, including inactive rows,
+  enforced by a partial unique index. The migration maps recognized legacy state names and codes. An unmatched state
+  needs selection on the next edit. The Unassigned system supplier has no GST identity.
+  Customers may declare a registration type. A missing declaration derives Regular or Unregistered from GSTIN
+  presence. UIN validation checks the format and state prefix. The profile stores UIN separately from GSTIN
+  so invoice and offline snapshot inputs keep their existing GSTIN semantics.
 - **GST outward ledger** (`gst_outward_lines`): tenant-isolated, append-only relational projection written by the
   aggregates (`Sale.AttachInvoiceDocument` → `GstOutwardProjection.ForInvoice`; `SaleReturn.AttachCreditNote` →
   `GstOutwardProjection.ForCreditNote`; `SaleReturn.Void` → `GstOutwardProjection.ForCreditNoteCancellation`) in the

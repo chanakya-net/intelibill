@@ -59,7 +59,7 @@ describe('AddSupplierOverlayComponent', () => {
     component.form.controls.contactPersonPhone.setValue('123');
     component.form.controls.address.setValue('Address');
     component.form.controls.city.setValue('City');
-    component.form.controls.state.setValue('State');
+    component.form.controls.gst.controls.stateCode.setValue('29');
     component.form.controls.pin.setValue('560001');
 
     component.onSubmit();
@@ -75,7 +75,7 @@ describe('AddSupplierOverlayComponent', () => {
       name: '   ',
       address: '   ',
       city: '   ',
-      state: '   ',
+      gst: { stateCode: '' },
       pin: '   ',
     });
 
@@ -91,7 +91,7 @@ describe('AddSupplierOverlayComponent', () => {
       name: 'Fresh Foods',
       address: '42 MG Road',
       city: 'Bengaluru',
-      state: 'Karnataka',
+      gst: { stateCode: '29' },
       pin: '560001',
     });
 
@@ -111,7 +111,7 @@ describe('AddSupplierOverlayComponent', () => {
     component.form.controls.contactPersonPhone.setValue('+919999999999');
     component.form.controls.address.setValue(' 42 MG Road ');
     component.form.controls.city.setValue(' Bengaluru ');
-    component.form.controls.state.setValue(' Karnataka ');
+    component.form.controls.gst.controls.stateCode.setValue('29');
     component.form.controls.pin.setValue(' 560001 ');
     component.form.controls.isActive.setValue(true);
     component.form.controls.isPreferred.setValue(true);
@@ -126,7 +126,11 @@ describe('AddSupplierOverlayComponent', () => {
       contactPersonPhone: '+919999999999',
       address: '42 MG Road',
       city: 'Bengaluru',
-      state: 'Karnataka',
+      stateCode: '29',
+      registrationType: 'Unregistered',
+      gstin: null,
+      pan: null,
+      legalName: null,
       pin: '560001',
       isActive: true,
       isPreferred: true,
@@ -136,7 +140,7 @@ describe('AddSupplierOverlayComponent', () => {
   it('retains valid draft values when access changes before submit', () => {
     const component = setup();
     component.form.patchValue({
-      name: 'Fresh Foods', address: '42 MG Road', city: 'Bengaluru', state: 'Karnataka', pin: '560001',
+      name: 'Fresh Foods', address: '42 MG Road', city: 'Bengaluru', gst: { stateCode: '29' }, pin: '560001',
     });
     blockingMessage.set('billing.status.tradingAuthority.expired');
 

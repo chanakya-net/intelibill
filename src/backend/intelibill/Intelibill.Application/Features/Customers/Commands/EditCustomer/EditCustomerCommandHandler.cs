@@ -58,9 +58,11 @@ public sealed class EditCustomerCommandHandler(
             command.PhoneNumber,
             command.Address,
             command.IsActive,
-            command.CreditLimit,
-            command.Gstin,
-            command.StateCode);
+            command.CreditLimit);
+
+        var registration = customer.SetGstRegistration(command.RegistrationType, command.Gstin, command.StateCode, command.Uin);
+        if (registration.IsError)
+            return registration.Errors;
 
         // The policy is checked against the new limit: lowering an enforced customer's limit to 0 is
         // refused rather than read as unlimited.

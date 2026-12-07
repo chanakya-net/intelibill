@@ -25,6 +25,11 @@ Owner-only idempotent transitions at `POST /api/gst-returns/{returnType}/{period
 `POST /api/gst-returns/{returnType}/{period}/file` (`SourceCorrection`); `POST /api/posting-periods/{period}/reopen`
 accepts `acknowledgeFiledReturn` when reopening a month covered by a filed return.
 
+Supplier create and update at `POST /api/suppliers` and `PUT /api/suppliers/{id}` take `registrationType`,
+`gstin`, `stateCode`, `pan` and `legalName`. The directory searches GSTIN prefixes. Customer create and update at
+`POST /api/customers` and `PUT /api/customers/{id}` accept an optional `registrationType`. Customer reads return the
+stored selection and `effectiveRegistrationType`. For `Uin` registration, use the `uin` field on writes and reads.
+
 ## Build, run, test
 
 Run from the repository root.

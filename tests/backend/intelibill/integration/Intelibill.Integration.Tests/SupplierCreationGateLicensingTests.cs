@@ -174,6 +174,6 @@ public sealed partial class SupplierCreationGateLicensingTests
     private static object SupplierInput(string name, bool isActive) => new
     {
         name, isActive, isPreferred = true, contactPersonName = "Sales", contactPersonPhone = "+919111111111",
-        address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pin = "560001",
+        address = "42 MG Road", city = "Bengaluru", stateCode = "29", pin = "560001",
     };
 }

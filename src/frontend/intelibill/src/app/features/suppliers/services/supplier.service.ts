@@ -10,15 +10,24 @@ import { Observable } from 'rxjs';
 
 import { SUPPLIER_ENDPOINTS } from '../../../core/auth/auth.constants';
 
-export interface Supplier {
+export type SupplierRegistrationType = 'Regular' | 'Composition' | 'Unregistered' | 'Overseas' | 'Sez';
+
+interface SupplierGstProfile {
+  readonly registrationType: SupplierRegistrationType;
+  readonly gstin: string | null;
+  readonly stateCode: string | null;
+  readonly pan: string | null;
+  readonly legalName: string | null;
+}
+
+export interface Supplier extends SupplierGstProfile {
   readonly supplierId: string;
   readonly name: string;
   readonly contactPersonName: string | null;
   readonly contactPersonPhone: string | null;
-  readonly gstNumber?: string | null;
   readonly address: string;
   readonly city: string;
-  readonly state: string;
+  readonly stateName: string | null;
   readonly pin: string;
   readonly isSystem: boolean;
   readonly isActive: boolean;
@@ -26,29 +35,18 @@ export interface Supplier {
   readonly balanceDue: number;
 }
 
-export interface AddSupplierRequest {
+export interface AddSupplierRequest extends SupplierGstProfile {
   readonly name: string;
   readonly contactPersonName: string | null;
   readonly contactPersonPhone: string | null;
   readonly address: string;
   readonly city: string;
-  readonly state: string;
   readonly pin: string;
   readonly isActive: boolean;
   readonly isPreferred: boolean;
 }
 
-export interface EditSupplierRequest {
-  readonly name: string;
-  readonly contactPersonName: string | null;
-  readonly contactPersonPhone: string | null;
-  readonly address: string;
-  readonly city: string;
-  readonly state: string;
-  readonly pin: string;
-  readonly isActive: boolean;
-  readonly isPreferred: boolean;
-}
+export type EditSupplierRequest = AddSupplierRequest;
 
 @Injectable({ providedIn: 'root' })
 export class SupplierService {

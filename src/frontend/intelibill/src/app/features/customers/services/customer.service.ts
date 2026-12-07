@@ -13,6 +13,8 @@ import { environment } from '../../../../environments/environment';
 /** How new due is judged against the saved credit limit. */
 export type CreditPolicyMode = 'NoCredit' | 'Enforced';
 
+export type CustomerRegistrationType = 'Regular' | 'Composition' | 'Unregistered' | 'Uin' | 'Sez';
+
 export interface Customer {
   customerId: string;
   name: string;
@@ -26,6 +28,9 @@ export interface Customer {
   outstandingDue?: number;
   /** A registered buyer's GSTIN; its first two digits are the customer's GST state. */
   gstin?: string | null;
+  uin?: string | null;
+  registrationType?: CustomerRegistrationType | null;
+  effectiveRegistrationType?: CustomerRegistrationType;
   /** GST state code; absent only from responses that predate customer GST details. */
   stateCode?: string | null;
   creditPolicyMode: CreditPolicyMode;
@@ -40,6 +45,8 @@ export interface AddCustomerRequest {
   isActive: boolean;
   creditLimit: number;
   gstin: string | null;
+  uin?: string | null;
+  registrationType?: CustomerRegistrationType | null;
   stateCode: string | null;
   /** Required: the API refuses a create without one. */
   creditPolicyMode: CreditPolicyMode;
@@ -54,6 +61,8 @@ export interface EditCustomerRequest {
   creditLimit: number;
   /** Saved as sent: null records no GSTIN. */
   gstin: string | null;
+  uin?: string | null;
+  registrationType?: CustomerRegistrationType | null;
   /** Saved as sent: null takes the GSTIN's own state, if any. */
   stateCode: string | null;
   /** Required, with terms: both are saved as sent (null terms = none). */

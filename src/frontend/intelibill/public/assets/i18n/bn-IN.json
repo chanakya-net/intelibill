@@ -514,6 +514,21 @@
     "invitationSwitchToSetPassword": "সাইন আউট করুন ও পাসওয়ার্ড সেট করুন"
   },
   "suppliers": {
+    "gst": {
+      "registrationType": "জিএসটি নিবন্ধনের ধরন",
+      "types": {
+        "Unregistered": "অনিবন্ধিত",
+        "Regular": "নিয়মিত",
+        "Composition": "কম্পোজিশন",
+        "Sez": "এসইজেড",
+        "Overseas": "বিদেশি",
+        "Uin": "ইউআইএন ধারক"
+      },
+      "foreignCountry": "অন্যান্য দেশ (96)",
+      "chooseState": "রাজ্য বেছে নিন",
+      "pan": "প্যান (ঐচ্ছিক)",
+      "legalName": "আইনি নাম (ঐচ্ছিক)"
+    },
     "supplierDirectory": "সরবরাহকারী নির্দেশিকা",
     "title": "সরবরাহকারী",
     "subtitle": "মালিক যোগ করা সরবরাহকারীরা আপনার সব মালিকানাধীন দোকানে পাওয়া যাবে।",
@@ -577,7 +592,7 @@
     "paymentNotes": "নোট (ঐচ্ছিক)",
     "recordPayment": "পেমেন্ট রেকর্ড করুন",
     "paymentActions": "পেমেন্ট",
-    "searchPlaceholder": "সরবরাহকারী খুঁজুন...",
+    "searchPlaceholder": "নাম বা জিএসটিআইএন দিয়ে সরবরাহকারী খুঁজুন…",
     "balanceLabels": {
       "amountDue": "বকেয়া পরিমাণ: {{ amount }}",
       "extraPayment": "অতিরিক্ত অর্থপ্রদান: {{ amount }}",
@@ -596,6 +611,11 @@
     }
   },
   "customers": {
+    "gst": {
+      "registrationType": "জিএসটি নিবন্ধনের ধরন",
+      "derive": "স্বয়ংক্রিয় (নিয়মিত)",
+      "uin": "ইউআইএন"
+    },
     "customerDirectory": "গ্রাহক ডিরেক্টরি",
     "title": "গ্রাহক",
     "subtitle": "আপনার যোগ করা গ্রাহকরা আপনার সমস্ত দোকানে উপলব্ধ।",
@@ -1407,6 +1427,19 @@
       "cannotModifyOwnMembership": "আপনি এই স্ক্রিন থেকে নিজের সদস্যপদ বদলাতে পারবেন না।"
     },
     "suppliers": {
+      "stateRequired": "রাজ্য বেছে নিন",
+      "gstinInvalid": "যাচাই অঙ্কসহ সঠিক জিএসটিআইএন লিখুন।",
+      "gstinRequired": "সরবরাহকারীর জিএসটিআইএন লিখুন।",
+      "gstinNotAllowed": "এই ধরনের নিবন্ধনে জিএসটিআইএন রাখা যায় না।",
+      "stateCodeInvalid": "ভারতের রাজ্য বা কেন্দ্রশাসিত অঞ্চল বেছে নিন।",
+      "gstinStateMismatch": "জিএসটিআইএনটি অন্য রাজ্যের।",
+      "gstinAlreadyUsed": "এই দোকানের অন্য সরবরাহকারী ইতিমধ্যে এই জিএসটিআইএন ব্যবহার করছেন।",
+      "panInvalid": "সঠিক ১০ অক্ষরের প্যান লিখুন।",
+      "panGstinMismatch": "প্যান ও জিএসটিআইএন মিলতে হবে।",
+      "panNotAllowed": "বিদেশি সরবরাহকারীর প্যান রাখা যায় না।",
+      "overseasStateInvalid": "বিদেশি সরবরাহকারীর রাজ্য কোড 96।",
+      "registrationTypeInvalid": "সঠিক জিএসটি নিবন্ধনের ধরন বেছে নিন।",
+      "legalNameTooLong": "আইনি নাম সর্বোচ্চ ১৮০ অক্ষরে লিখুন।",
       "unableToLoadSuppliers": "এই মুহূর্তে সরবরাহকারী লোড করা যাচ্ছে না। আবার চেষ্টা করুন।",
       "onlyOwnerCanManageSuppliers": "এই দোকানে কেবল মালিক সরবরাহকারী যোগ বা সম্পাদনা করতে পারবেন।",
       "supplierNotFound": "সরবরাহকারী আর বিদ্যমান নেই।",
@@ -1472,6 +1505,10 @@
       "unableToDelete": "এখন ব্যাঙ্ক অ্যাকাউন্ট মুছা যাচ্ছে না. আবার চেষ্টা করুন."
     },
     "customers": {
+      "registrationTypeInvalid": "সঠিক জিএসটি নিবন্ধনের ধরন বেছে নিন।",
+      "registrationTypeNeedsGstin": "এই নিবন্ধনের জন্য জিএসটিআইএন বা ইউআইএন লিখুন।",
+      "gstinNotAllowed": "অনিবন্ধিত গ্রাহকের জিএসটিআইএন রাখা যায় না।",
+      "uinInvalid": "সঠিক রাজ্য কোড দিয়ে শুরু হওয়া ১৫ অক্ষরের ইউআইএন লিখুন।",
       "loadFailed": "গ্রাহকদের লোড করতে অক্ষম।",
       "addFailed": "গ্রাহক যোগ করতে অক্ষম।",
       "editFailed": "গ্রাহক আপডেট করতে অক্ষম।",

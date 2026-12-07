@@ -514,6 +514,21 @@
     "invitationSwitchToSetPassword": "સાઇન આઉટ કરો અને પાસવર્ડ સેટ કરો"
   },
   "suppliers": {
+    "gst": {
+      "registrationType": "જીએસટી નોંધણીનો પ્રકાર",
+      "types": {
+        "Unregistered": "નોંધણી વગરના",
+        "Regular": "નિયમિત",
+        "Composition": "કમ્પોઝિશન",
+        "Sez": "એસઈઝેડ",
+        "Overseas": "વિદેશી",
+        "Uin": "યુઆઈએન ધારક"
+      },
+      "foreignCountry": "અન્ય દેશો (96)",
+      "chooseState": "રાજ્ય પસંદ કરો",
+      "pan": "પાન (વૈકલ્પિક)",
+      "legalName": "કાનૂની નામ (વૈકલ્પિક)"
+    },
     "supplierDirectory": "સપ્લાયર ડિરેક્ટરી",
     "title": "સપ્લાયર",
     "subtitle": "માલિક દ્વારા ઉમેરેલા સપ્લાયર તમામ માલિકીની દુકાનોમાં ઉપલબ્ધ છે.",
@@ -577,7 +592,7 @@
     "paymentNotes": "નોંધ (વૈકલ્પિક)",
     "recordPayment": "ચુકવણી નોંધો",
     "paymentActions": "ચુકવણી",
-    "searchPlaceholder": "સપ્લાયર શોધો...",
+    "searchPlaceholder": "નામ અથવા જીએસટીઆઈએનથી સપ્લાયર શોધો…",
     "balanceLabels": {
       "amountDue": "બાકી રકમ: {{ amount }}",
       "extraPayment": "વધારાની ચુકવણી: {{ amount }}",
@@ -596,6 +611,11 @@
     }
   },
   "customers": {
+    "gst": {
+      "registrationType": "જીએસટી નોંધણીનો પ્રકાર",
+      "derive": "સ્વચાલિત (નિયમિત)",
+      "uin": "યુઆઈએન"
+    },
     "customerDirectory": "ગ્રાહક ડિરેક્ટરી",
     "title": "ગ્રાહકો",
     "subtitle": "તમારા દ્વારા ઉમેરેલ ગ્રાહકો તમારી તમામ દુકાનોમાં ઉપલબ્ધ છે.",
@@ -1407,6 +1427,19 @@
       "cannotModifyOwnMembership": "તમે આ સ્ક્રીનથી તમારું પોતાનું સભ્યપદ બદલી શકતા નથી."
     },
     "suppliers": {
+      "stateRequired": "રાજ્ય પસંદ કરો",
+      "gstinInvalid": "ચકાસણી અંક સહિત માન્ય જીએસટીઆઈએન દાખલ કરો.",
+      "gstinRequired": "સપ્લાયરનું જીએસટીઆઈએન દાખલ કરો.",
+      "gstinNotAllowed": "આ નોંધણી પ્રકારમાં જીએસટીઆઈએન રાખી શકાતું નથી.",
+      "stateCodeInvalid": "ભારતનું રાજ્ય અથવા કેન્દ્રશાસિત પ્રદેશ પસંદ કરો.",
+      "gstinStateMismatch": "જીએસટીઆઈએન બીજા રાજ્યનું છે.",
+      "gstinAlreadyUsed": "આ દુકાનનો બીજો સપ્લાયર આ જીએસટીઆઈએન વાપરે છે.",
+      "panInvalid": "૧૦ અક્ષરોનું માન્ય પાન દાખલ કરો.",
+      "panGstinMismatch": "પાન જીએસટીઆઈએન સાથે મેળ ખાવું જોઈએ.",
+      "panNotAllowed": "વિદેશી સપ્લાયરનું પાન રાખી શકાતું નથી.",
+      "overseasStateInvalid": "વિદેશી સપ્લાયરનો રાજ્ય કોડ 96 છે.",
+      "registrationTypeInvalid": "માન્ય જીએસટી નોંધણી પ્રકાર પસંદ કરો.",
+      "legalNameTooLong": "કાનૂની નામ ૧૮૦ અક્ષર સુધી રાખો.",
       "unableToLoadSuppliers": "અત્યારે સપ્લાયર લોડ કરવામાં અસમર્થ. કૃપા કરી ફરી પ્રયાસ કરો.",
       "onlyOwnerCanManageSuppliers": "આ દુકાન માટે ફક્ત માલિક સપ્લાયર ઉમેરી અથવા સંપાદિત કરી શકે છે.",
       "supplierNotFound": "સપ્લાયર હવે અસ્તિત્વ ધરાવે નહીં.",
@@ -1472,6 +1505,10 @@
       "unableToDelete": "હમણાં બેંક ખાતું કાઢી શકતા નથી. કૃપા કરીને ફરી પ્રયાસ કરો."
     },
     "customers": {
+      "registrationTypeInvalid": "માન્ય જીએસટી નોંધણી પ્રકાર પસંદ કરો.",
+      "registrationTypeNeedsGstin": "આ નોંધણી પ્રકાર માટે જીએસટીઆઈએન અથવા યુઆઈએન દાખલ કરો.",
+      "gstinNotAllowed": "નોંધણી વગરના ગ્રાહકનું જીએસટીઆઈએન રાખી શકાતું નથી.",
+      "uinInvalid": "માન્ય રાજ્ય કોડથી શરૂ થતું ૧૫ અક્ષરનું યુઆઈએન દાખલ કરો.",
       "loadFailed": "ગ્રાહકોને લોડ કરવામાં અસમર્થ.",
       "addFailed": "ગ્રાહક ઉમેરવામાં અસમર્થ.",
       "editFailed": "ગ્રાહકને અપડેટ કરવામાં અસમર્થ.",

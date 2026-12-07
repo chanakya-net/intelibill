@@ -26,7 +26,24 @@ export interface ApiErrorContext {
   readonly fieldMap?: Readonly<Record<string, string>>;
 }
 
+export const SUPPLIER_GST_ERROR_KEYS: Readonly<Record<string, string>> = {
+  'Supplier.GstinInvalid': 'errors.suppliers.gstinInvalid',
+  'Supplier.GstinRequired': 'errors.suppliers.gstinRequired',
+  'Supplier.GstinNotAllowed': 'errors.suppliers.gstinNotAllowed',
+  'Supplier.StateRequired': 'errors.suppliers.stateRequired',
+  'Supplier.StateCodeInvalid': 'errors.suppliers.stateCodeInvalid',
+  'Supplier.GstinStateMismatch': 'errors.suppliers.gstinStateMismatch',
+  'Supplier.GstinAlreadyUsed': 'errors.suppliers.gstinAlreadyUsed',
+  'Supplier.PanInvalid': 'errors.suppliers.panInvalid',
+  'Supplier.PanGstinMismatch': 'errors.suppliers.panGstinMismatch',
+  'Supplier.PanNotAllowed': 'errors.suppliers.panNotAllowed',
+  'Supplier.OverseasStateInvalid': 'errors.suppliers.overseasStateInvalid',
+  'Supplier.RegistrationTypeInvalid': 'errors.suppliers.registrationTypeInvalid',
+  'Supplier.LegalNameTooLong': 'errors.suppliers.legalNameTooLong',
+};
+
 const COMMON_CODES: Readonly<Record<string, string>> = {
+  ...SUPPLIER_GST_ERROR_KEYS,
   'Validation.Failed': 'apiErrors.validationFailed',
   'Request.Invalid': 'apiErrors.invalidRequest',
   'Auth.Unauthorized': 'apiErrors.unauthorized',

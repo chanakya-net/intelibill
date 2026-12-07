@@ -12,6 +12,23 @@ Status: **Review 1 completed via owner-authorized AI statutory & technical revie
 | Composition | Required, checksum-valid, prefix = state | n/a | Bill of supply, intrastate only, no tax |
 | Not registered | Not allowed | n/a | Receipt, no tax |
 
+## Party GST profiles
+
+Supplier profiles capture Regular, Composition, SEZ, Unregistered and Overseas registrations. A registered Indian
+supplier needs a GSTIN and uses its registered state code. An unregistered domestic supplier needs a state, and an
+overseas supplier uses foreign-country code 96. The app checks format and checksum locally. [GST Portal offline
+utility guidance](https://tutorial.gst.gov.in/downloads/gstr6offlineutility.pdf#page=7)
+
+Customer profiles can record Regular, Composition, SEZ, or a UIN holder. A customer without an explicit choice is
+treated as Regular when a GSTIN is present and Unregistered when the identifier is blank. UIN validation uses a
+15-character identifier with a GST state prefix. [CBIC guidance on UINs](https://cbic-gst.gov.in/pdf/press-release/CBEC_Press_Release_dt_13.11.2017_on-UIN_of_Foreign_Diplomatic_Mission%26UNO.pdf#page=1)
+
+UIN capture is available in the customer profile. UIN-bearing invoices and UIN-specific return treatment require
+separate implementation.
+
+The profiles supply identity and classification for later ITC review and GSTR-3B table 3.2 work. That reporting
+scope remains subject to Review 2.
+
 ## Worked examples (seller in Karnataka, 29)
 
 | # | Case | Lines | Document | Tax components | Total |

@@ -1,3 +1,4 @@
+using Intelibill.Tests.Fixtures;
 using Intelibill.Application.Unit.Tests.Common.Licensing;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Features.SupplierReturns.Services;
@@ -32,7 +33,7 @@ public class ReassignBatchSupplierCommandHandlerTests
         owner.AddShopMembership(ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true));
 
         var systemSupplier = Supplier.CreateUnknownSystemSupplier(shop.Id);
-        var realSupplier = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null, null), true, false, false);
+        var realSupplier = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
 
         var item = Item.Create(shop.Id, "Rice", null, "kg", "111", true, owner.Id);
         var batch = InventoryBatch.Create(shop.Id, item.Id, "B-1", 5m, 10m, 15m, 14m, 5m, false, null, null, systemSupplier.Id, owner.Id).Value;
@@ -63,7 +64,7 @@ public class ReassignBatchSupplierCommandHandlerTests
         owner.AddShopMembership(ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true));
 
         var systemSupplier = Supplier.CreateUnknownSystemSupplier(shop.Id);
-        var realSupplier = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null, null), true, false, false);
+        var realSupplier = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
         var batch = InventoryBatch.Create(shop.Id, Guid.NewGuid(), "B-1", 5m, 10m, 15m, 14m, 5m, false, null, null, systemSupplier.Id, owner.Id).Value;
         var goods = SupplierLedgerEntry.Create(shop.Id, systemSupplier.Id, batch.Id, SupplierLedgerEntryType.GoodsReceived, 50m, DateOnly.FromDateTime(DateTime.UtcNow), null, owner.Id).Value;
         var correction = SupplierLedgerEntry.Create(shop.Id, systemSupplier.Id, batch.Id, SupplierLedgerEntryType.CostAdjusted, 5m, DateOnly.FromDateTime(DateTime.UtcNow), null, owner.Id).Value;
@@ -123,7 +124,7 @@ public class ReassignBatchSupplierCommandHandlerTests
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         owner.AddShopMembership(ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true));
         var placeholder = Supplier.CreateUnknownSystemSupplier(shop.Id);
-        var target = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null, null), true, false, false);
+        var target = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
         var batch = InventoryBatch.Create(shop.Id, Guid.NewGuid(), "B-1", 5m, 10m, 15m, 14m, 5m, false, null, null, placeholder.Id, owner.Id).Value;
         var goods = SupplierLedgerEntry.Create(shop.Id, placeholder.Id, batch.Id, SupplierLedgerEntryType.GoodsReceived, 50m, DateOnly.FromDateTime(DateTime.UtcNow), null, owner.Id).Value;
         var receipt = PurchaseReceiptValue.Create(shop.Id, batch.Id, batch.ItemId, placeholder.Id, 5m, 50m, null, DateTimeOffset.UtcNow, owner.Id).Value;
@@ -191,7 +192,7 @@ public class ReassignBatchSupplierCommandHandlerTests
         owner.AddShopMembership(ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true));
 
         var systemSupplier = Supplier.CreateUnknownSystemSupplier(shop.Id);
-        var realSupplier = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null, null), true, false, false);
+        var realSupplier = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
 
         var item = Item.Create(shop.Id, "Rice", null, "kg", "111", true, owner.Id);
         var batch = InventoryBatch.Create(shop.Id, item.Id, "FREE-1", 5m, 0m, 15m, 14m, 5m, false, null, null, systemSupplier.Id, owner.Id).Value;
@@ -242,8 +243,8 @@ public class ReassignBatchSupplierCommandHandlerTests
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         owner.AddShopMembership(ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true));
 
-        var supplier = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null, null), true, false, false);
-        var newSupplier = Supplier.Create(shop.Id, "Real Supplier 2", null, null, new(null, null, null, null), true, false, false);
+        var supplier = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var newSupplier = Supplier.Create(shop.Id, "Real Supplier 2", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
 
         var item = Item.Create(shop.Id, "Rice", null, "kg", "111", true, owner.Id);
         var batch = InventoryBatch.Create(shop.Id, item.Id, "B-1", 5m, 10m, 15m, 14m, 5m, false, null, null, supplier.Id, owner.Id).Value;
@@ -287,7 +288,7 @@ public class ReassignBatchSupplierCommandHandlerTests
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         owner.AddShopMembership(ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true));
         var systemSupplier = Supplier.CreateUnknownSystemSupplier(shop.Id);
-        var realSupplier = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null, null), true, false, false);
+        var realSupplier = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
         var batch = InventoryBatch.Create(shop.Id, Guid.NewGuid(), "B-1", 5m, 10m, 15m, 14m, 5m, false, null, null, systemSupplier.Id, owner.Id).Value;
         var goods = SupplierLedgerEntry.Create(shop.Id, systemSupplier.Id, batch.Id, SupplierLedgerEntryType.GoodsReceived, 50m, new DateOnly(2026, 6, 10), null, owner.Id).Value;
         var correction = SupplierLedgerEntry.Create(shop.Id, systemSupplier.Id, batch.Id, SupplierLedgerEntryType.CostAdjusted, 5m, new DateOnly(2026, 7, 2), null, owner.Id).Value;

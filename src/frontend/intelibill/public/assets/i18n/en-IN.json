@@ -514,6 +514,21 @@
     "invitationSwitchToSetPassword": "Sign out and set password"
   },
   "suppliers": {
+    "gst": {
+      "registrationType": "GST registration type",
+      "types": {
+        "Unregistered": "Unregistered",
+        "Regular": "Regular",
+        "Composition": "Composition",
+        "Sez": "SEZ",
+        "Overseas": "Overseas",
+        "Uin": "UIN holder"
+      },
+      "foreignCountry": "Other countries (96)",
+      "chooseState": "Choose a state",
+      "pan": "PAN (optional)",
+      "legalName": "Legal name (optional)"
+    },
     "supplierDirectory": "Supplier Directory",
     "title": "Suppliers",
     "subtitle": "Suppliers added by the owner are available across all owned shops.",
@@ -577,7 +592,7 @@
     "paymentNotes": "Notes (optional)",
     "recordPayment": "Record Payment",
     "paymentActions": "Payment",
-    "searchPlaceholder": "Search suppliers...",
+    "searchPlaceholder": "Search suppliers by name or GSTIN…",
     "balanceLabels": {
       "amountDue": "Amount Due: {{ amount }}",
       "extraPayment": "Extra Payment: {{ amount }}",
@@ -596,6 +611,11 @@
     }
   },
   "customers": {
+    "gst": {
+      "registrationType": "GST registration type",
+      "derive": "Automatic (Regular)",
+      "uin": "UIN"
+    },
     "customerDirectory": "Customer Directory",
     "title": "Customers",
     "subtitle": "Customers added by you are available across all your shops.",
@@ -1407,6 +1427,19 @@
       "cannotModifyOwnMembership": "You cannot change your own membership from this screen."
     },
     "suppliers": {
+      "stateRequired": "Choose a state",
+      "gstinInvalid": "Enter a valid GSTIN, including the check digit.",
+      "gstinRequired": "Enter the supplier’s GSTIN.",
+      "gstinNotAllowed": "This registration type cannot have a GSTIN.",
+      "stateCodeInvalid": "Choose an Indian state or union territory.",
+      "gstinStateMismatch": "The GSTIN belongs to a different state.",
+      "gstinAlreadyUsed": "Another supplier in this shop already uses this GSTIN.",
+      "panInvalid": "Enter a valid 10-character PAN.",
+      "panGstinMismatch": "The PAN must match the GSTIN.",
+      "panNotAllowed": "An overseas supplier cannot have a PAN.",
+      "overseasStateInvalid": "An overseas supplier uses state code 96.",
+      "registrationTypeInvalid": "Choose a valid GST registration type.",
+      "legalNameTooLong": "Use up to 180 characters for the legal name.",
       "unableToLoadSuppliers": "Unable to load suppliers right now. Please try again.",
       "onlyOwnerCanManageSuppliers": "Only owner can add or edit suppliers for this shop.",
       "supplierNotFound": "The supplier no longer exists.",
@@ -1472,6 +1505,10 @@
       "unableToDelete": "Unable to delete bank account right now. Please try again."
     },
     "customers": {
+      "registrationTypeInvalid": "Choose a valid GST registration type.",
+      "registrationTypeNeedsGstin": "Enter a GSTIN or UIN for this registration type.",
+      "gstinNotAllowed": "An unregistered customer cannot have a GSTIN.",
+      "uinInvalid": "Enter a 15-character UIN starting with a valid state code.",
       "loadFailed": "Unable to load customers.",
       "addFailed": "Unable to add customer.",
       "editFailed": "Unable to update customer.",

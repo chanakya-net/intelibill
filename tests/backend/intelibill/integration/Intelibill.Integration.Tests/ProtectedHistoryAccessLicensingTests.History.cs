@@ -110,7 +110,7 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
 
         using var newSupplier = await client.PostAsJsonAsync("/api/suppliers", new
         {
-            name = "History fixture supplier", address = "42 MG Road", city = "Bengaluru", state = "Karnataka",
+            name = "History fixture supplier", address = "42 MG Road", city = "Bengaluru", stateCode = "29",
             pin = "560001", isActive = true,
         }, Ct);
         var supplierBody = await ReadSuccessAsync(newSupplier);
