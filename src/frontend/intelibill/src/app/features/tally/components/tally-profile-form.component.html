@@ -1,103 +1,129 @@
 <section class="ib-panel tally-panel" aria-labelledby="tally-profile-title">
-  <div class="tally-section-heading">
-    <h2 class="ib-panel__title" id="tally-profile-title">{{ 'tally.profile.title' | transloco }}</h2>
-    <p class="ib-field__hint">{{ 'tally.profile.description' | transloco }}</p>
-  </div>
+  <header class="tally-panel__header">
+    <div class="tally-section-heading">
+      <h2 class="ib-panel__title" id="tally-profile-title">{{ 'tally.profile.title' | transloco }}</h2>
+      <p class="ib-field__hint">{{ 'tally.profile.description' | transloco }}</p>
+    </div>
+    @if (canEdit() && dirty()) {
+      <div class="tally-panel__badges">
+        <ib-tag tone="warn" [dot]="true">{{ 'tally.profile.unsaved' | transloco }}</ib-tag>
+      </div>
+    }
+  </header>
+
   <form class="tally-form" (ngSubmit)="submit()">
-    <fieldset class="tally-form tally-fieldset" [disabled]="disabled()">
-      <div class="tally-fields">
-        <label class="ib-field">
-          <span class="ib-label">{{ 'tally.profile.companyName' | transloco }}</span>
-          <input
-            class="ib-input"
-            name="tallyCompany"
-            maxlength="100"
-            required
-            [ngModel]="draft().companyName"
-            (ngModelChange)="changeField('companyName', $event)"
-          />
-        </label>
-        <label class="ib-field">
-          <span class="ib-label">{{ 'tally.profile.invoiceMode' | transloco }}</span>
-          <select
-            class="ib-input"
-            name="tallyInvoiceMode"
-            [ngModel]="draft().invoiceMode"
-            (ngModelChange)="changeField('invoiceMode', $event)"
-          >
-            @for (mode of invoiceModes; track mode) {
-              <option [ngValue]="mode">{{ 'tally.profile.' + mode | transloco }}</option>
-            }
-          </select>
-        </label>
-        <label class="ib-field">
-          <span class="ib-label">{{ 'tally.profile.walkIn' | transloco }}</span>
-          <select
-            class="ib-input"
-            name="tallyWalkIn"
-            [ngModel]="draft().walkInHandling"
-            (ngModelChange)="changeField('walkInHandling', $event)"
-          >
-            @for (mode of walkInModes; track mode) {
-              <option [ngValue]="mode">{{ 'tally.profile.' + mode | transloco }}</option>
-            }
-          </select>
-        </label>
-        <label class="ib-field">
-          <span class="ib-label">{{ 'tally.profile.salesLedgerMode' | transloco }}</span>
-          <select
-            class="ib-input"
-            name="tallySalesLedger"
-            [ngModel]="draft().salesLedgerMode"
-            (ngModelChange)="changeField('salesLedgerMode', $event)"
-          >
-            @for (mode of salesLedgerModes; track mode) {
-              <option [ngValue]="mode">{{ 'tally.profile.' + mode | transloco }}</option>
-            }
-          </select>
-        </label>
-        <label class="ib-field">
-          <span class="ib-label">{{ 'tally.profile.godown' | transloco }}</span>
-          <input
-            class="ib-input"
-            name="tallyGodown"
-            maxlength="100"
-            required
-            [ngModel]="draft().defaultGodownName"
-            (ngModelChange)="changeField('defaultGodownName', $event)"
-          />
-        </label>
-      </div>
-      <p class="ib-field__hint">{{ 'tally.profile.inventoryHint' | transloco }}</p>
-
-      <details class="tally-details">
-        <summary>{{ 'tally.profile.voucherTypes' | transloco }}</summary>
-        <p class="ib-field__hint">{{ 'tally.profile.voucherTypesHint' | transloco }}</p>
-        <div class="tally-fields">
-          @for (type of voucherTypes; track type) {
-            <label class="ib-field">
-              <span class="ib-label">{{ 'tally.voucherTypes.' + type | transloco }}</span>
-              <input
-                class="ib-input"
-                [name]="type"
-                maxlength="100"
-                [placeholder]="voucherDefaults[type]"
-                [ngModel]="draft().voucherTypeNames[type]"
-                (ngModelChange)="changeVoucher(type, $event)"
-              />
-            </label>
-          }
+    <div class="tally-panel__body">
+      <fieldset class="tally-fieldset" [disabled]="disabled()">
+        <div class="tally-fields tally-fields--profile">
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tally.profile.companyName' | transloco }}</span>
+            <input
+              class="ib-input"
+              name="tallyCompany"
+              maxlength="100"
+              required
+              [ngModel]="draft().companyName"
+              (ngModelChange)="changeField('companyName', $event)"
+            />
+          </label>
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tally.profile.godown' | transloco }}</span>
+            <input
+              class="ib-input"
+              name="tallyGodown"
+              maxlength="100"
+              required
+              [ngModel]="draft().defaultGodownName"
+              (ngModelChange)="changeField('defaultGodownName', $event)"
+            />
+          </label>
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tally.profile.invoiceMode' | transloco }}</span>
+            <select
+              class="ib-select"
+              name="tallyInvoiceMode"
+              [ngModel]="draft().invoiceMode"
+              (ngModelChange)="changeField('invoiceMode', $event)"
+            >
+              @for (mode of invoiceModes; track mode) {
+                <option [ngValue]="mode">{{ 'tally.profile.' + mode | transloco }}</option>
+              }
+            </select>
+          </label>
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tally.profile.walkIn' | transloco }}</span>
+            <select
+              class="ib-select"
+              name="tallyWalkIn"
+              [ngModel]="draft().walkInHandling"
+              (ngModelChange)="changeField('walkInHandling', $event)"
+            >
+              @for (mode of walkInModes; track mode) {
+                <option [ngValue]="mode">{{ 'tally.profile.' + mode | transloco }}</option>
+              }
+            </select>
+          </label>
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tally.profile.salesLedgerMode' | transloco }}</span>
+            <select
+              class="ib-select"
+              name="tallySalesLedger"
+              [ngModel]="draft().salesLedgerMode"
+              (ngModelChange)="changeField('salesLedgerMode', $event)"
+            >
+              @for (mode of salesLedgerModes; track mode) {
+                <option [ngValue]="mode">{{ 'tally.profile.' + mode | transloco }}</option>
+              }
+            </select>
+          </label>
         </div>
-      </details>
-    </fieldset>
 
-    @if (showValidation()) {
-      <p class="ib-field__error" role="alert">{{ validation() | transloco }}</p>
-    }
-    @if (canEdit()) {
-      <div class="tally-actions">
-        <button ibButton type="submit" variant="primary" [disabled]="!canSave()">{{ 'tally.profile.save' | transloco }}</button>
-      </div>
-    }
+        <details class="tally-details">
+          <summary class="tally-details__summary">
+            <span class="tally-details__summary-main">
+              <span class="tally-details__chevron" aria-hidden="true">
+                <svg lucideChevronDown [size]="15" />
+              </span>
+              <span>{{ 'tally.profile.voucherTypes' | transloco }}</span>
+            </span>
+          </summary>
+          <div class="tally-details__content">
+            <p class="ib-field__hint">{{ 'tally.profile.voucherTypesHint' | transloco }}</p>
+            <div class="tally-fields">
+              @for (type of voucherTypes; track type) {
+                <label class="ib-field">
+                  <span class="ib-label">{{ 'tally.voucherTypes.' + type | transloco }}</span>
+                  <input
+                    class="ib-input"
+                    [name]="type"
+                    maxlength="100"
+                    [placeholder]="voucherDefaults[type]"
+                    [ngModel]="draft().voucherTypeNames[type]"
+                    (ngModelChange)="changeVoucher(type, $event)"
+                  />
+                </label>
+              }
+            </div>
+          </div>
+        </details>
+      </fieldset>
+    </div>
+
+    <footer class="tally-panel__footer">
+      @if (showValidation()) {
+        <p class="ib-field__error tally-panel__footer-note" role="alert">{{ validation() | transloco }}</p>
+      } @else {
+        <p class="tally-panel__footer-note">{{ 'tally.profile.inventoryHint' | transloco }}</p>
+      }
+
+      @if (canEdit()) {
+        <div class="tally-actions tally-actions--end">
+          <button ibButton type="submit" variant="primary" size="sm" [disabled]="!canSave()">
+            <svg lucideSave [size]="15" aria-hidden="true" />
+            <span>{{ 'tally.profile.save' | transloco }}</span>
+          </button>
+        </div>
+      }
+    </footer>
   </form>
 </section>

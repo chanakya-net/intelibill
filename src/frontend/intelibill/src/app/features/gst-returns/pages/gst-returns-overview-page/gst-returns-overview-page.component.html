@@ -4,30 +4,32 @@
     [title]="'gstReturns.title' | transloco"
     [subtitle]="'gstReturns.overview.subtitle' | transloco"
   >
-    @if (overview()?.gstin) {
-      <p ibHeaderMeta class="gst-overview-page__gstin ib-num">
-        GSTIN: {{ overview()?.gstin }}
-      </p>
-    }
-    <div ibHeaderActions class="gst-overview-page__controls">
-      <a ibButton variant="outline" size="sm" routerLink="/reports/gst/gstr3b" [queryParams]="{ fy: selectedFiscalYear() }">
+    <div ibHeaderMeta class="gst-overview-page__meta">
+      @if (overview()?.gstin; as gstin) {
+        <ib-tag tone="neutral" class="ib-num">
+          {{ 'gstReturns.overview.gstinBadge' | transloco: { gstin } }}
+        </ib-tag>
+      }
+      @if (!loading() && !isNotApplicable() && !errorKey()) {
+        <ib-tag tone="primary" class="ib-num">
+          {{ 'gstReturns.overview.returnCount' | transloco: { count: tableRows().length } }}
+        </ib-tag>
+      }
+    </div>
+
+    <div ibHeaderActions class="gst-overview-page__actions">
+      <a
+        ibButton
+        variant="outline"
+        size="sm"
+        routerLink="/reports/gst/gstr3b"
+        [queryParams]="{ fy: selectedFiscalYear() }"
+      >
         {{ 'gstReturns.gstr3b.title' | transloco }}
       </a>
       <a ibButton variant="outline" size="sm" routerLink="/reports/gst/gstr2b">
         {{ 'gstReturns.gstr2b.navigation' | transloco }}
       </a>
-      <label class="gst-overview-page__fy-label" for="gst-overview-fy">
-        {{ 'gstReturns.overview.fiscalYear' | transloco }}
-      </label>
-      <ib-select
-        triggerId="gst-overview-fy"
-        size="sm"
-        [options]="fiscalYearOptions()"
-        [value]="selectedFiscalYear()"
-        [disabled]="loading()"
-        [ariaLabel]="'gstReturns.overview.fiscalYear' | transloco"
-        (valueChange)="onFiscalYearChange($event)"
-      />
       <button
         type="button"
         ibButton
@@ -42,71 +44,283 @@
     </div>
   </ib-page-header>
 
-  @if (errorKey() && !fileDialogOpen()) {
-    <ib-error-banner
-      [message]="errorKey() | transloco"
-      [retryLabel]="'gstReturns.overview.retry' | transloco"
-      (retry)="onRefresh()"
+  @if (!loading() && !isNotApplicable() && !errorKey()) {
+    <ib-kpi-strip
+      [items]="kpiItems()"
+      [ariaLabel]="'gstReturns.overview.summaryAria' | transloco"
     />
   }
 
-  <section class="ib-panel ib-table-fill">
-    @if (loading()) {
-      <app-page-skeleton variant="table" [rows]="6" [label]="'common.loading' | transloco" />
-    } @else if (isNotApplicable()) {
-      <ib-empty-state
-        [icon]="emptyIcon"
-        [title]="'gstReturns.overview.notApplicableTitle' | transloco"
-        [description]="'gstReturns.overview.notApplicableDescription' | transloco"
-      />
-    } @else {
-      <ib-data-table
-        [rows]="tableRows()"
-        [columns]="tableColumns()"
-        [trackBy]="trackPeriodRow"
-        [ariaLabel]="'gstReturns.title' | transloco"
-        [scrollLabel]="'gstReturns.title' | transloco"
-      >
-        <ib-empty-state
-          ibTableEmpty
-          [icon]="emptyIcon"
-          [title]="'gstReturns.overview.empty' | transloco"
-        />
-      </ib-data-table>
-    }
-  </section>
-
-  <ng-template #statusCell let-row>
-    <ib-tag [tone]="row.statusTone">{{ row.statusLabel }}</ib-tag>
-  </ng-template>
-
-  <ng-template #actionsCell let-row>
-    <div class="gst-overview-page__row-actions">
-      @if (row.canOpenGstr1) {
-        <a
-          ibButton
-          variant="outline"
-          size="sm"
-          [routerLink]="['/reports/gst/gstr1']"
-          [queryParams]="row.gstr1QueryParams"
+  <ib-card class="ib-table-fill" [attr.aria-busy]="loading()">
+    <div class="ib-filter-bar gst-overview-filters">
+      <label class="gst-filter gst-filter--fy" for="gst-overview-fy">
+        <span class="gst-filter__label">{{ 'gstReturns.overview.fiscalYear' | transloco }}</span>
+        <select
+          id="gst-overview-fy"
+          class="ib-select"
+          [disabled]="loading()"
+          [ngModel]="selectedFiscalYear()"
+          (ngModelChange)="onFiscalYearChange(+$event)"
         >
-          {{ 'gstReturns.overview.openReturn' | transloco }}
-        </a>
-      }
-      @if (row.canMarkFiled) {
-        <button
-          type="button"
-          ibButton
-          variant="primary"
-          size="sm"
-          [disabled]="submitting()"
-          (click)="onOpenFileDialog(row)"
-        >
-          {{ 'gstReturns.gstr1.actions.markFiled' | transloco }}
-        </button>
+          @for (option of fiscalYearOptions(); track option.value) {
+            <option [ngValue]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </label>
+
+      @if (!isNotApplicable()) {
+        <div class="gst-filter gst-filter--type">
+          <span class="gst-filter__label">
+            {{ 'gstReturns.overview.columns.returnType' | transloco }}
+          </span>
+          <div
+            class="ib-seg-filter"
+            role="group"
+            [attr.aria-label]="'gstReturns.overview.columns.returnType' | transloco"
+          >
+            <button
+              type="button"
+              class="ib-seg-filter__item"
+              [attr.aria-pressed]="returnTypeFilter() === ''"
+              (click)="setReturnTypeFilter('')"
+            >
+              {{ 'common.all' | transloco }}
+            </button>
+            @for (option of returnTypeOptions(); track option.value) {
+              <button
+                type="button"
+                class="ib-seg-filter__item"
+                [attr.aria-pressed]="returnTypeFilter() === option.value"
+                (click)="setReturnTypeFilter(option.value)"
+              >
+                {{ option.label }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <label class="gst-filter gst-filter--status">
+          <span class="gst-filter__label">{{ 'common.status' | transloco }}</span>
+          <select
+            class="ib-select"
+            [disabled]="loading()"
+            [ngModel]="statusFilter()"
+            (ngModelChange)="setStatusFilter($event)"
+          >
+            <option value="">{{ 'gstReturns.overview.allStatuses' | transloco }}</option>
+            @for (option of statusOptions(); track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
+        </label>
+
+        @if (hasActiveFilters()) {
+          <button
+            type="button"
+            ibButton
+            variant="ghost"
+            size="sm"
+            class="gst-filter__clear"
+            (click)="clearFilters()"
+          >
+            <svg lucideUndo2 [size]="14" aria-hidden="true" />
+            <span>{{ 'common.clear' | transloco }}</span>
+          </button>
+        }
       }
     </div>
-  </ng-template>
+
+    @if (errorKey() && !fileDialogOpen()) {
+      <div class="gst-overview-banner">
+        <ib-error-banner
+          [message]="errorKey() | transloco"
+          [retryLabel]="'gstReturns.overview.retry' | transloco"
+          (retry)="onRefresh()"
+        />
+      </div>
+    } @else if (loading()) {
+      <div class="gst-overview-skeleton">
+        <app-page-skeleton variant="table" [rows]="8" [label]="'common.loading' | transloco" />
+      </div>
+    } @else if (isNotApplicable()) {
+      <div class="gst-overview-empty ib-table-viewport--fill">
+        <ib-empty-state
+          [icon]="emptyIcon"
+          [title]="'gstReturns.overview.notApplicableTitle' | transloco"
+          [description]="'gstReturns.overview.notApplicableDescription' | transloco"
+        />
+      </div>
+    } @else if (filteredRows().length) {
+      <div
+        class="gst-overview-table ib-table-viewport ib-table-viewport--fill"
+        tabindex="0"
+        role="region"
+        [attr.aria-label]="'gstReturns.title' | transloco"
+      >
+        <table class="ib-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'gstReturns.overview.columns.returnType' | transloco }}</th>
+              <th scope="col">{{ 'gstReturns.overview.columns.period' | transloco }}</th>
+              <th scope="col">{{ 'common.status' | transloco }}</th>
+              <th scope="col">{{ 'gstReturns.overview.arn' | transloco }}</th>
+              <th scope="col">{{ 'gstReturns.overview.filedOn' | transloco }}</th>
+              <th scope="col" class="ib-table__num">
+                {{ 'gstReturns.overview.carriedForward' | transloco }}
+              </th>
+              <th scope="col" class="ib-table__num">{{ 'common.actions' | transloco }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of filteredRows(); track row.id) {
+              <tr>
+                <td>
+                  <span class="gst-return-type">{{ row.returnTypeLabel }}</span>
+                </td>
+                <td class="gst-period-cell ib-num">{{ row.periodLabel }}</td>
+                <td>
+                  <ib-tag [tone]="row.statusTone" [dot]="true">{{ row.statusLabel }}</ib-tag>
+                </td>
+                <td class="ib-num" [class.gst-muted-cell]="!row.hasArn">{{ row.arnDisplay }}</td>
+                <td class="ib-num" [class.gst-muted-cell]="!row.hasFiledOn">
+                  {{ row.filedOnDisplay }}
+                </td>
+                <td
+                  class="ib-table__num ib-num"
+                  [class.gst-muted-cell]="row.carriedForwardCount === 0"
+                  [class.gst-carried-warn]="row.carriedForwardCount > 0"
+                >
+                  {{ row.carriedForwardCount }}
+                </td>
+                <td class="ib-table__num">
+                  <div class="gst-overview-page__row-actions">
+                    @if (row.canOpenGstr1) {
+                      <a
+                        ibButton
+                        variant="outline"
+                        size="sm"
+                        [routerLink]="['/reports/gst/gstr1']"
+                        [queryParams]="row.gstr1QueryParams"
+                      >
+                        {{ 'gstReturns.overview.openReturn' | transloco }}
+                      </a>
+                    } @else if (row.canOpenGstr3b) {
+                      <a
+                        ibButton
+                        variant="outline"
+                        size="sm"
+                        [routerLink]="['/reports/gst/gstr3b']"
+                        [queryParams]="row.gstr3bQueryParams"
+                      >
+                        {{ 'gstReturns.overview.openReturn' | transloco }}
+                      </a>
+                    }
+                    @if (row.canMarkFiled) {
+                      <button
+                        type="button"
+                        ibButton
+                        variant="primary"
+                        size="sm"
+                        [disabled]="submitting()"
+                        (click)="onOpenFileDialog(row)"
+                      >
+                        {{ 'gstReturns.gstr1.actions.markFiled' | transloco }}
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <ul
+        class="gst-overview-cards ib-table-viewport ib-table-viewport--fill"
+        tabindex="0"
+        role="region"
+        [attr.aria-label]="'gstReturns.title' | transloco"
+      >
+        @for (row of filteredRows(); track row.id) {
+          <li class="gst-return-card">
+            <div class="gst-return-card__head">
+              <div class="gst-return-card__title">
+                <span class="gst-return-type">{{ row.returnTypeLabel }}</span>
+                <span class="gst-return-card__period ib-num">{{ row.periodLabel }}</span>
+              </div>
+              <ib-tag [tone]="row.statusTone" [dot]="true">{{ row.statusLabel }}</ib-tag>
+            </div>
+
+            <div class="gst-return-card__meta">
+              <span>{{ 'gstReturns.overview.arn' | transloco }}: <strong class="ib-num">{{ row.arnDisplay }}</strong></span>
+              <span aria-hidden="true">·</span>
+              <span>{{ 'gstReturns.overview.filedOn' | transloco }}: <strong class="ib-num">{{ row.filedOnDisplay }}</strong></span>
+              @if (row.carriedForwardCount > 0) {
+                <span aria-hidden="true">·</span>
+                <span class="gst-carried-warn ib-num">
+                  {{ 'gstReturns.overview.carriedForward' | transloco }}: {{ row.carriedForwardCount }}
+                </span>
+              }
+            </div>
+
+            <div class="gst-return-card__actions">
+              @if (row.canOpenGstr1) {
+                <a
+                  ibButton
+                  variant="outline"
+                  size="sm"
+                  [routerLink]="['/reports/gst/gstr1']"
+                  [queryParams]="row.gstr1QueryParams"
+                >
+                  {{ 'gstReturns.overview.openReturn' | transloco }}
+                </a>
+              } @else if (row.canOpenGstr3b) {
+                <a
+                  ibButton
+                  variant="outline"
+                  size="sm"
+                  [routerLink]="['/reports/gst/gstr3b']"
+                  [queryParams]="row.gstr3bQueryParams"
+                >
+                  {{ 'gstReturns.overview.openReturn' | transloco }}
+                </a>
+              }
+              @if (row.canMarkFiled) {
+                <button
+                  type="button"
+                  ibButton
+                  variant="primary"
+                  size="sm"
+                  [disabled]="submitting()"
+                  (click)="onOpenFileDialog(row)"
+                >
+                  {{ 'gstReturns.gstr1.actions.markFiled' | transloco }}
+                </button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="gst-overview-empty ib-table-viewport--fill">
+        <ib-empty-state
+          [icon]="emptyIcon"
+          [title]="(hasActiveFilters() ? 'gstReturns.overview.filteredEmpty' : 'gstReturns.overview.empty') | transloco"
+        />
+      </div>
+    }
+
+    @if (!loading() && !isNotApplicable() && !errorKey()) {
+      <footer class="ib-pagination">
+        <span class="ib-pagination__summary ib-num">
+          {{ 'gstReturns.overview.showingOf' | transloco: { visible: filteredRows().length, total: tableRows().length } }}
+        </span>
+        <span class="ib-pagination__summary ib-num">
+          {{ 'gstReturns.overview.fiscalYear' | transloco }} · {{ fiscalYearLabel() }}
+        </span>
+      </footer>
+    }
+  </ib-card>
 
   <app-gst-return-file-dialog
     [open]="fileDialogOpen()"

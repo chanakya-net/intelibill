@@ -1706,7 +1706,8 @@
       "save": "પ્રોફાઇલ સાચવો",
       "reload": "સેટિંગ્સ ફરી લોડ કરો",
       "ownerOnly": "દુકાનના માલિક ટેલી સેટિંગ્સ બદલી શકે છે.",
-      "openSettings": "ટેલી સેટિંગ્સ ખોલો"
+      "openSettings": "ટેલી સેટિંગ્સ ખોલો",
+      "unsaved": "વણસાચવેલા ફેરફારો"
     },
     "voucherTypes": {
       "Sales": "વેચાણ",
@@ -1779,7 +1780,9 @@
         "WalkInDebtor": "કાઉન્ટર ગ્રાહકનું દેવું",
         "CustomerGroup": "ગ્રાહક ગ્રુપ",
         "SupplierGroup": "સપ્લાયર ગ્રુપ"
-      }
+      },
+      "rowCount": "{{count}} લેજર",
+      "customCount": "{{count}} કસ્ટમ"
     },
     "openingBalances": {
       "title": "શરૂઆતની બાકી રકમ",
@@ -5382,7 +5385,14 @@
         "open": "ખુલ્લું",
         "prepared": "તૈયાર",
         "filed": "ફાઇલ થયેલ"
-      }
+      },
+      "gstinBadge": "GSTIN: {{ gstin }}",
+      "summaryAria": "GST રિટર્ન સારાંશ",
+      "totalReturns": "કુલ રિટર્ન",
+      "allStatuses": "બધી સ્થિતિઓ",
+      "returnCount": "{{ count }} રિટર્ન",
+      "showingOf": "{{ total }} માંથી {{ visible }} રિટર્ન બતાવી રહ્યા છીએ",
+      "filteredEmpty": "આ ફિલ્ટર્સ સાથે કોઈ રિટર્ન સમયગાળો મેળ ખાતો નથી."
     },
     "file": {
       "title": "રિટર્ન ફાઇલ ચિહ્નિત કરો",
@@ -5520,14 +5530,20 @@
         "UnprojectedSales": {
           "title": "આઉટવર્ડ લેજરમાં વેચાણ બાકી છે",
           "detail": "{{count}} જારી કરેલા વેચાણ હજુ સુધી આઉટવર્ડ જીએસટી લેજરમાં પ્રોજેક્ટ થયા નથી."
-        }
+        },
+        "showDetails": "વિગતો બતાવો",
+        "hideDetails": "વિગતો છુપાવો",
+        "summaryBlocking": "{{count}} અવરોધક",
+        "summaryWarning": "{{count}} ચેતવણી",
+        "summaryInfo": "{{count}} માહિતી"
       },
       "actions": {
         "downloadJson": "જેએસઓએન ડાઉનલોડ",
         "downloadExcel": "એક્સેલ ડાઉનલોડ",
         "markPrepared": "તૈયાર ચિહ્નિત કરો",
         "markFiled": "ફાઇલ ચિહ્નિત કરો",
-        "rebuildLedger": "આઉટવર્ડ લેજર ફરી બનાવો"
+        "rebuildLedger": "આઉટવર્ડ લેજર ફરી બનાવો",
+        "markPreparedBlocked": "તૈયાર ચિહ્નિત કરતા પહેલા અવરોધક ચેકલિસ્ટ મુદ્દાઓ ઉકેલો"
       },
       "draftNotice": "ડ્રાફ્ટ રિપોર્ટ: આ રિટર્ન સમયગાળો હજુ પૂરો થયો નથી. નિકાસ ડ્રાફ્ટ તરીકે ચિહ્નિત છે અને સમયગાળો પૂરો થાય ત્યાં સુધી તૈયારી નિષ્ક્રિય છે.",
       "carriedForwardNote": "અગાઉના સમયગાળામાંથી આગળ લાવેલી {{count}} આઉટવર્ડ પંક્તિઓ આ રિપોર્ટમાં સામેલ છે.",
@@ -5542,6 +5558,14 @@
         "preparedDetail": "ફાઇલિંગ માટે હાલના આંકડાનો હેશ નોંધાઈ ગયો છે.",
         "backfillTitle": "આઉટવર્ડ લેજર ફરી બન્યું",
         "backfillDetail": "{{count}} વેચાણ આઉટવર્ડ જીએસટી લેજરમાં પ્રોજેક્ટ થયા."
+      },
+      "previousPeriod": "પાછલો સમયગાળો",
+      "nextPeriod": "આગલો સમયગાળો",
+      "selectPeriod": "રિટર્ન સમયગાળો પસંદ કરો",
+      "gstinDisplay": "GSTIN: {{gstin}}",
+      "frequency": {
+        "monthly": "માસિક",
+        "quarterly": "ત્રિમાસિક"
       }
     }
   },
@@ -5623,7 +5647,12 @@
       "allSuppliers": "બધા સપ્લાયર",
       "allTypes": "બધા પ્રકાર",
       "allStatuses": "બધી સ્થિતિ",
-      "empty": "આ ફિલ્ટરમાં કોઈ બિલ મળ્યું નથી."
+      "empty": "આ ફિલ્ટરમાં કોઈ બિલ મળ્યું નથી.",
+      "summaryAria": "સપ્લાયર બિલ સારાંશ",
+      "displayedBills": "પૃષ્ઠ પરના બિલ",
+      "recordedTotal": "નોંધાયેલ કુલ",
+      "showingCount": "{{count}} બિલ",
+      "pageNumber": "પૃષ્ઠ {{page}}"
     },
     "title": "સપ્લાયર બિલ",
     "entry": {

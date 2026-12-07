@@ -1,12 +1,25 @@
 <div class="tally-workspace">
-  <ib-page-header [title]="'tally.title' | transloco" [subtitle]="'tally.subtitle' | transloco" />
+  <ib-page-header [title]="'tally.title' | transloco" [subtitle]="'tally.subtitle' | transloco">
+    @if (profile()?.companyName; as companyName) {
+      <div ibHeaderMeta class="tally-workspace__meta">
+        <ib-tag tone="primary" [dot]="true">{{ companyName }}</ib-tag>
+      </div>
+    }
+
+    @if (scope().length > 0) {
+      <div ibHeaderActions class="tally-workspace__tabs">
+        <ib-segmented-control
+          [options]="tabs()"
+          [value]="workspace.activeTab()"
+          [ariaLabel]="'tally.title' | transloco"
+          (valueChange)="workspace.selectTab($event)"
+        />
+      </div>
+    }
+  </ib-page-header>
+
+  <div class="tally-workspace__content">
   @for (owner of scope(); track owner.epoch) {
-    <ib-segmented-control
-      [options]="tabs()"
-      [value]="workspace.activeTab()"
-      [ariaLabel]="'tally.title' | transloco"
-      (valueChange)="workspace.selectTab($event)"
-    />
     @if (workspace.operation().error; as error) {
       <ib-error-banner
         [message]="error.messageKey | transloco"
@@ -26,12 +39,27 @@
             (retry)="workspace.reloadProfile()"
           />
         } @else if (!ready()) {
-          <div class="ib-panel tally-workspace__notice">
-            <p>{{ 'tally.errors.profileMissing' | transloco }}</p>
-            <button type="button" ibButton variant="secondary" (click)="workspace.selectTab('settings')">
-              {{ 'tally.tabs.settings' | transloco }}
+          <aside class="tally-workspace__callout tally-workspace__callout--warn" role="status">
+            <div class="tally-workspace__callout-copy">
+              <svg
+                lucideAlertTriangle
+                [size]="16"
+                class="tally-workspace__callout-icon"
+                aria-hidden="true"
+              />
+              <p>{{ 'tally.errors.profileMissing' | transloco }}</p>
+            </div>
+            <button
+              type="button"
+              ibButton
+              variant="outline"
+              size="sm"
+              (click)="workspace.selectTab('settings')"
+            >
+              <svg lucideSettings [size]="14" aria-hidden="true" />
+              <span>{{ 'tally.tabs.settings' | transloco }}</span>
             </button>
-          </div>
+          </aside>
         }
         <app-tally-export-panel
           [ready]="ready()"
@@ -42,6 +70,7 @@
           (openingBalances)="workspace.openingBalances($event)"
         />
       }
+
       @case ('history') {
         @if (historyError(); as error) {
           <ib-error-banner
@@ -62,12 +91,33 @@
           />
         }
       }
+
       @case ('settings') {
         @if (!canEdit()) {
-          <p class="ib-field__hint">{{ 'tally.profile.ownerOnly' | transloco }}</p>
+          <aside class="tally-workspace__callout tally-workspace__callout--info" role="status">
+            <div class="tally-workspace__callout-copy">
+              <svg
+                lucideInfo
+                [size]="16"
+                class="tally-workspace__callout-icon"
+                aria-hidden="true"
+              />
+              <p>{{ 'tally.profile.ownerOnly' | transloco }}</p>
+            </div>
+          </aside>
         }
         @if (workspace.operation().success; as saved) {
-          <p class="ib-panel tally-workspace__notice" role="status">{{ 'tally.saved.' + saved | transloco }}</p>
+          <aside class="tally-workspace__callout tally-workspace__callout--success" role="status">
+            <div class="tally-workspace__callout-copy">
+              <svg
+                lucideCheckCircle2
+                [size]="16"
+                class="tally-workspace__callout-icon"
+                aria-hidden="true"
+              />
+              <p>{{ 'tally.saved.' + saved | transloco }}</p>
+            </div>
+          </aside>
         }
         @if (workspace.profile.isLoading()) {
           <app-page-skeleton variant="detail" />
@@ -103,6 +153,12 @@
       }
     }
   } @empty {
-    <p class="ib-field__hint">{{ 'tally.unavailable' | transloco }}</p>
+    <aside class="tally-workspace__callout tally-workspace__callout--info" role="status">
+      <div class="tally-workspace__callout-copy">
+        <svg lucideInfo [size]="16" class="tally-workspace__callout-icon" aria-hidden="true" />
+        <p>{{ 'tally.unavailable' | transloco }}</p>
+      </div>
+    </aside>
   }
+  </div>
 </div>

@@ -1,5 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { IbSegmentedControlComponent, type IbSegmentedOption } from '@intelibill/ui';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  output,
+  viewChildren,
+} from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import {
@@ -7,6 +15,14 @@ import {
   type Gstr1SectionCountsDto,
   type Gstr1SectionId,
 } from '../../services/gst-returns.models';
+
+export interface Gstr1SectionTabItem {
+  readonly id: Gstr1SectionId;
+  readonly label: string;
+  readonly count: number;
+  readonly active: boolean;
+  readonly empty: boolean;
+}
 
 const SECTION_LABEL_KEYS: Readonly<Record<Gstr1SectionId, string>> = {
   b2b: 'gstReturns.gstr1.sections.b2b',
@@ -24,21 +40,13 @@ const SECTION_LABEL_KEYS: Readonly<Record<Gstr1SectionId, string>> = {
   selector: 'app-gstr1-section-tabs',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IbSegmentedControlComponent, TranslocoPipe],
-  template: `
-    <div class="gstr1-section-tabs">
-      <ib-segmented-control
-        [options]="options()"
-        [value]="activeSection()"
-        [ariaLabel]="'gstReturns.gstr1.sectionsAria' | transloco"
-        (valueChange)="sectionChange.emit($event)"
-      />
-    </div>
-  `,
+  imports: [TranslocoPipe],
+  templateUrl: './gstr1-section-tabs.component.html',
   styleUrl: './gstr1-section-tabs.component.scss',
 })
 export class Gstr1SectionTabsComponent {
   private readonly transloco = inject(TranslocoService);
+  private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('tabBtn');
 
   readonly activeSection = input.required<Gstr1SectionId>();
   readonly counts = input<Gstr1SectionCountsDto | null>(null);
@@ -46,16 +54,46 @@ export class Gstr1SectionTabsComponent {
 
   readonly sectionChange = output<Gstr1SectionId>();
 
-  readonly options = computed<readonly IbSegmentedOption<Gstr1SectionId>[]>(() => {
+  readonly tabs = computed<readonly Gstr1SectionTabItem[]>(() => {
     this.locale();
     const counts = this.counts();
+    const active = this.activeSection();
     return GSTR1_SECTION_ORDER.map((section) => {
-      const label = this.transloco.translate(SECTION_LABEL_KEYS[section]);
       const count = counts ? counts[section] : 0;
       return {
-        value: section,
-        label: this.transloco.translate('gstReturns.gstr1.sectionTabLabel', { label, count }),
+        id: section,
+        label: this.transloco.translate(SECTION_LABEL_KEYS[section]),
+        count,
+        active: section === active,
+        empty: count === 0,
       };
     });
   });
+
+  onSelect(section: Gstr1SectionId): void {
+    if (section !== this.activeSection()) {
+      this.sectionChange.emit(section);
+    }
+  }
+
+  onTabKeydown(event: KeyboardEvent, index: number): void {
+    const items = this.tabs();
+    let targetIndex: number | null = null;
+    if (event.key === 'ArrowRight') {
+      targetIndex = (index + 1) % items.length;
+    } else if (event.key === 'ArrowLeft') {
+      targetIndex = (index - 1 + items.length) % items.length;
+    } else if (event.key === 'Home') {
+      targetIndex = 0;
+    } else if (event.key === 'End') {
+      targetIndex = items.length - 1;
+    }
+    if (targetIndex === null) {
+      return;
+    }
+    event.preventDefault();
+    const next = items[targetIndex];
+    this.sectionChange.emit(next.id);
+    this.tabButtons()[targetIndex]?.nativeElement.focus();
+  }
 }

@@ -25,6 +25,8 @@
     </div>
 
     <div class="ib-dialog-split__main">
+      <p class="ib-section-label">{{ 'suppliers.information' | transloco }}</p>
+
       <div class="ib-form-grid">
         <label class="ib-field ib-form-grid__wide">
           <span class="ib-label">{{ 'suppliers.name' | transloco }}</span>
@@ -38,33 +40,34 @@
 
         <label class="ib-field">
           <span class="ib-label">{{ 'suppliers.contactPhone' | transloco }}</span>
-          <input type="text" class="ib-input" formControlName="contactPersonPhone" />
+          <input type="text" class="ib-input ib-num" formControlName="contactPersonPhone" />
         </label>
 
         <label class="ib-field ib-form-grid__wide">
           <span class="ib-label">{{ 'suppliers.address' | transloco }}</span>
           <input type="text" class="ib-input" formControlName="address" />
         </label>
-      </div>
-      <app-supplier-gst-fields [form]="form.controls.gst" />
-    </div>
 
-    <div class="ib-dialog-split__rail">
-      <div class="ib-form-grid">
-        <label class="ib-field ib-form-grid__wide">
+        <label class="ib-field">
           <span class="ib-label">{{ 'suppliers.city' | transloco }}</span>
           <input type="text" class="ib-input" formControlName="city" />
         </label>
 
         <label class="ib-field">
           <span class="ib-label">{{ 'suppliers.pin' | transloco }}</span>
-          <input type="text" class="ib-input" formControlName="pin" />
+          <input type="text" class="ib-input ib-num" formControlName="pin" />
         </label>
       </div>
+    </div>
+
+    <div class="ib-dialog-split__rail">
+      <p class="ib-section-label">{{ 'shops.taxProfile.title' | transloco }}</p>
+
+      <app-supplier-gst-fields [form]="form.controls.gst" />
 
       <div class="ib-dialog-split__rail-footer">
-        <div class="edit-supplier-toggles">
-          <label class="ib-switch-field" for="isActiveEdit">
+        <div class="supplier-form__toggles">
+          <label class="ib-switch-field supplier-form__toggle-card" for="isActiveEdit">
             <span>{{ 'suppliers.isActive' | transloco }}</span>
             <input
               id="isActiveEdit"
@@ -75,7 +78,7 @@
             />
           </label>
 
-          <label class="ib-switch-field" for="isPreferredEdit">
+          <label class="ib-switch-field supplier-form__toggle-card" for="isPreferredEdit">
             <span>{{ 'suppliers.isPreferred' | transloco }}</span>
             <input
               id="isPreferredEdit"
@@ -93,7 +96,7 @@
   <ng-container ibDialogFooter>
     <button
       ibButton
-      variant="secondary"
+      variant="outline"
       type="button"
       [disabled]="isSubmitting()"
       (click)="onClose()"

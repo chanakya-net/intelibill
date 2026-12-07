@@ -9,7 +9,14 @@ import {
   type IbTagTone,
 } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { LucideDownload, LucideFileCheck, LucideLock } from '@lucide/angular';
+import {
+  LucideArrowLeft,
+  LucideClock,
+  LucideDownload,
+  LucideFileCheck,
+  LucideInfo,
+  LucideLock,
+} from '@lucide/angular';
 
 import { LocalizationService } from '../../../../core/i18n/localization.service';
 import { ShopPermissionsService } from '../../../../core/layout/shop-permissions.service';
@@ -73,8 +80,11 @@ const QUARTER_START_TO_INDEX: Readonly<Record<string, number>> = {
     IbErrorBannerComponent,
     IbPageHeaderComponent,
     IbTagComponent,
+    LucideArrowLeft,
+    LucideClock,
     LucideDownload,
     LucideFileCheck,
+    LucideInfo,
     LucideLock,
     PageSkeletonComponent,
     RouterLink,
@@ -152,6 +162,15 @@ export class Gstr1PageComponent {
   readonly showMarkFiled = computed(
     () => this.isOwner() && this.status() === 'Prepared' && Boolean(this.summary()?.preparedHash),
   );
+  readonly showWorkflowActions = computed(() => this.showMarkPrepared() || this.showMarkFiled());
+
+  readonly markPreparedTitle = computed(() => {
+    this.locale();
+    if (this.canMarkPrepared() || !this.hasBlockingIssues()) {
+      return null;
+    }
+    return this.transloco.translate('gstReturns.gstr1.actions.markPreparedBlocked');
+  });
 
   readonly fileDialogOpen = computed(
     () => this.fileDialogRequested() && this.status() === 'Prepared',

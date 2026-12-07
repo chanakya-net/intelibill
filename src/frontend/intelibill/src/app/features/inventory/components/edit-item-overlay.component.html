@@ -7,21 +7,24 @@
   [dismissible]="!isSubmitting()"
   [busy]="isSubmitting()"
   size="lg"
+  [flushBody]="true"
   panelClass="edit-item-dialog"
   (closed)="onClose()"
 >
   <form class="product-form" [formGroup]="form" (ngSubmit)="onSubmit()">
-    @if (serverError()) {
-      <div class="product-form__error">
+    <div class="product-form__banner">
+      @if (serverError()) {
         <ib-error-banner [message]="serverError() | transloco" />
-      </div>
-    }
+      }
+    </div>
 
     <section class="product-form__section" aria-labelledby="edit-product-details">
-      <h3 id="edit-product-details" class="ib-panel__title">{{ 'inventory.productFormSections.details' | transloco }}</h3>
+      <h3 id="edit-product-details" class="ib-section-label">
+        {{ 'inventory.productFormSections.details' | transloco }}
+      </h3>
 
-      <div class="ib-form-grid">
-        <div class="ib-field ib-form-grid__wide">
+      <div class="product-form__details-grid">
+        <div class="ib-field">
           <label for="edit-product-name">{{ 'inventory.name' | transloco }}</label>
           <input id="edit-product-name" type="text" class="ib-input" formControlName="name" />
           @if (form.controls.name.invalid && form.controls.name.touched) {
@@ -29,7 +32,7 @@
           }
         </div>
 
-        <div class="ib-field ib-form-grid__wide">
+        <div class="ib-field">
           <app-inventory-barcode-field
             [control]="form.controls.barcode"
             [suggestions]="barcodeSuggestions"
@@ -50,23 +53,35 @@
           }
         </div>
 
-        <div class="ib-field ib-form-grid__wide">
+        <div class="ib-field product-form__wide">
           <label for="edit-product-description">{{ 'inventory.description' | transloco }}</label>
           <textarea
             id="edit-product-description"
-            class="ib-textarea"
+            class="ib-textarea product-form__description"
             rows="2"
             formControlName="description"
           ></textarea>
         </div>
       </div>
     </section>
-    <section class="product-form__section product-classification" aria-labelledby="edit-product-classification">
-      <h3 id="edit-product-classification" class="ib-panel__title">
-        {{ 'inventory.productFormSections.classification' | transloco }}
-      </h3>
 
-      <div class="ib-form-grid">
+    <section
+      class="product-form__section ib-dialog-split__rail product-form__classification"
+      aria-labelledby="edit-product-classification"
+    >
+      <div class="product-form__section-head">
+        <h3 id="edit-product-classification" class="ib-section-label">
+          {{ 'inventory.productFormSections.classification' | transloco }}
+        </h3>
+        <div class="stock-display">
+          <span class="stock-label">{{ 'inventory.currentStock' | transloco }}</span>
+          <ib-tag [tone]="getStockSeverity()">
+            <span class="ib-num">{{ item.currentStock | number }} {{ item.uom }}</span>
+          </ib-tag>
+        </div>
+      </div>
+
+      <div class="ib-form-grid product-form__tax-grid">
         <div class="ib-field">
           <label for="edit-product-uom">{{ 'inventory.uom' | transloco }}</label>
           <input id="edit-product-uom" type="text" class="ib-input" formControlName="uom" />
@@ -107,21 +122,17 @@
           [minHsnDigits]="gstContext.minHsnDigits()"
         />
       </div>
-
-      <div class="stock-display">
-        <span class="stock-label">{{ 'inventory.currentStock' | transloco }}</span>
-        <ib-tag [tone]="getStockSeverity()">
-          <span class="ib-num">{{ item.currentStock | number }} {{ item.uom }}</span>
-        </ib-tag>
-      </div>
     </section>
   </form>
-  <app-expiry-policy-form
-    class="product-policy"
-    [shopId]="expiryPolicies.activeShopId() ?? ''"
-    [itemId]="item.id"
-    [canEdit]="expiryPolicies.role() === 'owner'"
-  />
+
+  <div class="product-form__policy">
+    <app-expiry-policy-form
+      class="product-policy"
+      [shopId]="expiryPolicies.activeShopId() ?? ''"
+      [itemId]="item.id"
+      [canEdit]="expiryPolicies.role() === 'owner'"
+    />
+  </div>
 
   <ng-container ibDialogFooter>
     <button

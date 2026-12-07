@@ -1,14 +1,88 @@
+:host {
+  display: block;
+}
+
 .tally-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: stretch;
-  gap: var(--ib-space-4, 1rem);
+  gap: 0;
   min-width: 0;
 }
 
-.tally-workspace__notice {
-  display: flex;
-  flex-flow: row wrap;
+.tally-workspace__content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+}
+
+.tally-workspace__meta {
+  display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--ib-space-3, 0.75rem);
+  gap: 0.5rem;
+  margin-top: 0.45rem;
+}
+
+.tally-workspace__tabs {
+  width: min(100%, 22rem);
+}
+
+.tally-workspace__callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--ib-border);
+  border-inline-start-width: 3px;
+  border-radius: var(--ib-radius-md);
+  font-size: 0.84rem;
+  line-height: 1.45;
+
+  p {
+    margin: 0;
+  }
+}
+
+.tally-workspace__callout-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+
+.tally-workspace__callout-icon {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+
+.tally-workspace__callout--warn {
+  background: var(--ib-warn-bg);
+  border-color: var(--ib-warn-border);
+  border-inline-start-color: var(--ib-warn);
+  color: var(--ib-warn-fg);
+}
+
+.tally-workspace__callout--info {
+  background: var(--ib-info-bg);
+  border-color: var(--ib-info-border);
+  border-inline-start-color: var(--ib-info);
+  color: var(--ib-info-fg);
+}
+
+.tally-workspace__callout--success {
+  background: var(--ib-success-bg);
+  border-color: var(--ib-success-border);
+  border-inline-start-color: var(--ib-success);
+  color: var(--ib-success-fg);
+}
+
+@media (max-width: 640px) {
+  .tally-workspace__tabs {
+    width: 100%;
+  }
 }

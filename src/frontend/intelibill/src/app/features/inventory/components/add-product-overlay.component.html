@@ -12,19 +12,19 @@
   panelClass="add-product-dialog"
   (closed)="onClose()"
 >
-  <form class="product-form ib-dialog-split" [formGroup]="form" (ngSubmit)="onSubmit()">
-    <div class="ib-dialog-split__banner">
+  <form class="product-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+    <div class="product-form__banner">
       <app-definition-access-notice />
       @if (serverError()) {
         <ib-error-banner [message]="serverError() | transloco" />
       }
     </div>
 
-    <div class="ib-dialog-split__main">
+    <section class="product-form__section product-form__details">
       <p class="ib-section-label">{{ 'inventory.productFormSections.details' | transloco }}</p>
 
-      <div class="ib-form-grid">
-        <div class="ib-field ib-form-grid__wide name-autocomplete">
+      <div class="product-form__details-grid">
+        <div class="ib-field name-autocomplete">
           <label for="add-product-name">{{ 'inventory.name' | transloco }}</label>
           <ib-autocomplete
             listId="add-product-name-suggestions"
@@ -51,7 +51,7 @@
           }
         </div>
 
-        <div class="ib-field ib-form-grid__wide">
+        <div class="ib-field">
           <app-inventory-barcode-field
             [control]="form.controls.barcode"
             [suggestions]="barcodeSuggestions()"
@@ -72,24 +72,24 @@
           }
         </div>
 
-        <div class="ib-field ib-form-grid__wide">
+        <div class="ib-field product-form__wide">
           <label for="add-product-description">{{ 'inventory.description' | transloco }}</label>
           <textarea
             id="add-product-description"
-            class="ib-textarea"
+            class="ib-textarea product-form__description"
             rows="2"
             formControlName="description"
           ></textarea>
         </div>
       </div>
-    </div>
+    </section>
 
-    <div class="ib-dialog-split__rail">
+    <section class="product-form__section ib-dialog-split__rail product-form__classification">
       <p class="ib-section-label">
         {{ 'inventory.productFormSections.classification' | transloco }}
       </p>
 
-      <div class="ib-form-grid">
+      <div class="ib-form-grid product-form__tax-grid">
         <div class="ib-field">
           <label for="add-product-uom">{{ 'inventory.uom' | transloco }}</label>
           <input id="add-product-uom" type="text" class="ib-input" formControlName="uom" />
@@ -132,7 +132,9 @@
           [hsnComboboxRole]="true"
           [hsnAriaExpanded]="hsnPopup.isOpen()"
           [hsnAriaControls]="hsnPopup.isOpen() ? hsnPopup.listId : null"
-          [hsnAriaActiveDescendant]="hsnPopup.isOpen() ? hsnPopup.optionId(hsnPopup.activeIndex()) : null"
+          [hsnAriaActiveDescendant]="
+            hsnPopup.isOpen() ? hsnPopup.optionId(hsnPopup.activeIndex()) : null
+          "
           (hsnFocusChange)="hsnFocused.set($event)"
           (hsnKeydown)="hsnPopup.onKeydown($event)"
         >
@@ -147,8 +149,12 @@
         </app-gst-classification-fields>
       </div>
 
-      <div class="ib-dialog-split__rail-footer">
-        <div class="ib-switch-field">
+      <div class="product-form__status-bar">
+        <p class="expiry-inheritance-note">
+          {{ 'expiry.newItemInherits' | transloco }}
+        </p>
+
+        <div class="ib-switch-field product-form__active-switch">
           <label for="isActive">{{ 'inventory.isActive' | transloco }}</label>
           <input
             id="isActive"
@@ -158,12 +164,8 @@
             formControlName="isActive"
           />
         </div>
-
-        <p class="ib-dialog-split__note expiry-inheritance-note">
-          {{ 'expiry.newItemInherits' | transloco }}
-        </p>
       </div>
-    </div>
+    </section>
   </form>
 
   <ng-container ibDialogFooter>

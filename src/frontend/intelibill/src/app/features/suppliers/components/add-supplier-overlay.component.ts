@@ -31,7 +31,7 @@ import { SuppliersFacade } from '../state/suppliers.facade';
     SupplierGstFieldsComponent,
   ],
   templateUrl: './add-supplier-overlay.component.html',
-  styleUrl: './add-supplier-overlay.component.scss',
+  styleUrl: './supplier-form-dialog.scss',
 })
 export class AddSupplierOverlayComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);

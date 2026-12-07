@@ -1706,7 +1706,8 @@
       "save": "Save profile",
       "reload": "Reload settings",
       "ownerOnly": "The shop owner can edit Tally settings.",
-      "openSettings": "Open Tally settings"
+      "openSettings": "Open Tally settings",
+      "unsaved": "Unsaved changes"
     },
     "voucherTypes": {
       "Sales": "Sales",
@@ -1779,7 +1780,9 @@
         "WalkInDebtor": "Walk-in debtor",
         "CustomerGroup": "Customer group",
         "SupplierGroup": "Supplier group"
-      }
+      },
+      "rowCount": "{{count}} ledgers",
+      "customCount": "{{count}} custom"
     },
     "openingBalances": {
       "title": "Opening balances",
@@ -5382,7 +5385,14 @@
         "open": "Open",
         "prepared": "Prepared",
         "filed": "Filed"
-      }
+      },
+      "gstinBadge": "GSTIN: {{ gstin }}",
+      "summaryAria": "GST returns summary",
+      "totalReturns": "Total returns",
+      "allStatuses": "All statuses",
+      "returnCount": "{{ count }} returns",
+      "showingOf": "Showing {{ visible }} of {{ total }} returns",
+      "filteredEmpty": "No return periods match these filters."
     },
     "file": {
       "title": "Mark Return Filed",
@@ -5520,14 +5530,20 @@
         "UnprojectedSales": {
           "title": "Sales pending outward ledger projection",
           "detail": "{{count}} issued sales have not yet been projected into the outward GST ledger."
-        }
+        },
+        "showDetails": "Show details",
+        "hideDetails": "Hide details",
+        "summaryBlocking": "{{count}} blocking",
+        "summaryWarning": "{{count}} warning",
+        "summaryInfo": "{{count}} info"
       },
       "actions": {
         "downloadJson": "Download JSON",
         "downloadExcel": "Download Excel",
         "markPrepared": "Mark Prepared",
         "markFiled": "Mark Filed",
-        "rebuildLedger": "Rebuild Outward Ledger"
+        "rebuildLedger": "Rebuild Outward Ledger",
+        "markPreparedBlocked": "Resolve blocking checklist items before marking prepared"
       },
       "draftNotice": "Draft report: this return period has not ended yet. Exports are marked as draft and preparing is disabled until the period ends.",
       "carriedForwardNote": "{{count}} carried-forward outward lines from earlier periods are included in this report.",
@@ -5542,6 +5558,14 @@
         "preparedDetail": "The current figures hash has been recorded for filing.",
         "backfillTitle": "Outward ledger rebuilt",
         "backfillDetail": "Projected {{count}} sales into the outward GST ledger."
+      },
+      "previousPeriod": "Previous period",
+      "nextPeriod": "Next period",
+      "selectPeriod": "Choose return period",
+      "gstinDisplay": "GSTIN: {{gstin}}",
+      "frequency": {
+        "monthly": "Monthly",
+        "quarterly": "Quarterly"
       }
     }
   },
@@ -5623,7 +5647,12 @@
       "allSuppliers": "All suppliers",
       "allTypes": "All types",
       "allStatuses": "All statuses",
-      "empty": "No supplier bills match these filters."
+      "empty": "No supplier bills match these filters.",
+      "summaryAria": "Supplier bills summary",
+      "displayedBills": "Bills on page",
+      "recordedTotal": "Recorded total",
+      "showingCount": "{{count}} bills",
+      "pageNumber": "Page {{page}}"
     },
     "title": "Supplier bills",
     "entry": {

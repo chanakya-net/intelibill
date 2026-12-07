@@ -2,7 +2,7 @@
   @if (batch.canDownload) {
     <button
       ibButton
-      variant="secondary"
+      variant="outline"
       size="sm"
       type="button"
       [attr.title]="batch.fileName"
@@ -10,7 +10,8 @@
       [disabled]="navigationBusy()"
       (click)="redownload.emit(batch)"
     >
-      <svg lucideDownload aria-hidden="true"></svg>{{ 'tally.history.redownload' | transloco }}
+      <svg lucideDownload [size]="14" aria-hidden="true" />
+      <span>{{ 'tally.history.redownload' | transloco }}</span>
     </button>
   } @else {
     <span class="ib-field__hint">{{ 'tally.history.expired' | transloco }}</span>
@@ -18,32 +19,39 @@
 </ng-template>
 
 <section class="ib-panel tally-panel" aria-labelledby="tally-history-title">
-  <div class="tally-section-heading">
-    <h2 class="ib-panel__title" id="tally-history-title">{{ 'tally.history.title' | transloco }}</h2>
-    <p class="ib-field__hint">{{ 'tally.history.description' | transloco }}</p>
-  </div>
+  <header class="tally-panel__header">
+    <div class="tally-section-heading">
+      <h2 class="ib-panel__title" id="tally-history-title">{{ 'tally.history.title' | transloco }}</h2>
+      <p class="ib-field__hint">{{ 'tally.history.description' | transloco }}</p>
+    </div>
+  </header>
 
   @if (loading() || batches().length) {
-    <ib-data-table
-      [rows]="batches()"
-      [columns]="columns()"
-      [loading]="loading()"
-      [ariaLabel]="'tally.history.title' | transloco"
-      [scrollLabel]="'tally.history.title' | transloco"
-      [trackBy]="trackBatch"
-    />
+    <div class="tally-history-table-wrap">
+      <ib-data-table
+        [rows]="batches()"
+        [columns]="columns()"
+        [loading]="loading()"
+        [ariaLabel]="'tally.history.title' | transloco"
+        [scrollLabel]="'tally.history.title' | transloco"
+        [trackBy]="trackBatch"
+      />
+    </div>
   } @else {
-    <p class="ib-field__hint">{{ 'tally.history.empty' | transloco }}</p>
+    <ib-empty-state [icon]="emptyIcon" [title]="'tally.history.empty' | transloco" />
   }
 
   @if (hasPrevious() || hasNext()) {
-    <div class="tally-actions">
-      <button ibButton variant="secondary" type="button" [disabled]="!canGoBack()" (click)="previous.emit()">
-        {{ 'tally.history.previous' | transloco }}
-      </button>
-      <button ibButton variant="secondary" type="button" [disabled]="!canGoForward()" (click)="next.emit()">
-        {{ 'tally.history.next' | transloco }}
-      </button>
-    </div>
+    <footer class="tally-panel__footer">
+      <span class="tally-panel__footer-note"></span>
+      <div class="tally-actions tally-actions--end">
+        <button ibButton variant="outline" size="sm" type="button" [disabled]="!canGoBack()" (click)="previous.emit()">
+          {{ 'tally.history.previous' | transloco }}
+        </button>
+        <button ibButton variant="outline" size="sm" type="button" [disabled]="!canGoForward()" (click)="next.emit()">
+          {{ 'tally.history.next' | transloco }}
+        </button>
+      </div>
+    </footer>
   }
 </section>

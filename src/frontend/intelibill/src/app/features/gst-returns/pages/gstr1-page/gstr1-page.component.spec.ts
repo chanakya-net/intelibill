@@ -340,4 +340,60 @@ describe('Gstr1PageComponent', () => {
       filedOn: '2026-11-10',
     });
   });
+
+  it('steps periods via compact nav buttons, collapses checklist details, and switches section tabs', () => {
+    gstr1Summary.set(
+      makeSummary({
+        sectionCounts: {
+          b2b: 1,
+          b2cl: 1,
+          b2cs: 1,
+          cdnr: 1,
+          cdnur: 0,
+          exemp: 1,
+          hsnB2b: 1,
+          hsnB2c: 1,
+          docs: 1,
+        },
+      }),
+    );
+
+    const fixture = createSut();
+    const host = fixture.nativeElement as HTMLElement;
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const prevButton = host.querySelector<HTMLButtonElement>('button[aria-label="Previous period"]');
+    const nextButton = host.querySelector<HTMLButtonElement>('button[aria-label="Next period"]');
+    expect(prevButton).not.toBeNull();
+    expect(nextButton).not.toBeNull();
+
+    prevButton?.click();
+    expect(navSpy).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { type: 'gstr1', period: '2026-09' } }),
+    );
+
+    nextButton?.click();
+    expect(navSpy).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { type: 'gstr1', period: '2026-11' } }),
+    );
+
+    const toggleButton = host.querySelector<HTMLButtonElement>('.gstr1-checklist__toggle');
+    expect(host.querySelectorAll('.gstr1-checklist__item').length).toBe(2);
+    toggleButton?.click();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.gstr1-checklist__item').length).toBe(0);
+    toggleButton?.click();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.gstr1-checklist__item').length).toBe(2);
+
+    const tabs = [...host.querySelectorAll<HTMLButtonElement>('button[role="tab"]')];
+    expect(tabs.length).toBe(GSTR1_SECTION_ORDER.length);
+    const cdnurTab = tabs[GSTR1_SECTION_ORDER.indexOf('cdnur')];
+    expect(cdnurTab.classList.contains('gstr1-section-tabs__tab--empty')).toBe(true);
+    tabs[1].click();
+    expect(facadeMock.setGstr1ActiveSection).toHaveBeenCalledWith('b2cl');
+  });
 });

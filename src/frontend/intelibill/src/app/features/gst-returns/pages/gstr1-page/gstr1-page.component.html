@@ -5,68 +5,85 @@
     [subtitle]="periodLabel()"
   >
     <div ibHeaderMeta class="gstr1-page__meta">
-      <ib-tag [tone]="statusTone()">{{ statusKey() | transloco }}</ib-tag>
+      <ib-tag [tone]="statusTone()" [dot]="true">{{ statusKey() | transloco }}</ib-tag>
       @if (summary()?.arn) {
         <span class="gstr1-page__arn ib-num">
           {{ 'gstReturns.gstr1.arnDisplay' | transloco: { arn: summary()?.arn } }}
         </span>
       }
       <a class="gstr1-page__back" [routerLink]="['/reports/gst']">
-        {{ 'gstReturns.gstr1.backToOverview' | transloco }}
+        <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+        <span>{{ 'gstReturns.gstr1.backToOverview' | transloco }}</span>
       </a>
     </div>
 
     <div ibHeaderActions class="gstr1-page__actions">
-      <button
-        type="button"
-        ibButton
-        variant="outline"
-        size="sm"
-        [disabled]="loading() || isDownloading() || !summary()"
-        (click)="onDownload('json')"
-      >
-        <svg lucideDownload [size]="15" aria-hidden="true" />
-        <span>{{ 'gstReturns.gstr1.actions.downloadJson' | transloco }}</span>
-      </button>
-
-      <button
-        type="button"
-        ibButton
-        variant="outline"
-        size="sm"
-        [disabled]="loading() || isDownloading() || !summary()"
-        (click)="onDownload('xlsx')"
-      >
-        <svg lucideDownload [size]="15" aria-hidden="true" />
-        <span>{{ 'gstReturns.gstr1.actions.downloadExcel' | transloco }}</span>
-      </button>
-
-      @if (showMarkPrepared()) {
+      <div class="gstr1-page__action-group">
         <button
           type="button"
           ibButton
           variant="outline"
           size="sm"
-          [disabled]="!canMarkPrepared()"
-          (click)="onMarkPrepared()"
+          [disabled]="loading() || isDownloading() || !summary()"
+          (click)="onDownload('json')"
         >
-          <svg lucideFileCheck [size]="15" aria-hidden="true" />
-          <span>{{ 'gstReturns.gstr1.actions.markPrepared' | transloco }}</span>
+          @if (isDownloadingJson()) {
+            <span class="ib-spinner" aria-hidden="true"></span>
+          } @else {
+            <svg lucideDownload [size]="15" aria-hidden="true" />
+          }
+          <span>{{ 'gstReturns.gstr1.actions.downloadJson' | transloco }}</span>
         </button>
-      }
 
-      @if (showMarkFiled()) {
         <button
           type="button"
           ibButton
-          variant="primary"
+          variant="outline"
           size="sm"
-          [disabled]="submitting()"
-          (click)="onOpenFileDialog()"
+          [disabled]="loading() || isDownloading() || !summary()"
+          (click)="onDownload('xlsx')"
         >
-          <svg lucideLock [size]="15" aria-hidden="true" />
-          <span>{{ 'gstReturns.gstr1.actions.markFiled' | transloco }}</span>
+          @if (isDownloadingExcel()) {
+            <span class="ib-spinner" aria-hidden="true"></span>
+          } @else {
+            <svg lucideDownload [size]="15" aria-hidden="true" />
+          }
+          <span>{{ 'gstReturns.gstr1.actions.downloadExcel' | transloco }}</span>
         </button>
+      </div>
+
+      @if (showWorkflowActions()) {
+        <span class="gstr1-page__action-divider" aria-hidden="true"></span>
+        <div class="gstr1-page__action-group">
+          @if (showMarkPrepared()) {
+            <button
+              type="button"
+              ibButton
+              variant="outline"
+              size="sm"
+              [disabled]="!canMarkPrepared()"
+              [attr.title]="markPreparedTitle()"
+              (click)="onMarkPrepared()"
+            >
+              <svg lucideFileCheck [size]="15" aria-hidden="true" />
+              <span>{{ 'gstReturns.gstr1.actions.markPrepared' | transloco }}</span>
+            </button>
+          }
+
+          @if (showMarkFiled()) {
+            <button
+              type="button"
+              ibButton
+              variant="primary"
+              size="sm"
+              [disabled]="submitting()"
+              (click)="onOpenFileDialog()"
+            >
+              <svg lucideLock [size]="15" aria-hidden="true" />
+              <span>{{ 'gstReturns.gstr1.actions.markFiled' | transloco }}</span>
+            </button>
+          }
+        </div>
       }
     </div>
   </ib-page-header>
@@ -76,6 +93,7 @@
       [returnType]="returnType()"
       [period]="period()"
       [filingFrequency]="filingFrequency()"
+      [gstin]="summary()?.gstin ?? null"
       [locale]="locale()"
       (returnTypeChange)="onReturnTypeChange($event)"
       (periodChange)="onPeriodChange($event)"
@@ -92,16 +110,20 @@
 
   @if (summary()?.isDraft) {
     <aside class="gstr1-page__notice gstr1-page__notice--draft" role="status">
-      {{ 'gstReturns.gstr1.draftNotice' | transloco }}
+      <svg lucideClock [size]="16" class="gstr1-page__notice-icon" aria-hidden="true" />
+      <span>{{ 'gstReturns.gstr1.draftNotice' | transloco }}</span>
     </aside>
   }
 
   @if ((summary()?.carriedForwardCount ?? 0) > 0) {
     <aside class="gstr1-page__notice gstr1-page__notice--info" role="status">
-      {{
-        'gstReturns.gstr1.carriedForwardNote'
-          | transloco: { count: summary()?.carriedForwardCount ?? 0 }
-      }}
+      <svg lucideInfo [size]="16" class="gstr1-page__notice-icon" aria-hidden="true" />
+      <span>
+        {{
+          'gstReturns.gstr1.carriedForwardNote'
+            | transloco: { count: summary()?.carriedForwardCount ?? 0 }
+        }}
+      </span>
     </aside>
   }
 
@@ -129,6 +151,7 @@
       />
 
       <app-gstr1-section-table
+        class="gstr1-page__table-host"
         [section]="activeSection()"
         [sections]="data.sections"
         [loading]="loading()"

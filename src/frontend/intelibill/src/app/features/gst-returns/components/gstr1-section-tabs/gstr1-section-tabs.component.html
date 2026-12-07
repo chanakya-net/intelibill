@@ -1,0 +1,28 @@
+<div
+  class="gstr1-section-tabs"
+  role="tablist"
+  [attr.aria-label]="'gstReturns.gstr1.sectionsAria' | transloco"
+>
+  @for (tab of tabs(); track tab.id; let index = $index) {
+    <button
+      #tabBtn
+      type="button"
+      role="tab"
+      class="gstr1-section-tabs__tab"
+      [class.gstr1-section-tabs__tab--active]="tab.active"
+      [class.gstr1-section-tabs__tab--empty]="tab.empty && !tab.active"
+      [attr.aria-selected]="tab.active"
+      [attr.tabindex]="tab.active ? 0 : -1"
+      (click)="onSelect(tab.id)"
+      (keydown)="onTabKeydown($event, index)"
+    >
+      <span class="gstr1-section-tabs__label">{{ tab.label }}</span>
+      <span
+        class="gstr1-section-tabs__count ib-num"
+        [class.gstr1-section-tabs__count--active]="tab.active"
+      >
+        {{ tab.count }}
+      </span>
+    </button>
+  }
+</div>

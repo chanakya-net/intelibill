@@ -1,7 +1,28 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IbButtonDirective, IbTagComponent, type IbTagTone } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
+import {
+  LucideAlertOctagon,
+  LucideAlertTriangle,
+  LucideArrowUpRight,
+  LucideCheckCircle2,
+  LucideChevronDown,
+  LucideInfo,
+  LucideRefreshCw,
+} from '@lucide/angular';
+import {
+  BrnCollapsible,
+  BrnCollapsibleContent,
+  BrnCollapsibleTrigger,
+} from '@spartan-ng/brain/collapsible';
 
 import type {
   Gstr1ChecklistCode,
@@ -11,12 +32,14 @@ import type {
 
 export interface Gstr1ChecklistViewItem {
   readonly code: Gstr1ChecklistCode;
+  readonly severity: Gstr1ChecklistSeverity;
   readonly severityTone: IbTagTone;
   readonly severityKey: string;
   readonly titleKey: string;
   readonly detailKey: string;
   readonly count: number;
-  readonly samplesText: string;
+  readonly showCount: boolean;
+  readonly samples: readonly string[];
   readonly routeLink: string | null;
   readonly routeLabelKey: string | null;
 }
@@ -32,6 +55,11 @@ const SEVERITY_KEYS: Readonly<Record<Gstr1ChecklistSeverity, string>> = {
   Warning: 'gstReturns.gstr1.checklist.severity.warning',
   Info: 'gstReturns.gstr1.checklist.severity.info',
 };
+
+const PERIOD_LEVEL_CODES: ReadonlySet<Gstr1ChecklistCode> = new Set([
+  'PeriodNotEnded',
+  'PreviousPeriodNotFiled',
+]);
 
 interface ChecklistLinkConfig {
   readonly route: string;
@@ -115,7 +143,22 @@ const DETAIL_KEY_BY_CODE: Readonly<Record<Gstr1ChecklistCode, string>> = {
   selector: 'app-gstr1-checklist',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IbButtonDirective, IbTagComponent, RouterLink, TranslocoPipe],
+  imports: [
+    BrnCollapsible,
+    BrnCollapsibleContent,
+    BrnCollapsibleTrigger,
+    IbButtonDirective,
+    IbTagComponent,
+    LucideAlertOctagon,
+    LucideAlertTriangle,
+    LucideArrowUpRight,
+    LucideCheckCircle2,
+    LucideChevronDown,
+    LucideInfo,
+    LucideRefreshCw,
+    RouterLink,
+    TranslocoPipe,
+  ],
   templateUrl: './gstr1-checklist.component.html',
   styleUrl: './gstr1-checklist.component.scss',
 })
@@ -127,6 +170,8 @@ export class Gstr1ChecklistComponent {
 
   readonly backfillRequested = output<void>();
 
+  readonly expanded = signal(true);
+
   readonly showBackfillAction = computed(
     () => this.isOwner() && this.unprojectedSalesCount() > 0,
   );
@@ -136,17 +181,52 @@ export class Gstr1ChecklistComponent {
       const link = LINK_BY_CODE[item.code];
       return {
         code: item.code,
+        severity: item.severity,
         severityTone: SEVERITY_TONES[item.severity],
         severityKey: SEVERITY_KEYS[item.severity],
         titleKey: TITLE_KEY_BY_CODE[item.code],
         detailKey: DETAIL_KEY_BY_CODE[item.code],
         count: item.count,
-        samplesText: item.samples.slice(0, 5).join(', '),
+        showCount: item.count > 0 && !PERIOD_LEVEL_CODES.has(item.code),
+        samples: item.samples.slice(0, 5),
         routeLink: link?.route ?? null,
         routeLabelKey: link?.labelKey ?? null,
       };
     }),
   );
+
+  readonly blockingCount = computed(
+    () => this.items().filter((item) => item.severity === 'Blocking').length,
+  );
+  readonly warningCount = computed(
+    () => this.items().filter((item) => item.severity === 'Warning').length,
+  );
+  readonly infoCount = computed(
+    () => this.items().filter((item) => item.severity === 'Info').length,
+  );
+
+  readonly overallState = computed<'clear' | 'blocking' | 'warning' | 'info'>(() => {
+    if (this.blockingCount() > 0) {
+      return 'blocking';
+    }
+    if (this.warningCount() > 0) {
+      return 'warning';
+    }
+    if (this.infoCount() > 0) {
+      return 'info';
+    }
+    return 'clear';
+  });
+
+  readonly toggleLabelKey = computed(() =>
+    this.expanded()
+      ? 'gstReturns.gstr1.checklist.hideDetails'
+      : 'gstReturns.gstr1.checklist.showDetails',
+  );
+
+  onToggleExpanded(): void {
+    this.expanded.update((open) => !open);
+  }
 
   onBackfill(): void {
     if (!this.backfilling()) {

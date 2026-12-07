@@ -1706,7 +1706,8 @@
       "save": "प्रोफाइल जतन करा",
       "reload": "सेटिंग्ज पुन्हा लोड करा",
       "ownerOnly": "दुकानमालक टॅली सेटिंग्ज बदलू शकतात.",
-      "openSettings": "टॅली सेटिंग्ज उघडा"
+      "openSettings": "टॅली सेटिंग्ज उघडा",
+      "unsaved": "जतन न केलेले बदल"
     },
     "voucherTypes": {
       "Sales": "विक्री",
@@ -1779,7 +1780,9 @@
         "WalkInDebtor": "काउंटर ग्राहकाचे देणे",
         "CustomerGroup": "ग्राहक गट",
         "SupplierGroup": "पुरवठादार गट"
-      }
+      },
+      "rowCount": "{{count}} लेजर",
+      "customCount": "{{count}} सानुकूल"
     },
     "openingBalances": {
       "title": "सुरुवातीच्या शिल्लकी",
@@ -5382,7 +5385,14 @@
         "open": "खुला",
         "prepared": "तयार",
         "filed": "दाखल"
-      }
+      },
+      "gstinBadge": "GSTIN: {{ gstin }}",
+      "summaryAria": "GST रिटर्न सारांश",
+      "totalReturns": "एकूण रिटर्न",
+      "allStatuses": "सर्व स्थिती",
+      "returnCount": "{{ count }} रिटर्न",
+      "showingOf": "{{ total }} पैकी {{ visible }} रिटर्न दिसत आहेत",
+      "filteredEmpty": "या फिल्टरशी कोणताही रिटर्न कालावधी जुळत नाही."
     },
     "file": {
       "title": "रिटर्न दाखल चिन्हांकित करा",
@@ -5520,14 +5530,20 @@
         "UnprojectedSales": {
           "title": "आउटवर्ड लेजरमध्ये विक्री प्रलंबित आहे",
           "detail": "{{count}} जारी विक्री अद्याप आउटवर्ड जीएसटी लेजरमध्ये प्रोजेक्ट केलेल्या नाहीत."
-        }
+        },
+        "showDetails": "तपशील दाखवा",
+        "hideDetails": "तपशील लपवा",
+        "summaryBlocking": "{{count}} अडथळा",
+        "summaryWarning": "{{count}} इशारा",
+        "summaryInfo": "{{count}} माहिती"
       },
       "actions": {
         "downloadJson": "जेएसओएन डाउनलोड करा",
         "downloadExcel": "एक्सेल डाउनलोड करा",
         "markPrepared": "तयार चिन्हांकित करा",
         "markFiled": "दाखल चिन्हांकित करा",
-        "rebuildLedger": "आउटवर्ड लेजर पुन्हा तयार करा"
+        "rebuildLedger": "आउटवर्ड लेजर पुन्हा तयार करा",
+        "markPreparedBlocked": "तयार चिन्हांकित करण्यापूर्वी अडथळे दूर करा"
       },
       "draftNotice": "मसुदा अहवाल: हा रिटर्न कालावधी अद्याप संपलेला नाही. एक्सपोर्ट मसुदा म्हणून चिन्हांकित आहेत आणि कालावधी संपेपर्यंत तयारी अक्षम आहे.",
       "carriedForwardNote": "मागील कालावधीतून पुढे आणलेल्या {{count}} आउटवर्ड ओळी या अहवालात समाविष्ट आहेत.",
@@ -5542,6 +5558,14 @@
         "preparedDetail": "दाखल करण्यासाठी सध्याच्या आकड्यांचा हॅश नोंदवला गेला आहे.",
         "backfillTitle": "आउटवर्ड लेजर पुन्हा तयार झाले",
         "backfillDetail": "{{count}} विक्री आउटवर्ड जीएसटी लेजरमध्ये प्रोजेक्ट केल्या."
+      },
+      "previousPeriod": "मागील कालावधी",
+      "nextPeriod": "पुढील कालावधी",
+      "selectPeriod": "रिटर्न कालावधी निवडा",
+      "gstinDisplay": "GSTIN: {{gstin}}",
+      "frequency": {
+        "monthly": "मासिक",
+        "quarterly": "त्रैमासिक"
       }
     }
   },
@@ -5623,7 +5647,12 @@
       "allSuppliers": "सर्व पुरवठादार",
       "allTypes": "सर्व प्रकार",
       "allStatuses": "सर्व स्थिती",
-      "empty": "या फिल्टरमध्ये कोणतेही बिल सापडले नाही."
+      "empty": "या फिल्टरमध्ये कोणतेही बिल सापडले नाही.",
+      "summaryAria": "पुरवठादार बिल सारांश",
+      "displayedBills": "पृष्ठावरील बिले",
+      "recordedTotal": "नोंदवलेली एकूण रक्कम",
+      "showingCount": "{{count}} बिले",
+      "pageNumber": "पृष्ठ {{page}}"
     },
     "title": "पुरवठादार बिले",
     "entry": {

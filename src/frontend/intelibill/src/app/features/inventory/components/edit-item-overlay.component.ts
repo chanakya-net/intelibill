@@ -69,7 +69,7 @@ import {
     TranslocoPipe,
   ],
   templateUrl: './edit-item-overlay.component.html',
-  styleUrl: './edit-item-overlay.component.scss',
+  styleUrls: ['./product-form-dialog.scss', './edit-item-overlay.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditItemOverlayComponent implements OnInit {

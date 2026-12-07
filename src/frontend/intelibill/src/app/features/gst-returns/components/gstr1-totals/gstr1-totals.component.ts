@@ -31,7 +31,7 @@ export class Gstr1TotalsComponent {
         ? new Intl.NumberFormat(locale).format(value)
         : '—';
 
-    return [
+    const items: IbKpiItem[] = [
       {
         id: 'taxable',
         label: this.transloco.translate('gstReturns.gstr1.columns.taxableValue'),
@@ -56,13 +56,25 @@ export class Gstr1TotalsComponent {
         value: money(data?.sgstUtgst),
         tone: 'neutral',
       },
-      {
-        id: 'documents',
-        label: this.transloco.translate('gstReturns.gstr1.totals.documents'),
-        value: count(data?.documentCount),
-        tone: 'success',
-      },
     ];
+
+    if (data && data.cess > 0) {
+      items.push({
+        id: 'cess',
+        label: this.transloco.translate('gstReturns.gstr1.columns.cess'),
+        value: money(data.cess),
+        tone: 'neutral',
+      });
+    }
+
+    items.push({
+      id: 'documents',
+      label: this.transloco.translate('gstReturns.gstr1.totals.documents'),
+      value: count(data?.documentCount),
+      tone: 'success',
+    });
+
+    return items;
   });
 
   private formatInr(value: number | undefined, locale: string): string {

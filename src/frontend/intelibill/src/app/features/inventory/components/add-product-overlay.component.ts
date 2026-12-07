@@ -49,7 +49,7 @@ import { selectInventoryErrorMessage, selectInventorySubmitting } from '../state
   ],
   providers: [HsnSuggestionLookupService],
   templateUrl: './add-product-overlay.component.html',
-  styleUrl: './add-product-overlay.component.scss',
+  styleUrls: ['./product-form-dialog.scss', './add-product-overlay.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AddProductOverlayComponent implements OnInit {

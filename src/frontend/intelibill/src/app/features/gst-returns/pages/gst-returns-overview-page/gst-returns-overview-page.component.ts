@@ -2,27 +2,25 @@ import {
   ChangeDetectionStrategy,
   Component,
   OnInit,
-  TemplateRef,
   computed,
   inject,
   signal,
-  viewChild,
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   IbButtonDirective,
-  IbDataTableComponent,
+  IbCardComponent,
   IbEmptyStateComponent,
   IbErrorBannerComponent,
+  IbKpiStripComponent,
   IbPageHeaderComponent,
-  IbSelectComponent,
   IbTagComponent,
-  type IbSelectOption,
-  type IbTableColumn,
+  type IbKpiItem,
   type IbTagTone,
 } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { LucideFileSpreadsheet, LucideRefreshCw } from '@lucide/angular';
+import { LucideFileSpreadsheet, LucideRefreshCw, LucideUndo2 } from '@lucide/angular';
 
 import { LocaleFormattingService } from '../../../../core/i18n/locale-formatting.service';
 import { LocalizationService } from '../../../../core/i18n/localization.service';
@@ -59,19 +57,32 @@ export interface OverviewPeriodRow {
   readonly statusLabel: string;
   readonly statusTone: IbTagTone;
   readonly arnDisplay: string;
+  readonly hasArn: boolean;
   readonly filedOnDisplay: string;
+  readonly hasFiledOn: boolean;
   readonly carriedForwardCount: number;
   readonly preparedHash: string | null;
   readonly canOpenGstr1: boolean;
+  readonly canOpenGstr3b: boolean;
   readonly canMarkFiled: boolean;
   readonly gstr1QueryParams: Readonly<Record<string, string>>;
+  readonly gstr3bQueryParams: Readonly<Record<string, string>>;
 }
+
+interface FilterOption<T extends string> {
+  readonly value: T;
+  readonly label: string;
+}
+
+const RETURN_TYPE_ORDER: readonly GstReturnType[] = ['Gstr1', 'Iff', 'Gstr3b'];
 
 const RETURN_TYPE_KEYS: Readonly<Record<GstReturnType, string>> = {
   Gstr1: 'gstReturns.overview.returnType.gstr1',
   Iff: 'gstReturns.overview.returnType.iff',
   Gstr3b: 'gstReturns.overview.returnType.gstr3b',
 };
+
+const STATUS_LIST: readonly GstReturnStatus[] = ['Open', 'Prepared', 'Filed'];
 
 const STATUS_KEYS: Readonly<Record<GstReturnStatus, string>> = {
   Open: 'gstReturns.overview.status.open',
@@ -97,15 +108,17 @@ const QUARTER_START_TO_INDEX: Readonly<Record<string, number>> = {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FormsModule,
     GstReturnFileDialogComponent,
     IbButtonDirective,
-    IbDataTableComponent,
+    IbCardComponent,
     IbEmptyStateComponent,
     IbErrorBannerComponent,
+    IbKpiStripComponent,
     IbPageHeaderComponent,
-    IbSelectComponent,
     IbTagComponent,
     LucideRefreshCw,
+    LucideUndo2,
     PageSkeletonComponent,
     RouterLink,
     TranslocoPipe,
@@ -120,11 +133,6 @@ export class GstReturnsOverviewPageComponent implements OnInit {
   private readonly localization = inject(LocalizationService);
   private readonly transloco = inject(TranslocoService);
 
-  private readonly statusCellTemplate =
-    viewChild<TemplateRef<{ $implicit: OverviewPeriodRow; row: OverviewPeriodRow }>>('statusCell');
-  private readonly actionsCellTemplate =
-    viewChild<TemplateRef<{ $implicit: OverviewPeriodRow; row: OverviewPeriodRow }>>('actionsCell');
-
   readonly emptyIcon = LucideFileSpreadsheet.icon;
   readonly selectedFiscalYear = this.facade.selectedFiscalYear;
   readonly overview = this.facade.periodsOverview;
@@ -134,11 +142,19 @@ export class GstReturnsOverviewPageComponent implements OnInit {
   readonly isOwner = this.permissions.isOwnerOfActiveShop;
 
   readonly filingTarget = signal<OverviewPeriodRow | null>(null);
+  readonly returnTypeFilter = signal<GstReturnType | ''>('');
+  readonly statusFilter = signal<GstReturnStatus | ''>('');
+
+  readonly fiscalYearLabel = computed(() => formatFiscalYearLabel(this.selectedFiscalYear()));
 
   readonly isNotApplicable = computed(() => {
     const current = this.overview();
     return !this.loading() && current !== null && !current.applicable;
   });
+
+  readonly hasActiveFilters = computed(() =>
+    Boolean(this.returnTypeFilter() || this.statusFilter()),
+  );
 
   readonly fileDialogOpen = computed(() => {
     const target = this.filingTarget();
@@ -151,7 +167,7 @@ export class GstReturnsOverviewPageComponent implements OnInit {
     return latest ? latest.status !== 'Filed' : true;
   });
 
-  readonly fiscalYearOptions = computed<readonly IbSelectOption<number>[]>(() => {
+  readonly fiscalYearOptions = computed(() => {
     const baseYear = currentIndianFiscalYear();
     const years = [baseYear - 2, baseYear - 1, baseYear, baseYear + 1];
     return years.map((year) => ({
@@ -166,50 +182,82 @@ export class GstReturnsOverviewPageComponent implements OnInit {
     return this.facade.periods().map((item) => this.mapRow(item, locale, owner));
   });
 
-  readonly tableColumns = computed<readonly IbTableColumn<OverviewPeriodRow>[]>(() => {
+  readonly returnTypeOptions = computed<readonly FilterOption<GstReturnType>[]>(() => {
     this.localization.currentLanguage();
+    const present = new Set(this.tableRows().map((row) => row.returnType));
+    const types = present.size > 0
+      ? RETURN_TYPE_ORDER.filter((type) => present.has(type))
+      : (['Gstr1', 'Gstr3b'] as const);
+    return types.map((value) => ({
+      value,
+      label: this.transloco.translate(RETURN_TYPE_KEYS[value]),
+    }));
+  });
+
+  readonly statusOptions = computed<readonly FilterOption<GstReturnStatus>[]>(() => {
+    this.localization.currentLanguage();
+    return STATUS_LIST.map((value) => ({
+      value,
+      label: this.transloco.translate(STATUS_KEYS[value]),
+    }));
+  });
+
+  readonly filteredRows = computed<readonly OverviewPeriodRow[]>(() => {
+    const typeFilter = this.returnTypeFilter();
+    const statusFilter = this.statusFilter();
+    return this.tableRows().filter((row) => {
+      if (typeFilter && row.returnType !== typeFilter) {
+        return false;
+      }
+      if (statusFilter && row.status !== statusFilter) {
+        return false;
+      }
+      return true;
+    });
+  });
+
+  readonly kpiItems = computed<readonly IbKpiItem[]>(() => {
+    this.localization.currentLanguage();
+    const rows = this.tableRows();
+    let openCount = 0;
+    let preparedCount = 0;
+    let filedCount = 0;
+    for (const row of rows) {
+      if (row.status === 'Filed') {
+        filedCount += 1;
+      } else if (row.status === 'Prepared') {
+        preparedCount += 1;
+      } else {
+        openCount += 1;
+      }
+    }
     return [
       {
-        id: 'returnType',
-        header: this.transloco.translate('gstReturns.overview.columns.returnType'),
-        cell: (row) => row.returnTypeLabel,
+        id: 'total',
+        label: this.transloco.translate('gstReturns.overview.totalReturns'),
+        value: String(rows.length),
+        tone: 'primary',
       },
       {
-        id: 'period',
-        header: this.transloco.translate('gstReturns.overview.columns.period'),
-        cell: (row) => row.periodLabel,
+        id: 'open',
+        label: this.transloco.translate('gstReturns.overview.status.open'),
+        value: String(openCount),
+        tone: 'neutral',
       },
       {
-        id: 'status',
-        header: this.transloco.translate('common.status'),
-        template: this.statusCellTemplate() ?? undefined,
+        id: 'prepared',
+        label: this.transloco.translate('gstReturns.overview.status.prepared'),
+        value: String(preparedCount),
+        tone: preparedCount > 0 ? 'warn' : 'neutral',
       },
       {
-        id: 'arn',
-        header: this.transloco.translate('gstReturns.overview.arn'),
-        cell: (row) => row.arnDisplay,
-      },
-      {
-        id: 'filedOn',
-        header: this.transloco.translate('gstReturns.overview.filedOn'),
-        cell: (row) => row.filedOnDisplay,
-      },
-      {
-        id: 'carriedForward',
-        header: this.transloco.translate('gstReturns.overview.carriedForward'),
-        align: 'right',
-        cell: (row) => row.carriedForwardCount,
-      },
-      {
-        id: 'actions',
-        header: this.transloco.translate('common.actions'),
-        align: 'right',
-        template: this.actionsCellTemplate() ?? undefined,
+        id: 'filed',
+        label: this.transloco.translate('gstReturns.overview.status.filed'),
+        value: String(filedCount),
+        tone: 'success',
       },
     ];
   });
-
-  readonly trackPeriodRow = (row: OverviewPeriodRow): string => row.id;
 
   ngOnInit(): void {
     this.facade.loadPeriods(this.selectedFiscalYear());
@@ -217,7 +265,22 @@ export class GstReturnsOverviewPageComponent implements OnInit {
 
   onFiscalYearChange(year: number): void {
     this.filingTarget.set(null);
+    this.returnTypeFilter.set('');
+    this.statusFilter.set('');
     this.facade.loadPeriods(year);
+  }
+
+  setReturnTypeFilter(value: GstReturnType | ''): void {
+    this.returnTypeFilter.set(value);
+  }
+
+  setStatusFilter(value: GstReturnStatus | ''): void {
+    this.statusFilter.set(value);
+  }
+
+  clearFilters(): void {
+    this.returnTypeFilter.set('');
+    this.statusFilter.set('');
   }
 
   onRefresh(): void {
@@ -254,6 +317,7 @@ export class GstReturnsOverviewPageComponent implements OnInit {
     owner: boolean,
   ): OverviewPeriodRow {
     const slug = toGstReturnSlug(item.returnType);
+    const filedOnDisplay = this.formatting.formatBusinessDate(item.filedOn);
     return {
       id: `${item.returnType}:${item.period}`,
       slug,
@@ -266,12 +330,16 @@ export class GstReturnsOverviewPageComponent implements OnInit {
       statusLabel: this.transloco.translate(STATUS_KEYS[item.status]),
       statusTone: STATUS_TONES[item.status],
       arnDisplay: item.arn ?? '—',
-      filedOnDisplay: this.formatting.formatBusinessDate(item.filedOn),
+      hasArn: Boolean(item.arn),
+      filedOnDisplay,
+      hasFiledOn: Boolean(item.filedOn),
       carriedForwardCount: item.carriedForwardCount,
       preparedHash: item.preparedHash,
       canOpenGstr1: item.returnType === 'Gstr1' || item.returnType === 'Iff',
+      canOpenGstr3b: item.returnType === 'Gstr3b',
       canMarkFiled: owner && item.status === 'Prepared' && Boolean(item.preparedHash),
       gstr1QueryParams: { type: slug, period: item.period },
+      gstr3bQueryParams: { period: item.period },
     };
   }
 

@@ -174,4 +174,38 @@ describe('GstReturnsOverviewPageComponent', () => {
     fixture.componentInstance.onFiscalYearChange(2025);
     expect(facadeMock.loadPeriods).toHaveBeenCalledWith(2025);
   });
+
+  it('filters rows by return type and status and computes KPI summary counts', () => {
+    const list = [
+      makePeriod({ returnType: 'Gstr1', status: 'Prepared', period: '2026-10' }),
+      makePeriod({ returnType: 'Gstr3b', status: 'Open', period: '2026-10', preparedHash: null }),
+      makePeriod({ returnType: 'Gstr1', status: 'Filed', period: '2026-09', arn: 'AA2909261234567' }),
+    ];
+    periods.set(list);
+    periodsOverview.set({
+      fiscalYear: 2026,
+      applicable: true,
+      taxRegime: 'Regular',
+      gstin: '29ABCDE1234F1Z5',
+      filingFrequency: 'Monthly',
+      periods: list,
+    });
+
+    const fixture = createSut();
+    const component = fixture.componentInstance;
+
+    expect(component.kpiItems().map((item) => item.value)).toEqual(['3', '1', '1', '1']);
+    expect(component.tableRows()[1].canOpenGstr3b).toBe(true);
+    expect(component.tableRows()[1].gstr3bQueryParams).toEqual({ period: '2026-10' });
+
+    component.setReturnTypeFilter('Gstr3b');
+    expect(component.filteredRows()).toHaveLength(1);
+    expect(component.filteredRows()[0].returnType).toBe('Gstr3b');
+
+    component.setStatusFilter('Filed');
+    expect(component.filteredRows()).toHaveLength(0);
+
+    component.clearFilters();
+    expect(component.filteredRows()).toHaveLength(3);
+  });
 });

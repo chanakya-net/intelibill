@@ -1706,7 +1706,8 @@
       "save": "प्रोफ़ाइल सहेजें",
       "reload": "सेटिंग फिर लोड करें",
       "ownerOnly": "दुकान का मालिक टैली सेटिंग बदल सकता है।",
-      "openSettings": "टैली सेटिंग खोलें"
+      "openSettings": "टैली सेटिंग खोलें",
+      "unsaved": "सहेजे न गए बदलाव"
     },
     "voucherTypes": {
       "Sales": "बिक्री",
@@ -1779,7 +1780,9 @@
         "WalkInDebtor": "काउंटर ग्राहक का उधार",
         "CustomerGroup": "ग्राहक समूह",
         "SupplierGroup": "आपूर्तिकर्ता समूह"
-      }
+      },
+      "rowCount": "{{count}} लेजर",
+      "customCount": "{{count}} कस्टम"
     },
     "openingBalances": {
       "title": "प्रारंभिक शेष",
@@ -5382,7 +5385,14 @@
         "open": "खुला",
         "prepared": "तैयार",
         "filed": "दाखिल"
-      }
+      },
+      "gstinBadge": "GSTIN: {{ gstin }}",
+      "summaryAria": "GST रिटर्न सारांश",
+      "totalReturns": "कुल रिटर्न",
+      "allStatuses": "सभी स्थितियाँ",
+      "returnCount": "{{ count }} रिटर्न",
+      "showingOf": "{{ total }} में से {{ visible }} रिटर्न दिख रहे हैं",
+      "filteredEmpty": "इन फ़िल्टर से कोई रिटर्न अवधि मेल नहीं खाती।"
     },
     "file": {
       "title": "रिटर्न दाखिल चिह्नित करें",
@@ -5520,14 +5530,20 @@
         "UnprojectedSales": {
           "title": "बिक्री आउटवर्ड लेज़र में लंबित है",
           "detail": "{{count}} जारी बिक्री अभी तक आउटवर्ड जीएसटी लेज़र में प्रोजेक्ट नहीं हुई हैं।"
-        }
+        },
+        "showDetails": "विवरण दिखाएँ",
+        "hideDetails": "विवरण छिपाएँ",
+        "summaryBlocking": "{{count}} अवरोधक",
+        "summaryWarning": "{{count}} चेतावनी",
+        "summaryInfo": "{{count}} जानकारी"
       },
       "actions": {
         "downloadJson": "जेएसओएन डाउनलोड करें",
         "downloadExcel": "एक्सेल डाउनलोड करें",
         "markPrepared": "तैयार चिह्नित करें",
         "markFiled": "दाखिल चिह्नित करें",
-        "rebuildLedger": "आउटवर्ड लेज़र पुनर्निर्मित करें"
+        "rebuildLedger": "आउटवर्ड लेज़र पुनर्निर्मित करें",
+        "markPreparedBlocked": "तैयार चिह्नित करने से पहले अवरोधक जाँच आइटम हल करें"
       },
       "draftNotice": "ड्राफ्ट रिपोर्ट: यह रिटर्न अवधि अभी समाप्त नहीं हुई है। निर्यात ड्राफ्ट के रूप में चिह्नित हैं और अवधि समाप्त होने तक तैयारी अक्षम है।",
       "carriedForwardNote": "पिछली अवधियों से आगे लाई गई {{count}} आउटवर्ड पंक्तियां इस रिपोर्ट में शामिल हैं।",
@@ -5542,6 +5558,14 @@
         "preparedDetail": "फाइलिंग के लिए वर्तमान आंकड़ों का हैश दर्ज कर लिया गया है।",
         "backfillTitle": "आउटवर्ड लेज़र पुनर्निर्मित हुआ",
         "backfillDetail": "{{count}} बिक्री आउटवर्ड जीएसटी लेज़र में प्रोजेक्ट की गईं।"
+      },
+      "previousPeriod": "पिछली अवधि",
+      "nextPeriod": "अगली अवधि",
+      "selectPeriod": "रिटर्न अवधि चुनें",
+      "gstinDisplay": "GSTIN: {{gstin}}",
+      "frequency": {
+        "monthly": "मासिक",
+        "quarterly": "त्रैमासिक"
       }
     }
   },
@@ -5623,7 +5647,12 @@
       "allSuppliers": "सभी आपूर्तिकर्ता",
       "allTypes": "सभी प्रकार",
       "allStatuses": "सभी स्थितियाँ",
-      "empty": "इन फ़िल्टर से कोई बिल नहीं मिला।"
+      "empty": "इन फ़िल्टर से कोई बिल नहीं मिला।",
+      "summaryAria": "आपूर्तिकर्ता बिल सारांश",
+      "displayedBills": "इस पृष्ठ पर बिल",
+      "recordedTotal": "दर्ज कुल राशि",
+      "showingCount": "{{count}} बिल",
+      "pageNumber": "पृष्ठ {{page}}"
     },
     "title": "आपूर्तिकर्ता बिल",
     "entry": {

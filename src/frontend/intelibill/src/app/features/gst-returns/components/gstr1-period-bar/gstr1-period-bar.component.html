@@ -1,28 +1,109 @@
 <div class="gstr1-period-bar">
-  @if (showTypeSelector()) {
-    <div class="gstr1-period-bar__type">
-      <ib-segmented-control
-        [options]="typeOptions()"
-        [value]="returnType()"
-        [ariaLabel]="'gstReturns.gstr1.returnTypeAria' | transloco"
-        (valueChange)="onTypeSelected($event)"
-      />
+  <div class="gstr1-period-bar__controls">
+    @if (showTypeSelector()) {
+      <div class="gstr1-period-bar__type">
+        <ib-segmented-control
+          [options]="typeOptions()"
+          [value]="returnType()"
+          [ariaLabel]="'gstReturns.gstr1.returnTypeAria' | transloco"
+          (valueChange)="onTypeSelected($event)"
+        />
+      </div>
+    }
+
+    <div
+      class="gstr1-period-nav"
+      role="group"
+      [attr.aria-label]="'gstReturns.gstr1.periodPickerAria' | transloco"
+    >
+      <button
+        type="button"
+        ibButton
+        variant="ghost"
+        size="icon"
+        class="gstr1-period-nav__step"
+        [disabled]="!canStepPrevious()"
+        [attr.aria-label]="'gstReturns.gstr1.previousPeriod' | transloco"
+        (click)="onStepPrevious()"
+      >
+        <svg lucideChevronLeft [size]="15" aria-hidden="true" />
+      </button>
+
+      <brn-popover
+        align="start"
+        [sideOffset]="6"
+        [role]="null"
+        [attachTo]="periodTrigger"
+        [state]="pickerOpen() ? 'open' : 'closed'"
+        (stateChanged)="onPickerStateChanged($event)"
+        (closed)="onPickerClosed()"
+      >
+        <button
+          #periodTrigger
+          brnPopoverTrigger
+          type="button"
+          class="gstr1-period-nav__trigger"
+          [attr.aria-label]="'gstReturns.gstr1.selectPeriod' | transloco"
+          [attr.aria-expanded]="pickerOpen()"
+          aria-haspopup="dialog"
+        >
+          <svg lucideCalendar [size]="15" class="gstr1-period-nav__icon" aria-hidden="true" />
+          <span class="gstr1-period-nav__label ib-num">{{ activePeriodLabel() }}</span>
+          @if (showFiscalYearSuffix()) {
+            <span class="gstr1-period-nav__fy ib-num">{{ activeFiscalYearLabel() }}</span>
+          }
+          <span
+            class="gstr1-period-nav__chevron"
+            [class.gstr1-period-nav__chevron--open]="pickerOpen()"
+            aria-hidden="true"
+          >
+            <svg lucideChevronDown [size]="14" />
+          </span>
+        </button>
+
+        <ng-template brnPopoverContent class="ib-popover-pane">
+          <div class="gstr1-period-popover">
+            <ib-period-picker
+              [mode]="pickerMode()"
+              [value]="period()"
+              [min]="minPeriod()"
+              [max]="maxPeriod()"
+              [fiscalYear]="displayFiscalYear()"
+              [yearLabel]="yearLabel()"
+              [monthLabels]="monthLabels()"
+              [quarterLabels]="quarterLabels()"
+              [previousYearLabel]="'gstReturns.gstr1.previousFiscalYear' | transloco"
+              [nextYearLabel]="'gstReturns.gstr1.nextFiscalYear' | transloco"
+              [ariaLabel]="'gstReturns.gstr1.periodPickerAria' | transloco"
+              (valueChange)="onPeriodSelected($event)"
+              (yearChange)="onYearChange($event)"
+            />
+          </div>
+        </ng-template>
+      </brn-popover>
+
+      <button
+        type="button"
+        ibButton
+        variant="ghost"
+        size="icon"
+        class="gstr1-period-nav__step"
+        [disabled]="!canStepNext()"
+        [attr.aria-label]="'gstReturns.gstr1.nextPeriod' | transloco"
+        (click)="onStepNext()"
+      >
+        <svg lucideChevronRight [size]="15" aria-hidden="true" />
+      </button>
+    </div>
+  </div>
+
+  @if (gstin()) {
+    <div class="gstr1-period-bar__context">
+      <span class="gstr1-period-bar__gstin ib-num">
+        {{ 'gstReturns.gstr1.gstinDisplay' | transloco: { gstin: gstin() } }}
+      </span>
+      <span class="gstr1-period-bar__sep" aria-hidden="true">·</span>
+      <span class="gstr1-period-bar__freq">{{ frequencyKey() | transloco }}</span>
     </div>
   }
-
-  <ib-period-picker
-    [mode]="pickerMode()"
-    [value]="period()"
-    [min]="minPeriod()"
-    [max]="maxPeriod()"
-    [fiscalYear]="displayFiscalYear()"
-    [yearLabel]="yearLabel()"
-    [monthLabels]="monthLabels()"
-    [quarterLabels]="quarterLabels()"
-    [previousYearLabel]="'gstReturns.gstr1.previousFiscalYear' | transloco"
-    [nextYearLabel]="'gstReturns.gstr1.nextFiscalYear' | transloco"
-    [ariaLabel]="'gstReturns.gstr1.periodPickerAria' | transloco"
-    (valueChange)="onPeriodSelected($event)"
-    (yearChange)="onYearChange($event)"
-  />
 </div>

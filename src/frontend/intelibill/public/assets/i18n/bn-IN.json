@@ -1706,7 +1706,8 @@
       "save": "প্রোফাইল সংরক্ষণ করুন",
       "reload": "সেটিংস আবার লোড করুন",
       "ownerOnly": "দোকানের মালিক ট্যালি সেটিংস সম্পাদনা করতে পারেন।",
-      "openSettings": "ট্যালি সেটিংস খুলুন"
+      "openSettings": "ট্যালি সেটিংস খুলুন",
+      "unsaved": "অসংরক্ষিত পরিবর্তন"
     },
     "voucherTypes": {
       "Sales": "বিক্রি",
@@ -1779,7 +1780,9 @@
         "WalkInDebtor": "কাউন্টার গ্রাহকের দেনা",
         "CustomerGroup": "গ্রাহক গ্রুপ",
         "SupplierGroup": "সরবরাহকারী গ্রুপ"
-      }
+      },
+      "rowCount": "{{count}} লেজার",
+      "customCount": "{{count}} কাস্টম"
     },
     "openingBalances": {
       "title": "প্রারম্ভিক ব্যালেন্স",
@@ -5382,7 +5385,14 @@
         "open": "খোলা",
         "prepared": "প্রস্তুত",
         "filed": "দাখিলকৃত"
-      }
+      },
+      "gstinBadge": "GSTIN: {{ gstin }}",
+      "summaryAria": "GST রিটার্ন সারাংশ",
+      "totalReturns": "মোট রিটার্ন",
+      "allStatuses": "সব অবস্থা",
+      "returnCount": "{{ count }} টি রিটার্ন",
+      "showingOf": "{{ total }} টির মধ্যে {{ visible }} টি রিটার্ন দেখানো হচ্ছে",
+      "filteredEmpty": "এই ফিল্টারগুলোর সাথে কোনো রিটার্ন সময়কাল মেলেনি।"
     },
     "file": {
       "title": "রিটার্ন দাখিল চিহ্নিত করুন",
@@ -5520,14 +5530,20 @@
         "UnprojectedSales": {
           "title": "আউটওয়ার্ড লেজারে বিক্রয় বাকি আছে",
           "detail": "{{count}} টি জারি করা বিক্রয় এখনও আউটওয়ার্ড জিএসটি লেজারে প্রজেক্ট করা হয়নি।"
-        }
+        },
+        "showDetails": "বিস্তারিত দেখুন",
+        "hideDetails": "বিস্তারিত লুকান",
+        "summaryBlocking": "{{count}} বাধা",
+        "summaryWarning": "{{count}} সতর্কতা",
+        "summaryInfo": "{{count}} তথ্য"
       },
       "actions": {
         "downloadJson": "জেএসওএন ডাউনলোড",
         "downloadExcel": "এক্সেল ডাউনলোড",
         "markPrepared": "প্রস্তুত চিহ্নিত করুন",
         "markFiled": "দাখিল চিহ্নিত করুন",
-        "rebuildLedger": "আউটওয়ার্ড লেজার পুনর্গঠন করুন"
+        "rebuildLedger": "আউটওয়ার্ড লেজার পুনর্গঠন করুন",
+        "markPreparedBlocked": "প্রস্তুত চিহ্নিত করার আগে বাধাদানকারী তালিকা আইটেম সমাধান করুন"
       },
       "draftNotice": "খসড়া রিপোর্ট: এই রিটার্ন মেয়াদ এখনও শেষ হয়নি। এক্সপোর্ট খসড়া হিসেবে চিহ্নিত এবং মেয়াদ শেষ না হওয়া পর্যন্ত প্রস্তুতি নিষ্ক্রিয়।",
       "carriedForwardNote": "আগের মেয়াদ থেকে আনা {{count}} টি আউটওয়ার্ড সারি এই রিপোর্টে অন্তর্ভুক্ত।",
@@ -5542,6 +5558,14 @@
         "preparedDetail": "দাখিলের জন্য বর্তমান পরিসংখ্যানের হ্যাশ সংরক্ষণ করা হয়েছে।",
         "backfillTitle": "আউটওয়ার্ড লেজার পুনর্গঠিত হয়েছে",
         "backfillDetail": "{{count}} টি বিক্রয় আউটওয়ার্ড জিএসটি লেজারে প্রজেক্ট করা হয়েছে।"
+      },
+      "previousPeriod": "পূর্ববর্তী সময়কাল",
+      "nextPeriod": "পরবর্তী সময়কাল",
+      "selectPeriod": "রিটার্ন সময়কাল নির্বাচন করুন",
+      "gstinDisplay": "GSTIN: {{gstin}}",
+      "frequency": {
+        "monthly": "মাসিক",
+        "quarterly": "ত্রৈমাসিক"
       }
     }
   },
@@ -5623,7 +5647,12 @@
       "allSuppliers": "সব সরবরাহকারী",
       "allTypes": "সব ধরন",
       "allStatuses": "সব অবস্থা",
-      "empty": "এই ফিল্টারে কোনো বিল মেলেনি।"
+      "empty": "এই ফিল্টারে কোনো বিল মেলেনি।",
+      "summaryAria": "সরবরাহকারী বিলের সারাংশ",
+      "displayedBills": "পৃষ্ঠায় বিল",
+      "recordedTotal": "নথিভুক্ত মোট",
+      "showingCount": "{{count}} বিল",
+      "pageNumber": "পৃষ্ঠা {{page}}"
     },
     "title": "সরবরাহকারীর বিল",
     "entry": {

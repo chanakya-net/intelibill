@@ -13,7 +13,7 @@
       <span class="ib-label">{{ 'shops.taxProfile.gstin' | transloco }}</span>
       <input
         type="text"
-        class="ib-input"
+        class="ib-input ib-num"
         formControlName="gstin"
         maxlength="15"
         autocapitalize="characters"
@@ -41,7 +41,7 @@
   @if (!overseas()) {
     <label class="ib-field">
       <span class="ib-label">{{ 'suppliers.gst.pan' | transloco }}</span>
-      <input type="text" class="ib-input" formControlName="pan" maxlength="10" autocapitalize="characters" spellcheck="false" />
+      <input type="text" class="ib-input ib-num" formControlName="pan" maxlength="10" autocapitalize="characters" spellcheck="false" />
     </label>
   }
 
