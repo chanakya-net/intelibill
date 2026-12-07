@@ -18,7 +18,7 @@ public sealed class SupplierBillPoster(
         SupplierBill bill, IReadOnlyList<PurchaseReceiptValue> lots, CancellationToken ct)
     {
         if (await bills.ExistsDocumentAsync(
-                bill.ShopId, bill.SupplierId, bill.FiscalYearStart, bill.DocumentType, bill.SupplierDocumentNumberKey, ct))
+                bill.ShopId, bill.SupplierId, bill.FiscalYearStart, bill.DocumentType, bill.SupplierDocumentIdentity, ct))
         {
             return Errors.SupplierBill.DuplicateDocument;
         }

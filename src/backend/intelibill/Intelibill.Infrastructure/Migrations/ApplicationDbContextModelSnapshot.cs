@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207105047_TallyFullExports";
+    public override string LastMigrationId => "20261207145821_SupplierBillDocumentIdentity";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -8679,6 +8679,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date")
                     .HasColumnName("supplier_document_date");
 
+                b.Property<string>("SupplierDocumentIdentity")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("supplier_document_identity");
+
                 b.Property<string>("SupplierDocumentNumber")
                     .IsRequired()
                     .HasMaxLength(40)
@@ -8775,7 +8781,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ShopId", "SupplierId", "BookingDate")
                     .HasDatabaseName("ix_supplier_bills_shop_id_supplier_id_booking_date");
 
-                b.HasIndex("ShopId", "SupplierId", "FiscalYearStart", "DocumentType", "SupplierDocumentNumberKey")
+                b.HasIndex("ShopId", "SupplierId", "FiscalYearStart", "DocumentType", "SupplierDocumentIdentity")
                     .IsUnique()
                     .HasDatabaseName("ux_supplier_bills_document")
                     .HasFilter("status = 'RECORDED'");
@@ -9559,6 +9565,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(64)")
                     .HasColumnName("content_sha256");
 
+                b.Property<bool>("IsStockOnly")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_stock_only");
+
                 b.Property<Guid>("ShopId")
                     .HasColumnType("uuid")
                     .HasColumnName("shop_id");
@@ -9566,10 +9576,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly>("VoucherDate")
                     .HasColumnType("date")
                     .HasColumnName("voucher_date");
-
-                b.Property<bool>("IsStockOnly")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_stock_only");
 
                 b.Property<string>("VoucherNumber")
                     .IsRequired()

@@ -78,6 +78,16 @@ public sealed partial class SupplierBillRecordingTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Record_DistinctNumbersThatShareTheMatchingKey_AreBothRecorded()
+    {
+        var (client, supplier) = await CreateSut();
+        using var scope = client;
+        await JsonAsync(await client.PostAsJsonAsync("/api/supplier-bills", Bill(supplier, "1/15", Guid.NewGuid())));
+        var second = await JsonAsync(await client.PostAsJsonAsync("/api/supplier-bills", Bill(supplier, "11/5", Guid.NewGuid())));
+        Assert.NotEqual(Guid.Empty, second.GetProperty("id").GetGuid());
+    }
+
+    [Fact]
     public async Task Record_ARecordedExpenseWithSameGstDocumentKey_ReturnsConflict()
     {
         var (client, supplier) = await CreateSut();

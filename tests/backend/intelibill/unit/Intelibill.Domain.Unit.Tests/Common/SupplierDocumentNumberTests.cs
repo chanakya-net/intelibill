@@ -17,4 +17,16 @@ public class SupplierDocumentNumberTests
     [InlineData(null, "")]
     public void Normalizes_the_printed_document_number(string? printed, string expected) =>
         Assert.Equal(expected, SupplierDocumentNumber.Normalize(printed));
+
+    [Theory]
+    [InlineData("INV-001", "INV-1")]
+    [InlineData(" inv/1 ", "INV-1")]
+    [InlineData("1/15", "1-15")]
+    [InlineData("11/5", "11-5")]
+    [InlineData("A-01-5", "A-1-5")]
+    [InlineData("A-15", "A-15")]
+    [InlineData("/INV__0007/", "INV-7")]
+    [InlineData(null, "")]
+    public void Identity_ignores_separator_choice_but_keeps_digit_groups(string? printed, string expected) =>
+        Assert.Equal(expected, SupplierDocumentNumber.Identity(printed));
 }

@@ -13,6 +13,16 @@ public static partial class SupplierDocumentNumber
         return LeadingZeros().Replace(compact, string.Empty).ToUpperInvariant();
     }
 
+    /// <summary>
+    /// Duplicate-document identity. Like <see cref="Normalize"/> it ignores case, leading zeros and the choice of
+    /// separator, but it keeps where the separators fall, so 1/15 and 11/5 stay two documents.
+    /// </summary>
+    public static string Identity(string? value)
+    {
+        var separated = Separators().Replace(value?.Trim() ?? string.Empty, "-").Trim('-');
+        return LeadingZeros().Replace(separated, string.Empty).ToUpperInvariant();
+    }
+
     [GeneratedRegex(@"[\s/\\.\-_]+", RegexOptions.CultureInvariant, 250)]
     private static partial Regex Separators();
 

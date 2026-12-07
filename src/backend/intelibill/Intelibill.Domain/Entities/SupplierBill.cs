@@ -22,6 +22,7 @@ public sealed class SupplierBill : BaseEntity
     public SupplierBillSource Source { get; private set; }
     public string SupplierDocumentNumber { get; private set; } = string.Empty;
     public string SupplierDocumentNumberKey { get; private set; } = string.Empty;
+    public string SupplierDocumentIdentity { get; private set; } = string.Empty;
     public DateOnly SupplierDocumentDate { get; private set; }
     public DateOnly FiscalYearStart { get; private set; }
     public DateOnly BookingDate { get; private set; }
@@ -130,6 +131,7 @@ public sealed class SupplierBill : BaseEntity
             Source = input.Source,
             SupplierDocumentNumber = documentNumber,
             SupplierDocumentNumberKey = Common.SupplierDocumentNumber.Normalize(documentNumber),
+            SupplierDocumentIdentity = Common.SupplierDocumentNumber.Identity(documentNumber),
             SupplierDocumentDate = input.SupplierDocumentDate,
             FiscalYearStart = GstInwardDocumentFacts.FiscalYearStart(input.SupplierDocumentDate),
             BookingDate = input.BookingDate,
@@ -220,10 +222,21 @@ public sealed class SupplierBill : BaseEntity
             return Errors.SupplierBill.ExternalSelfInvoiceInvalid;
         }
 
-        var placeOfSupply = GstStateCodes.Find(
-            GstInwardDocumentFacts.TrimOptional(input.PlaceOfSupplyStateCode)
-            ?? originalPlaceOfSupply
-            ?? input.RecipientStateCode);
+        return ResolvePlaceOfSupply(input, originalPlaceOfSupply);
+    }
+
+    private static ErrorOr<GstState> ResolvePlaceOfSupply(SupplierBillInput input, string? originalPlaceOfSupply)
+    {
+        var statedPlaceOfSupply = GstInwardDocumentFacts.TrimOptional(input.PlaceOfSupplyStateCode);
+        // A note adjusts its invoice's tax heads, so it cannot move between IGST and CGST/SGST.
+        if (originalPlaceOfSupply is not null
+            && statedPlaceOfSupply is not null
+            && !string.Equals(statedPlaceOfSupply, originalPlaceOfSupply, StringComparison.Ordinal))
+        {
+            return Errors.SupplierBill.PlaceOfSupplyMismatch;
+        }
+
+        var placeOfSupply = GstStateCodes.Find(statedPlaceOfSupply ?? originalPlaceOfSupply ?? input.RecipientStateCode);
         if (placeOfSupply is null)
             return Errors.SupplierBill.PlaceOfSupplyInvalid;
 

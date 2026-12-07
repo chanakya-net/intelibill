@@ -17,6 +17,7 @@ internal sealed class SupplierBillConfiguration : IEntityTypeConfiguration<Suppl
 
         builder.Property(bill => bill.SupplierDocumentNumber).HasMaxLength(SupplierDocumentNumber.MaxLength).IsRequired();
         builder.Property(bill => bill.SupplierDocumentNumberKey).HasMaxLength(SupplierDocumentNumber.MaxLength).IsRequired();
+        builder.Property(bill => bill.SupplierDocumentIdentity).HasMaxLength(SupplierDocumentNumber.MaxLength).IsRequired();
         builder.Property(bill => bill.OriginalDocumentNumber).HasMaxLength(SupplierDocumentNumber.MaxLength);
         builder.Property(bill => bill.ExternalSelfInvoiceNumber).HasMaxLength(SupplierDocumentNumber.MaxLength);
         builder.Property(bill => bill.SupplierLegalName).HasMaxLength(SupplierGstProfile.LegalNameMaxLength).IsRequired();
@@ -154,9 +155,10 @@ internal sealed class SupplierBillConfiguration : IEntityTypeConfiguration<Suppl
 
     private static void ConfigureIndexes(EntityTypeBuilder<SupplierBill> builder)
     {
+        // The separator-stripped matching key is too loose for identity: distinct numbers such as 1/15 and 11/5 share it.
         builder.HasIndex(bill => new
             {
-                bill.ShopId, bill.SupplierId, bill.FiscalYearStart, bill.DocumentType, bill.SupplierDocumentNumberKey,
+                bill.ShopId, bill.SupplierId, bill.FiscalYearStart, bill.DocumentType, bill.SupplierDocumentIdentity,
             })
             .HasDatabaseName(SupplierBillConstraints.DocumentUnique)
             .IsUnique()

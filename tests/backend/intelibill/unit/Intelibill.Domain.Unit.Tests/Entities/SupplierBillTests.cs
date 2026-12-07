@@ -101,6 +101,18 @@ public sealed class SupplierBillTests
     }
 
     [Fact]
+    public void Record_RefusesNotePlaceOfSupplyThatDiffersFromItsInvoice()
+    {
+        var supplier = CreateSupplier();
+        var invoice = Record(supplier: supplier).Value;
+        var note = Input() with { DocumentType = SupplierBillDocumentType.CreditNote, PlaceOfSupplyStateCode = "27" };
+
+        var result = Record(supplier: supplier, input: note, originalBill: invoice);
+
+        Assert.Equal("SupplierBill.PlaceOfSupplyMismatch", result.FirstError.Code);
+    }
+
+    [Fact]
     public void Record_RefusesAnOverrideOverOneRupee()
     {
         var line = Line() with { Tax = new GstInwardTaxAmounts(0, 9.51m, 9.50m, 0) };

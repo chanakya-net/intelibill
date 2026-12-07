@@ -47,6 +47,11 @@ public static partial class Errors
         public static Error PlaceOfSupplyInvalid =>
             Error.Validation("SupplierBill.PlaceOfSupplyInvalid", "Choose a valid place of supply.");
 
+        public static Error PlaceOfSupplyMismatch =>
+            Error.Validation(
+                "SupplierBill.PlaceOfSupplyMismatch",
+                "A debit or credit note must use the place of supply of its original bill.");
+
         public static Error OriginalBillInvalid =>
             Error.Validation("SupplierBill.OriginalBillInvalid", "The original bill must be a recorded invoice from the same supplier.");
 
