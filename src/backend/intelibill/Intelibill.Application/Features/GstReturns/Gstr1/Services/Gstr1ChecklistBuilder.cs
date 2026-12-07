@@ -52,6 +52,40 @@ public static class Gstr1ChecklistBuilder
                 facts.UnprojectedSaleSamples.Take(MaxSamples).ToArray()));
         }
 
+        AddDocumentBlockingItems(items, input, activeDocs);
+
+        if (input.Today <= input.Key.PeriodEnd)
+        {
+            items.Add(new Gstr1ChecklistItem(
+                Gstr1ChecklistCodes.PeriodNotEnded,
+                Gstr1ChecklistSeverity.Blocking,
+                1,
+                [input.Key.PeriodEnd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)]));
+        }
+
+        var distinctSellerGstins = activeDocs
+            .Select(doc => doc.SellerGstin)
+            .Where(g => !string.IsNullOrWhiteSpace(g))
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(g => g, StringComparer.Ordinal)
+            .ToArray();
+        if (distinctSellerGstins.Length > 1
+            || (distinctSellerGstins.Length == 1
+                && !string.Equals(distinctSellerGstins[0], input.Key.Gstin, StringComparison.Ordinal)))
+        {
+            items.Add(new Gstr1ChecklistItem(
+                Gstr1ChecklistCodes.GstinChangedInPeriod,
+                Gstr1ChecklistSeverity.Blocking,
+                distinctSellerGstins.Length,
+                distinctSellerGstins.Take(MaxSamples).ToArray()));
+        }
+    }
+
+    private static void AddDocumentBlockingItems(
+        List<Gstr1ChecklistItem> items,
+        Gstr1SourceInput input,
+        IReadOnlyList<ClassifiedGstr1Document> activeDocs)
+    {
         var missingHsnDocs = activeDocs
             .Where(doc => doc.Lines.Any(line => !HsnCode.HasAtLeastDigits(line.HsnSac, input.MinimumHsnDigits)))
             .Select(doc => doc.DocNumber)
@@ -83,32 +117,6 @@ public static class Gstr1ChecklistBuilder
                 Gstr1ChecklistSeverity.Blocking,
                 invalidBuyerDocs.Length,
                 invalidBuyerDocs.Take(MaxSamples).ToArray()));
-        }
-
-        if (input.Today <= input.Key.PeriodEnd)
-        {
-            items.Add(new Gstr1ChecklistItem(
-                Gstr1ChecklistCodes.PeriodNotEnded,
-                Gstr1ChecklistSeverity.Blocking,
-                1,
-                [input.Key.PeriodEnd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)]));
-        }
-
-        var distinctSellerGstins = activeDocs
-            .Select(doc => doc.SellerGstin)
-            .Where(g => !string.IsNullOrWhiteSpace(g))
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(g => g, StringComparer.Ordinal)
-            .ToArray();
-        if (distinctSellerGstins.Length > 1
-            || (distinctSellerGstins.Length == 1
-                && !string.Equals(distinctSellerGstins[0], input.Key.Gstin, StringComparison.Ordinal)))
-        {
-            items.Add(new Gstr1ChecklistItem(
-                Gstr1ChecklistCodes.GstinChangedInPeriod,
-                Gstr1ChecklistSeverity.Blocking,
-                distinctSellerGstins.Length,
-                distinctSellerGstins.Take(MaxSamples).ToArray()));
         }
     }
 
