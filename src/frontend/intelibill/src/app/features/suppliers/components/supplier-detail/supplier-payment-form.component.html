@@ -66,6 +66,7 @@
         <label class="ib-field">
           <span>{{ target.label }} · {{ target.open | localeMoney }}</span>
           <input #allocation class="ib-input" type="number" min="0" step="0.01" [max]="target.open"
+            [value]="allocationInputValues()[target.id]"
             [disabled]="submitting() || tillLocked()" (input)="setAllocation(target.id, allocation.value)" />
         </label>
       }
