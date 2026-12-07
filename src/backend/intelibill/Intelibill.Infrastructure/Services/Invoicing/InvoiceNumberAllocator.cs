@@ -64,7 +64,12 @@ internal sealed class InvoiceNumberAllocator(ApplicationDbContext context) : IIn
             .SingleOrDefaultAsync(cancellationToken);
 
         if (sequence is null)
-            return Errors.Invoice.SeriesRegisteredToAnotherShop;
+        {
+            // Every shop starts on the same default credit note series, so name the setting the owner must change.
+            return series.Nature == DocumentNature.CreditNote
+                ? Errors.Invoice.CreditNoteSeriesRegisteredToAnotherShop
+                : Errors.Invoice.SeriesRegisteredToAnotherShop;
+        }
         if (sequence.Nature != series.Nature)
             return Errors.Invoice.SeriesNatureConflict;
         if (!string.Equals(sequence.SellerRegistrationKey, series.SellerRegistrationKey, StringComparison.Ordinal))

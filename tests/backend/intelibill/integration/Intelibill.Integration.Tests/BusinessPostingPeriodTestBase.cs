@@ -368,7 +368,7 @@ public abstract class BusinessPostingPeriodTestBase(
     private protected sealed record TallyVoucher(string Number, string Type, string Date);
 
     // Sign-in runs on the real clock; the clock only moves once the token exists.
-    private protected async Task<Shop> OpenShopAsync()
+    private protected async Task<Shop> OpenShopAsync(string? gstin = null, string? invoiceSeriesCode = null)
     {
         var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
         {
@@ -397,8 +397,10 @@ public abstract class BusinessPostingPeriodTestBase(
             city = "Bengaluru",
             state = "Karnataka",
             pincode = "560001",
-            gstNumber = TestTaxProfile.NewGstin(),
-            taxProfile = TestTaxProfile.Regular,
+            gstNumber = gstin ?? TestTaxProfile.NewGstin(),
+            taxProfile = invoiceSeriesCode is null
+                ? TestTaxProfile.Regular
+                : new { stateCode = "29", taxRegime = "Regular", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode },
         });
         using var created = await client.SendAsync(request);
         created.EnsureSuccessStatusCode();

@@ -71,6 +71,12 @@ public static partial class Errors
                 "Invoice.SeriesRegisteredToAnotherShop",
                 "Another shop under this GSTIN already uses this invoice series this year; choose a different series code.");
 
+        public static Error CreditNoteSeriesRegisteredToAnotherShop =>
+            Error.Conflict(
+                "Invoice.CreditNoteSeriesRegisteredToAnotherShop",
+                "Another shop under this GSTIN already uses this credit note series this year; "
+                + "choose a different credit note series code.");
+
         public static Error SeriesRegistrationChanged =>
             Error.Conflict(
                 "Invoice.SeriesRegistrationChanged",
