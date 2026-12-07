@@ -13,6 +13,12 @@ public interface ISupplierReturnRepository : IRepository<SupplierReturn>
 {
     Task<SupplierReturn?> GetDetailAsync(Guid shopId, Guid returnId, CancellationToken cancellationToken);
     Task<IReadOnlyList<SupplierReturn>> GetByReceiptsAsync(Guid shopId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>The quantity shipped back to the supplier from each receipt lot; lots with none are absent.</summary>
+    Task<IReadOnlyDictionary<Guid, decimal>> GetShippedQuantitiesAsync(
+        Guid shopId,
+        IReadOnlyCollection<Guid> receiptIds,
+        CancellationToken cancellationToken);
     Task<IReadOnlyList<SupplierReturn>> ListAsync(
         Guid shopId,
         SupplierReturnHistoryFilter filter,

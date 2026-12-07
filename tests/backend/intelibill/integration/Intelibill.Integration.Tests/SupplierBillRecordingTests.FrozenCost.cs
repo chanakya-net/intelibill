@@ -56,6 +56,46 @@ public sealed partial class SupplierBillRecordingTests
         Assert.Contains("cost-basis-switched-mid-period", Limitations(economics));
     }
 
+    [Fact]
+    public async Task CostBasis_BillForTheGoodsKeptAfterAReturn_SpreadsItsCreditOverTheKeptUnits()
+    {
+        var (client, supplier) = await CreateSut();
+        using var scope = client;
+        var (lot, batch) = await ReceiveCostBasisStockAsync(client, supplier, $"COST-{Guid.NewGuid():N}");
+        var source = await JsonAsync(await client.GetAsync($"/api/purchase-receipts/{lot}"));
+        await JsonAsync(await client.PostAsJsonAsync("/api/supplier-returns", new
+        {
+            operationKey = Guid.NewGuid().ToString(),
+            supplierId = supplier,
+            reason = "Returned one damaged unit before the invoice arrived",
+            lines = new[]
+            {
+                new
+                {
+                    receiptValueId = lot,
+                    expectedReceiptVersion = source.GetProperty("receiptVersion").GetUInt32(),
+                    expectedBatchVersion = source.GetProperty("batchVersion").GetUInt32(),
+                    quantity = 1,
+                    proposedCreditAmount = 29.5m,
+                },
+            },
+        }));
+        await JsonAsync(await client.PutAsJsonAsync("/api/shops/current/inventory-cost-basis",
+            new { operationKey = Guid.NewGuid().ToString(), effectiveFrom = BusinessDates.Today }));
+
+        await JsonAsync(await client.PostAsJsonAsync("/api/supplier-bills",
+            Bill(supplier, "COST-KEPT", Guid.NewGuid(), lot: lot, quantity: 3)));
+
+        // The invoice's ₹18 of input tax covers the three units kept, not the four received.
+        await using var services = _factory.Services.CreateAsyncScope();
+        var db = services.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var recoverable = await db.InventoryBatches.AsNoTracking()
+            .Where(row => row.Id == batch)
+            .Select(row => row.RecoverableTaxPerUnit)
+            .SingleAsync();
+        Assert.Equal(6m, recoverable);
+    }
+
     private static async Task<(Guid Lot, Guid Batch)> ReceiveCostBasisStockAsync(HttpClient client, Guid supplier, string barcode)
     {
         var intake = await JsonAsync(await client.PostAsJsonAsync("/api/inventory/inbound", new

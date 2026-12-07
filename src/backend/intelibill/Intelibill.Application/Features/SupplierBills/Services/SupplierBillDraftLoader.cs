@@ -12,7 +12,8 @@ public sealed class SupplierBillDraftLoader(
     ISupplierRepository suppliers,
     ISupplierBillRepository bills,
     IItemRepository items,
-    IServiceRepository services)
+    IServiceRepository services,
+    ISupplierReturnRepository returns)
 {
     internal static Guid[] ReceiptIds(SupplierBillRequest request) =>
         request.Lines.Select(line => line.ReceiptValueId).OfType<Guid>().Distinct().ToArray();
@@ -75,6 +76,7 @@ public sealed class SupplierBillDraftLoader(
         Guid shopId, IReadOnlyList<SupplierBillLineRequest> lines, IReadOnlyList<PurchaseReceiptValue> lots, CancellationToken ct)
     {
         var byId = lots.ToDictionary(lot => lot.Id);
+        var shippedBack = await ShippedBackQuantitiesAsync(shopId, lots, ct);
         var itemIds = lines.Select(line => line.ItemId).OfType<Guid>().Concat(lots.Select(lot => lot.ItemId)).Distinct().ToArray();
         var catalog = itemIds.Length == 0 ? [] : (await items.GetByIdsAsync(shopId, itemIds, ct)).ToDictionary(item => item.Id);
         if (catalog.Count != itemIds.Length)
@@ -85,7 +87,8 @@ public sealed class SupplierBillDraftLoader(
             var lot = byId[line.ReceiptValueId!.Value];
             var unit = QuantityUnits.Resolve(line.Uqc)?.DocumentUnit ?? line.Uqc?.Trim().ToUpperInvariant();
             if (line.ServiceId.HasValue || line.ItemId.HasValue && line.ItemId != lot.ItemId ||
-                line.Quantity != lot.ReceivedQuantity || unit != catalog[lot.ItemId].DocumentUnit)
+                !IsBillableQuantity(line.Quantity, lot, shippedBack.GetValueOrDefault(lot.Id)) ||
+                unit != catalog[lot.ItemId].DocumentUnit)
                 return BillErrors.LineInvalid;
         }
 
@@ -97,6 +100,22 @@ public sealed class SupplierBillDraftLoader(
         }
 
         return null;
+    }
+
+    // An invoice may cover the whole receipt (goods shipped back later are settled by the supplier's credit note), or
+    // only what the shop kept: a short bill, or one raised after part of the lot went back. It can never cover goods
+    // that are neither on the receipt nor still held.
+    private static bool IsBillableQuantity(decimal quantity, PurchaseReceiptValue lot, decimal shippedBack) =>
+        quantity == lot.ReceivedQuantity
+        || (quantity > 0m && quantity <= lot.ReceivedQuantity - shippedBack);
+
+    private async Task<IReadOnlyDictionary<Guid, decimal>> ShippedBackQuantitiesAsync(
+        Guid shopId, IReadOnlyList<PurchaseReceiptValue> lots, CancellationToken ct)
+    {
+        var returned = lots.Where(lot => lot.HasSupplierReturns).Select(lot => lot.Id).ToArray();
+        return returned.Length == 0
+            ? new Dictionary<Guid, decimal>()
+            : await returns.GetShippedQuantitiesAsync(shopId, returned, ct);
     }
 
     private static ErrorOr<SupplierBillPayableEffect> ResolvePayableEffect(

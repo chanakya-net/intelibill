@@ -163,6 +163,31 @@ public sealed partial class SupplierBillRecordingTests
         Assert.All(credits, voucher => Assert.Equal(59m, voucher.Debits));
     }
 
+    [Fact]
+    public async Task Record_LotPartlyShippedBack_LinksABillForTheKeptGoodsAndRefusesMore()
+    {
+        var (client, supplier) = await CreateSut();
+        using var scope = client;
+        var lot = await ReceivePurchaseOrderLotAsync(client, supplier, quantity: 10);
+        await ShipLotsAsync(client, supplier, lot);
+        await ShipLotsAsync(client, supplier, lot);
+
+        using var tooMany = await client.PostAsJsonAsync(
+            "/api/supplier-bills",
+            Bill(supplier, "INV-PART-9", Guid.NewGuid(), lot: lot, quantity: 9));
+        var kept = await JsonAsync(await client.PostAsJsonAsync(
+            "/api/supplier-bills",
+            Bill(supplier, "INV-PART-8", Guid.NewGuid(), lot: lot, quantity: 8)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+        Assert.Contains("SupplierBill.LineInvalid", await tooMany.Content.ReadAsStringAsync());
+        var billId = kept.GetProperty("id").GetGuid();
+        var detail = await JsonAsync(await client.GetAsync($"/api/supplier-bills/{billId}"));
+        Assert.Equal(lot, detail.GetProperty("lines")[0].GetProperty("receiptValueId").GetGuid());
+        var unbilled = await JsonAsync(await client.GetAsync($"/api/supplier-bills/unbilled-lots?supplierId={supplier}"));
+        Assert.DoesNotContain(unbilled.EnumerateArray(), entry => entry.GetProperty("receiptValueId").GetGuid() == lot);
+    }
+
     private static async Task<JsonElement> ShipLotsAsync(HttpClient client, Guid supplier, params Guid[] lotIds)
     {
         var sources = await Task.WhenAll(lotIds.Select(async id => await JsonAsync(await client.GetAsync($"/api/purchase-receipts/{id}"))));
