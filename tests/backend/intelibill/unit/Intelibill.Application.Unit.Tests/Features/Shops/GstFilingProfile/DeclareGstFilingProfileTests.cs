@@ -15,6 +15,7 @@ public sealed class DeclareGstFilingProfileTests
 
     private readonly ShopSetupAccessFixture _setup = new();
     private readonly InMemoryProfileRepository _profiles = new();
+    private readonly IGstReturnPeriodRepository _returnPeriods = Substitute.For<IGstReturnPeriodRepository>();
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IBusinessClock _clock = Substitute.For<IBusinessClock>();
 
@@ -33,7 +34,7 @@ public sealed class DeclareGstFilingProfileTests
     }
 
     private DeclareGstFilingProfileCommandHandler CreateHandlerSut() =>
-        new(_setup.Access, _profiles, _users, _clock);
+        new(_setup.Access, _profiles, _returnPeriods, _users, _clock);
 
     private GetGstFilingProfileQueryHandler CreateQuerySut() =>
         new(_setup.Shops, _profiles, _users, _clock);
@@ -137,6 +138,34 @@ public sealed class DeclareGstFilingProfileTests
         Assert.True(result.IsError);
         Assert.Equal(Errors.GstFilingProfile.RevisionConflict.Code, result.FirstError.Code);
         Assert.Single(_profiles.Items);
+    }
+
+    [Fact]
+    public async Task Declare_QuarterlyFromQuarterOfAFiledReturn_IsRefusedWithoutAdding()
+    {
+        var (shop, owner, session) = ArrangeRegularShop();
+        _returnPeriods.GetLatestLockedPeriodEndAsync(shop.Id, Arg.Any<CancellationToken>())
+            .Returns(new DateOnly(2026, 4, 30));
+        var sut = CreateHandlerSut();
+        var command = new DeclareGstFilingProfileCommand(
+            owner.Id,
+            shop.Id,
+            shop.Id,
+            new DateOnly(2026, 4, 1),
+            GstFilingFrequency.Quarterly,
+            AggregateTurnoverBand.UpToFiveCrore,
+            null,
+            0,
+            "Switch to QRMP after filing April")
+        {
+            Session = session,
+        };
+
+        var result = await sut.HandleAsync(command, CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Equal(Errors.GstFilingProfile.EffectiveFromCoversLockedReturn.Code, result.FirstError.Code);
+        Assert.Empty(_profiles.Items);
     }
 
     [Fact]

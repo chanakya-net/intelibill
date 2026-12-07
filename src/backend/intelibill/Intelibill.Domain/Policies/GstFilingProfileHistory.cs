@@ -33,7 +33,28 @@ public sealed class GstFilingProfileHistory
 
     public int LatestRevision => _revisions.Length == 0 ? 0 : _revisions[^1].Revision;
 
-    public ShopGstFilingProfileRevision? InForceOn(DateOnly date)
+    public ShopGstFilingProfileRevision? InForceOn(DateOnly date) => LatestStartedBy(date) ?? QuarterlyOpening(date);
+
+    /// <summary>
+    /// A new registrant may open on quarterly filing in a mid-quarter registration month. Quarterly returns
+    /// cover whole quarters, so that first revision also governs the earlier months of its quarter.
+    /// </summary>
+    private ShopGstFilingProfileRevision? QuarterlyOpening(DateOnly date)
+    {
+        if (_revisions.Length == 0)
+        {
+            return null;
+        }
+
+        var firstStart = _revisions.Min(revision => revision.EffectiveFrom);
+        var opening = LatestStartedBy(firstStart);
+        return opening is { FilingFrequency: GstFilingFrequency.Quarterly }
+            && date >= GstReturnPeriodRules.QuarterStartOf(firstStart)
+            ? opening
+            : null;
+    }
+
+    private ShopGstFilingProfileRevision? LatestStartedBy(DateOnly date)
     {
         ShopGstFilingProfileRevision? chosen = null;
         foreach (var revision in _revisions)
@@ -123,7 +144,13 @@ public sealed class GstFilingProfileHistory
         DateOnly? registrationDate,
         DateOnly today)
     {
-        var previous = InForceOn(input.EffectiveFrom.AddDays(-1));
+        if (input.EffectiveFrom < Shop.EarliestGstRegistrationDate)
+        {
+            return Errors.GstFilingProfile.EffectiveFromBeforeGst;
+        }
+
+        // Validation compares declared revisions only, not the quarterly opening's backward cover.
+        var previous = LatestStartedBy(input.EffectiveFrom.AddDays(-1));
         var isFirstAtRegistrationMonth = _revisions.Length == 0
             && registrationDate is { } registered
             && input.EffectiveFrom == FirstOfMonth(registered);

@@ -6,6 +6,7 @@ using Intelibill.Application.Common.Normalization;
 using Intelibill.Application.Common.Time;
 using Intelibill.Application.Features.Shops.Setup;
 using Intelibill.Domain.Entities;
+using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
 using Intelibill.Domain.Policies;
 
@@ -50,6 +51,7 @@ public sealed class DeclareGstFilingProfileCommandValidator : AbstractValidator<
 public sealed class DeclareGstFilingProfileCommandHandler(
     ShopSetupAccess access,
     IShopGstFilingProfileRepository profiles,
+    IGstReturnPeriodRepository returnPeriods,
     IUserRepository users,
     IBusinessClock clock)
 {
@@ -95,6 +97,11 @@ public sealed class DeclareGstFilingProfileCommandHandler(
             return Errors.GstFilingProfile.RevisionConflict;
         }
 
+        if (await CoversLockedReturnAsync(shop.Id, command, ct))
+        {
+            return Errors.GstFilingProfile.EffectiveFromCoversLockedReturn;
+        }
+
         var registrationResult = shop.DeclareGstRegistrationDate(command.RegistrationDate, today);
         if (registrationResult.IsError)
         {
@@ -128,5 +135,23 @@ public sealed class DeclareGstFilingProfileCommandHandler(
         var displayNames = await users.GetDisplayNamesAsync(shop.Id, actorIds, ct);
 
         return GstFilingProfileMapper.ToDto(shop, updatedHistory, today, displayNames);
+    }
+
+    /// <summary>
+    /// A revision re-maps every return period from its start, and a quarterly one from its quarter's start,
+    /// so it may not reach back into a return whose figures are already prepared or filed.
+    /// </summary>
+    private async Task<bool> CoversLockedReturnAsync(Guid shopId, DeclareGstFilingProfileCommand command, CancellationToken ct)
+    {
+        var lockedThrough = await returnPeriods.GetLatestLockedPeriodEndAsync(shopId, ct);
+        if (lockedThrough is not { } lastLockedDay)
+        {
+            return false;
+        }
+
+        var affectedFrom = command.FilingFrequency == GstFilingFrequency.Quarterly
+            ? GstReturnPeriodRules.QuarterStartOf(command.EffectiveFrom)
+            : command.EffectiveFrom;
+        return affectedFrom <= lastLockedDay;
     }
 }

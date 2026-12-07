@@ -46,6 +46,16 @@ public static partial class Errors
                 "GstFilingProfile.EffectiveFromBeforeRegistration",
                 "A filing profile cannot start before the GST registration date.");
 
+        public static Error EffectiveFromBeforeGst =>
+            Error.Validation(
+                "GstFilingProfile.EffectiveFromBeforeGst",
+                "A filing profile cannot start before 1 July 2017.");
+
+        public static Error EffectiveFromCoversLockedReturn =>
+            Error.Conflict(
+                "GstFilingProfile.EffectiveFromCoversLockedReturn",
+                "A GST return for this period is already prepared or filed; start the filing profile after it.");
+
         public static Error EffectiveFromTooFarAhead =>
             Error.Validation(
                 "GstFilingProfile.EffectiveFromTooFarAhead",

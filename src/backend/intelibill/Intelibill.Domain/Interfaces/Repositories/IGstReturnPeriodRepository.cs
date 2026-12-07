@@ -63,6 +63,9 @@ public interface IGstReturnPeriodRepository
         DateOnly monthStart,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Last day of the latest prepared or filed return of any type for the shop, or null when none is.</summary>
+    Task<DateOnly?> GetLatestLockedPeriodEndAsync(Guid shopId, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Locks (<c>FOR SHARE</c>) any row matching <paramref name="returnType"/> and <paramref name="periodStart"/>
     /// for <paramref name="shopId"/> and returns its status (missing row = <see cref="GstReturnStatus.Open"/>).

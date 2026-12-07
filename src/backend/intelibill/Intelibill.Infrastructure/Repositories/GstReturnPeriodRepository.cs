@@ -197,6 +197,13 @@ internal sealed class GstReturnPeriodRepository(ApplicationDbContext context) : 
         return new GstReturnFiledCoveringLock(RowLockOutcome.Acquired, locked);
     }
 
+    public Task<DateOnly?> GetLatestLockedPeriodEndAsync(Guid shopId, CancellationToken cancellationToken = default) =>
+        context.GstReturnPeriods
+            .AsNoTracking()
+            .Where(p => p.ShopId == shopId
+                && (p.Status == GstReturnStatus.Prepared || p.Status == GstReturnStatus.Filed))
+            .MaxAsync(p => (DateOnly?)p.PeriodEnd, cancellationToken);
+
     public async Task<GstReturnStatus> GetStatusForShareAsync(
         Guid shopId,
         GstReturnType returnType,

@@ -16,6 +16,8 @@ public static partial class Errors
         public static Error TurnoverBandChangeNotAtYearStart => DomainErrors.GstFilingProfile.TurnoverBandChangeNotAtYearStart;
         public static Error EffectiveFromBeforeRegistration => DomainErrors.GstFilingProfile.EffectiveFromBeforeRegistration;
         public static Error EffectiveFromTooFarAhead => DomainErrors.GstFilingProfile.EffectiveFromTooFarAhead;
+        public static Error EffectiveFromBeforeGst => DomainErrors.GstFilingProfile.EffectiveFromBeforeGst;
+        public static Error EffectiveFromCoversLockedReturn => DomainErrors.GstFilingProfile.EffectiveFromCoversLockedReturn;
         public static Error ReasonRequired => DomainErrors.GstFilingProfile.ReasonRequired;
         public static Error Unchanged => DomainErrors.GstFilingProfile.Unchanged;
         public static Error RevisionConflict => DomainErrors.GstFilingProfile.RevisionConflict;

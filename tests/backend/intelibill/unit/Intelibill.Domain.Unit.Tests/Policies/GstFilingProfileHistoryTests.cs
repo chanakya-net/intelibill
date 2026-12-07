@@ -236,6 +236,40 @@ public sealed class GstFilingProfileHistoryTests
     }
 
     [Fact]
+    public void Declare_BeforeGstBegan_IsRefused()
+    {
+        var result = CreateSut().Declare(
+            ShopId,
+            new GstFilingDeclaration(DateOnly.MinValue, GstFilingFrequency.Monthly, AggregateTurnoverBand.UpToFiveCrore, "Omitted date"),
+            TaxRegime.Regular,
+            null,
+            Today,
+            ActorId,
+            Now);
+
+        Assert.Equal(Errors.GstFilingProfile.EffectiveFromBeforeGst.Code, result.FirstError.Code);
+    }
+
+    [Fact]
+    public void InForceOn_MidQuarterQuarterlyOpening_CoversTheWholeQuarter()
+    {
+        var sut = CreateSut(
+            MakeRevision(1, new DateOnly(2026, 5, 1), GstFilingFrequency.Quarterly, AggregateTurnoverBand.UpToFiveCrore));
+
+        Assert.Equal(1, sut.InForceOn(new DateOnly(2026, 4, 1))?.Revision);
+        Assert.Null(sut.InForceOn(new DateOnly(2026, 3, 31)));
+    }
+
+    [Fact]
+    public void InForceOn_MidQuarterMonthlyOpening_DoesNotCoverEarlierMonths()
+    {
+        var sut = CreateSut(
+            MakeRevision(1, new DateOnly(2026, 5, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.UpToFiveCrore));
+
+        Assert.Null(sut.InForceOn(new DateOnly(2026, 4, 30)));
+    }
+
+    [Fact]
     public void Declare_BeforeRegistrationMonthOrOverTwelveMonthsAhead_IsRefused()
     {
         var sut = CreateSut();
