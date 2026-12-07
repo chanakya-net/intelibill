@@ -155,10 +155,10 @@ public sealed class Gstr1ReportLoader(
         }
 
         var totalRows = await snapshot.CountOutwardRowsAsync(key.ShopId, coveredMonths, cancellationToken);
-        if (totalRows > ExportReadLimits.SourceRows)
+        if (totalRows > ExportReadLimits.StatutoryReturnRows)
         {
             return AppErrors.Export.ReadLimitExceeded(
-                ExportReadLimits.SourceRows,
+                ExportReadLimits.StatutoryReturnRows,
                 totalRows,
                 "gstr1",
                 formatLabel);

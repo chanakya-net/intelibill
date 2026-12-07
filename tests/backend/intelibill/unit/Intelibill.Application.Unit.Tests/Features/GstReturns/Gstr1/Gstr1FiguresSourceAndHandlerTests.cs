@@ -87,9 +87,38 @@ public sealed class Gstr1FiguresSourceAndHandlerTests
         Assert.Equal("Export.UnsupportedFormat", result.FirstError.Code);
     }
 
+    [Fact]
+    public async Task Loader_ReadsAQuarterAboveTheGeneralExportLimit()
+    {
+        var (loader, key) = CreateLoader(
+            today: new DateOnly(2026, 12, 5),
+            snapshotlessCount: 0,
+            outwardRowCount: 90_000);
+
+        var result = await loader.LoadAsync(key.ShopId, GstReturnType.Gstr1, key.PeriodStart, "json", CancellationToken.None);
+
+        Assert.False(result.IsError);
+    }
+
+    [Fact]
+    public async Task Loader_RefusesAboveTheStatutoryReturnLimit()
+    {
+        var (loader, key) = CreateLoader(
+            today: new DateOnly(2026, 12, 5),
+            snapshotlessCount: 0,
+            outwardRowCount: ExportReadLimits.StatutoryReturnRows + 1);
+
+        var result = await loader.LoadAsync(key.ShopId, GstReturnType.Gstr1, key.PeriodStart, "json", CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Equal("Export.ReadLimitExceeded", result.FirstError.Code);
+        Assert.Equal(ExportReadLimits.StatutoryReturnRows, result.FirstError.Metadata!["limit"]);
+    }
+
     private static (Gstr1ReportLoader Loader, GstReturnPeriodKey Key) CreateLoader(
         DateOnly today,
-        int snapshotlessCount)
+        int snapshotlessCount,
+        long outwardRowCount = 0)
     {
         var shop = Shop.Create("Test Shop", "1 MG Road", "Bengaluru", "Karnataka", "560001", null, null, null);
         shop.DeclareTaxProfile(
@@ -112,7 +141,7 @@ public sealed class Gstr1FiguresSourceAndHandlerTests
         var periodRepo = Substitute.For<IGstReturnPeriodRepository>();
         var snapshot = Substitute.For<IGstReturnReadSnapshot>();
         snapshot.CountOutwardRowsAsync(shop.Id, Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>())
-            .Returns(0L);
+            .Returns(outwardRowCount);
         snapshot.ReadOutwardRowsPageAsync(
                 shop.Id,
                 Arg.Any<IReadOnlyList<int>>(),
