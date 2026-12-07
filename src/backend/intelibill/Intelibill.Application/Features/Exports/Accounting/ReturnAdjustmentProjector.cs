@@ -1,4 +1,4 @@
-using Intelibill.Application.Features.Sales.Services;
+using Intelibill.Application.Common.Gst;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.ValueObjects;
@@ -140,7 +140,12 @@ public static class ReturnAdjustmentProjector
         var unionTerritoryTax = GstStateCodes.Find(document.PlaceOfSupplyStateCode)?.IsUnionTerritoryWithoutLegislature == true;
         return taxComponents
             .Where(c => c.TaxRatePercent > 0m)
-            .SelectMany(c => InvoiceDocumentBuilder.SplitTax(c.TaxableAmount, c.TaxRatePercent, c.TaxAmount, document.IsInterstate, unionTerritoryTax))
+            .SelectMany(c => GstComponentSplitter.SplitTax(
+                c.TaxableAmount,
+                c.TaxRatePercent,
+                c.TaxAmount,
+                document.IsInterstate,
+                unionTerritoryTax))
             .Where(c => c.Amount != 0m)
             .ToList();
     }

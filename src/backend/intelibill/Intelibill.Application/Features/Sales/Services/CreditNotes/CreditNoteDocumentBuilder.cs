@@ -1,3 +1,4 @@
+using Intelibill.Application.Common.Gst;
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
@@ -183,7 +184,7 @@ public static class CreditNoteDocumentBuilder
     {
         var supplyClass = InvoiceDocumentLines.SupplyClassOf(original, originalLine);
         var components = supplyClass == GstSupplyClass.Taxable && originalLine.TaxRatePercent > 0m && taxAmount > 0m
-            ? InvoiceDocumentBuilder.SplitTax(
+            ? GstComponentSplitter.SplitTax(
                 taxableValue,
                 originalLine.TaxRatePercent,
                 taxAmount,

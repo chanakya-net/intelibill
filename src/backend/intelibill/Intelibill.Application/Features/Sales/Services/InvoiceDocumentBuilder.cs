@@ -1,3 +1,4 @@
+using Intelibill.Application.Common.Gst;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
 using Errors = Intelibill.Application.Common.Errors.Errors;
@@ -189,7 +190,7 @@ public static class InvoiceDocumentBuilder
             var supplyClass = InvoiceSupplyClassRules.ResolveFor(line, context.SupplyClasses);
             var isExempt = seller.TaxRegime == TaxRegime.Regular && supplyClass != GstSupplyClass.Taxable;
             var components = seller.TaxRegime == TaxRegime.Regular && !isExempt
-                ? SplitTax(line.TaxableAmount, line.TaxRatePercent, line.TaxAmount, isInterstate, unionTerritoryTax)
+                ? GstComponentSplitter.SplitTax(line.TaxableAmount, line.TaxRatePercent, line.TaxAmount, isInterstate, unionTerritoryTax)
                 : [];
 
             documentLines.Add(new InvoiceDocumentLine(
@@ -227,29 +228,6 @@ public static class InvoiceDocumentBuilder
             sale.TotalTaxAmount,
             RoundingAdjustment: 0m,
             sale.TotalAmount);
-    }
-
-    /// <summary>
-    /// <c>component-split/1</c>: intrastate tax splits into equal-rate central and state (or UT)
-    /// halves, the odd paisa going to CGST; interstate tax is IGST at the full rate.
-    /// </summary>
-    internal static IReadOnlyList<InvoiceTaxComponent> SplitTax(
-        decimal taxableValue,
-        decimal ratePercent,
-        decimal taxAmount,
-        bool isInterstate,
-        bool unionTerritoryTax)
-    {
-        if (isInterstate)
-            return [new InvoiceTaxComponent(TaxComponentKind.Igst, ratePercent, taxableValue, taxAmount)];
-
-        var halfRate = ratePercent / 2m;
-        var central = decimal.Round(taxAmount / 2m, 2, MidpointRounding.AwayFromZero);
-        return
-        [
-            new InvoiceTaxComponent(TaxComponentKind.Cgst, halfRate, taxableValue, central),
-            new InvoiceTaxComponent(unionTerritoryTax ? TaxComponentKind.Utgst : TaxComponentKind.Sgst, halfRate, taxableValue, taxAmount - central),
-        ];
     }
 
     /// <summary>
