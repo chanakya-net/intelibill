@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.SupplierLedger.Commands.MakeSupplierPayment;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Features.Auth.Services;
 using Intelibill.Application.Features.CreditNotes.Services;
@@ -130,6 +131,7 @@ public static class DependencyInjection
         services.AddScoped<PaymentCompletionPolicy>();
         services.AddScoped<PaymentReceiptPoster>();
         services.AddScoped<SupplierPaymentExpensePoster>();
+        services.AddScoped<SupplierPaymentSubjectReader>();
         services.AddScoped<ReversalLedgerEntryPoster>();
 
         services.AddScoped<Features.Sales.Services.Cancellations.SaleCancellationPolicy>();

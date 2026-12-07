@@ -59,21 +59,24 @@ public sealed class SupplierLedgerEntry : BaseEntity
     private static ErrorOr<Success> Validate(SupplierLedgerEntryType entryType, Guid? batchId, decimal amount)
     {
         if (entryType == SupplierLedgerEntryType.SupplierReturnCredit && amount >= 0)
-            return Error.Validation("SupplierLedgerEntry.CreditSignInvalid", "Supplier return credit must be negative.");
+            return Errors.SupplierLedgerEntry.CreditSignInvalid;
 
         if (amount == 0)
         {
-            return Error.Validation("SupplierLedgerEntry.AmountZero", "Amount cannot be zero.");
+            return Errors.SupplierLedgerEntry.AmountZero;
         }
 
-        if (entryType is (SupplierLedgerEntryType.GoodsReceived or SupplierLedgerEntryType.CostAdjusted or SupplierLedgerEntryType.SupplierReturnCredit) && batchId is null)
+        var receiptLinked = entryType is SupplierLedgerEntryType.GoodsReceived
+            or SupplierLedgerEntryType.CostAdjusted
+            or SupplierLedgerEntryType.SupplierReturnCredit;
+        if (receiptLinked && batchId is null)
         {
-            return Error.Validation("SupplierLedgerEntry.BatchRequired", "Batch is required for goods received and cost adjustment entries.");
+            return Errors.SupplierLedgerEntry.BatchRequired;
         }
 
         if (entryType is (SupplierLedgerEntryType.PaymentMade or SupplierLedgerEntryType.RecordAdjusted) && batchId is not null)
         {
-            return Error.Validation("SupplierLedgerEntry.BatchNotAllowed", "Batch can only be set for receipt-linked entries.");
+            return Errors.SupplierLedgerEntry.BatchNotAllowed;
         }
 
         return Result.Success;
