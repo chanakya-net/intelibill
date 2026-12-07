@@ -65,7 +65,7 @@ public sealed class VoidSaleReturnCommandHandler(
         return mutationCoordinator.ExecuteAsync(command.ShopId, token => ResolveSaleAsync(command, token), async token =>
         {
             if (command.Till is not null && command.SettlementEvidence?.Disposition == TillSettlementDisposition.NoPhysicalMovement)
-                return Error.Validation("Till.SettlementEvidenceInvalid", "No physical movement must not select a drawer.");
+                return Errors.Till.SettlementEvidenceInvalid;
             var acquired = await settlement.AcquireAsync(command.ShopId, command.ActorUserId, command.Till, command.OperationKey,
                 command.SettlementEvidence, command.SettlementEvidence?.Tender?.AppliedAmount ?? 0m,
                 businessClock.GetBusinessDate(mutationCoordinator.PostingInstant ?? businessClock.UtcNow, shop.BusinessTimeZoneId), token);
