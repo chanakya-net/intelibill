@@ -199,7 +199,8 @@ internal sealed partial class TallyInventoryExport(ApplicationDbContext db) : IT
             if (row.Lot.ReceivedAt < period.Start || row.Lot.ReceivedAt >= period.End)
                 return Errors.Export.VoucherInvalid(
                     row.Bill.SupplierDocumentNumber, "the linked receipt is outside the selected item-invoice export window");
-            if (row.Line.ItemId != row.Lot.ItemId || row.Line.Quantity != row.Lot.ReceivedQuantity)
+            if ((row.Line.ItemId.HasValue && row.Line.ItemId != row.Lot.ItemId)
+                || row.Line.Quantity != row.Lot.ReceivedQuantity)
                 return Errors.Export.VoucherInvalid(row.Bill.SupplierDocumentNumber, "stock quantities do not match the linked receipt");
         }
 

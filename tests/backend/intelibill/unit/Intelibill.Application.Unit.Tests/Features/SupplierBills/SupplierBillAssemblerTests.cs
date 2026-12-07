@@ -47,6 +47,31 @@ public sealed class SupplierBillAssemblerTests
         Assert.Equal("SupplierBill.TaxOverrideOutOfTolerance", draft.FirstError.Code);
     }
 
+    [Fact]
+    public void ReceiptLinkedLine_DerivesItemIdFromLinkedReceiptWhenOmitted()
+    {
+        var (shop, supplier, request) = CreateSut();
+        var itemId = Guid.NewGuid();
+        var lot = PurchaseReceiptValue.Create(
+            shop.Id, Guid.NewGuid(), itemId, supplier.Id, 1m, 120m, "LOT-1", DateTimeOffset.UnixEpoch, Guid.NewGuid());
+        Assert.False(lot.IsError);
+
+        var line = request.Lines[0] with { ReceiptValueId = lot.Value.Id, ItemId = null };
+        var draft = SupplierBillAssembler.Assemble(
+            request with { Lines = [line] },
+            shop,
+            supplier,
+            null,
+            BookingDate,
+            SupplierBillPayableEffect.NotPosted,
+            [lot.Value]);
+
+        Assert.False(draft.IsError);
+        var assembled = Assert.Single(draft.Value.Lines);
+        Assert.Equal(lot.Value.Id, assembled.ReceiptValueId);
+        Assert.Equal(itemId, assembled.ItemId);
+    }
+
     private static (Shop Shop, Supplier Supplier, SupplierBillRequest Request) CreateSut()
     {
         var shop = Shop.Create("Shop", "Address", "Bengaluru", "Karnataka", "560001", null, null, null);

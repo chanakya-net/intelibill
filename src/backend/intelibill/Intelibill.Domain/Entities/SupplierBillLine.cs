@@ -123,8 +123,12 @@ public sealed class SupplierBillLine : BaseEntity
 
     private static bool IsValidHsnAndUnit(SupplierBillLineInput input, string? hsn, string? unit)
     {
-        if (!HsnCode.IsWellFormed(hsn) || (input.ItemId is not null && input.ServiceId is not null))
+        if (!HsnCode.IsWellFormed(hsn)
+            || (input.ItemId is not null && input.ServiceId is not null)
+            || (input.ReceiptValueId is not null && input.ItemId is null))
+        {
             return false;
+        }
 
         var isServiceCode = hsn is { Length: 6 } && hsn.StartsWith("99", StringComparison.Ordinal);
         if (isServiceCode || input.ServiceId is not null || unit == "NA")

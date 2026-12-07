@@ -43,7 +43,14 @@ public sealed class SupplierBillDraftLoader(
         if (await CheckLineReferencesAsync(shop.Id, request.Lines, lots.Value, ct) is { } invalid)
             return invalid;
 
-        var draft = SupplierBillAssembler.Assemble(request, shop, supplier, original, bookingDate, effect.Value);
+        var draft = SupplierBillAssembler.Assemble(
+            request,
+            shop,
+            supplier,
+            original,
+            bookingDate,
+            effect.Value,
+            lots.Value);
         return draft.IsError ? draft.Errors : new SupplierBillBooking(draft.Value, supplier, original, lots.Value);
     }
 

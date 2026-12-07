@@ -109,6 +109,15 @@ public sealed class SupplierBillTests
     }
 
     [Fact]
+    public void Record_RefusesReceiptLinkedLineWithoutItemId()
+    {
+        var input = Input() with { Source = SupplierBillSource.ReceiptLots };
+        var line = Line() with { ReceiptValueId = Guid.NewGuid(), ItemId = null };
+
+        Assert.Equal("SupplierBill.LineInvalid", Record(input: input, line: line).FirstError.Code);
+    }
+
+    [Fact]
     public void Void_RecordsActorAndReasonExactlyOnce()
     {
         var bill = Record().Value;

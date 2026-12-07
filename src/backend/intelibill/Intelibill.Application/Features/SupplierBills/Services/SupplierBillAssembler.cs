@@ -16,7 +16,8 @@ internal static class SupplierBillAssembler
         Supplier supplier,
         SupplierBill? original,
         DateOnly bookingDate,
-        SupplierBillPayableEffect payableEffect)
+        SupplierBillPayableEffect payableEffect,
+        IReadOnlyList<PurchaseReceiptValue>? lots = null)
     {
         if (string.IsNullOrWhiteSpace(shop.StateCode))
             return BillErrors.PlaceOfSupplyInvalid;
@@ -52,10 +53,11 @@ internal static class SupplierBillAssembler
         var supplierState = original is null ? supplier.StateCode : original.SupplierStateCode;
         var interstate = supplierState is not null && supplierState != placeOfSupply;
         var utgst = GstStateCodes.Find(placeOfSupply)?.IsUnionTerritoryWithoutLegislature == true;
+        var lotItemIds = lots is { Count: > 0 } ? lots.ToDictionary(lot => lot.Id, lot => lot.ItemId) : null;
         var lines = new List<SupplierBillLineInput>(request.Lines.Count);
         foreach (var line in request.Lines)
         {
-            var assembled = AssembleLine(line, interstate, utgst);
+            var assembled = AssembleLine(line, interstate, utgst, lotItemIds);
             if (assembled.IsError)
                 return assembled.Errors;
             lines.Add(assembled.Value);
@@ -65,7 +67,11 @@ internal static class SupplierBillAssembler
         return new SupplierBillDraft(input, lines, total);
     }
 
-    private static ErrorOr<SupplierBillLineInput> AssembleLine(SupplierBillLineRequest line, bool interstate, bool utgst)
+    private static ErrorOr<SupplierBillLineInput> AssembleLine(
+        SupplierBillLineRequest line,
+        bool interstate,
+        bool utgst,
+        IReadOnlyDictionary<Guid, Guid>? lotItemIds)
     {
         // Bound operands before multiplication. The domain checks the final numeric precision and supported rates.
         if (line.TaxableValue is < 0 or > 999_999_999_999.99m)
@@ -80,7 +86,7 @@ internal static class SupplierBillAssembler
         var tax = GstComponentSplitter.SplitTax(line.TaxableValue, line.RatePercent, line.TaxOverride ?? computed, interstate, utgst);
         return new SupplierBillLineInput(
             line.ReceiptValueId,
-            line.ItemId,
+            ResolveItemId(line, lotItemIds),
             line.ServiceId,
             line.Description,
             line.HsnSac,
@@ -97,6 +103,14 @@ internal static class SupplierBillAssembler
                 RoundTax(line.TaxableValue, line.CessRatePercent)),
             line.ItcEligibility,
             line.ItcNature);
+    }
+
+    private static Guid? ResolveItemId(SupplierBillLineRequest line, IReadOnlyDictionary<Guid, Guid>? lotItemIds)
+    {
+        if (line.ItemId.HasValue || line.ReceiptValueId is not { } receiptId || lotItemIds is null)
+            return line.ItemId;
+
+        return lotItemIds.TryGetValue(receiptId, out var lotItemId) ? lotItemId : null;
     }
 
     private static decimal RoundTax(decimal taxable, decimal rate) =>

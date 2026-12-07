@@ -210,6 +210,108 @@ public sealed partial class TallyInventoryOpeningReadTests(PostgreSqlTestFixture
         Assert.Equal(50m, stock.Amount);
     }
 
+    [Fact]
+    public async Task ItemInvoiceExport_SucceedsForLinkedBillWithoutItemId_AndForPreExistingNullItemIdLine()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = _factory.CreateClient();
+        var shopId = await CreateShopAsync(client, ct);
+        await SetProfileAsync(client, shopId, "ItemInvoice", 0, ct);
+        var supplierId = await CreateSupplierAsync(client, "Item Export Supplier", ct);
+        var received = await ReceiveStockAsync(client, ct, supplierId, 118m);
+        var itemId = received.GetProperty("itemId").GetGuid();
+        var lotId = await SingleUnbilledLotIdAsync(client, supplierId, ct);
+        var day = BusinessDates.Today;
+
+        // Omit itemId on the receipt-linked bill so the API must derive it from the linked lot.
+        var billId = await RecordLinkedBillWithoutItemIdAsync(client, supplierId, lotId, "ITEM-OMIT-01", day, ct);
+        var detail = await JsonAsync(await client.GetAsync($"/api/supplier-bills/{billId}", ct), ct);
+        Assert.Equal(itemId, detail.GetProperty("lines")[0].GetProperty("itemId").GetGuid());
+
+        var vouchers = await ExportVouchersAsync(client, day, ct);
+        var purchase = Assert.Single(vouchers, v => v.Attribute("VCHTYPE")?.Value == "Purchase");
+        Assert.Equal(billId.ToString("D"), purchase.Attribute("REMOTEID")?.Value);
+        Assert.NotEmpty(purchase.Descendants("BATCHALLOCATIONS.LIST"));
+
+        // Pre-existing bill line with NULL item_id still exports cleanly; mismatched item_id still refuses.
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlAsync(
+            $"UPDATE supplier_bill_lines SET item_id = NULL WHERE supplier_bill_id = {billId}", ct);
+
+        var exportUrl = $"/api/exports/tally?from={day:yyyy-MM-dd}&to={day:yyyy-MM-dd}&scope=Vouchers";
+        using var legacyExport = await client.GetAsync(exportUrl, ct);
+        var legacyBody = await legacyExport.Content.ReadAsStringAsync(ct);
+        Assert.True(legacyExport.IsSuccessStatusCode, legacyBody);
+        Assert.Contains("ITEM-OMIT-01", legacyBody, StringComparison.Ordinal);
+
+        var otherItem = await ReceiveStockAsync(client, ct, supplierId, 50m, "Wheat");
+        var otherItemId = otherItem.GetProperty("itemId").GetGuid();
+        var otherLotId = await SingleUnbilledLotIdAsync(client, supplierId, ct);
+        await RecordLinkedBillWithoutItemIdAsync(client, supplierId, otherLotId, "ITEM-OTHER-02", day, ct);
+        await db.Database.ExecuteSqlAsync(
+            $"UPDATE supplier_bill_lines SET item_id = {otherItemId} WHERE supplier_bill_id = {billId}", ct);
+
+        using var mismatchExport = await client.GetAsync(exportUrl, ct);
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, mismatchExport.StatusCode);
+        Assert.Contains("Export.VoucherInvalid", await mismatchExport.Content.ReadAsStringAsync(ct));
+    }
+
+    private static async Task<Guid> CreateSupplierAsync(HttpClient client, string name, CancellationToken ct)
+    {
+        var supplier = await JsonAsync(await client.PostAsJsonAsync("/api/suppliers", new
+        {
+            name,
+            address = "42 MG Road",
+            city = "Bengaluru",
+            stateCode = "29",
+            pin = "560001",
+            registrationType = "Regular",
+            gstin = TestTaxProfile.NewGstin(),
+            isActive = true,
+        }, ct), ct);
+        return supplier.GetProperty("supplierId").GetGuid();
+    }
+
+    private static async Task<Guid> SingleUnbilledLotIdAsync(HttpClient client, Guid supplierId, CancellationToken ct)
+    {
+        var unbilled = await JsonAsync(await client.GetAsync($"/api/supplier-bills/unbilled-lots?supplierId={supplierId}", ct), ct);
+        return Assert.Single(unbilled.EnumerateArray()).GetProperty("receiptValueId").GetGuid();
+    }
+
+    private static async Task<Guid> RecordLinkedBillWithoutItemIdAsync(
+        HttpClient client, Guid supplierId, Guid lotId, string number, DateOnly day, CancellationToken ct)
+    {
+        var posted = await JsonAsync(await client.PostAsJsonAsync("/api/supplier-bills", new
+        {
+            supplierId,
+            documentType = "Invoice",
+            supplierDocumentNumber = number,
+            supplierDocumentDate = day,
+            bookingDate = day,
+            documentTotal = 118m,
+            operationKey = Guid.NewGuid().ToString(),
+            lines = new[]
+            {
+                new
+                {
+                    receiptValueId = lotId,
+                    itemId = (Guid?)null,
+                    description = "Rice",
+                    hsnSac = "1006",
+                    uqc = "KGS",
+                    quantity = 1.25m,
+                    supplyClass = "Taxable",
+                    taxableValue = 100m,
+                    ratePercent = 18m,
+                    itcEligibility = "Eligible",
+                    itcNature = "Inputs",
+                },
+            },
+        }, ct), ct);
+        return posted.GetProperty("id").GetGuid();
+    }
+
     private static async Task<Guid> CreateShopAsync(HttpClient client, CancellationToken ct)
     {
         var registration = await JsonAsync(await client.EnrollAsync(new
@@ -356,10 +458,14 @@ public sealed partial class TallyInventoryOpeningReadTests(PostgreSqlTestFixture
     }
 
     private static async Task<JsonElement> ReceiveStockAsync(
-        HttpClient client, CancellationToken ct, Guid? supplierId = null, decimal totalPurchaseCost = 100m) =>
+        HttpClient client,
+        CancellationToken ct,
+        Guid? supplierId = null,
+        decimal totalPurchaseCost = 100m,
+        string itemName = "Rice") =>
         await JsonAsync(await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
-            itemName = "Rice",
+            itemName,
             barcode = $"TALLY-{Guid.NewGuid():N}",
             batchNumber = "STOCK-01",
             hsnCode = "1006",

@@ -39,6 +39,31 @@ public sealed partial class SupplierBillRecordingTests
     }
 
     [Fact]
+    public async Task LinkLot_DerivesItemIdWhenOmitted_AndRejectsMismatchedItemId()
+    {
+        var (client, supplier) = await CreateSut();
+        using var scope = client;
+        var (lot, _) = await ReceiveTaxInclusiveLotAsync(client, supplier);
+        var unbilled = await JsonAsync(await client.GetAsync($"/api/supplier-bills/unbilled-lots?supplierId={supplier}"));
+        var expectedItemId = Assert.Single(unbilled.EnumerateArray(),
+            entry => entry.GetProperty("receiptValueId").GetGuid() == lot).GetProperty("itemId").GetGuid();
+
+        var request = Bill(supplier, "DERIVE-ITEM", Guid.NewGuid(), lot: lot);
+        var preview = await JsonAsync(await client.PostAsJsonAsync("/api/supplier-bills/preview", request));
+        Assert.Equal(expectedItemId, preview.GetProperty("lines")[0].GetProperty("itemId").GetGuid());
+
+        var mismatch = JsonSerializer.SerializeToNode(Bill(supplier, "WRONG-ITEM", Guid.NewGuid(), lot: lot))!;
+        mismatch["lines"]![0]!["itemId"] = Guid.NewGuid();
+        using var mismatchResp = await client.PostAsJsonAsync("/api/supplier-bills", mismatch);
+        Assert.Equal(HttpStatusCode.BadRequest, mismatchResp.StatusCode);
+        Assert.Contains("SupplierBill.LineInvalid", await mismatchResp.Content.ReadAsStringAsync());
+
+        var posted = await JsonAsync(await client.PostAsJsonAsync("/api/supplier-bills", request));
+        var detail = await JsonAsync(await client.GetAsync($"/api/supplier-bills/{posted.GetProperty("id").GetGuid()}"));
+        Assert.Equal(expectedItemId, detail.GetProperty("lines")[0].GetProperty("itemId").GetGuid());
+    }
+
+    [Fact]
     public async Task StandaloneCredit_ShowsAsUnallocatedAndReducesSettlementDueOnce()
     {
         var (client, supplier) = await CreateSut();
