@@ -124,7 +124,8 @@
     "exportJobOperationKeyRequired": "यह निर्यात शुरू करने के लिए ऑपरेशन कुंजी आवश्यक है।",
     "exportJobOperationKeyConflict": "यह निर्यात अनुरोध पिछले अनुरोध से टकराता है। फिर से प्रयास करें।",
     "exportJobActiveJobLimitReached": "इस दुकान के लिए अभी बहुत अधिक निर्यात चल रहे हैं। किसी एक के पूरा होने की प्रतीक्षा करें।",
-    "exportJobExecutionFailed": "निर्यात फ़ाइल तैयार नहीं की जा सकी। कृपया फिर से प्रयास करें।"
+    "exportJobExecutionFailed": "निर्यात फ़ाइल तैयार नहीं की जा सकी। कृपया फिर से प्रयास करें।",
+    "exportJobRequesterNoLongerAuthorised": "जिस उपयोगकर्ता ने यह निर्यात शुरू किया था, वह अब इस दुकान के लिए अधिकृत नहीं है।"
   },
   "common": {
     "pagination": {

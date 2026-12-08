@@ -124,7 +124,8 @@
     "exportJobOperationKeyRequired": "ఈ ఎగుమతిని ప్రారంభించడానికి ఆపరేషన్ కీ అవసరం.",
     "exportJobOperationKeyConflict": "ఈ ఎగుమతి అభ్యర్థన మునుపటి అభ్యర్థనతో విభేదిస్తోంది. మళ్లీ ప్రయత్నించండి.",
     "exportJobActiveJobLimitReached": "ఈ దుకాణం కోసం ప్రస్తుతం చాలా ఎగుమతులు నడుస్తున్నాయి. ఒకటి పూర్తయ్యే వరకు వేచి ఉండి మళ్లీ ప్రయత్నించండి.",
-    "exportJobExecutionFailed": "ఎగుమతిని రూపొందించలేకపోయాము. దయచేసి మళ్లీ ప్రయత్నించండి."
+    "exportJobExecutionFailed": "ఎగుమతిని రూపొందించలేకపోయాము. దయచేసి మళ్లీ ప్రయత్నించండి.",
+    "exportJobRequesterNoLongerAuthorised": "ఈ ఎగుమతిని ప్రారంభించిన వినియోగదారుకు ఈ దుకాణానికి ఇకపై అనుమతి లేదు."
   },
   "common": {
     "pagination": {

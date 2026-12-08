@@ -124,7 +124,8 @@
     "exportJobOperationKeyRequired": "এই রপ্তানি শুরু করার জন্য অপারেশন কী প্রয়োজন।",
     "exportJobOperationKeyConflict": "এই রপ্তানি অনুরোধটি আগের অনুরোধের সাথে সাংঘর্ষিক। আবার চেষ্টা করুন।",
     "exportJobActiveJobLimitReached": "এই দোকানের জন্য বর্তমানে অনেক রপ্তানি চলছে। একটি শেষ হওয়া পর্যন্ত অপেক্ষা করে আবার চেষ্টা করুন।",
-    "exportJobExecutionFailed": "রপ্তানি তৈরি করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+    "exportJobExecutionFailed": "রপ্তানি তৈরি করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।",
+    "exportJobRequesterNoLongerAuthorised": "যে ব্যবহারকারী এই রপ্তানি শুরু করেছিলেন তিনি আর এই দোকানের জন্য অনুমোদিত নন।"
   },
   "common": {
     "pagination": {

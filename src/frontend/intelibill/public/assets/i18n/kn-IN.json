@@ -124,7 +124,8 @@
     "exportJobOperationKeyRequired": "ಈ ರಫ್ತು ಪ್ರಾರಂಭಿಸಲು ಆಪರೇಷನ್ ಕೀ ಅಗತ್ಯವಿದೆ.",
     "exportJobOperationKeyConflict": "ಈ ರಫ್ತು ವಿನಂತಿ ಹಿಂದಿನ ವಿನಂತಿಯೊಂದಿಗೆ ಸಂಘರ್ಷ ಹೊಂದಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
     "exportJobActiveJobLimitReached": "ಈ ಅಂಗಡಿಗೆ ಪ್ರಸ್ತುತ ಹಲವು ರಫ್ತುಗಳು ನಡೆಯುತ್ತಿವೆ. ಒಂದು ಪೂರ್ಣಗೊಳ್ಳುವವರೆಗೆ ಕಾಯಿರಿ.",
-    "exportJobExecutionFailed": "ರಫ್ತು ರಚಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+    "exportJobExecutionFailed": "ರಫ್ತು ರಚಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "exportJobRequesterNoLongerAuthorised": "ಈ ರಫ್ತನ್ನು ಪ್ರಾರಂಭಿಸಿದ ಬಳಕೆದಾರರಿಗೆ ಈ ಅಂಗಡಿಗೆ ಇನ್ನು ಮುಂದೆ ಅನುಮತಿ ಇಲ್ಲ."
   },
   "common": {
     "pagination": {

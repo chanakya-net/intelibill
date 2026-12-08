@@ -124,7 +124,8 @@
     "exportJobOperationKeyRequired": "આ નિકાસ શરૂ કરવા માટે ઓપરેશન કી જરૂરી છે.",
     "exportJobOperationKeyConflict": "આ નિકાસ વિનંતી અગાઉની વિનંતી સાથે વિરોધાભાસી છે. ફરી પ્રયાસ કરો.",
     "exportJobActiveJobLimitReached": "આ દુકાન માટે હાલમાં ઘણી નિકાસો ચાલી રહી છે. એક પૂર્ણ થાય તેની રાહ જુઓ અને ફરી પ્રયાસ કરો.",
-    "exportJobExecutionFailed": "નિકાસ બનાવી શકાઈ નથી. કૃપા કરીને ફરી પ્રયાસ કરો."
+    "exportJobExecutionFailed": "નિકાસ બનાવી શકાઈ નથી. કૃપા કરીને ફરી પ્રયાસ કરો.",
+    "exportJobRequesterNoLongerAuthorised": "જે વપરાશકર્તાએ આ નિકાસ શરૂ કરી હતી તે હવે આ દુકાન માટે અધિકૃત નથી."
   },
   "common": {
     "pagination": {

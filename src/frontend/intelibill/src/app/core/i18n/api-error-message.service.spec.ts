@@ -161,6 +161,13 @@ describe('ApiErrorMessageService', () => {
     ['Till.SettlementEvidenceInvalid', 'tills.settlementEvidenceInvalid'],
     ['Export.InvalidDateRange', 'apiErrors.exportInvalidDateRange'],
     ['Export.DateRangeTooLong', 'apiErrors.exportDateRangeTooLong'],
+    ['ExportJob.NotFound', 'apiErrors.exportJobNotFound'],
+    ['ExportJob.NotReady', 'apiErrors.exportJobNotReady'],
+    ['ExportJob.Expired', 'apiErrors.exportJobExpired'],
+    ['ExportJob.FileMissing', 'apiErrors.exportJobFileMissing'],
+    ['ExportJob.ActiveJobLimitReached', 'apiErrors.exportJobActiveJobLimitReached'],
+    ['ExportJob.ExecutionFailed', 'apiErrors.exportJobExecutionFailed'],
+    ['ExportJob.RequesterNoLongerAuthorised', 'apiErrors.exportJobRequesterNoLongerAuthorised'],
   ])('maps purchase, expense, till and export code %s to %s', (code, expectedKey) => {
     expect(resolve({ error: { code } }).messageKey).toBe(expectedKey);
   });

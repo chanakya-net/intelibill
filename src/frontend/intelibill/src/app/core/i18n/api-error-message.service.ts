@@ -166,6 +166,7 @@ const COMMON_CODES: Readonly<Record<string, string>> = {
   'ExportJob.OperationKeyConflict': 'apiErrors.exportJobOperationKeyConflict',
   'ExportJob.ActiveJobLimitReached': 'apiErrors.exportJobActiveJobLimitReached',
   'ExportJob.ExecutionFailed': 'apiErrors.exportJobExecutionFailed',
+  'ExportJob.RequesterNoLongerAuthorised': 'apiErrors.exportJobRequesterNoLongerAuthorised',
 };
 
 const SAFE_REFERENCE = /^[A-Za-z0-9._:-]{1,128}$/;

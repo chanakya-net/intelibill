@@ -124,7 +124,8 @@
     "exportJobOperationKeyRequired": "An operation key is required to start this export.",
     "exportJobOperationKeyConflict": "This export request conflicts with an earlier request. Try again.",
     "exportJobActiveJobLimitReached": "Too many exports are currently running for this shop. Wait for one to finish and try again.",
-    "exportJobExecutionFailed": "The export could not be generated. Please try again."
+    "exportJobExecutionFailed": "The export could not be generated. Please try again.",
+    "exportJobRequesterNoLongerAuthorised": "The user who started this export is no longer authorised for this shop."
   },
   "common": {
     "pagination": {
