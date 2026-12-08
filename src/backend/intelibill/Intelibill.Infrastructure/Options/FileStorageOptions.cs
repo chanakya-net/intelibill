@@ -35,11 +35,6 @@ public sealed class FileStorageOptions
         string.IsNullOrWhiteSpace(TempDirectory)
             ? Path.Combine(Path.GetTempPath(), "intelibill-export-staging")
             : TempDirectory;
-
-    public string? ResolveManagedIdentityClientId() =>
-        string.IsNullOrWhiteSpace(ManagedIdentityClientId)
-            ? Environment.GetEnvironmentVariable("AZURE_CLIENT_ID")
-            : ManagedIdentityClientId.Trim();
 }
 
 internal sealed class FileStorageOptionsValidator : IValidateOptions<FileStorageOptions>
