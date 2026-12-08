@@ -183,4 +183,52 @@ describe('ShopUpdatesSignalRService', () => {
     expect(factory.created).toHaveLength(0);
     await expect(firstValueFrom(svc.updates$.pipe(timeout(20)))).rejects.toThrow();
   });
+
+  it('emits exportJobCompleted$ only for ExportJobCompleted events on the active shop', async () => {
+    const received: ShopUpdatePayload[] = [];
+    const sub = service.exportJobCompleted$.subscribe((event) => received.push(event));
+
+    factory.latest.emit('ShopUpdated', {
+      eventType: 'PricingChanged',
+      shopId: activeShopId,
+      changedIds: ['batch-1'],
+      occurredOn: '2026-12-08T10:00:00Z',
+    });
+    factory.latest.emit('ShopUpdated', {
+      eventType: 'ExportJobCompleted',
+      shopId: activeShopId,
+      changedIds: ['job-1'],
+      occurredOn: '2026-12-08T10:01:00Z',
+    });
+    factory.latest.emit('ShopUpdated', {
+      eventType: 'ExportJobCompleted',
+      shopId: 'other-shop',
+      changedIds: ['job-2'],
+      occurredOn: '2026-12-08T10:02:00Z',
+    });
+
+    sub.unsubscribe();
+    expect(received).toHaveLength(1);
+    expect(received[0].changedIds).toEqual(['job-1']);
+  });
+
+  it('emits reconnected$ for the current connection and ignores stale replaced sockets', async () => {
+    let reconnects = 0;
+    const sub = service.reconnected$.subscribe(() => (reconnects += 1));
+
+    const first = factory.latest;
+    first.triggerReconnected('conn-1');
+    expect(reconnects).toBe(1);
+
+    session.set({ activeShopId: 'shop-next', accessToken: 'test-token-2' });
+    await service.startConnection();
+
+    first.triggerReconnected('conn-stale');
+    expect(reconnects).toBe(1);
+
+    factory.latest.triggerReconnected('conn-2');
+    expect(reconnects).toBe(2);
+
+    sub.unsubscribe();
+  });
 });

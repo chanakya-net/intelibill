@@ -1,0 +1,38 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.notification-bell-trigger {
+  position: relative;
+}
+
+.notification-bell-trigger__badge {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.2rem;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  padding: 0 0.28rem;
+  border-radius: var(--ib-radius-pill);
+  background: var(--ib-primary);
+  color: var(--ib-primary-fg);
+  font-family: var(--ib-font-display);
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1.1rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.notification-bell-trigger__dot {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--ib-radius-pill);
+  background: var(--ib-info);
+  pointer-events: none;
+}

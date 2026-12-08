@@ -13,6 +13,7 @@ export interface HubRetryPolicy {
 /** The part of a SignalR connection this application uses. */
 export interface HubConnectionLike {
   on<TPayload>(event: string, handler: (payload: TPayload) => void): void;
+  onreconnected?(callback: (connectionId?: string) => void): void;
   start(): Promise<void>;
   stop(): Promise<void>;
 }

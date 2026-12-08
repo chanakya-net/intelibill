@@ -2,10 +2,11 @@ import { Injectable, inject } from '@angular/core';
 import { IbToastService } from '@intelibill/ui';
 import { TranslocoService } from '@jsverse/transloco';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { catchError, exhaustMap, from, map, of, switchMap, tap } from 'rxjs';
+import { catchError, exhaustMap, map, of, switchMap, tap } from 'rxjs';
 
 import { ApiErrorMessageService } from '../../../core/i18n/api-error-message.service';
-import { readBlobProblem } from '../../../shared/utils/blob-problem.util';
+import { createExportOperationKey } from '../../../core/notifications/export-job-retry.util';
+import { ExportJobsNotificationSource } from '../../../core/notifications/export-jobs-notification.source';
 import { GstReturnsService } from '../services/gst-returns.service';
 import { Gstr1Service } from '../services/gstr1.service';
 import { GstReturnsActions } from './gst-returns.actions';
@@ -15,6 +16,7 @@ export class GstReturnsEffects {
   private readonly actions$ = inject(Actions);
   private readonly gstReturnsService = inject(GstReturnsService);
   private readonly gstr1Service = inject(Gstr1Service);
+  private readonly exportJobs = inject(ExportJobsNotificationSource);
   private readonly apiErrors = inject(ApiErrorMessageService);
   private readonly toast = inject(IbToastService);
   private readonly transloco = inject(TranslocoService);
@@ -127,23 +129,24 @@ export class GstReturnsEffects {
     this.actions$.pipe(
       ofType(GstReturnsActions.downloadGstr1ExportRequested),
       exhaustMap(({ returnType, period, format }) =>
-        this.gstr1Service.exportReport(returnType, period, format).pipe(
-          tap(({ blob, filename }) => {
-            this.gstr1Service.triggerDownload(blob, filename);
-          }),
-          map(({ figuresHash }) =>
-            GstReturnsActions.downloadGstr1ExportSucceeded({ format, figuresHash }),
-          ),
-          catchError((error: unknown) =>
-            from(readBlobProblem(error)).pipe(
-              map((problem) =>
+        this.exportJobs
+          .enqueue({
+            operationKey: createExportOperationKey(),
+            kind: 'Gstr1',
+            parameters: { returnType, period, format },
+          })
+          .pipe(
+            map(() =>
+              GstReturnsActions.downloadGstr1ExportSucceeded({ format, figuresHash: null }),
+            ),
+            catchError((error: unknown) =>
+              of(
                 GstReturnsActions.downloadGstr1ExportFailed({
-                  errorKey: this.resolveErrorKey(problem, 'gstReturns.gstr1.errors.downloadFailed'),
+                  errorKey: this.resolveErrorKey(error, 'gstReturns.gstr1.errors.downloadFailed'),
                 }),
               ),
             ),
           ),
-        ),
       ),
     ),
   );

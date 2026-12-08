@@ -114,7 +114,17 @@
     "exportRowLimitExceeded": "આ નિકાસ મહત્તમ પંક્તિ મર્યાદા કરતા વધુ છે. સમયગાળો ઘટાડીને ફરી પ્રયાસ કરો.",
     "exportUnsupportedFormat": "આ નિકાસ ફોર્મેટ સમર્થિત નથી.",
     "exportInvalidDateRange": "શરૂઆતની તારીખ અંતિમ તારીખના દિવસે કે તે પહેલાં હોવી જોઈએ.",
-    "exportDateRangeTooLong": "વધુમાં વધુ ૩૬૬ દિવસની અવધિ પસંદ કરો."
+    "exportDateRangeTooLong": "વધુમાં વધુ ૩૬૬ દિવસની અવધિ પસંદ કરો.",
+    "exportJobNotFound": "આ નિકાસ કાર્ય મળી શક્યું નથી.",
+    "exportJobNotReady": "આ નિકાસ ફાઇલ હજી ડાઉનલોડ માટે તૈયાર નથી.",
+    "exportJobExpired": "આ નિકાસ ફાઇલની અવધિ સમાપ્ત થઈ ગઈ છે. ફરી ડાઉનલોડ કરવા માટે નવી નિકાસ શરૂ કરો.",
+    "exportJobFileMissing": "નિકાસ કરેલી ફાઇલ હવે ઉપલબ્ધ નથી. નવી નિકાસ શરૂ કરો.",
+    "exportJobUnsupportedKind": "આ નિકાસ પ્રકાર સમર્થિત નથી.",
+    "exportJobInvalidParameters": "પસંદ કરેલા નિકાસ ફિલ્ટર તપાસો અને ફરી પ્રયાસ કરો.",
+    "exportJobOperationKeyRequired": "આ નિકાસ શરૂ કરવા માટે ઓપરેશન કી જરૂરી છે.",
+    "exportJobOperationKeyConflict": "આ નિકાસ વિનંતી અગાઉની વિનંતી સાથે વિરોધાભાસી છે. ફરી પ્રયાસ કરો.",
+    "exportJobActiveJobLimitReached": "આ દુકાન માટે હાલમાં ઘણી નિકાસો ચાલી રહી છે. એક પૂર્ણ થાય તેની રાહ જુઓ અને ફરી પ્રયાસ કરો.",
+    "exportJobExecutionFailed": "નિકાસ બનાવી શકાઈ નથી. કૃપા કરીને ફરી પ્રયાસ કરો."
   },
   "common": {
     "pagination": {
@@ -5773,5 +5783,78 @@
     "detailsInvalid": "સપ્લાયરની વિગતો, બિલની તારીખ અને GST ફીલ્ડ તપાસો.",
     "amountMismatch": "ખર્ચ રકમ સપ્લાયરની ગણતરી કરેલી કુલ રકમ સાથે મેળ ખાવી જોઈએ.",
     "amountOutOfRange": "શૂન્ય કરતાં વધુ અને 99,999,999.99 કરતાં વધુ નહીં એવી ખર્ચ રકમ દાખલ કરો."
+  },
+  "notifications": {
+    "title": "સૂચનાઓ",
+    "loading": "સૂચનાઓ લોડ થઈ રહી છે...",
+    "bell": {
+      "ariaLabel": "સૂચનાઓ ખોલો",
+      "ariaLabelUnread": "સૂચનાઓ ખોલો, {{ count }} ન વાંચેલી"
+    },
+    "empty": {
+      "title": "તમે બધી સૂચનાઓ જોઈ લીધી છે",
+      "description": "નવી ચેતવણીઓ અને તૈયાર નિકાસ ડાઉનલોડ્સ અહીં દેખાશે."
+    },
+    "errors": {
+      "loadFailed": "હાલમાં સૂચનાઓ લોડ કરી શકાઈ નથી."
+    },
+    "filters": {
+      "ariaLabel": "શ્રેણી મુજબ સૂચનાઓ ફિલ્ટર કરો"
+    },
+    "categories": {
+      "all": "બધી",
+      "export": "નિકાસ",
+      "system": "સિસ્ટમ",
+      "stock": "સ્ટોક",
+      "gst": "જીએસટી",
+      "licence": "લાઇસન્સ"
+    },
+    "actions": {
+      "download": "ડાઉનલોડ કરો",
+      "retry": "ફરી પ્રયાસ કરો",
+      "refresh": "સૂચનાઓ રિફ્રેશ કરો",
+      "markAllRead": "બધી વાંચેલી ચિહ્નિત કરો",
+      "markRead": "વાંચેલી ચિહ્નિત કરો",
+      "close": "સૂચનાઓ બંધ કરો"
+    },
+    "toast": {
+      "exportStartedTitle": "નિકાસ શરૂ થઈ",
+      "exportStartedDetail": "જ્યારે તમારી ફાઇલ ડાઉનલોડ માટે તૈયાર થશે ત્યારે અમે તમને જાણ કરીશું.",
+      "exportReadyTitle": "નિકાસ તૈયાર છે",
+      "exportReadyDetail": "{{ name }} ડાઉનલોડ માટે તૈયાર છે.",
+      "exportReadyFile": "{{ fileName }} ડાઉનલોડ માટે તૈયાર છે.",
+      "exportFailedTitle": "નિકાસ નિષ્ફળ ગઈ",
+      "downloadFailedTitle": "ડાઉનલોડ નિષ્ફળ ગયું"
+    },
+    "export": {
+      "kinds": {
+        "Sales": "વેચાણ નિકાસ",
+        "ProfitLoss": "નફો અને નુકસાન નિકાસ",
+        "Tally": "Tally નિકાસ",
+        "TallyBatch": "ટ્રેક કરેલ Tally નિકાસ",
+        "TallyOpeningBalances": "Tally પ્રારંભિક બાકી",
+        "Gstr1": "GSTR-1 નિકાસ",
+        "Gstr2b": "GSTR-2B નિકાસ",
+        "Gstr3b": "GSTR-3B નિકાસ"
+      },
+      "status": {
+        "Queued": "કતારમાં",
+        "Running": "તૈયાર થઈ રહ્યું છે",
+        "Completed": "તૈયાર",
+        "Failed": "નિષ્ફળ",
+        "Expired": "સમાપ્ત"
+      },
+      "detail": {
+        "inProgress": "પૃષ્ઠભૂમિમાં તમારી ફાઇલ તૈયાર થઈ રહી છે.",
+        "ready": "તમારી ફાઇલ ડાઉનલોડ માટે તૈયાર છે.",
+        "readyFile": "ડાઉનલોડ માટે તૈયાર: {{ fileName }}",
+        "failed": "નિકાસ નિષ્ફળ ગઈ. ફરી બનાવવા માટે પ્રયાસ કરો.",
+        "expired": "આ નિકાસ ફાઇલની અવધિ સમાપ્ત થઈ ગઈ છે."
+      },
+      "errors": {
+        "downloadFailed": "આ નિકાસ ફાઇલ ડાઉનલોડ કરી શકાઈ નથી.",
+        "retryFailed": "આ નિકાસ ફરી શરૂ કરી શકાઈ નથી."
+      }
+    }
   }
 }

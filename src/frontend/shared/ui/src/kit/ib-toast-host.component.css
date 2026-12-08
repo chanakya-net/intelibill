@@ -46,3 +46,22 @@
   background: var(--ib-info-bg);
   color: var(--ib-info-fg);
 }
+
+.ib-toast__action {
+  margin-top: 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 0.65rem;
+  border-radius: var(--ib-radius-sm);
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ib-toast__action:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}

@@ -6,7 +6,8 @@ import { firstValueFrom, type Observable, takeUntil, tap } from 'rxjs';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
 import { ApiErrorMessageService } from '../../../core/i18n/api-error-message.service';
-import { BlobDownloadService } from '../../../shared/utils/blob-download.service';
+import { createExportOperationKey } from '../../../core/notifications/export-job-retry.util';
+import { ExportJobsNotificationSource } from '../../../core/notifications/export-jobs-notification.source';
 import { readBlobProblem } from '../../../shared/utils/blob-problem.util';
 import { Gstr2bApi } from './gstr2b-api.service';
 import { GSTR2B_ERROR_CODES } from './gstr2b.errors';
@@ -19,8 +20,8 @@ export class Gstr2bFacade {
   private readonly store = inject(Store);
   private readonly shop = inject(ShopContextService);
   private readonly api = inject(Gstr2bApi);
+  private readonly exportJobs = inject(ExportJobsNotificationSource);
   private readonly errors = inject(ApiErrorMessageService);
-  private readonly downloads = inject(BlobDownloadService);
   private writing: ShopScope | null = null;
   readonly state = this.store.selectSignal(gstr2bFeature.selectGstr2bState);
 
@@ -79,10 +80,16 @@ export class Gstr2bFacade {
 
   export(kind: ExportKind): Promise<boolean> {
     return this.write(
-      (scope, period) => this.api.export(scope, period, kind),
-      (value, period) => {
-        if (value instanceof Blob) this.downloads.download(value, `GSTR-2B_${period}_${kind}.xlsx`);
-      },
+      (scope, period) =>
+        this.exportJobs.enqueue(
+          {
+            operationKey: createExportOperationKey(),
+            kind: 'Gstr2b',
+            parameters: { period, kind, format: 'xlsx' },
+          },
+          scope,
+        ),
+      () => undefined,
     );
   }
 

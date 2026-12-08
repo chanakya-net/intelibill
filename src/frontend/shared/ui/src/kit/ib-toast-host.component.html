@@ -22,6 +22,15 @@
         @if (toast.detail) {
           <p class="mt-0.5 text-xs opacity-90">{{ toast.detail }}</p>
         }
+        @if (toast.action; as action) {
+          <button
+            type="button"
+            class="ib-toast__action"
+            (click)="triggerAction(toast)"
+          >
+            {{ action.label }}
+          </button>
+        }
       </div>
       <button
         type="button"

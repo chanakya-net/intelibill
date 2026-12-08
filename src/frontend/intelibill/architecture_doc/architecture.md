@@ -27,7 +27,7 @@ Boundaries:
 | Component | Responsibility |
 |---|---|
 | Web server | Serves the built files and proxies `/api` and `/hubs` to the merchant API on the page's origin. |
-| Shell | Signed-in layout, navigation and the routes of every feature. |
+| Shell | Signed-in layout, navigation, the neutral topbar notification center (`app-notification-bell` / `app-notification-center-panel`), and the routes of every feature. |
 | Features | One area each (sales, stock, purchasing, parties, tills, reports, shops, billing, gst-returns): routes, state, pages. Shop settings hosts tax profile and GST filing profile declarations (for Regular GST shops) on the tax tab, and till sessions, TallyPrime export company settings, and expiry policy on the operations tab. The `gst-returns` feature (`reports/gst` and `reports/gst/gstr1`, NgRx slice `gstReturns`) serves owner/manager GST return period tracking, prepare/file transitions using idempotent operation keys (filed returns are terminal in phase 1), GSTR-1 / IFF section inspection, pre-export checklist (including legacy pre-v3 0% `NeedsClassReview` notices and owner outward-ledger backfill), and portal JSON / offline-tool Excel downloads. |
 | Party GST profiles | Supplier add and edit share the OnPush `SupplierGstFieldsComponent` and form validation. The directory and details show GSTIN and registration type. Customer add and edit use the same customer identifier validation for GSTIN and UIN. |
 | Supplier bills | The lazy Supplier Bills routes share an NgRx slice for cursor-paged history and receipt lots, details and the latest debounced tax preview. Receipt links fetch their lot IDs independently. Bill inputs are local to the entry page. Record and void freeze their exact requests in the owner-scoped financial draft store. A read-only status check or replay resolves lost answers. |
@@ -195,8 +195,26 @@ expense-category names for the corresponding ledger roles. The Sales export
 menu links to this route.
 
 A tracked download records the batch and shows the counts returned with the
-file. History re-downloads the stored file. Separate actions download an
-untracked full date range and generate opening balances for a selected date. Opening balances are a POST with
-the date as a query parameter, because the API records the export as a batch.
-The browser downloads the scoped API files and leaves voucher generation and
+file. History re-downloads the stored file. Separate actions enqueue background export jobs for tracked batches,
+untracked full date ranges, and opening balances; history refreshes when `ExportJobCompleted` arrives on
+`ShopUpdatesHub`. The browser downloads the scoped API files and leaves voucher generation and
 accounting calculations to the merchant API.
+
+## Notification center and async exports
+
+The shell topbar hosts a neutral, source-driven notification center (`NotificationCenterService`, `NotificationSource`,
+`NotificationBellComponent`, `NotificationCenterPanelComponent`) that merges pluggable notification feeds and persists
+per-user, per-shop seen keys in `localStorage` (`intelibill.notifications.seen.v1:<userId>:<shopId>`). All in-memory
+notification state is cleared on `ShopContextService.onDetach`.
+
+`ExportJobsNotificationSource` is the first notification source:
+
+- **Role guard**: `GET /api/exports/jobs` is owner/manager only; `Staff` sessions never call it and ignore
+  `ExportJobCompleted` SignalR events while keeping the neutral bell ready for future all-role notifications.
+- **Push without polling**: Jobs load once per active owner/manager shop scope, optimistically prepend when any
+  feature (Sales, Profit & Loss, Tally, GSTR-1, GSTR-2B, GSTR-3B) enqueues `POST /api/exports/jobs` with an idempotent
+  `operationKey`, and refresh strictly on `ShopUpdatesSignalRService.exportJobCompleted$` or `reconnected$` (zero
+  polling timers).
+- **Downloads and toasts**: When a job requested by the active user completes, `IbToastService` displays a completion
+  toast with a direct **Download** action (`GET /api/exports/jobs/{id}/file` through `BlobDownloadService`); failed
+  jobs surface translated `ExportJob.*` error codes and offer a one-click **Retry** inside the notification center.

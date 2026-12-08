@@ -31,6 +31,9 @@ import {
   LucideX,
 } from '@lucide/angular';
 
+import { ApiErrorMessageService } from '../../../../core/i18n/api-error-message.service';
+import { createExportOperationKey } from '../../../../core/notifications/export-job-retry.util';
+import { ExportJobsNotificationSource } from '../../../../core/notifications/export-jobs-notification.source';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { formatLocalIsoDate } from '../../../../shared/utils/date-time.util';
 import type {
@@ -39,7 +42,6 @@ import type {
   ProfitLossReportRowType,
   ProfitLossReportTypeFilter,
 } from '../../services/sale.models';
-import { SalesExportService } from '../../services/sales-export.service';
 import { SalesFacade } from '../../state/sales.facade';
 
 @Component({
@@ -69,7 +71,8 @@ import { SalesFacade } from '../../state/sales.facade';
 export class ProfitLossPageComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly salesFacade = inject(SalesFacade);
-  private readonly salesExportService = inject(SalesExportService);
+  private readonly exportJobs = inject(ExportJobsNotificationSource);
+  private readonly apiErrors = inject(ApiErrorMessageService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly shortcuts = inject(IbShortcutRegistryService, { optional: true });
@@ -260,26 +263,23 @@ export class ProfitLossPageComponent {
     const params = this.buildExportParams();
     this.isExporting.set(true);
 
-    this.salesExportService
-      .exportProfitLoss(params)
+    this.exportJobs
+      .enqueue({
+        operationKey: createExportOperationKey(),
+        kind: 'ProfitLoss',
+        parameters: params,
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (response) => {
+        next: () => {
           this.isExporting.set(false);
-          const filename = this.salesExportService.extractFilenameWithPrefix(
-            response,
-            'profit-loss-export',
-          );
-          const blob = response.body;
-          if (!blob) {
-            this.exportError.set('sales.profitLoss.errors.exportFailed');
-            return;
-          }
-          this.salesExportService.triggerDownload(blob, filename);
         },
-        error: () => {
+        error: (error: unknown) => {
           this.isExporting.set(false);
-          this.exportError.set('sales.profitLoss.errors.exportFailed');
+          const { messageKey } = this.apiErrors.resolve(error, {
+            fallbackKey: 'sales.profitLoss.errors.exportFailed',
+          });
+          this.exportError.set(messageKey);
         },
       });
   }

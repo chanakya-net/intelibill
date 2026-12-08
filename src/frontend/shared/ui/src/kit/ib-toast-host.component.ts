@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { LucideAlertCircle, LucideAlertTriangle, LucideCheckCircle2, LucideInfo, LucideX } from '@lucide/angular';
 
-import { IbToastService } from './ib-toast.service';
+import { IbToastService, type IbToastMessage } from './ib-toast.service';
 
 @Component({
   selector: 'ib-toast-host',
@@ -14,4 +14,9 @@ import { IbToastService } from './ib-toast.service';
 export class IbToastHostComponent {
   protected readonly toasts = inject(IbToastService);
   readonly closeLabel = input('');
+
+  protected triggerAction(toast: IbToastMessage): void {
+    toast.action?.onClick();
+    this.toasts.dismiss(toast.id);
+  }
 }

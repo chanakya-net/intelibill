@@ -6,7 +6,8 @@ import { firstValueFrom, type Observable, takeUntil } from 'rxjs';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
 import { ApiErrorMessageService } from '../../../core/i18n/api-error-message.service';
-import { BlobDownloadService } from '../../../shared/utils/blob-download.service';
+import { createExportOperationKey } from '../../../core/notifications/export-job-retry.util';
+import { ExportJobsNotificationSource } from '../../../core/notifications/export-jobs-notification.source';
 import { readBlobProblem } from '../../../shared/utils/blob-problem.util';
 import { Gstr3bApi } from './gstr3b-api.service';
 import { GSTR3B_ERROR_KEYS } from './gstr3b-errors';
@@ -18,8 +19,8 @@ export class Gstr3bFacade {
   private readonly store = inject(Store);
   private readonly shop = inject(ShopContextService);
   private readonly api = inject(Gstr3bApi);
+  private readonly exportJobs = inject(ExportJobsNotificationSource);
   private readonly errors = inject(ApiErrorMessageService);
-  private readonly downloadService = inject(BlobDownloadService);
   private readonly destroy = inject(DestroyRef);
 
   readonly state = this.store.selectSignal(gstr3bFeature.selectGstr3bState);
@@ -53,7 +54,18 @@ export class Gstr3bFacade {
   download(format: Gstr3bExportFormat): Promise<boolean> {
     const view = this.state().view;
     if (view === 'prepared') return Promise.resolve(false);
-    return this.run((scope, period) => this.api.export(scope, period, view, format), format);
+    return this.run(
+      (scope, period) =>
+        this.exportJobs.enqueue(
+          {
+            operationKey: createExportOperationKey(),
+            kind: 'Gstr3b',
+            parameters: { period, format, view },
+          },
+          scope,
+        ),
+      format,
+    );
   }
 
   record(operationId: string, adjustment: Gstr3bAdjustmentInput): Promise<boolean> {
@@ -69,16 +81,15 @@ export class Gstr3bFacade {
     format: Gstr3bExportFormat | null,
   ): Promise<boolean> {
     const scope = this.shop.scope();
-    const { period, operationId: active, view } = this.state();
+    const { period, operationId: active } = this.state();
     if (!scope?.shopId || this.shop.dataRestricted() || !period || active) return false;
     const operationId = crypto.randomUUID();
     const mutation = format ? undefined : this.shop.beginMutation();
     this.store.dispatch(gstr3bActions.operationStarted({ operationId, format }));
     let errorKey = '';
     try {
-      const value = await firstValueFrom(this.untilScopeChanges(send(scope, period)));
+      await firstValueFrom(this.untilScopeChanges(send(scope, period)));
       if (scope !== this.shop.scope() || period !== this.state().period) return false;
-      if (format && value instanceof Blob) this.downloadService.download(value, `GSTR-3B_${period}_${view}.${format}`);
       if (!format) await this.load(period);
       return true;
     } catch (error: unknown) {
