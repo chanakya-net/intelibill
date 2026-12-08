@@ -135,7 +135,9 @@ positive charge after credit. Licensing owns the credit calculation and the deci
   direct stream writers for PDF/JSON/Tally XML & ZIP, and crash-idempotent tracked `TallyExportBatch` creation keyed
   by `batchId = jobId` (with streaming gzip archival to `tally-batches/{shopId:N}/{batchId:N}`). `ExportJobRunner`
   hashes (SHA-256) the temp file, uploads to `ITenantFileStore` (`LocalFilesystem` or `AzureBlob` with Managed
-  Identity under `exports/{shopId:N}/{jobId:N}`), commits `Completed`/`Failed`, and announces via
+  Identity under `exports/{shopId:N}/{jobId:N}`; Development/Testing may alternatively target local Azurite via
+  `FileStorage:ConnectionString` and `FileStorage:CreateContainerIfNotExists=true`, both refused at startup in
+  deployed environments), commits `Completed`/`Failed`, and announces via
   `IShopUpdatesNotifier` (`ExportJobCompleted`). `ExportJobRetentionWorker` deletes expired files outside DB
   transactions and transitions rows to `Expired`.
 - **GST outward ledger signs**: `gst_outward_lines` stores original invoice lines as non-negative (`≥ 0`), original

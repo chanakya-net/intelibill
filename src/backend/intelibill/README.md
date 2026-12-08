@@ -157,7 +157,7 @@ checks (`tests/backend/intelibill/integration/Intelibill.Integration.Tests/p04-e
 | `Licensing` | `EnforcementEnabled` (default `false`, omitted from `appsettings*.json`): enables licence enforcement for all shops and one-way `enforcement_activated_at` persistence on projections and sweep. Turning it off pauses new activations without releasing already-enforced shops. |
 | `BillingChangeHints` | `Enabled` (default true) and `IdleRecheckSeconds` (default 300) for live billing screens. |
 | `InvitationOnboarding` | `Enabled` (default true): invite an email that has no account yet. |
-| `FileStorage` | `Provider` (`LocalFilesystem` default or `AzureBlob`), `LocalRootPath`, `BlobServiceUri`, `ContainerName` (`tenant-files`), `ManagedIdentityClientId`, `TempDirectory`, `ExportRetentionHours` (default `168`, range `1..720`). |
+| `FileStorage` | `Provider` (`LocalFilesystem` default or `AzureBlob`), `LocalRootPath`, `BlobServiceUri` (`https://` + Managed Identity in deployed environments), `ContainerName` (`tenant-files`), `ManagedIdentityClientId`, `TempDirectory`, `ExportRetentionHours` (default `168`, range `1..720`). Local Azurite emulator options `ConnectionString` and `CreateContainerIfNotExists` are only permitted in Development/Testing (used by `docker-compose.yml`). |
 | `ExportJobs` | `MaxConcurrentJobs` (default `1`, range `1..4`), `LeaseDurationSeconds` (default `300`), `MaxAttempts` (default `2`), `MaxActiveJobsPerShop` (default `5`), `FallbackSweepSeconds` (default `30`), `RetentionSweepMinutes` (default `30`). |
 | `Observability` | Logging level, PII masking, tracing and exporter settings. |
 

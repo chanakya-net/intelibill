@@ -12,6 +12,8 @@ using Intelibill.Infrastructure.Options;
 using Intelibill.Infrastructure.Services.Exports;
 using Intelibill.Infrastructure.Services.Storage;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 
@@ -116,6 +118,66 @@ public sealed class TenantFileStoreAndWorkerSessionTests : IDisposable
 
         var badProvider = new FileStorageOptions { Provider = "S3" };
         Assert.True(validator.Validate(null, badProvider).Failed);
+    }
+
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Staging")]
+    public void OptionsValidation_RefusesConnectionStringAndAutoCreateContainerOutsideDevAndTesting(
+        string environmentName)
+    {
+        var validator = new FileStorageOptionsValidator(new FakeHostEnvironment(environmentName));
+        var withConnectionString = new FileStorageOptions
+        {
+            Provider = FileStorageOptions.AzureBlobProvider,
+            ConnectionString = "UseDevelopmentStorage=true",
+            ContainerName = "tenant-files",
+        };
+        var withAutoCreate = new FileStorageOptions
+        {
+            Provider = FileStorageOptions.AzureBlobProvider,
+            BlobServiceUri = "https://intelibillprodfiles.blob.core.windows.net",
+            CreateContainerIfNotExists = true,
+            ContainerName = "tenant-files",
+        };
+
+        var connResult = validator.Validate(null, withConnectionString);
+        Assert.True(connResult.Failed);
+        Assert.Contains(connResult.Failures!, failure => failure.Contains("ConnectionString", StringComparison.Ordinal));
+
+        var autoCreateResult = validator.Validate(null, withAutoCreate);
+        Assert.True(autoCreateResult.Failed);
+        Assert.Contains(
+            autoCreateResult.Failures!,
+            failure => failure.Contains("CreateContainerIfNotExists", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Testing")]
+    public void OptionsValidation_AllowsAzuriteOptionsInDevAndTestingAndStillRequiresUriWithoutConnectionString(
+        string environmentName)
+    {
+        var validator = new FileStorageOptionsValidator(new FakeHostEnvironment(environmentName));
+        var azurite = new FileStorageOptions
+        {
+            Provider = FileStorageOptions.AzureBlobProvider,
+            ConnectionString = "UseDevelopmentStorage=true",
+            CreateContainerIfNotExists = true,
+            ContainerName = "tenant-files",
+        };
+        Assert.True(validator.Validate(null, azurite).Succeeded);
+
+        var missingBoth = new FileStorageOptions
+        {
+            Provider = FileStorageOptions.AzureBlobProvider,
+            ContainerName = "tenant-files",
+        };
+        var missingResult = validator.Validate(null, missingBoth);
+        Assert.True(missingResult.Failed);
+        Assert.Contains(
+            missingResult.Failures!,
+            failure => failure.Contains("BlobServiceUri", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -229,5 +291,13 @@ public sealed class TenantFileStoreAndWorkerSessionTests : IDisposable
             CancellationToken.None);
         Assert.True(unsupported.IsError);
         Assert.Equal(Errors.ExportJob.UnsupportedKind.Code, unsupported.FirstError.Code);
+    }
+
+    private sealed class FakeHostEnvironment(string environmentName) : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = environmentName;
+        public string ApplicationName { get; set; } = "Intelibill.Tests";
+        public string ContentRootPath { get; set; } = string.Empty;
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 }

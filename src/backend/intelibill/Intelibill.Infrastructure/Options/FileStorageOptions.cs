@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace Intelibill.Infrastructure.Options;
@@ -15,6 +16,16 @@ public sealed class FileStorageOptions
     public string? LocalRootPath { get; set; }
 
     public string? BlobServiceUri { get; set; }
+
+    /// <summary>
+    /// Local Azurite emulator connection string. Strictly refused outside Development and Testing.
+    /// </summary>
+    public string? ConnectionString { get; set; }
+
+    /// <summary>
+    /// Creates the blob container automatically on first use. Strictly refused outside Development and Testing.
+    /// </summary>
+    public bool CreateContainerIfNotExists { get; set; }
 
     [Required]
     public string ContainerName { get; set; } = "tenant-files";
@@ -37,11 +48,15 @@ public sealed class FileStorageOptions
             : TempDirectory;
 }
 
-internal sealed class FileStorageOptionsValidator : IValidateOptions<FileStorageOptions>
+internal sealed class FileStorageOptionsValidator(IHostEnvironment? environment = null)
+    : IValidateOptions<FileStorageOptions>
 {
     public ValidateOptionsResult Validate(string? name, FileStorageOptions options)
     {
         var failures = new List<string>();
+        var allowLocalDevOptions = environment is not null
+            && (environment.IsDevelopment() || environment.IsEnvironment("Testing"));
+
         var isLocal = string.Equals(
             options.Provider,
             FileStorageOptions.LocalFilesystemProvider,
@@ -58,16 +73,60 @@ internal sealed class FileStorageOptionsValidator : IValidateOptions<FileStorage
                 $"or '{FileStorageOptions.AzureBlobProvider}'.");
         }
 
-        if (isAzure)
+        ValidateLocalOnlyGuardrails(options, allowLocalDevOptions, failures);
+        ValidateAzureTarget(options, isAzure, allowLocalDevOptions, failures);
+        ValidateCommonBounds(options, failures);
+
+        return failures.Count == 0
+            ? ValidateOptionsResult.Success
+            : ValidateOptionsResult.Fail(failures);
+    }
+
+    private static void ValidateLocalOnlyGuardrails(
+        FileStorageOptions options,
+        bool allowLocalDevOptions,
+        List<string> failures)
+    {
+        if (!string.IsNullOrWhiteSpace(options.ConnectionString) && !allowLocalDevOptions)
         {
-            if (string.IsNullOrWhiteSpace(options.BlobServiceUri)
-                || !Uri.TryCreate(options.BlobServiceUri, UriKind.Absolute, out var uri)
-                || !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-            {
-                failures.Add("FileStorage:BlobServiceUri must be a valid https:// URI when Provider is AzureBlob.");
-            }
+            failures.Add("FileStorage:ConnectionString is only permitted in Development or Testing environments.");
         }
 
+        if (options.CreateContainerIfNotExists && !allowLocalDevOptions)
+        {
+            failures.Add(
+                "FileStorage:CreateContainerIfNotExists is only permitted in Development or Testing environments.");
+        }
+    }
+
+    private static void ValidateAzureTarget(
+        FileStorageOptions options,
+        bool isAzure,
+        bool allowLocalDevOptions,
+        List<string> failures)
+    {
+        if (!isAzure)
+        {
+            return;
+        }
+
+        var usesAllowedConnectionString =
+            allowLocalDevOptions && !string.IsNullOrWhiteSpace(options.ConnectionString);
+        if (usesAllowedConnectionString)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(options.BlobServiceUri)
+            || !Uri.TryCreate(options.BlobServiceUri, UriKind.Absolute, out var uri)
+            || !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+        {
+            failures.Add("FileStorage:BlobServiceUri must be a valid https:// URI when Provider is AzureBlob.");
+        }
+    }
+
+    private static void ValidateCommonBounds(FileStorageOptions options, List<string> failures)
+    {
         if (string.IsNullOrWhiteSpace(options.ContainerName))
         {
             failures.Add("FileStorage:ContainerName is required.");
@@ -77,9 +136,5 @@ internal sealed class FileStorageOptionsValidator : IValidateOptions<FileStorage
         {
             failures.Add("FileStorage:ExportRetentionHours must be between 1 and 720.");
         }
-
-        return failures.Count == 0
-            ? ValidateOptionsResult.Success
-            : ValidateOptionsResult.Fail(failures);
     }
 }

@@ -16,6 +16,37 @@ services:
       timeout: 5s
       retries: 5
 
+  # Local Azure Blob Storage emulator (Azurite, blob service only) so local runs
+  # exercise the real AzureBlobTenantFileStore and Azure.Storage.Blobs SDK. Bound
+  # to 127.0.0.1 only because it uses the well-known public Azurite dev key.
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:3.34.0
+    container_name: ${INTELIBILL_CONTAINER_PREFIX:-intelibill}_azurite
+    command:
+      - azurite-blob
+      - --blobHost
+      - "0.0.0.0"
+      - --blobPort
+      - "10000"
+      - --location
+      - /data
+      - --skipApiVersionCheck
+    ports:
+      - "127.0.0.1:${INTELIBILL_AZURITE_BLOB_PORT:-10000}:10000"
+    volumes:
+      - azurite_data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "const s=require('net').connect(10000,'127.0.0.1',()=>{s.end();process.exit(0);});s.on('error',()=>process.exit(1));",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # Local database preparation for the full stack, before any migrator or API.
   # Creates the licensing database (owned by its migrator) and the licensing
   # runtime login once, re-states their attributes every `up`, and confines
@@ -178,11 +209,17 @@ services:
       # Stated rather than inherited: the cache table belongs to the migration,
       # and the runtime role could not create it anyway.
       - DistributedCache__CreateIfNotExists=false
-      # Local tenant-scoped file storage for async exports and Tally batch archives.
-      - FileStorage__Provider=LocalFilesystem
-      - FileStorage__LocalRootPath=/tmp/intelibill-files
+      # Local tenant-scoped blob storage via Azurite using the well-known public
+      # devstoreaccount1 key. ConnectionString and CreateContainerIfNotExists are
+      # refused by startup validation outside Development and Testing.
+      - FileStorage__Provider=AzureBlob
+      - FileStorage__ContainerName=tenant-files
+      - FileStorage__ConnectionString=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
+      - FileStorage__CreateContainerIfNotExists=true
     depends_on:
       postgres:
+        condition: service_healthy
+      azurite:
         condition: service_healthy
       db-runtime-role:
         condition: service_completed_successfully
@@ -381,6 +418,7 @@ services:
     restart: on-failure
 
 volumes:
+  azurite_data:
   licensing_keys:
   postgres_data:
 
