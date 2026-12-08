@@ -49,7 +49,12 @@ export class ExportJobsNotificationSource implements NotificationSource {
   private readonly retryingIds = signal<ReadonlySet<string>>(new Set());
   private readonly knownStates = new Map<string, ExportJobState>();
   private pendingLoad?: Subscription;
+  // Bumped only when the user/shop scope is reset; in-flight downloads, retries and enqueues compare it.
   private generation = 0;
+  // Orders list loads separately so a realtime refresh never invalidates in-flight user actions.
+  private loadSequence = 0;
+  // Scope whose list has loaded successfully; terminal-transition toasts need this baseline.
+  private baselineKey: string | null = null;
 
   private readonly targetKey = computed(() => {
     const owner = this.activeOwner();
@@ -231,6 +236,7 @@ export class ExportJobsNotificationSource implements NotificationSource {
     this.pendingLoad?.unsubscribe();
     this.pendingLoad = undefined;
     this.knownStates.clear();
+    this.baselineKey = null;
     this.jobsSignal.set([]);
     this.loadingSignal.set(false);
     this.errorKeySignal.set('');
@@ -245,7 +251,10 @@ export class ExportJobsNotificationSource implements NotificationSource {
     }
 
     this.pendingLoad?.unsubscribe();
-    const generation = ++this.generation;
+    const generation = this.generation;
+    const sequence = ++this.loadSequence;
+    const isCurrent = () =>
+      sequence === this.loadSequence && generation === this.generation && this.targetKey() === key;
     if (mode === 'initial') {
       this.loadingSignal.set(true);
     }
@@ -256,19 +265,20 @@ export class ExportJobsNotificationSource implements NotificationSource {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
-          if (generation !== this.generation || this.targetKey() !== key) {
+          if (!isCurrent()) {
             return;
           }
           const items = response?.items ?? [];
-          if (mode === 'realtime') {
+          if (mode === 'realtime' && this.baselineKey === key) {
             this.notifyTerminalTransitions(items, owner.userId);
           }
+          this.baselineKey = key;
           this.syncKnownStates(items);
           this.jobsSignal.set(items);
           this.loadingSignal.set(false);
         },
         error: (error: unknown) => {
-          if (generation !== this.generation || this.targetKey() !== key) {
+          if (!isCurrent()) {
             return;
           }
           this.loadingSignal.set(false);

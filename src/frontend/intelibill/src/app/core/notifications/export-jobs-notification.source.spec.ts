@@ -45,7 +45,13 @@ function makeJob(overrides: Partial<ExportJobDto> = {}): ExportJobDto {
   };
 }
 
-function createSut(options: { role?: 'Owner' | 'Manager' | 'Staff'; initialJobs?: readonly ExportJobDto[] } = {}) {
+function createSut(
+  options: {
+    role?: 'Owner' | 'Manager' | 'Staff';
+    initialJobs?: readonly ExportJobDto[];
+    initialLoadFails?: boolean;
+  } = {},
+) {
   const role = options.role ?? 'Owner';
   const session = signal<AuthSession | null>({
     accessToken: 'tok',
@@ -78,6 +84,9 @@ function createSut(options: { role?: 'Owner' | 'Manager' | 'Staff'; initialJobs?
     downloadFile: vi.fn(() => of(new HttpResponse({ body: new Blob(['excel']) }))),
     extractFilename: vi.fn((_res, fallback) => fallback ?? 'export.xlsx'),
   };
+  if (options.initialLoadFails) {
+    api.list.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+  }
   const downloads = { download: vi.fn() };
   const toast = { show: vi.fn() };
   const transloco = { translate: vi.fn((key: string) => key) };
@@ -302,5 +311,55 @@ describe('ExportJobsNotificationSource', () => {
     source.refresh();
     expect(source.items()).toEqual([]);
     expect(source.errorKey()).toBe('');
+  });
+
+  it('still saves a download when a realtime refresh lands while the file is downloading', async () => {
+    const ready = makeJob({ id: 'job-ready', state: 'Completed', fileName: 'ready.xlsx', canDownload: true });
+    const { source, api, downloads, exportJobCompleted$ } = createSut({ initialJobs: [ready] });
+    const pendingFile = new Subject<HttpResponse<Blob>>();
+    api.downloadFile.mockReturnValueOnce(pendingFile.asObservable());
+
+    const download = source.downloadJob(ready);
+    exportJobCompleted$.next({
+      eventType: 'ExportJobCompleted',
+      shopId: 'shop-1',
+      changedIds: ['job-other'],
+      occurredOn: '2026-12-08T10:03:00Z',
+    });
+    pendingFile.next(new HttpResponse({ body: new Blob(['excel']) }));
+    pendingFile.complete();
+    await download;
+
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(downloads.download).toHaveBeenCalledWith(expect.any(Blob), 'ready.xlsx');
+  });
+
+  it('shows no toasts for historic jobs until a baseline job list has loaded', () => {
+    const historic = makeJob({ id: 'job-old', state: 'Completed', fileName: 'old.xlsx', canDownload: true });
+    const queued = makeJob({ id: 'job-new', state: 'Queued' });
+    const completed = makeJob({ id: 'job-new', state: 'Completed', fileName: 'new.xlsx', canDownload: true });
+    const { source, api, toast, exportJobCompleted$ } = createSut({ initialLoadFails: true });
+    const push = {
+      eventType: 'ExportJobCompleted',
+      shopId: 'shop-1',
+      changedIds: ['job-new'],
+      occurredOn: '2026-12-08T10:04:00Z',
+    };
+    expect(source.errorKey()).toBe('notifications.errors.loadFailed');
+
+    api.list.mockReturnValueOnce(of({ items: [historic, queued], nextCursor: null }));
+    exportJobCompleted$.next(push);
+    expect(toast.show).not.toHaveBeenCalled();
+
+    api.list.mockReturnValueOnce(of({ items: [historic, completed], nextCursor: null }));
+    exportJobCompleted$.next(push);
+    expect(toast.show).toHaveBeenCalledTimes(1);
+    expect(toast.show).toHaveBeenCalledWith(
+      'success',
+      'notifications.toast.exportReadyTitle',
+      'notifications.toast.exportReadyFile',
+      8000,
+      expect.anything(),
+    );
   });
 });
