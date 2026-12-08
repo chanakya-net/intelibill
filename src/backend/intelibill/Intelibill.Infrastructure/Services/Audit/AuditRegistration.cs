@@ -23,6 +23,7 @@ internal static class AuditRegistration
 
         services.AddSingleton<AuditMetrics>();
         services.AddSingleton<IAuditFieldDropReporter>(sp => sp.GetRequiredService<AuditMetrics>());
+        services.AddAuditCapture();
 
         services.AddScoped<IInterceptor, AuditCaptureInterceptor>();
         services.AddScoped<IAuditOutboxWriter, AuditOutboxWriter>();

@@ -304,14 +304,25 @@ Merchant audit events are captured into a tenant-isolated PostgreSQL outbox (`au
 table-owner read clause, `UPDATE` revoked from the runtime role, per-table autovacuum threshold 5,000) and shipped
 periodically off the database to immutable Blob storage plus a 7-day Azure Table search copy:
 
-- **Transactional capture**: handlers stage explicit events via `IAuditRecorder.Stage` (backed by scoped
-  `AuditStagingBuffer`) inside the write attempt immediately before `SaveChangesAsync`. `AuditCaptureInterceptor`
-  serializes staged events once per save through `AuditEventWriter` (version 1 NDJSON, UUIDv7 `id`, credential
-  names dropped and counted via `audit.event.fields_dropped`, personal fields recorded as `changed: true` with no
-  values, UTF-8 byte bounds of 256 B per string, 32 changes, and 16,384 B per event with `changes` → `summary` →
-  `context` truncation order, never throwing into a business save). Failed saves, `ClearChanges`,
-  `RollbackTransactionAsync`, and `RollbackToSavepointAsync` clear the buffer and detach unsaved outbox entries;
-  `SavedChangesAsync` clears the buffer and detaches saved outbox entries so retries never duplicate or leak events.
+- **Transactional capture**: `AuditCaptureInterceptor` writes events into `audit_outbox` inside the operation's own
+  `SaveChanges` from three sources: (1) domain events collected by `ApplicationDbContext.SaveAndPublishAsync` and
+  mapped via modular `AuditActionMap` providers (`IAuditDomainEventMapProvider`; events implementing
+  `IAuditOnlyDomainEvent` are audited without being published to Wolverine, and domain events are cleared only after
+  `base.SaveChangesAsync` succeeds — and on conflicted entries in `UnitOfWork.ReloadConflictedEntitiesAsync` — so
+  retries preserve non-conflicted events without duplicates), (2) generic original-versus-current property diffs for
+  master data and shop settings classified in `AuditManifest` (`IAuditManifestProvider`; exact EF-model set equality
+  and `LogEventRedactor.IsCredentialName` guards enforced by unit tests; no-op `DbSet.Update` emits zero events;
+  each event's `ShopId` comes from the entity itself, never `IAuditContext.ActiveShopId`; domain events can suppress
+  redundant generic diffs on the same entity), and (3) explicit staging via `IAuditRecorder.Stage` inside the write
+  attempt immediately before `SaveChangesAsync`. `AuditEventWriter` (with `LogEventRedactorFieldClassifier`) produces
+  version-1 NDJSON (UUIDv7 `id`, credential names dropped and counted via `audit.event.fields_dropped`, personal
+  fields recorded as `changed: true` with no values, UTF-8 byte bounds of 256 B per string, 32 changes, and 16,384 B
+  per event with `changes` → `summary` → `context` truncation order, never throwing into a business save). Failed
+  saves, `ClearChanges`, `RollbackTransactionAsync`, and `RollbackToSavepointAsync` clear the buffer and detach
+  unsaved outbox entries; `SavedChangesAsync` clears the buffer and detaches saved outbox entries. Actor resolution
+  (`HttpAuditContext` + `IAuditActorScope`) supports `User`, `Device`, `Service` (`/internal/**` licensing callbacks),
+  `System` workers, and per-event overrides. A Roslyn source guard classifies every `ExecuteUpdate*`, `ExecuteDelete*`,
+  and write-verb (`INSERT`/`UPDATE`/`DELETE`/`MERGE`/`TRUNCATE`) raw-SQL invocation in an explicit allowlist.
 - **Sensitive reads (fail closed)**: global `AuditedReadFilter` inspects every `FileResult`. Every controller HTTP
   action reaching `File(...)` (directly or via a same-class helper) must carry `[AuditedRead]` or
   `[NotAuditedRead("reason")]` (enforced by a Roslyn source test). Unmarked file responses are refused with HTTP

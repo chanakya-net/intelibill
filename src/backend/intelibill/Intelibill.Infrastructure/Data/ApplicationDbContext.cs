@@ -207,7 +207,19 @@ public class ApplicationDbContext(
             .SelectMany(e => e.Entity.DomainEvents)
             .ToList();
 
-        var result = await base.SaveChangesAsync(cancellationToken);
+        auditStagingBuffer?.SetDomainEvents(domainEvents);
+
+        int result;
+        try
+        {
+            result = await base.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            DetachAddedAuditOutboxEntries();
+            auditStagingBuffer?.Clear();
+            throw;
+        }
 
         foreach (var entry in ChangeTracker.Entries<BaseEntity>())
         {
@@ -221,11 +233,27 @@ public class ApplicationDbContext(
         {
             foreach (var domainEvent in domainEvents)
             {
+                if (domainEvent is IAuditOnlyDomainEvent)
+                {
+                    continue;
+                }
+
                 await _messageBus.PublishAsync(domainEvent);
             }
         }
 
         return result;
+    }
+
+    private void DetachAddedAuditOutboxEntries()
+    {
+        foreach (var entry in ChangeTracker.Entries<AuditOutboxEntry>().ToArray())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.State = EntityState.Detached;
+            }
+        }
     }
 
     /// <summary>

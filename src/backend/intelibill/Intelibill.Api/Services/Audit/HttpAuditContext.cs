@@ -6,23 +6,22 @@ namespace Intelibill.Api.Services.Audit;
 
 internal sealed class HttpAuditContext(
     ICurrentSessionContext sessionContext,
-    IHttpContextAccessor httpContextAccessor) : IAuditContext
+    IHttpContextAccessor httpContextAccessor,
+    AuditActorScope? actorScope = null) : IAuditContext
 {
     private const string ActiveShopRoleClaim = "active_shop_role";
+    private const string LicensingServiceActorName = "licensing";
+    private static readonly PathString InternalPathPrefix = new("/internal");
 
-    public AuditActorKind ActorKind =>
-        httpContextAccessor.HttpContext is not null || sessionContext.UserId.HasValue
-            ? AuditActorKind.User
-            : AuditActorKind.System;
+    public AuditActorKind ActorKind => ResolveBaseActor().Kind;
 
-    public Guid? UserId => sessionContext.UserId;
+    public Guid? UserId => ResolveBaseActor().UserId;
 
     public Guid? ActiveShopId => sessionContext.ActiveShopId;
 
-    public string? Role =>
-        httpContextAccessor.HttpContext?.User.FindFirst(ActiveShopRoleClaim)?.Value;
+    public string? Role => ResolveBaseActor().Role;
 
-    public string? DeviceId => null;
+    public string? DeviceId => ResolveBaseActor().DeviceId;
 
     public string? TraceId
     {
@@ -36,5 +35,28 @@ internal sealed class HttpAuditContext(
     }
 
     public AuditActor ResolveActor(AuditActor? actorOverride = null) =>
-        actorOverride ?? new AuditActor(ActorKind, UserId, Role, DeviceId);
+        actorOverride ?? ResolveBaseActor();
+
+    private AuditActor ResolveBaseActor()
+    {
+        if (actorScope?.CurrentActor is { } scopedActor)
+        {
+            return scopedActor;
+        }
+
+        var httpContext = httpContextAccessor.HttpContext;
+        if (httpContext is not null
+            && httpContext.Request.Path.StartsWithSegments(InternalPathPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return new AuditActor(AuditActorKind.Service, null, LicensingServiceActorName, null);
+        }
+
+        if (httpContext is not null || sessionContext.UserId.HasValue)
+        {
+            var role = httpContext?.User.FindFirst(ActiveShopRoleClaim)?.Value;
+            return new AuditActor(AuditActorKind.User, sessionContext.UserId, role, null);
+        }
+
+        return new AuditActor(AuditActorKind.System, null, null, null);
+    }
 }

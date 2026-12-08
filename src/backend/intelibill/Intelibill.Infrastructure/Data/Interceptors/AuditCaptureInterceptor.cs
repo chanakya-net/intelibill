@@ -6,15 +6,18 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace Intelibill.Infrastructure.Data.Interceptors;
 
 /// <summary>
-/// Writes staged audit events into <c>audit_outbox</c> as part of the operation's own
-/// <c>SaveChanges</c>. Detaches stale entries on retry/failure and detaches saved entries
-/// after commit so long-lived contexts never duplicate or accumulate outbox rows.
+/// Writes audit events into <c>audit_outbox</c> as part of the operation's own <c>SaveChanges</c>
+/// from three sources: explicitly staged events, mapped domain events, and generic allowlisted
+/// change diffs. Detaches stale entries on retry/failure and detaches saved entries after commit
+/// so long-lived contexts never duplicate or accumulate outbox rows.
 /// </summary>
 internal sealed class AuditCaptureInterceptor(
     IAuditContext auditContext,
     AuditStagingBuffer stagingBuffer,
     AuditEventWriter eventWriter,
-    TimeProvider clock) : SaveChangesInterceptor
+    TimeProvider clock,
+    AuditManifest? manifest = null,
+    AuditActionMap? actionMap = null) : SaveChangesInterceptor
 {
     public override InterceptionResult<int> SavingChanges(
         DbContextEventData eventData,
@@ -71,14 +74,20 @@ internal sealed class AuditCaptureInterceptor(
         // Remove any Added outbox entries left behind by a previously failed save attempt.
         DetachOutboxEntries(context, addedOnly: true);
 
-        if (!stagingBuffer.HasEvents)
+        var eventsToWrite = CollectEvents(context);
+        if (eventsToWrite.Count == 0)
         {
             return;
         }
 
         var occurredAt = clock.GetUtcNow();
-        foreach (var staged in stagingBuffer.StagedEvents)
+        foreach (var staged in eventsToWrite)
         {
+            if (staged.ShopId == Guid.Empty)
+            {
+                continue;
+            }
+
             var serialized = eventWriter.Write(staged, auditContext, occurredAt);
             var entry = AuditOutboxEntry.Create(
                 serialized.EventId,
@@ -87,6 +96,39 @@ internal sealed class AuditCaptureInterceptor(
                 serialized.PayloadJson);
             context.Add(entry);
         }
+    }
+
+    private List<StagedAuditEvent> CollectEvents(DbContext context)
+    {
+        var events = new List<StagedAuditEvent>(stagingBuffer.StagedEvents.Count + stagingBuffer.DomainEvents.Count);
+        var suppressedEntities = new HashSet<AuditEntityRef>();
+
+        if (actionMap is not null && stagingBuffer.DomainEvents.Count > 0)
+        {
+            foreach (var domainEvent in stagingBuffer.DomainEvents)
+            {
+                foreach (var mapped in actionMap.Map(domainEvent))
+                {
+                    events.Add(mapped.Event);
+                    if (mapped.SuppressGenericCaptureFor is { } suppressed)
+                    {
+                        suppressedEntities.Add(suppressed);
+                    }
+                }
+            }
+        }
+
+        if (manifest is not null)
+        {
+            events.AddRange(AuditEntityChangeExtractor.Extract(context, manifest, suppressedEntities));
+        }
+
+        if (stagingBuffer.StagedEvents.Count > 0)
+        {
+            events.AddRange(stagingBuffer.StagedEvents);
+        }
+
+        return events;
     }
 
     private void CompleteSave(DbContext? context)
