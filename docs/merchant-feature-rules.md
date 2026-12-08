@@ -161,9 +161,11 @@ read; no file is ever truncated.
   validated synchronously at request time. Enqueueing is idempotent per `(shopId, operationKey)` and capped at
   `ExportJobs:MaxActiveJobsPerShop` (default `5`) concurrent queued/running jobs per shop. The worker executes
   at most `ExportJobs:MaxConcurrentJobs` (default `1`, range `1..4`) jobs at once, re-verifies live Owner/Manager
-  authority before generating output (`ExportJob.RequesterNoLongerAuthorised`), stores completed files in
-  tenant-scoped file storage for `FileStorage:ExportRetentionHours` (default `168` hours / 7 days, range `1..720`),
-  and pushes an `ExportJobCompleted` SignalR notice on `Completed` or `Failed`.
+  authority before generating output (`ExportJob.RequesterNoLongerAuthorised`), streams all eight export kinds
+  (`Sales`, `ProfitLoss`, `Tally`, `TallyBatch`, `TallyOpeningBalances`, `Gstr1`, `Gstr2b`, `Gstr3b`) directly to
+  tenant-scoped file storage (using bounded-memory page-by-page SAX streaming for Sales XLSX and crash-idempotent
+  tracked Tally batches keyed by job ID) for `FileStorage:ExportRetentionHours` (default `168` hours / 7 days,
+  range `1..720`), and pushes an `ExportJobCompleted` SignalR notice on `Completed` or `Failed`.
 
 ## Tally export
 

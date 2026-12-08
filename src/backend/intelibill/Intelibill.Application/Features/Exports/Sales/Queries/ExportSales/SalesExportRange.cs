@@ -3,7 +3,7 @@ using Intelibill.Application.Common.Errors;
 
 namespace Intelibill.Application.Features.Exports.Sales.Queries.ExportSales;
 
-internal static class SalesExportRange
+public static class SalesExportRange
 {
     private const int MaxDays = 366;
 

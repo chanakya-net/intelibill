@@ -128,11 +128,16 @@ positive charge after credit. Licensing owns the credit calculation and the deci
   (`export_jobs_shop_isolation`). Requests enqueue idempotently per `(shopId, operationKey)`, wake
   `ExportJobWorker` via an in-process channel (backed by a per-shop `ITenantWriteScope` fallback sweep), and
   execute inside a fresh DI scope where single-use `IWorkerSessionScope` establishes `app.active_shop_id` and
-  `app.current_user_id` for every query and inner `REPEATABLE READ` snapshot. Producers stream into an ephemeral
-  temp file, which `ExportJobRunner` hashes (SHA-256), uploads to `ITenantFileStore` (`LocalFilesystem` or
-  `AzureBlob` with Managed Identity under `exports/{shopId:N}/{jobId:N}`), commits `Completed`/`Failed`, and
-  announces via `IShopUpdatesNotifier` (`ExportJobCompleted`). `ExportJobRetentionWorker` deletes expired files
-  outside DB transactions and transitions rows to `Expired`.
+  `app.current_user_id` for every query and inner `REPEATABLE READ` snapshot. Eight `IExportStreamingProducer`
+  implementations (`Sales`, `ProfitLoss`, `Tally`, `TallyBatch`, `TallyOpeningBalances`, `Gstr1`, `Gstr2b`, `Gstr3b`)
+  stream directly into an ephemeral temp file — using bounded-memory page-by-page SAX streaming
+  (`IExportReadStore.OpenStreamingSnapshotAsync`) for Sales XLSX, SAX `OpenXmlWriter` for P&L/GSTR-1/GSTR-2B,
+  direct stream writers for PDF/JSON/Tally XML & ZIP, and crash-idempotent tracked `TallyExportBatch` creation keyed
+  by `batchId = jobId` (with streaming gzip archival to `tally-batches/{shopId:N}/{batchId:N}`). `ExportJobRunner`
+  hashes (SHA-256) the temp file, uploads to `ITenantFileStore` (`LocalFilesystem` or `AzureBlob` with Managed
+  Identity under `exports/{shopId:N}/{jobId:N}`), commits `Completed`/`Failed`, and announces via
+  `IShopUpdatesNotifier` (`ExportJobCompleted`). `ExportJobRetentionWorker` deletes expired files outside DB
+  transactions and transitions rows to `Expired`.
 - **GST outward ledger signs**: `gst_outward_lines` stores original invoice lines as non-negative (`≥ 0`), original
   credit-note lines as non-positive (`≤ 0`), and append-only cancellation rows with the opposite sign of the row they
   reverse (while keeping that row's `return_period`). `rate_percent` is always unsigned, so `SUM()` over a period

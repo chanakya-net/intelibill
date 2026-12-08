@@ -15,6 +15,21 @@ public sealed class Gstr2bReadService(Gstr2bAccess access, IGstReturnPeriodRepos
     private const int MaxChoiceCount = 100;
     private const int MaxCaseEvents = 500;
 
+    public async Task<ErrorOr<Gstr2bReport>> ReadAuthorizedReportAsync(
+        Guid shopId,
+        Guid actorUserId,
+        GstReturnMonth period,
+        CancellationToken ct)
+    {
+        var shop = await AuthorizeAsync(shopId, actorUserId, ct);
+        if (shop.IsError)
+        {
+            return shop.Errors;
+        }
+
+        return await ReadReportAsync(shop.Value, period, ct);
+    }
+
     internal async Task<ErrorOr<Gstr2bShop>> AuthorizeAsync(Guid shop, Guid actor, CancellationToken ct)
     {
         if (await access.CheckActorAsync(shop, actor, null, ct) is { } denied)

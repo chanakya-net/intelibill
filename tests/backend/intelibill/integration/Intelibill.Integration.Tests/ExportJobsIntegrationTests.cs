@@ -35,6 +35,7 @@ public sealed class ExportJobsIntegrationTests(PostgreSqlTestFixture fixture)
             fixture,
             configureTestServices: services =>
             {
+                services.RemoveAll<IExportStreamingProducer>();
                 services.AddSingleton<IExportStreamingProducer>(stubProducer);
                 services.RemoveAll<IShopUpdatesNotifier>();
                 services.AddSingleton<IShopUpdatesNotifier>(notifications);
@@ -208,6 +209,7 @@ public sealed class ExportJobsIntegrationTests(PostgreSqlTestFixture fixture)
             fixture,
             configureTestServices: services =>
             {
+                services.RemoveAll<IExportStreamingProducer>();
                 services.AddSingleton<IExportStreamingProducer>(stubProducer);
                 services.RemoveAll<IShopUpdatesNotifier>();
                 services.AddSingleton<IShopUpdatesNotifier>(notifications);

@@ -21,6 +21,7 @@ using Intelibill.Infrastructure.Observability;
 using Intelibill.Infrastructure.Repositories;
 using Intelibill.Infrastructure.Services.Auth;
 using Intelibill.Infrastructure.Services.Exports;
+using Intelibill.Infrastructure.Services.Exports.Streaming;
 using Intelibill.Infrastructure.Services.Barcodes;
 using Intelibill.Application.Features.Exports.Sales;
 using Intelibill.Application.Features.GstLedger;
@@ -55,6 +56,7 @@ public static class DependencyInjection
         AddAuthServices(services, configuration);
         AddExportServices(services);
         services.AddStorageAndExportJobs(configuration);
+        services.AddExportStreamingProducers();
         AddSharedCaches(services, configuration);
         AddRateLimiting(services, configuration);
         AddExternalLookupServices(services);
@@ -320,10 +322,8 @@ public static class DependencyInjection
         services.AddScoped<IBarcodeLabelPdfRenderer, BarcodeLabelPdfRenderer>();
         services.AddSingleton<Application.Features.GstReturns.Gstr3b.IGstr3bExcelRenderer, Gstr3bExcelRenderer>();
         services.AddSingleton<Application.Features.GstReturns.Gstr3b.IGstr3bPdfRenderer, Gstr3bPdfExportRenderer>();
-        services.AddScoped<Application.Features.GstReturns.Gstr1.Services.IGstReturnReadStore,
-            Services.GstReturns.GstReturnReadStore>();
-        services.AddSingleton<Application.Features.GstReturns.Gstr1.Services.IGstr1JsonRenderer,
-            Services.GstReturns.Gstr1JsonRenderer>();
+        services.AddScoped<Application.Features.GstReturns.Gstr1.Services.IGstReturnReadStore, Services.GstReturns.GstReturnReadStore>();
+        services.AddSingleton<Application.Features.GstReturns.Gstr1.Services.IGstr1JsonRenderer, Services.GstReturns.Gstr1JsonRenderer>();
         services.AddSingleton<Application.Features.GstReturns.Gstr1.Services.IGstr1ExcelRenderer,
             Services.GstReturns.Gstr1ExcelRenderer>();
     }
