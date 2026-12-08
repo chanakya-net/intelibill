@@ -41,6 +41,11 @@ public sealed class GetExportJobQueryHandler(
             return Errors.ExportJob.NotFound;
         }
 
+        if (job.Kind == ExportJobKind.AuditSearch && role != ShopRole.Owner)
+        {
+            return Errors.Audit.OwnerOnly;
+        }
+
         return ExportJobMapper.ToDto(job, clock.GetUtcNow());
     }
 }

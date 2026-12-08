@@ -1624,7 +1624,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_export_jobs_attempt_count", "attempt_count >= 0");
 
-                        t.HasCheckConstraint("ck_export_jobs_kind", "kind BETWEEN 1 AND 8");
+                        t.HasCheckConstraint("ck_export_jobs_kind", "kind BETWEEN 1 AND 9");
 
                         t.HasCheckConstraint("ck_export_jobs_size_bytes", "size_bytes IS NULL OR size_bytes >= 0");
 

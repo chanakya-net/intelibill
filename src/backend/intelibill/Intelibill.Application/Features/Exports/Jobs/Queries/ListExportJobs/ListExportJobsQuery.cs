@@ -71,6 +71,11 @@ public sealed class ListExportJobsQueryHandler(
             return Errors.Export.UserIsNotOwnerOrManager;
         }
 
+        if (query.Kind == ExportJobKind.AuditSearch && role != ShopRole.Owner)
+        {
+            return Errors.Audit.OwnerOnly;
+        }
+
         var parsedCursor = ExportJobCursor.TryParse(query.Cursor);
         var (items, hasMore) = await exportJobRepository.ListForShopAsync(
             query.ShopId,
@@ -82,7 +87,10 @@ public sealed class ListExportJobsQueryHandler(
             cancellationToken);
 
         var now = clock.GetUtcNow();
-        var dtos = items.Select(job => ExportJobMapper.ToDto(job, now)).ToList();
+        var visibleItems = role == ShopRole.Owner
+            ? items
+            : items.Where(job => job.Kind != ExportJobKind.AuditSearch).ToList();
+        var dtos = visibleItems.Select(job => ExportJobMapper.ToDto(job, now)).ToList();
         var nextCursor = hasMore && items.Count > 0
             ? ExportJobCursor.Encode(items[^1])
             : null;

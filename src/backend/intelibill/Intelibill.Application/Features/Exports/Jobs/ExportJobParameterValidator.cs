@@ -12,7 +12,7 @@ using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Application.Features.Exports.Jobs;
 
-public static class ExportJobParameterValidator
+public static partial class ExportJobParameterValidator
 {
     private const int MaxParametersJsonBytes = 16 * 1024;
     private const int MaxSearchLength = 200;
@@ -42,6 +42,7 @@ public static class ExportJobParameterValidator
             ExportJobKind.Gstr1 => ValidateGstr1(parameters),
             ExportJobKind.Gstr2b => ValidateGstr2b(parameters),
             ExportJobKind.Gstr3b => ValidateGstr3b(parameters),
+            ExportJobKind.AuditSearch => ValidateAuditSearch(parameters),
             _ => Errors.ExportJob.UnsupportedKind,
         };
     }

@@ -162,7 +162,10 @@ internal sealed partial class ExportJobRunner(
         }
 
         var role = await shopRepository.GetActiveRoleAsync(job.RequestedBy, shopId, cancellationToken);
-        if (role is not (ShopRole.Owner or ShopRole.Manager))
+        var isAuthorized = job.Kind == ExportJobKind.AuditSearch
+            ? role == ShopRole.Owner
+            : role is ShopRole.Owner or ShopRole.Manager;
+        if (!isAuthorized)
         {
             await FailAndNotifyAsync(
                 job,
