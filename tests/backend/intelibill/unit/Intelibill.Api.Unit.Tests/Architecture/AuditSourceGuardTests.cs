@@ -82,27 +82,23 @@ public sealed partial class AuditSourceGuardTests
     public void OnlyAuditOutboxRepository_DeletesFromAuditOutbox()
     {
         var merchantSrc = Path.Combine(FindRepoRoot(), "src/backend/intelibill");
-        var migrationsDir = $"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}";
-        var objDir = $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}";
-        var binDir = $"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}";
-        var sourceFiles = Directory.GetFiles(merchantSrc, "*.cs", SearchOption.AllDirectories)
-            .Where(path => !path.Contains(migrationsDir, StringComparison.Ordinal))
-            .Where(path => !path.Contains(objDir, StringComparison.Ordinal))
-            .Where(path => !path.Contains(binDir, StringComparison.Ordinal))
-            .ToArray();
+        var sourceFiles = EnumerateMerchantSources(merchantSrc);
 
         var offenders = new List<string>();
         foreach (var path in sourceFiles)
         {
-            if (path.EndsWith("AuditOutboxRepository.cs", StringComparison.Ordinal))
+            if (path.EndsWith("AuditOutboxRepository.cs", StringComparison.Ordinal)
+                && !path.EndsWith("IdentityAuditOutboxRepository.cs", StringComparison.Ordinal))
             {
                 continue;
             }
 
             var text = File.ReadAllText(path);
-            var deletesTableSql = text.Contains("DELETE FROM", StringComparison.OrdinalIgnoreCase)
-                && text.Contains("audit_outbox", StringComparison.OrdinalIgnoreCase);
+            var scrubbedIdentityTable = text.Replace("identity_audit_outbox", string.Empty, StringComparison.OrdinalIgnoreCase);
+            var deletesTableSql = scrubbedIdentityTable.Contains("DELETE FROM", StringComparison.OrdinalIgnoreCase)
+                && scrubbedIdentityTable.Contains("audit_outbox", StringComparison.OrdinalIgnoreCase);
             var deletesDbSet = text.Contains("AuditOutboxEntries", StringComparison.Ordinal)
+                && !text.Contains("IdentityAuditOutboxEntries", StringComparison.Ordinal)
                 && (text.Contains("ExecuteDelete", StringComparison.Ordinal)
                     || text.Contains(".Remove(", StringComparison.Ordinal)
                     || text.Contains(".RemoveRange(", StringComparison.Ordinal));
@@ -114,6 +110,49 @@ public sealed partial class AuditSourceGuardTests
         }
 
         Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void OnlyIdentityAuditOutboxRepository_DeletesFromIdentityAuditOutbox()
+    {
+        var merchantSrc = Path.Combine(FindRepoRoot(), "src/backend/intelibill");
+        var sourceFiles = EnumerateMerchantSources(merchantSrc);
+
+        var offenders = new List<string>();
+        foreach (var path in sourceFiles)
+        {
+            if (path.EndsWith("IdentityAuditOutboxRepository.cs", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var text = File.ReadAllText(path);
+            var deletesTableSql = text.Contains("DELETE FROM", StringComparison.OrdinalIgnoreCase)
+                && text.Contains("identity_audit_outbox", StringComparison.OrdinalIgnoreCase);
+            var deletesDbSet = text.Contains("IdentityAuditOutboxEntries", StringComparison.Ordinal)
+                && (text.Contains("ExecuteDelete", StringComparison.Ordinal)
+                    || text.Contains(".Remove(", StringComparison.Ordinal)
+                    || text.Contains(".RemoveRange(", StringComparison.Ordinal));
+
+            if (deletesTableSql || deletesDbSet)
+            {
+                offenders.Add(Path.GetRelativePath(merchantSrc, path));
+            }
+        }
+
+        Assert.Empty(offenders);
+    }
+
+    private static string[] EnumerateMerchantSources(string merchantSrc)
+    {
+        var migrationsDir = $"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}";
+        var objDir = $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}";
+        var binDir = $"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}";
+        return Directory.GetFiles(merchantSrc, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains(migrationsDir, StringComparison.Ordinal))
+            .Where(path => !path.Contains(objDir, StringComparison.Ordinal))
+            .Where(path => !path.Contains(binDir, StringComparison.Ordinal))
+            .ToArray();
     }
 
     private static List<string> FindUnmarkedFileActions(IReadOnlyList<(string Path, string Content)> sources)

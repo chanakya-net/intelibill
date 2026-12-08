@@ -356,6 +356,9 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
                 IF to_regclass('public.audit_outbox') IS NOT NULL THEN
                     REVOKE UPDATE ON public.audit_outbox FROM merchant_runtime;
                 END IF;
+                IF to_regclass('public.identity_audit_outbox') IS NOT NULL THEN
+                    REVOKE UPDATE ON public.identity_audit_outbox FROM merchant_runtime;
+                END IF;
                 IF to_regprocedure('public.pending_shop_enforcement_activations()') IS NOT NULL THEN
                     GRANT EXECUTE ON FUNCTION public.pending_shop_enforcement_activations() TO merchant_runtime;
                 END IF;

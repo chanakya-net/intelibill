@@ -1,8 +1,15 @@
 namespace Intelibill.Api.Filters.Audit;
 
+public enum AuditReadScope
+{
+    Shop,
+    Account,
+}
+
 /// <summary>
-/// Marks an HTTP action whose <c>FileResult</c> response must be audited before the file is served.
-/// Recording fails closed with HTTP 503 if the outbox insert fails.
+/// Marks an HTTP action whose successful response (<c>FileResult</c> download or report GET)
+/// must be audited before the response is served. Recording fails closed with HTTP 503 if the
+/// outbox insert fails.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class AuditedReadAttribute : Attribute
@@ -20,13 +27,17 @@ public sealed class AuditedReadAttribute : Attribute
 
     public string EntityType { get; }
 
+    public AuditReadScope Scope { get; init; } = AuditReadScope.Shop;
+
     public string? EntityIdRouteKey { get; init; }
 
     public string? ExportKind { get; init; }
+
+    public string? ReportKind { get; init; }
 }
 
 /// <summary>
-/// Explicitly excludes an HTTP action returning a <c>FileResult</c> from shop-scoped read auditing.
+/// Explicitly excludes an HTTP action returning a <c>FileResult</c> from read auditing.
 /// Requires a documented reason.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]

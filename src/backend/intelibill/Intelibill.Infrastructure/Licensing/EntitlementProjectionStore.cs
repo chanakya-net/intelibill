@@ -1,6 +1,7 @@
 using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using System.Text.Json;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Features.Licensing;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Policies;
@@ -19,7 +20,9 @@ public sealed partial class EntitlementProjectionStore(
     TimeProvider clock,
     ShopLicenceFence fence,
     [Microsoft.Extensions.DependencyInjection.FromKeyedServices(ShopTrialsV1.DeliverySection)] TimeProvider? businessClock = null,
-    IOptionsMonitor<LicensingEnforcementOptions>? enforcementOptions = null)
+    IOptionsMonitor<LicensingEnforcementOptions>? enforcementOptions = null,
+    IAuditRecorder? auditRecorder = null,
+    IAuditActorScope? auditActorScope = null)
 {
     private static Error Replayed => Error.Unauthorized("Entitlement.Replayed");
     private static Error Conflict => Error.Conflict("Entitlement.EventMismatch");
@@ -74,6 +77,8 @@ public sealed partial class EntitlementProjectionStore(
         if (nextAccount)
             UpdateAccount(snapshot, plan.Account);
         var activated = ApplyShopProjection(snapshot, plan, nextShop, appliedAt);
+        using var auditScope = BeginLicensingAuditScope();
+        StageEntitlementAuditEvents(snapshot, plan, nextAccount, nextShop, activated, appliedAt);
         await db.SaveChangesAsync(ct);
         await RecordActivationsAsync(snapshot, plan, appliedAt, ct);
         await new LeasedHttpOutbox(db).AppendAsync(snapshot.EventId, snapshot.AccountId, snapshot.ShopId,

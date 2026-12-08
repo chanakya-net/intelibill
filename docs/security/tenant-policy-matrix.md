@@ -67,6 +67,14 @@ runtime role never holds `TRUNCATE`), leaving `SELECT, INSERT, DELETE` so the sh
 under `ITenantWriteScope.EnterAsync(shopId)`. Only `AuditOutboxRepository` deletes shipped rows; a source test
 enforces that no other code deletes from `audit_outbox`.
 
+Global identity and account audit outbox rows (`identity_audit_outbox`) are classified `GlobalIdentityData` (no RLS,
+like `identity_mail` and `identity_sms`) because sign-in, sign-out, credential changes, session revocations, shop
+switches, and account-scoped billing downloads run without a single active shop. Runtime grants explicitly revoke
+`UPDATE` on `identity_audit_outbox` (and the runtime role never holds `TRUNCATE`), leaving `SELECT, INSERT, DELETE`
+so `IdentityAuditShipper` can drain shipped user batches to `audit/accounts/{userId:N}/{yyyy}/{MM}/{dd}.ndjson.gz`.
+Only `IdentityAuditOutboxRepository` deletes shipped rows; a source test enforces that no other code deletes from
+`identity_audit_outbox`.
+
 ## Classify a new table
 
 1. Add one entry to `TenantPolicyManifest.Entries`: `Tenant`, `Child`, or `Exempt` with a written reason.

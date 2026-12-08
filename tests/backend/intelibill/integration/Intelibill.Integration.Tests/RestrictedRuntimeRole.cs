@@ -89,6 +89,9 @@ internal static class RestrictedRuntimeRole
                 if to_regclass('public.audit_outbox') is not null then
                     revoke update on public.audit_outbox from {Name};
                 end if;
+                if to_regclass('public.identity_audit_outbox') is not null then
+                    revoke update on public.identity_audit_outbox from {Name};
+                end if;
                 if to_regprocedure('public.claimable_export_job_shops(timestamptz,uuid)') is not null then
                     grant execute on function public.claimable_export_job_shops(timestamptz,uuid) to {Name};
                 end if;

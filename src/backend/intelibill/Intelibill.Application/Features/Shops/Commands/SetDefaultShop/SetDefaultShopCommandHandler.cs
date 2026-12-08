@@ -1,3 +1,4 @@
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Licensing;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
@@ -10,7 +11,8 @@ namespace Intelibill.Application.Features.Shops.Commands.SetDefaultShop;
 public sealed class SetDefaultShopCommandHandler(
     IUserRepository userRepository,
     IAuthSessionRepository sessions,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    IIdentityAuditRecorder? identityAudit = null)
 {
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<ShopPreferenceResult>> HandleAsync(SetDefaultShopCommand command, CancellationToken cancellationToken)
@@ -47,6 +49,18 @@ public sealed class SetDefaultShopCommandHandler(
         // saved default would never decide anything: the next sign-in would reopen whichever shop
         // the operator happened to be in last. This moves the preference, not this device's scope.
         targetMembership.MarkUsed();
+
+        identityAudit?.Stage(new StagedIdentityAuditEvent(
+            command.UserId,
+            AuditActions.ShopSwitched,
+            AuditCategory.Settings,
+            new AuditEntityRef("User", command.UserId.ToString("D")),
+            Summary: new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["mode"] = "default-preference",
+                ["targetShopId"] = command.ShopId.ToString("D"),
+            },
+            ActorOverride: new AuditActor(AuditActorKind.User, command.UserId, null, null)));
 
         return await sessions.CommitAsync(cancellationToken)
             ? new ShopPreferenceResult(command.ActiveShopId, AuthShopSelection.Describe(user))

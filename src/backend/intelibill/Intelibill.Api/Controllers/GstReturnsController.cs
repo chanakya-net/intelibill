@@ -86,6 +86,7 @@ public sealed class GstReturnsController(IMessageBus bus) : AuthenticatedControl
     /// <param name="period">First month of the return period, written <c>yyyy-MM</c>.</param>
     [HttpGet("{returnType}/{period}/gstr1")]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(AuditActions.ReportViewed, "Report", ReportKind = "Gstr1Summary")]
     public async Task<IActionResult> GetGstr1Summary(
         string returnType,
         string period,

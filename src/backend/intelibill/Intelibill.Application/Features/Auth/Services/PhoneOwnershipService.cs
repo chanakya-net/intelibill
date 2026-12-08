@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using ErrorOr;
 using FluentValidation;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Features.Auth.DTOs;
@@ -23,7 +24,8 @@ public sealed class PhoneOwnershipService(
     IPhoneAuthPolicy policy,
     IPhoneCodeHasher codes,
     ReauthenticationProofs reauthentication,
-    TimeProvider clock) : IPhoneOwnershipService
+    TimeProvider clock,
+    IIdentityAuditRecorder? identityAudit = null) : IPhoneOwnershipService
 {
     public Task<ErrorOr<PhoneChallengeReceipt>> RequestEnrollmentAsync(string phone, CancellationToken ct) =>
         RequestAsync(phone, PhoneChallengePurposes.Enrollment, ct);
@@ -219,6 +221,18 @@ public sealed class PhoneOwnershipService(
         // did not do this would notice.
         if (previous is not null) sms.QueueSecurityNotice(previous, bound: false);
         sms.QueueSecurityNotice(challenge.Destination, bound: true);
+
+        identityAudit?.Stage(new StagedIdentityAuditEvent(
+            user.Id,
+            AuditActions.UserCredentialChanged,
+            AuditCategory.Access,
+            new AuditEntityRef("User", user.Id.ToString("D")),
+            Summary: new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["kind"] = "phone-changed",
+                ["sessionsRevoked"] = "true",
+            },
+            ActorOverride: new AuditActor(AuditActorKind.User, user.Id, null, null)));
 
         return await repository.CommitAsync(ct) ? true : Errors.Phone.PhoneUnavailable;
     }

@@ -10687,6 +10687,44 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Audit.IdentityAuditOutboxEntry", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(id);
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("payload");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_identity_audit_outbox");
+
+                b.HasIndex("UserId", "Id")
+                    .HasDatabaseName("ix_identity_audit_outbox_user_id_id");
+
+                b.ToTable("identity_audit_outbox", t =>
+                    {
+                        t.HasCheckConstraint("ck_identity_audit_outbox_payload_bytes", "octet_length(payload) <= 16384");
+                    });
+            });
+
         modelBuilder.Entity("Intelibill.Domain.Entities.AccountLicenseRestriction", b =>
             {
                 b.HasOne("Intelibill.Domain.Entities.LicenseGrantEvidence", null)

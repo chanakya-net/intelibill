@@ -22,9 +22,19 @@ public interface IAuditRecorder
     void Stage(StagedAuditEvent auditEvent);
 }
 
+public interface IIdentityAuditRecorder
+{
+    void Stage(StagedIdentityAuditEvent auditEvent);
+}
+
 public interface IAuditOutboxWriter
 {
     Task WriteAsync(SerializedAuditEvent auditEvent, CancellationToken cancellationToken = default);
+}
+
+public interface IIdentityAuditOutboxWriter
+{
+    Task WriteAsync(SerializedIdentityAuditEvent auditEvent, CancellationToken cancellationToken = default);
 }
 
 public interface IAuditArchive
@@ -33,6 +43,15 @@ public interface IAuditArchive
         Guid shopId,
         DateOnly utcDay,
         IReadOnlyList<AuditOutboxItem> events,
+        CancellationToken cancellationToken = default);
+}
+
+public interface IIdentityAuditArchive
+{
+    Task AppendAccountAsync(
+        Guid userId,
+        DateOnly utcDay,
+        IReadOnlyList<IdentityAuditOutboxItem> events,
         CancellationToken cancellationToken = default);
 }
 

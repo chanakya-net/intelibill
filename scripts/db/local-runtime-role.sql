@@ -59,6 +59,9 @@ DO $$ BEGIN
   IF to_regclass('public.audit_outbox') IS NOT NULL THEN
     REVOKE UPDATE ON public.audit_outbox FROM intelibill_app;
   END IF;
+  IF to_regclass('public.identity_audit_outbox') IS NOT NULL THEN
+    REVOKE UPDATE ON public.identity_audit_outbox FROM intelibill_app;
+  END IF;
   IF to_regprocedure('public.claim_entitlement_delivery(timestamptz,uuid)') IS NOT NULL THEN
     GRANT EXECUTE ON FUNCTION public.claim_entitlement_delivery(timestamptz,uuid) TO intelibill_app;
   END IF;
@@ -107,7 +110,7 @@ where n.nspname = 'public'
   and c.relname <> '__EFMigrationsHistory'
   and not (has_table_privilege('intelibill_app', c.oid, 'SELECT')
        and has_table_privilege('intelibill_app', c.oid, 'INSERT')
-       and (case when c.relname = 'audit_outbox'
+       and (case when c.relname in ('audit_outbox', 'identity_audit_outbox')
                  then not has_table_privilege('intelibill_app', c.oid, 'UPDATE')
                  else has_table_privilege('intelibill_app', c.oid, 'UPDATE')
             end)

@@ -1,5 +1,6 @@
 using Intelibill.Api.Filters.Audit;
 using Intelibill.Api.Middleware.RateLimiting;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Features.Billing;
 using Intelibill.Shared.Contracts.V1;
@@ -32,7 +33,11 @@ public sealed partial class BillingController
     [HttpGet(OrdersRoute + "/{orderId:guid}/billing-documents/{versionId:guid}/content")]
     [RateLimit(Limit = 60, PeriodInMinutes = 60, BackoffMinutes = 5, FailClosed = true)]
     [LicenceAction(LicenceAction.Billing)]
-    [NotAuditedRead("Account-scoped billing download; audited through the account outbox in slice 5.")]
+    [AuditedRead(
+        AuditActions.BillingDocumentDownloaded,
+        "BillingDocument",
+        EntityIdRouteKey = "versionId",
+        Scope = AuditReadScope.Account)]
     public async Task<IActionResult> DownloadBillingDocument(Guid accountId, Guid orderId, Guid versionId,
         [FromServices] IMerchantBillingDocuments service, CancellationToken ct)
     {

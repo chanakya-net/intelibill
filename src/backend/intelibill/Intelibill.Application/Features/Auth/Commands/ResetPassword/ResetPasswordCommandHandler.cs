@@ -1,3 +1,4 @@
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Licensing;
 using System.Security.Cryptography;
 using System.Text;
@@ -15,7 +16,8 @@ public sealed class ResetPasswordCommandHandler(
     IPasswordHasher passwordHasher,
     IEmailOwnershipRepository ownership,
     IIdentityMailOutbox mail,
-    TimeProvider clock)
+    TimeProvider clock,
+    IIdentityAuditRecorder? identityAudit = null)
 {
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<bool>> HandleAsync(
@@ -51,6 +53,18 @@ public sealed class ResetPasswordCommandHandler(
 
         // The address the reset was proven against, committed with the change itself.
         if (mail.Enabled) mail.QueuePasswordChangedNotice(resetToken.Destination);
+
+        identityAudit?.Stage(new StagedIdentityAuditEvent(
+            user.Id,
+            AuditActions.UserCredentialChanged,
+            AuditCategory.Access,
+            new AuditEntityRef("User", user.Id.ToString("D")),
+            Summary: new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["kind"] = "password-reset",
+                ["sessionsRevoked"] = "true",
+            },
+            ActorOverride: new AuditActor(AuditActorKind.User, user.Id, null, null)));
 
         if (!await ownership.CommitAsync(cancellationToken)) return Errors.Auth.InvalidPasswordResetToken;
 

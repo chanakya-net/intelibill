@@ -1,6 +1,7 @@
 using Intelibill.Shared.Web.Persistence;
 using System.Text.Json;
 using ErrorOr;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Domain.Interfaces.Repositories;
 using Intelibill.Infrastructure.Data;
@@ -13,9 +14,15 @@ using static Intelibill.Shared.Contracts.V1.CoverageTransferApprovalsV1;
 
 namespace Intelibill.Infrastructure.Licensing;
 
-internal sealed class MerchantCoverageTransferReceiver(ApplicationDbContext db, EntitlementProjectionStore projection,
-    IMembershipAuthorityRepository memberships, IAuthSessionRepository sessions, TimeProvider transportClock,
-    [FromKeyedServices(ShopTrialsV1.DeliverySection)] TimeProvider clock) : ICoverageTransferReceiver
+internal sealed class MerchantCoverageTransferReceiver(
+    ApplicationDbContext db,
+    EntitlementProjectionStore projection,
+    IMembershipAuthorityRepository memberships,
+    IAuthSessionRepository sessions,
+    TimeProvider transportClock,
+    [FromKeyedServices(ShopTrialsV1.DeliverySection)] TimeProvider clock,
+    IAuditRecorder? auditRecorder = null,
+    IAuditActorScope? auditActorScope = null) : ICoverageTransferReceiver
 {
     public async Task<ErrorOr<Success>> ReceiveAsync(TransferCommandV1 c, byte[] body, VerifiedServiceAssertion proof,
         CancellationToken ct)
@@ -114,6 +121,25 @@ internal sealed class MerchantCoverageTransferReceiver(ApplicationDbContext db, 
         var bytes = JsonSerializer.SerializeToUtf8Bytes(ack, EntitlementSnapshotsV1.Json);
         await new LeasedHttpOutbox(db).AppendAsync(c.EventId, c.SourceAccountId, c.ShopId, Receipt, bytes,
             SignedServiceAssertion.Digest(bytes), EntitlementSnapshotsV1.Instant(transportClock), ct);
+        if (auditRecorder is not null)
+        {
+            using var auditScope = auditActorScope?.UseService("licensing");
+            auditRecorder.Stage(new StagedAuditEvent(
+                c.ShopId,
+                AuditActions.LicenceCoverageTransferDecided,
+                AuditCategory.Fact,
+                new AuditEntityRef("CoverageTransfer", c.TransferId.ToString("D")),
+                Summary: new Dictionary<string, string?>(StringComparer.Ordinal)
+                {
+                    ["eventId"] = c.EventId.ToString("D"),
+                    ["sourceAccountId"] = c.SourceAccountId.ToString("D"),
+                    ["destinationAccountId"] = c.DestinationAccountId.ToString("D"),
+                    ["phase"] = c.Phase,
+                    ["outcome"] = outcome,
+                    ["reason"] = reason,
+                }));
+            await db.SaveChangesAsync(ct);
+        }
     }
 
     private sealed record Prior(string Digest, string Outcome, byte[] Command);

@@ -8,6 +8,8 @@ using Intelibill.Domain.Enums;
 using Intelibill.Application.Features.Payments.DTOs;
 using ErrorOr;
 using Intelibill.Api.Extensions;
+using Intelibill.Api.Filters.Audit;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Features.Suppliers.Commands.AddSupplier;
 using Intelibill.Application.Features.Suppliers.Commands.DeleteSupplier;
 using Intelibill.Application.Features.Suppliers.Commands.EditSupplier;
@@ -47,6 +49,11 @@ public sealed class SuppliersController : AuthenticatedControllerBase
 
     [HttpGet("{supplierId:guid}/ledger")]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(
+        AuditActions.ReportViewed,
+        "SupplierLedger",
+        EntityIdRouteKey = "supplierId",
+        ReportKind = "SupplierLedger")]
     public async Task<IActionResult> GetSupplierLedger(Guid supplierId, CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
