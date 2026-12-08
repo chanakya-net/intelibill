@@ -59,6 +59,7 @@ public static class DependencyInjection
         services.AddStorageAndExportJobs(configuration);
         services.AddExportStreamingProducers();
         services.AddAuditTrail(configuration);
+        services.AddAuditTrailReads();
         AddSharedCaches(services, configuration);
         AddRateLimiting(services, configuration);
         AddExternalLookupServices(services);
