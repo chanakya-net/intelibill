@@ -207,12 +207,13 @@ public class ApplicationDbContext(
             .SelectMany(e => e.Entity.DomainEvents)
             .ToList();
 
+        var result = await base.SaveChangesAsync(cancellationToken);
+
         foreach (var entry in ChangeTracker.Entries<BaseEntity>())
         {
             entry.Entity.ClearDomainEvents();
         }
 
-        var result = await base.SaveChangesAsync(cancellationToken);
         if (commitTransaction)
             await Database.CommitTransactionAsync(cancellationToken);
 

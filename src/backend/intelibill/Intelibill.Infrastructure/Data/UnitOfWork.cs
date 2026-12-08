@@ -1,4 +1,5 @@
 using Intelibill.Application.Common.Audit;
+using Intelibill.Domain.Common;
 using Intelibill.Domain.Interfaces;
 using Intelibill.Shared.Web.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -82,6 +83,12 @@ public class UnitOfWork(
             return;
 
         foreach (var entry in concurrencyException.Entries)
+        {
             await entry.ReloadAsync(cancellationToken);
+            if (entry.Entity is BaseEntity baseEntity)
+            {
+                baseEntity.ClearDomainEvents();
+            }
+        }
     }
 }
