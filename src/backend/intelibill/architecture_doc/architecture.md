@@ -120,9 +120,19 @@ positive charge after credit. Licensing owns the credit calculation and the deci
   its bill/stock allocations before rendering. Separate UTF-8 TallyPrime envelopes use the configured company
   and names, with entity-derived voucher IDs and immutable party names for tracked exports.
   The tracked operation locks the profile and saves the batch, canonical item hashes and new party names
-  atomically. History is tenant-scoped and keeps the original ZIP or XML for 90 days of downloads.
+  atomically. History is tenant-scoped and keeps the original ZIP or XML in `ITenantFileStore`
+  (`tally-batches/{shopId:N}/{batchId:N}`, with fallback reads for legacy `bytea` rows) for 90 days of downloads.
   Expense copies created for supplier settlements and till movements already represented by source vouchers
   are excluded. Outside-till refunds and unresolved stand-alone store-credit voids use clearing ledgers.
+- **Background export jobs & tenant file storage**: `export_jobs` is tenant-isolated by forced RLS
+  (`export_jobs_shop_isolation`). Requests enqueue idempotently per `(shopId, operationKey)`, wake
+  `ExportJobWorker` via an in-process channel (backed by a per-shop `ITenantWriteScope` fallback sweep), and
+  execute inside a fresh DI scope where single-use `IWorkerSessionScope` establishes `app.active_shop_id` and
+  `app.current_user_id` for every query and inner `REPEATABLE READ` snapshot. Producers stream into an ephemeral
+  temp file, which `ExportJobRunner` hashes (SHA-256), uploads to `ITenantFileStore` (`LocalFilesystem` or
+  `AzureBlob` with Managed Identity under `exports/{shopId:N}/{jobId:N}`), commits `Completed`/`Failed`, and
+  announces via `IShopUpdatesNotifier` (`ExportJobCompleted`). `ExportJobRetentionWorker` deletes expired files
+  outside DB transactions and transitions rows to `Expired`.
 - **GST outward ledger signs**: `gst_outward_lines` stores original invoice lines as non-negative (`≥ 0`), original
   credit-note lines as non-positive (`≤ 0`), and append-only cancellation rows with the opposite sign of the row they
   reverse (while keeping that row's `return_period`). `rate_percent` is always unsigned, so `SUM()` over a period

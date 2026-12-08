@@ -1,6 +1,7 @@
 using System.Data;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
+using Intelibill.Application.Common.Storage;
 using Intelibill.Application.Features.Exports.Sales.Services;
 using Intelibill.Application.Features.Exports.Tally;
 using BusinessTimeZones = Intelibill.Domain.Common.BusinessTimeZones;
@@ -20,12 +21,14 @@ public sealed class TallyExports(
     TallyExportCatalog catalog,
     TallyExportXml xml,
     ITallyOpeningBalancesExport openingBalances,
+    ITenantFileStore fileStore,
     TimeProvider clock) : ITallyExports
 {
     public async Task<ErrorOr<TallyExportFile>> ExportAsync(TallyExportRequest request, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        string? writtenStorageKey = null;
 
         try
         {
@@ -42,6 +45,7 @@ public sealed class TallyExports(
                 {
                     return Errors.Shop.ShopNotFound;
                 }
+
                 settings = await tracking.LockProfileAsync(request.ShopId, ct);
             }
 
@@ -59,18 +63,25 @@ public sealed class TallyExports(
             if (request.BatchId is { } batchId)
             {
                 var rendered = loaded.Value;
-                var batch = BuildBatch(request, rendered, batchId, now);
-                tracking.Add(batch, rendered.Result.Items, rendered.Ledgers.NewParties);
-                settings.RecordExport();
+                writtenStorageKey = TenantFileKeys.TallyBatch(request.ShopId, batchId);
+                await PersistBatchArchiveAsync(request.ShopId, writtenStorageKey, rendered.Result.File.Content, ct);
+                StageTrackedBatch(request, rendered, settings, batchId, writtenStorageKey, now);
                 await db.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
+                writtenStorageKey = null;
             }
 
             return loaded.Value.Result.File;
         }
-        catch (Exception exception) when (request.BatchId is not null && IsConcurrent(exception))
+        catch (Exception exception)
         {
-            return Errors.TallyExport.ConcurrentExport;
+            await DeleteBatchArchiveBestEffortAsync(request.ShopId, writtenStorageKey);
+            if (request.BatchId is not null && IsConcurrent(exception))
+            {
+                return Errors.TallyExport.ConcurrentExport;
+            }
+
+            throw;
         }
     }
 
@@ -93,12 +104,31 @@ public sealed class TallyExports(
             return Errors.TallyExport.BatchNotFound;
         }
 
-        if (batch.Content is null || batch.RequestedAt < clock.GetUtcNow().AddDays(-TallyExportTracking.RetentionDays))
+        if (batch.RequestedAt < clock.GetUtcNow().AddDays(-TallyExportTracking.RetentionDays))
         {
             return Errors.TallyExport.BatchContentExpired;
         }
 
-        var content = TallyExportTracking.Decompress(batch.Content);
+        byte[] content;
+        if (!string.IsNullOrWhiteSpace(batch.StorageKey))
+        {
+            await using var stored = await fileStore.OpenReadAsync(shopId, batch.StorageKey, ct);
+            if (stored is null)
+            {
+                return Errors.TallyExport.BatchContentExpired;
+            }
+
+            content = await TallyExportTracking.DecompressAsync(stored.Content, ct);
+        }
+        else if (batch.Content is not null)
+        {
+            content = TallyExportTracking.Decompress(batch.Content);
+        }
+        else
+        {
+            return Errors.TallyExport.BatchContentExpired;
+        }
+
         return new TallyExportFile(content, batch.ContentType, batch.FileName,
             batch.MasterCount, batch.VoucherCount, batch.AlterCount, batch.CancelCount, batch.Id);
     }
@@ -191,8 +221,53 @@ public sealed class TallyExports(
         return new TallyLoadedExport(ledgers, new TallyRenderResult(file, []));
     }
 
+    private async Task PersistBatchArchiveAsync(
+        Guid shopId,
+        string storageKey,
+        byte[] rawContent,
+        CancellationToken ct)
+    {
+        var compressed = TallyExportTracking.Compress(rawContent);
+        await using var stream = new MemoryStream(compressed, writable: false);
+        await fileStore.WriteAsync(shopId, storageKey, stream, "application/gzip", ct);
+    }
+
+    private async Task DeleteBatchArchiveBestEffortAsync(Guid shopId, string? storageKey)
+    {
+        if (string.IsNullOrWhiteSpace(storageKey))
+        {
+            return;
+        }
+
+        try
+        {
+            await fileStore.DeleteAsync(shopId, storageKey, CancellationToken.None);
+        }
+        catch
+        {
+            // Best-effort orphan cleanup; lifecycle policy also removes expired blobs.
+        }
+    }
+
+    private void StageTrackedBatch(
+        TallyExportRequest request,
+        TallyLoadedExport rendered,
+        ShopTallySettings settings,
+        Guid batchId,
+        string storageKey,
+        DateTimeOffset now)
+    {
+        var batch = BuildBatch(request, rendered, batchId, storageKey, now);
+        tracking.Add(batch, rendered.Result.Items, rendered.Ledgers.NewParties);
+        settings.RecordExport();
+    }
+
     private static TallyExportBatch BuildBatch(
-        TallyExportRequest request, TallyLoadedExport rendered, Guid id, DateTimeOffset now)
+        TallyExportRequest request,
+        TallyLoadedExport rendered,
+        Guid id,
+        string storageKey,
+        DateTimeOffset now)
     {
         var file = rendered.Result.File;
         var batch = new TallyExportBatch
@@ -214,7 +289,7 @@ public sealed class TallyExports(
             FileName = file.FileName,
             ContentType = file.ContentType,
         };
-        batch.StoreContent(TallyExportTracking.Compress(file.Content));
+        batch.StoreInFileStore(storageKey);
         return batch;
     }
 

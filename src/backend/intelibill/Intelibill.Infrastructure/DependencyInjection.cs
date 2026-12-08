@@ -30,6 +30,7 @@ using Intelibill.Infrastructure.Services.PurchaseOrders;
 using Intelibill.Infrastructure.Services.Operations;
 using Intelibill.Infrastructure.Services.Payments;
 using Intelibill.Infrastructure.Services.StockIntake;
+using Intelibill.Infrastructure.Services.Storage;
 using Intelibill.Infrastructure.Services.RateLimiting;
 using Intelibill.Shared.Security;
 using Microsoft.EntityFrameworkCore;
@@ -53,11 +54,11 @@ public static class DependencyInjection
         AddRepositories(services, configuration);
         AddAuthServices(services, configuration);
         AddExportServices(services);
+        services.AddStorageAndExportJobs(configuration);
         AddSharedCaches(services, configuration);
         AddRateLimiting(services, configuration);
         AddExternalLookupServices(services);
         AddPurchaseOrderNumbering(services);
-
         return services;
     }
 
@@ -101,7 +102,6 @@ public static class DependencyInjection
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ITenantWriteScope, TenantWriteScope>();
-
         // Before the revision serves a request: a connection secret pointing at a
         // privileged role would disarm every tenant policy silently.
         services.AddHostedService<RuntimeRoleGuard>();
