@@ -103,7 +103,11 @@ public sealed class AuditTrailIntegrationTests(PostgreSqlTestFixture fixture)
                 ("shop", shopA.ToString("D")));
 
             var updateEx = await Assert.ThrowsAsync<PostgresException>(() =>
-                ExecuteNonQueryAsync(runtimeConn, tx, "UPDATE public.audit_outbox SET payload = '{}' WHERE shop_id = @shop;", ("shop", shopA)));
+                ExecuteNonQueryAsync(
+                    runtimeConn,
+                    tx,
+                    "UPDATE public.audit_outbox SET payload = '{}' WHERE shop_id = @shop;",
+                    ("shop", shopA)));
             Assert.Equal("42501", updateEx.SqlState);
             await tx.RollbackAsync();
         }

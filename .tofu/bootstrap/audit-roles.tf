@@ -9,9 +9,12 @@
 # entities/delete prevents the API from overwriting or deleting audit records,
 # even against an unlocked Dev WORM container.
 resource "azurerm_role_definition" "audit_writer" {
-  name        = "Intelibill Audit Writer"
-  scope       = data.azurerm_subscription.current.id
-  description = "Append-only write and read access to Merchant audit blobs and Table search entities. No overwrite, update, delete, or table management."
+  name  = "Intelibill Audit Writer"
+  scope = data.azurerm_subscription.current.id
+  description = join(" ", [
+    "Append-only write and read access to Merchant audit blobs and Table search entities.",
+    "No overwrite, update, delete, or table management.",
+  ])
 
   permissions {
     actions     = []

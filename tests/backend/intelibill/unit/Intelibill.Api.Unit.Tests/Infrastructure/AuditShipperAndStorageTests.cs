@@ -298,7 +298,10 @@ public sealed class AuditShipperAndStorageTests
         await sut.ShipPendingAsync(Now, CancellationToken.None);
 
         Assert.Equal(TimeSpan.FromMinutes(45).TotalSeconds, metrics.CurrentOutboxLagSeconds);
-        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Warning && entry.Message.Contains("lag", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(
+            logger.Entries,
+            entry => entry.Level == LogLevel.Warning
+                && entry.Message.Contains("lag", StringComparison.OrdinalIgnoreCase));
 
         // Idle tick resets lag gauge to 0.
         outbox.Pages.Clear();
@@ -332,10 +335,26 @@ public sealed class AuditShipperAndStorageTests
         var shipped = await sut.ShipPendingAsync(day2.AddMinutes(5), CancellationToken.None);
 
         Assert.Equal(2, shipped);
-        await archive.Received(1).AppendAsync(ShopA, new DateOnly(2026, 12, 7), Arg.Is<IReadOnlyList<AuditOutboxItem>>(l => l.Count == 1), Arg.Any<CancellationToken>());
-        await archive.Received(1).AppendAsync(ShopA, new DateOnly(2026, 12, 8), Arg.Is<IReadOnlyList<AuditOutboxItem>>(l => l.Count == 1), Arg.Any<CancellationToken>());
-        await tableIndex.Received(1).IndexBatchAsync(ShopA, new DateOnly(2026, 12, 7), Arg.Is<IReadOnlyList<AuditOutboxItem>>(l => l.Count == 1), Arg.Any<CancellationToken>());
-        await tableIndex.Received(1).IndexBatchAsync(ShopA, new DateOnly(2026, 12, 8), Arg.Is<IReadOnlyList<AuditOutboxItem>>(l => l.Count == 1), Arg.Any<CancellationToken>());
+        await archive.Received(1).AppendAsync(
+            ShopA,
+            new DateOnly(2026, 12, 7),
+            Arg.Is<IReadOnlyList<AuditOutboxItem>>(l => l.Count == 1),
+            Arg.Any<CancellationToken>());
+        await archive.Received(1).AppendAsync(
+            ShopA,
+            new DateOnly(2026, 12, 8),
+            Arg.Is<IReadOnlyList<AuditOutboxItem>>(l => l.Count == 1),
+            Arg.Any<CancellationToken>());
+        await tableIndex.Received(1).IndexBatchAsync(
+            ShopA,
+            new DateOnly(2026, 12, 7),
+            Arg.Is<IReadOnlyList<AuditOutboxItem>>(l => l.Count == 1),
+            Arg.Any<CancellationToken>());
+        await tableIndex.Received(1).IndexBatchAsync(
+            ShopA,
+            new DateOnly(2026, 12, 8),
+            Arg.Is<IReadOnlyList<AuditOutboxItem>>(l => l.Count == 1),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -355,11 +374,19 @@ public sealed class AuditShipperAndStorageTests
         await using var context = new ApplicationDbContext(dbOptions, auditStagingBuffer: buffer);
         var unitOfWork = new UnitOfWork(context, buffer);
 
-        buffer.Stage(new StagedAuditEvent(ShopA, AuditActions.ExportJobRequested, AuditCategory.Fact, new AuditEntityRef("ExportJob", "j1")));
+        buffer.Stage(new StagedAuditEvent(
+            ShopA,
+            AuditActions.ExportJobRequested,
+            AuditCategory.Fact,
+            new AuditEntityRef("ExportJob", "j1")));
         unitOfWork.ClearChanges();
         Assert.False(buffer.HasEvents);
 
-        buffer.Stage(new StagedAuditEvent(ShopA, AuditActions.ExportJobRequested, AuditCategory.Fact, new AuditEntityRef("ExportJob", "j2")));
+        buffer.Stage(new StagedAuditEvent(
+            ShopA,
+            AuditActions.ExportJobRequested,
+            AuditCategory.Fact,
+            new AuditEntityRef("ExportJob", "j2")));
         await unitOfWork.SaveChangesAsync();
 
         Assert.False(buffer.HasEvents);
