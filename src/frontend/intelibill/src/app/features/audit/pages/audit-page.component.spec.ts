@@ -1,0 +1,244 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { computed, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import type { AuditEventDto, ExportJobDto } from '@intelibill/api';
+import { TranslocoTestingModule } from '@jsverse/transloco';
+import { of, throwError } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { ShopContextService } from '../../../core/context/shop-context.service';
+import type { ShopScope } from '../../../core/context/shop-scope';
+import { ApiErrorMessageService } from '../../../core/i18n/api-error-message.service';
+import { LocaleFormattingService } from '../../../core/i18n/locale-formatting.service';
+import { ExportJobsNotificationSource } from '../../../core/notifications/export-jobs-notification.source';
+import { AuditFacade } from '../state/audit.facade';
+import { EMPTY_AUDIT_FILTERS, type AuditActorOption, type AuditFilters } from '../state/audit.models';
+import { AuditPageComponent } from './audit-page.component';
+
+function makeEvent(overrides: Partial<AuditEventDto> = {}): AuditEventDto {
+  return {
+    v: 1,
+    id: 'evt-1',
+    shopId: 'shop-1',
+    occurredAt: '2026-12-08T10:15:02.123Z',
+    actor: { kind: 'User', userId: 'u-1', role: 'Owner', deviceId: null },
+    action: 'Item.Updated',
+    category: 'Change',
+    entity: { type: 'Item', id: 'item-42' },
+    traceId: 'trace-abc',
+    changes: [
+      { field: 'SalesPrice', from: '100.00', to: '90.00' },
+      { field: 'Phone', changed: true },
+    ],
+    summary: { documentNumber: 'INV/26-27/0001' },
+    context: { exportKind: 'Gstr1' },
+    truncated: true,
+    ...overrides,
+  };
+}
+
+function makeAuditSearchJob(overrides: Partial<ExportJobDto> = {}): ExportJobDto {
+  return {
+    id: 'job-audit-1',
+    shopId: 'shop-1',
+    kind: 'AuditSearch',
+    state: 'Completed',
+    operationKey: 'op-1',
+    parameters: {
+      from: '2026-11-01T00:00:00.000Z',
+      to: '2026-11-30T23:59:59.999Z',
+    },
+    requestedBy: 'u-1',
+    createdAt: '2026-12-08T10:00:00.000Z',
+    startedAt: '2026-12-08T10:00:01.000Z',
+    completedAt: '2026-12-08T10:00:05.000Z',
+    expiresAt: '2026-12-15T10:00:05.000Z',
+    fileName: 'audit-search-nov.zip',
+    contentType: 'application/zip',
+    sizeBytes: 2048,
+    contentSha256: 'abc',
+    resultMetadata: null,
+    errorCode: null,
+    errorMessage: null,
+    canDownload: true,
+    ...overrides,
+  };
+}
+
+function createSut(options: {
+  items?: readonly AuditEventDto[];
+  nextCursor?: string | null;
+  windowExceeded?: boolean;
+  jobs?: readonly ExportJobDto[];
+} = {}) {
+  const scope = signal<ShopScope | null>({ userId: 'u-1', shopId: 'shop-1', epoch: 1 });
+  const filters = signal<AuditFilters>(EMPTY_AUDIT_FILTERS);
+  const items = signal<readonly AuditEventDto[]>(options.items ?? [makeEvent()]);
+  const nextCursor = signal<string | null>(options.nextCursor ?? null);
+  const searchWindowDays = signal(7);
+  const loading = signal(false);
+  const loadingMore = signal(false);
+  const errorKey = signal('');
+  const windowExceeded = signal(options.windowExceeded ?? false);
+  const actors = signal<readonly AuditActorOption[]>([
+    { userId: 'u-1', displayName: 'Asha Rao', role: 'Owner' },
+  ]);
+  const selectedEventId = signal<string | null>(null);
+  const jobs = signal<readonly ExportJobDto[]>(options.jobs ?? []);
+
+  const facade = {
+    filters,
+    items,
+    nextCursor,
+    searchWindowDays,
+    loading,
+    loadingMore,
+    errorKey,
+    windowExceeded,
+    actors,
+    selectedEventId,
+    selectedEvent: computed(() => items().find((item) => item.id === selectedEventId()) ?? null),
+    actorNameMap: computed(() => new Map(actors().map((actor) => [actor.userId, actor.displayName]))),
+    loadEvents: vi.fn((nextFilters: AuditFilters) => filters.set(nextFilters)),
+    loadMore: vi.fn(),
+    loadActors: vi.fn(),
+    selectEvent: vi.fn((id: string | null) => selectedEventId.set(id)),
+    clearError: vi.fn(),
+  };
+
+  const exportJobs = {
+    jobs: jobs.asReadonly(),
+    enqueue: vi.fn(() => of(makeAuditSearchJob({ state: 'Queued', canDownload: false }))),
+    downloadJob: vi.fn(() => Promise.resolve()),
+    retryJob: vi.fn(() => Promise.resolve()),
+  };
+
+  TestBed.configureTestingModule({
+    imports: [
+      AuditPageComponent,
+      TranslocoTestingModule.forRoot({
+        langs: { 'en-IN': {} },
+        translocoConfig: { availableLangs: ['en-IN'], defaultLang: 'en-IN' },
+      }),
+    ],
+    providers: [
+      ApiErrorMessageService,
+      { provide: ShopContextService, useValue: { scope } },
+      { provide: AuditFacade, useValue: facade },
+      { provide: ExportJobsNotificationSource, useValue: exportJobs },
+      {
+        provide: LocaleFormattingService,
+        useValue: { formatInstant: (value: string) => value },
+      },
+    ],
+  });
+
+  const fixture = TestBed.createComponent(AuditPageComponent);
+  fixture.detectChanges();
+
+  return { fixture, facade, exportJobs, items, nextCursor, windowExceeded, jobs };
+}
+
+describe('AuditPageComponent', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.clearAllMocks();
+  });
+
+  it('loads actors and events on init and renders event rows with resolved actor names', () => {
+    const { fixture, facade } = createSut();
+
+    expect(facade.loadActors).toHaveBeenCalledTimes(1);
+    expect(facade.loadEvents).toHaveBeenCalledWith(EMPTY_AUDIT_FILTERS);
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Item.Updated');
+    expect(text).toContain('Asha Rao');
+    expect(text).toContain('Item · item-42');
+  });
+
+  it('loads next page via facade when Load more is clicked', () => {
+    const { fixture, facade } = createSut({ nextCursor: 'next-page-token' });
+
+    const loadMoreButton = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    ).find((btn) => btn.textContent?.includes('audit.actions.loadMore'));
+    expect(loadMoreButton).toBeDefined();
+
+    loadMoreButton?.click();
+    expect(facade.loadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows window-exceeded guidance banner and opens older-range search dialog', () => {
+    const { fixture } = createSut({ items: [], windowExceeded: true });
+
+    const banner = fixture.nativeElement.querySelector('.audit-page__window-banner') as HTMLElement | null;
+    expect(banner).not.toBeNull();
+    expect(banner?.textContent).toContain('apiErrors.auditWindowExceeded');
+
+    const cta = banner?.querySelector('button') as HTMLButtonElement | null;
+    cta?.click();
+    fixture.detectChanges();
+
+    expect((fixture.componentInstance as unknown as { olderSearchOpen: () => boolean }).olderSearchOpen()).toBe(
+      true,
+    );
+  });
+
+  it('enqueues AuditSearch export job and surfaces Audit.SearchRangeTooLarge errors cleanly', () => {
+    const { fixture, exportJobs } = createSut();
+    const component = fixture.componentInstance as unknown as {
+      startOlderSearch: (params: { from: string; to: string; action?: string }) => void;
+      olderSearchOpen: () => boolean;
+      olderSearchErrorKey: () => string;
+    };
+
+    component.startOlderSearch({
+      from: '2026-10-01T00:00:00.000Z',
+      to: '2026-10-31T23:59:59.999Z',
+      action: 'Sale.Cancelled',
+    });
+
+    expect(exportJobs.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'AuditSearch',
+        operationKey: expect.any(String),
+        parameters: {
+          from: '2026-10-01T00:00:00.000Z',
+          to: '2026-10-31T23:59:59.999Z',
+          action: 'Sale.Cancelled',
+        },
+      }),
+    );
+    expect(component.olderSearchOpen()).toBe(false);
+
+    exportJobs.enqueue.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { code: 'Audit.SearchRangeTooLarge' },
+          }),
+      ),
+    );
+
+    component.startOlderSearch({
+      from: '2024-01-01T00:00:00.000Z',
+      to: '2026-12-01T23:59:59.999Z',
+    });
+    expect(component.olderSearchErrorKey()).toBe('apiErrors.auditSearchRangeTooLarge');
+  });
+
+  it('surfaces completed AuditSearch jobs with a direct Download button', () => {
+    const completedJob = makeAuditSearchJob();
+    const { fixture, exportJobs } = createSut({ jobs: [completedJob] });
+
+    const jobsSection = fixture.nativeElement.querySelector('.audit-jobs') as HTMLElement | null;
+    expect(jobsSection).not.toBeNull();
+    expect(jobsSection?.textContent).toContain('audit-search-nov.zip');
+
+    const downloadBtn = jobsSection?.querySelector('button') as HTMLButtonElement | null;
+    downloadBtn?.click();
+    expect(exportJobs.downloadJob).toHaveBeenCalledWith(completedJob);
+  });
+});

@@ -1,0 +1,70 @@
+.audit-filters {
+  align-items: flex-end;
+}
+
+.audit-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1 1 9.5rem;
+  min-width: 0;
+}
+
+.audit-filter--actor {
+  flex: 1.2 1 11.5rem;
+}
+
+.audit-filter--date {
+  flex: 0.95 1 9rem;
+}
+
+.audit-filter__label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
+}
+
+.audit-filter__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  align-self: flex-end;
+}
+
+.audit-window-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0.85rem 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--ib-warn-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-warn-bg);
+  color: var(--ib-warn-fg);
+  font-size: 0.82rem;
+}
+
+.audit-window-hint__text {
+  flex: 1 1 16rem;
+}
+
+@media (max-width: 47.99rem) {
+  .audit-filter,
+  .audit-filter--date {
+    flex: 1 1 calc(50% - 0.35rem);
+  }
+
+  .audit-filter--actor {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 22rem) {
+  .audit-filter,
+  .audit-filter--date {
+    flex: 1 1 100%;
+  }
+}

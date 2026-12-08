@@ -7,6 +7,7 @@ export const EXPORT_JOB_KINDS = [
   'Gstr1',
   'Gstr2b',
   'Gstr3b',
+  'AuditSearch',
 ] as const;
 
 export type ExportJobKind = (typeof EXPORT_JOB_KINDS)[number];
@@ -71,6 +72,15 @@ export interface Gstr3bExportJobParameters {
   readonly view?: 'current' | 'filed';
 }
 
+export interface AuditSearchExportJobParameters {
+  readonly from: string;
+  readonly to: string;
+  readonly action?: string;
+  readonly entityType?: string;
+  readonly entityId?: string;
+  readonly actorUserId?: string;
+}
+
 export interface ExportJobParametersMap {
   readonly Sales: SalesExportJobParameters;
   readonly ProfitLoss: ProfitLossExportJobParameters;
@@ -80,6 +90,7 @@ export interface ExportJobParametersMap {
   readonly Gstr1: Gstr1ExportJobParameters;
   readonly Gstr2b: Gstr2bExportJobParameters;
   readonly Gstr3b: Gstr3bExportJobParameters;
+  readonly AuditSearch: AuditSearchExportJobParameters;
 }
 
 export type ExportJobParameters = ExportJobParametersMap[ExportJobKind];

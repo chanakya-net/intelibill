@@ -129,3 +129,7 @@ tracked export history, and opening balances. Owners manage company settings,
 voucher names and ledger mappings in the Settings tab. Item invoices include stock
 and batch details. Follow the [local Tally testing guide](tests/tally-export-manual.md)
 to check the browser flow and import the files into TallyPrime.
+
+Shop owners can open **Audit log** (`/audit`) from the Store navigation group to filter recent
+shop activity within the 7-day search window, inspect field diffs (with personal fields marked as
+redacted changes), and start background `AuditSearch` exports for archived ranges up to 366 days.

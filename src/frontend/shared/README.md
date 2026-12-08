@@ -15,7 +15,8 @@ Two private Bun workspace packages consumed by both Angular apps: the merchant w
 - `SESSION_PORT`, `SessionPort`, `SessionState` — injection token and interface for an app's session (state and capabilities as signals).
 - `EntitlementSynchronization` — type for the entitlement synchronisation facts of `subscription-status-v1`.
 - `RefundOutcome`, `validRefundOutcome(row)` — refund outcome type and its consistency check.
-- `ExportJobDto`, `ExportJobKind`, `ExportJobState`, `CreateExportJobRequest`, `ExportJobListResponse`, `ExportJobListQuery`, and per-kind export parameter types (`export-job.ts`) — async background export job contract types.
+- `ExportJobDto`, `ExportJobKind`, `ExportJobState`, `CreateExportJobRequest`, `ExportJobListResponse`, `ExportJobListQuery`, and per-kind export parameter types including `AuditSearchExportJobParameters` (`export-job.ts`) — async background export job contract types.
+- `AuditEventDto`, `AuditEventActorDto`, `AuditEventEntityDto`, `AuditEventChangeDto`, `ListAuditEventsResponse`, `ListAuditEventsQuery` (`audit.ts`) — merchant audit trail read contract types.
 
 `@intelibill/ui` (`ui/package.json` `exports`):
 
