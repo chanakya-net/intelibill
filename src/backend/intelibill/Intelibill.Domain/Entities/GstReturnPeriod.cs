@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 using Intelibill.Domain.Policies;
 using Intelibill.Domain.ValueObjects;
 
@@ -135,6 +136,16 @@ public sealed class GstReturnPeriod : BaseEntity
         PreparedHash = normalizedCurrentHash;
         PreparedFiguresJson = ReturnType == GstReturnType.Gstr3b ? figures.CanonicalJson : null;
 
+        AddDomainEvent(new GstReturnPreparedDomainEvent(
+            ShopId,
+            Id,
+            Gstin,
+            ReturnType,
+            PeriodKind,
+            PeriodStart,
+            PeriodEnd,
+            normalizedCurrentHash));
+
         return GstReturnPeriodEvent.Record(
             this,
             GstReturnEventAction.Prepared,
@@ -198,6 +209,18 @@ public sealed class GstReturnPeriod : BaseEntity
         FiledFiguresJson = current.CanonicalJson;
         FiledHash = normalizedCurrent;
 
+        AddDomainEvent(new GstReturnFiledDomainEvent(
+            ShopId,
+            Id,
+            Gstin,
+            ReturnType,
+            PeriodKind,
+            PeriodStart,
+            PeriodEnd,
+            normalizedArn,
+            filedOn,
+            normalizedCurrent));
+
         return GstReturnPeriodEvent.Record(
             this,
             GstReturnEventAction.Filed,
@@ -223,6 +246,16 @@ public sealed class GstReturnPeriod : BaseEntity
         {
             throw new ArgumentException("A non-empty reason of up to 500 characters is required.", nameof(reason));
         }
+
+        AddDomainEvent(new GstReturnPostingReopenAcknowledgedDomainEvent(
+            ShopId,
+            Id,
+            Gstin,
+            ReturnType,
+            PeriodStart,
+            PeriodEnd,
+            Arn,
+            trimmed));
 
         return GstReturnPeriodEvent.Record(
             this,

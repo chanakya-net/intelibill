@@ -1,5 +1,6 @@
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -42,7 +43,7 @@ public sealed class PurchaseOrder : BaseEntity
         string? supplierName = null,
         string? supplierReference = null)
     {
-        return new PurchaseOrder
+        var order = new PurchaseOrder
         {
             ShopId = shopId,
             SupplierId = supplierId,
@@ -55,6 +56,14 @@ public sealed class PurchaseOrder : BaseEntity
             SupplierReference = NormalizeOptional(supplierReference),
             Status = PurchaseOrderStatus.Draft,
         };
+        order.AddDomainEvent(new PurchaseOrderCreatedDomainEvent(
+            order.ShopId,
+            order.Id,
+            order.SupplierId,
+            order.PurchaseOrderNumber,
+            order.OrderDate,
+            order.ExpectedDeliveryDate));
+        return order;
     }
 
     public PurchaseOrderLine AddLine(
@@ -106,6 +115,14 @@ public sealed class PurchaseOrder : BaseEntity
 
             AddLine(line.ItemId, line.Description, line.ExpectedQuantity, line.UnitCost);
         }
+
+        AddDomainEvent(new PurchaseOrderUpdatedDomainEvent(
+            ShopId,
+            Id,
+            SupplierId,
+            PurchaseOrderNumber,
+            _lines.Count,
+            ExpectedTotal));
     }
 
     public void Place(Guid supplierId)
@@ -118,6 +135,13 @@ public sealed class PurchaseOrder : BaseEntity
 
         SupplierId = supplierId;
         Status = PurchaseOrderStatus.Placed;
+        AddDomainEvent(new PurchaseOrderPlacedDomainEvent(
+            ShopId,
+            Id,
+            supplierId,
+            PurchaseOrderNumber,
+            _lines.Count,
+            ExpectedTotal));
     }
 
     public void Cancel(string reason)
@@ -134,6 +158,12 @@ public sealed class PurchaseOrder : BaseEntity
 
         CancellationReason = reason.Trim();
         Status = PurchaseOrderStatus.Cancelled;
+        AddDomainEvent(new PurchaseOrderCancelledDomainEvent(
+            ShopId,
+            Id,
+            SupplierId,
+            PurchaseOrderNumber,
+            CancellationReason));
     }
 
     public void ApplyReceipt(Guid purchaseOrderLineId, int quantity)
@@ -162,14 +192,47 @@ public sealed class PurchaseOrder : BaseEntity
         ClosedAt = closedAt.ToUniversalTime();
         CloseReason = reason.Trim();
         Status = PurchaseOrderStatus.Closed;
+        AddDomainEvent(new PurchaseOrderClosedDomainEvent(
+            ShopId,
+            Id,
+            SupplierId,
+            PurchaseOrderNumber,
+            CloseReason));
+    }
+
+    public void MarkDraftDeleted()
+    {
+        if (!CanDeleteDraft)
+        {
+            throw new InvalidOperationException("Only draft purchase orders can be deleted.");
+        }
+
+        AddDomainEvent(new PurchaseOrderDeletedDomainEvent(
+            ShopId,
+            Id,
+            SupplierId,
+            PurchaseOrderNumber));
     }
 
     public void AddReceipt(PurchaseOrderReceipt receipt)
     {
         if (receipt.PurchaseOrderId != Id)
+        {
             throw new InvalidOperationException("Receipt belongs to a different purchase order.");
+        }
 
         _receipts.Add(receipt);
+        AddDomainEvent(new PurchaseOrderReceivedDomainEvent(
+            ShopId,
+            Id,
+            SupplierId,
+            PurchaseOrderNumber,
+            receipt.Id,
+            receipt.ReceiptNumber,
+            Status,
+            receipt.Lines.Count,
+            receipt.Lines.Sum(line => line.Quantity),
+            receipt.Lines.Sum(line => line.TotalPurchaseCost)));
     }
 
     private static string? NormalizeOptional(string? value)

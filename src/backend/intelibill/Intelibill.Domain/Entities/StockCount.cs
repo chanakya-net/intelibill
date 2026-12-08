@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -59,7 +60,7 @@ public sealed class StockCount : BaseEntity
         if ((delta == 0) != (inventoryAdjustmentId is null) || (delta == 0) != (stockTransactionId is null))
             return Error.Validation("StockCount.MovementLinkMismatch", "A count must link one movement exactly when its quantity changed.");
 
-        return new StockCount
+        var count = new StockCount
         {
             ShopId = shopId,
             ItemId = itemId,
@@ -74,5 +75,16 @@ public sealed class StockCount : BaseEntity
             InventoryAdjustmentId = inventoryAdjustmentId,
             StockTransactionId = stockTransactionId,
         };
+        count.AddDomainEvent(new StockCountRecordedDomainEvent(
+            count.ShopId,
+            count.Id,
+            count.ItemId,
+            count.InventoryBatchId,
+            count.ObservedQuantity,
+            count.CountedQuantity,
+            count.Delta,
+            count.InventoryAdjustmentId,
+            count.Reason));
+        return count;
     }
 }

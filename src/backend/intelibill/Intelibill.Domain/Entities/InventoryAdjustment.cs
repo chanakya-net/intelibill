@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -74,7 +75,7 @@ public sealed class InventoryAdjustment : BaseEntity
             return validation.Errors;
         }
 
-        return new InventoryAdjustment
+        var adjustment = new InventoryAdjustment
         {
             ShopId = shopId,
             ItemId = itemId,
@@ -95,6 +96,20 @@ public sealed class InventoryAdjustment : BaseEntity
             IsVoided = false,
             CreatedBy = createdBy,
         };
+        adjustment.AddDomainEvent(new InventoryAdjustmentRecordedDomainEvent(
+            adjustment.ShopId,
+            adjustment.Id,
+            adjustment.ItemId,
+            adjustment.InventoryBatchId,
+            adjustment.AdjustmentNumber,
+            adjustment.Direction,
+            adjustment.Reason,
+            adjustment.Quantity,
+            adjustment.UnitCost,
+            adjustment.CostImpact,
+            adjustment.BatchQuantityBefore,
+            adjustment.BatchQuantityAfter));
+        return adjustment;
     }
 
     public ErrorOr<Success> Void(DateTimeOffset voidedAt, Guid voidedBy, string reason, Guid reversalStockTransactionId)
@@ -126,6 +141,16 @@ public sealed class InventoryAdjustment : BaseEntity
         VoidReason = reason.Trim();
         ReversalStockTransactionId = reversalStockTransactionId;
         UpdatedBy = voidedBy;
+
+        AddDomainEvent(new InventoryAdjustmentVoidedDomainEvent(
+            ShopId,
+            Id,
+            ItemId,
+            InventoryBatchId,
+            AdjustmentNumber,
+            Direction,
+            Quantity,
+            VoidReason));
 
         return Result.Success;
     }

@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Domain.Entities;
@@ -140,6 +141,14 @@ public sealed class Gstr2bMatchCase : BaseEntity
 
         SupplierFlagged = true;
         UpdatedAt = at;
+        AddDomainEvent(new Gstr2bMatchCaseSupplierFlaggedDomainEvent(
+            ShopId,
+            Id,
+            RecipientGstin,
+            ReturnPeriodValue,
+            CurrentOutcome,
+            SupplierGstin,
+            validation.Value));
         return Result.Success;
     }
 
@@ -161,6 +170,7 @@ public sealed class Gstr2bMatchCase : BaseEntity
         if (Status is not Gstr2bCaseStatus.Resolved)
             return Errors.Gstr2bCase.ActionNotAllowed;
 
+        var priorResolution = Resolution;
         Status = Gstr2bCaseStatus.Open;
         CurrentOutcome = now;
         Resolution = null;
@@ -173,6 +183,13 @@ public sealed class Gstr2bMatchCase : BaseEntity
         ResolvedAt = null;
         ResolvedBy = null;
         UpdatedAt = at;
+        AddDomainEvent(new Gstr2bMatchCaseReopenedDomainEvent(
+            ShopId,
+            Id,
+            RecipientGstin,
+            ReturnPeriodValue,
+            priorResolution,
+            now));
         return Result.Success;
     }
 
@@ -216,5 +233,16 @@ public sealed class Gstr2bMatchCase : BaseEntity
         ResolvedBy = actor;
         ResolvedAt = at;
         UpdatedAt = at;
+        AddDomainEvent(new Gstr2bMatchCaseResolvedDomainEvent(
+            ShopId,
+            Id,
+            RecipientGstin,
+            ReturnPeriodValue,
+            action,
+            CurrentOutcome,
+            LinkedSupplierBillId,
+            IneligibilityReason,
+            DeferredToPeriod?.Value,
+            reason));
     }
 }

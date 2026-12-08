@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 using Intelibill.Domain.ValueObjects;
 using GstState = Intelibill.Domain.Common.GstStateCodes.GstState;
 
@@ -111,6 +112,14 @@ public sealed class SupplierBill : BaseEntity
         VoidedBy = actor;
         VoidReason = normalizedReason;
         UpdatedAt = VoidedAt;
+        AddDomainEvent(new SupplierBillVoidedDomainEvent(
+            ShopId,
+            Id,
+            SupplierId,
+            DocumentType,
+            SupplierDocumentNumber,
+            DocumentTotal,
+            normalizedReason));
         return Result.Success;
     }
 
@@ -177,6 +186,21 @@ public sealed class SupplierBill : BaseEntity
 
         DocumentTotal = printedTotal;
         PayableAmount = DocumentType is SupplierBillDocumentType.CreditNote ? -DocumentTotal : DocumentTotal;
+        AddDomainEvent(new SupplierBillBookedDomainEvent(
+            ShopId,
+            Id,
+            SupplierId,
+            DocumentType,
+            Source,
+            SupplierDocumentNumber,
+            SupplierDocumentDate,
+            BookingDate,
+            ReturnPeriod,
+            TaxableTotal,
+            DocumentTotal,
+            PayableAmount,
+            _lines.Count,
+            ReverseCharge));
         return this;
     }
 

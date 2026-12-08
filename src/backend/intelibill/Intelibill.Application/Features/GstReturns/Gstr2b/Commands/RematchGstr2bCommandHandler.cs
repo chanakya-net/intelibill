@@ -74,6 +74,7 @@ public sealed class RematchGstr2bCommandHandler(
         if (matched.IsError)
             return matched.Errors;
 
+        current.RecordManualRematch(now);
         await unitOfWork.SaveChangesAsync(ct);
         return Gstr2bImportDto.From(current);
     }

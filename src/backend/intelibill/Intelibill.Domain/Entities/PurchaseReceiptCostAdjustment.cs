@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -51,7 +52,7 @@ public sealed class PurchaseReceiptCostAdjustment : BaseEntity
         if (reason.Trim().Length > MaxReasonLength)
             return Error.Validation("PurchaseReceipt.ReasonTooLong", $"Reason cannot exceed {MaxReasonLength} characters.");
 
-        return new PurchaseReceiptCostAdjustment
+        var adjustment = new PurchaseReceiptCostAdjustment
         {
             ShopId = shopId,
             PurchaseReceiptValueId = purchaseReceiptValueId,
@@ -64,5 +65,15 @@ public sealed class PurchaseReceiptCostAdjustment : BaseEntity
             PerformedAt = performedAt,
             PerformedBy = performedBy,
         };
+        adjustment.AddDomainEvent(new PurchaseReceiptCostCorrectedDomainEvent(
+            adjustment.ShopId,
+            adjustment.Id,
+            adjustment.PurchaseReceiptValueId,
+            adjustment.InventoryBatchId,
+            adjustment.PriorTotalCost,
+            adjustment.RevisedTotalCost,
+            adjustment.Delta,
+            adjustment.Reason));
+        return adjustment;
     }
 }

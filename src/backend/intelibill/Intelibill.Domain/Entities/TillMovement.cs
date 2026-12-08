@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Domain.Entities;
@@ -39,11 +40,42 @@ public sealed class TillMovement : BaseEntity
             return Error.Validation("Till.MovementInvalid", "A movement must belong to this session and have one signed external tender.");
         var sequence = session.NextSequence();
         if (sequence.IsError) return sequence.Errors;
-        return new TillMovement { ShopId = session.ShopId, SessionId = session.Id, SourceRecordId = source.Id, Sequence = sequence.Value,
-            SourceType = source.SourceType, SourceId = source.SourceId, Purpose = source.Purpose, LineNumber = lineNumber,
-            Method = tender.Method, SignedAmount = tender.AppliedAmount * direction, CashTendered = tender.CashTendered, Change = tender.Change,
-            ExternalReference = tender.ExternalReference, BankAccountId = tender.BankAccountId, OccurredAt = source.OccurredAt, RecordedAt = recordedAt,
-            ActorUserId = actorId, OperationKey = source.OperationKey, Reason = source.Reason, OverrideReason = source.OverrideReason,
-            ReversesMovementId = reversesMovementId };
+        var movement = new TillMovement
+        {
+            ShopId = session.ShopId,
+            SessionId = session.Id,
+            SourceRecordId = source.Id,
+            Sequence = sequence.Value,
+            SourceType = source.SourceType,
+            SourceId = source.SourceId,
+            Purpose = source.Purpose,
+            LineNumber = lineNumber,
+            Method = tender.Method,
+            SignedAmount = tender.AppliedAmount * direction,
+            CashTendered = tender.CashTendered,
+            Change = tender.Change,
+            ExternalReference = tender.ExternalReference,
+            BankAccountId = tender.BankAccountId,
+            OccurredAt = source.OccurredAt,
+            RecordedAt = recordedAt,
+            ActorUserId = actorId,
+            OperationKey = source.OperationKey,
+            Reason = source.Reason,
+            OverrideReason = source.OverrideReason,
+            ReversesMovementId = reversesMovementId,
+        };
+        if (source.SourceType == TillMovementSource.ManualCash)
+        {
+            movement.AddDomainEvent(new TillCashMovementRecordedDomainEvent(
+                movement.ShopId,
+                movement.SessionId,
+                movement.Id,
+                movement.Sequence,
+                movement.Purpose,
+                movement.SignedAmount,
+                movement.Reason));
+        }
+
+        return movement;
     }
 }
