@@ -125,7 +125,8 @@ public sealed class ReversePaymentCommandHandler(
             ledgerEntryId.Value,
             businessDate,
             actorUserId,
-            command.SettlementEvidence);
+            command.SettlementEvidence,
+            locked.Value);
         if (reversal.IsError)
             return reversal.Errors;
 
@@ -180,7 +181,7 @@ public sealed class ReversePaymentCommandHandler(
         return expensesToVoid;
     }
 
-    private async Task<ErrorOr<Success>> LockPartyAndSettledTargetsAsync(
+    private async Task<ErrorOr<IReadOnlyList<PaymentAllocation>>> LockPartyAndSettledTargetsAsync(
         PaymentReceipt receipt,
         Guid[] ids,
         CancellationToken cancellationToken)
@@ -190,7 +191,9 @@ public sealed class ReversePaymentCommandHandler(
         var partyLocked = PaymentAuthorization.LockOutcome(await receiptRepository.LockPartyAndTargetsAsync(
             receipt.ShopId, receipt.PartyType, receipt.PartyId, [], [], cancellationToken));
         if (partyLocked.IsError)
+        {
             return partyLocked.Errors;
+        }
 
         var allocations = await receiptRepository.GetAllocationsAsync(receipt.ShopId, ids, cancellationToken);
         var locked = PaymentAuthorization.LockOutcome(await receiptRepository.LockPartyAndTargetsAsync(
@@ -201,9 +204,11 @@ public sealed class ReversePaymentCommandHandler(
             allocations.Where(a => a.TargetType == PaymentAllocationTargetType.SupplierBill).Select(a => a.TargetId).ToArray(),
             cancellationToken));
         if (locked.IsError)
+        {
             return locked.Errors;
+        }
 
-        return Result.Success;
+        return ErrorOrFactory.From<IReadOnlyList<PaymentAllocation>>(allocations);
     }
 
     private sealed record ReversalPayload(Guid ReceiptId, string Reason, TillPostingContext? Till, TillSettlementEvidence? SettlementEvidence);

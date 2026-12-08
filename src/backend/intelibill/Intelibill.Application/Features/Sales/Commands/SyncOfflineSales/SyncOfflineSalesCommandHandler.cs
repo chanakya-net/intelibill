@@ -47,6 +47,7 @@ public sealed class SyncOfflineSalesCommandHandler(
         var activeDiscountRules = await discountRuleRepository.GetActiveByShopAsync(command.ShopId, now, cancellationToken);
         var activeDiscountRulesById = activeDiscountRules.ToDictionary(rule => rule.Id);
 
+        using var deviceAuditScope = receiptReader.BeginDeviceAuditScope(command.ActorUserId, membership.Role, deviceId);
         var results = new List<OfflineSaleSyncResultDto>(command.Sales.Count);
         foreach (var sale in command.Sales)
         {

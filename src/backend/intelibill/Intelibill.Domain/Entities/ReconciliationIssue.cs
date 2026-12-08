@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -61,7 +62,7 @@ public sealed class ReconciliationIssue : BaseEntity
         string? invoiceNumber = null,
         Guid? offlineSubmissionId = null)
     {
-        return new ReconciliationIssue
+        var issue = new ReconciliationIssue
         {
             ShopId = shopId,
             SaleId = saleId,
@@ -81,6 +82,17 @@ public sealed class ReconciliationIssue : BaseEntity
             InvoiceNumber = invoiceNumber?.Trim(),
             OfflineSubmissionId = offlineSubmissionId,
         };
+        issue.AddDomainEvent(new ReconciliationIssueRaisedDomainEvent(
+            issue.ShopId,
+            issue.Id,
+            issue.SaleId,
+            issue.OfflineSubmissionId,
+            issue.DeviceId,
+            issue.ClientSaleId,
+            issue.InvoiceNumber,
+            issue.IssueType,
+            issue.Code));
+        return issue;
     }
 
     public void Resolve(Guid resolvedBy, DateTimeOffset resolvedAt)
@@ -112,9 +124,20 @@ public sealed class ReconciliationIssue : BaseEntity
     public ErrorOr<Success> Escalate(Guid actorUserId, DateTimeOffset at)
     {
         if (Status != ReconciliationCaseStatus.Open)
+        {
             return Error.Conflict("Reconciliation.CaseNotOpen", "Only an open case can be escalated.");
+        }
 
         Status = ReconciliationCaseStatus.Escalated;
+        AddDomainEvent(new ReconciliationCaseEscalatedDomainEvent(
+            ShopId,
+            Id,
+            SaleId,
+            DeviceId,
+            ClientSaleId,
+            InvoiceNumber,
+            IssueType,
+            Code));
         return Result.Success;
     }
 
@@ -128,13 +151,29 @@ public sealed class ReconciliationIssue : BaseEntity
         Guid? stockTransactionId)
     {
         if (Status == ReconciliationCaseStatus.Resolved)
+        {
             return Error.Conflict("Reconciliation.CaseAlreadyResolved", "The case is already resolved.");
+        }
 
+        var trimmedReason = reason.Trim();
         Resolve(actorUserId, at);
         Resolution = action;
-        ResolutionReason = reason.Trim();
+        ResolutionReason = trimmedReason;
         LinkedOperationId = linkedOperationId;
         ResolutionStockTransactionId = stockTransactionId;
+        AddDomainEvent(new ReconciliationCaseResolvedDomainEvent(
+            ShopId,
+            Id,
+            SaleId,
+            DeviceId,
+            ClientSaleId,
+            InvoiceNumber,
+            IssueType,
+            Code,
+            action,
+            trimmedReason,
+            linkedOperationId,
+            stockTransactionId));
         return Result.Success;
     }
 }

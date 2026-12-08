@@ -60,8 +60,15 @@ public sealed class SubmitRecoveryBundleCommandHandler(
                 .ToList();
         }
 
-        if (await operatorAuthorizer.AuthorizeOperatorAsync(command.ShopId, command.ActorUserId, command.Session, cancellationToken) is { } denied)
-            return denied;
+        var operatorRole = await operatorAuthorizer.AuthorizeOperatorWithRoleAsync(
+            command.ShopId,
+            command.ActorUserId,
+            command.Session,
+            cancellationToken);
+        if (operatorRole.IsError)
+        {
+            return operatorRole.Errors;
+        }
 
         var bundle = command.Bundle;
         if (!string.Equals(bundle.Format, BundleFormat, StringComparison.Ordinal) || bundle.Version != BundleVersion)
@@ -91,6 +98,11 @@ public sealed class SubmitRecoveryBundleCommandHandler(
             RecheckReplayAuthority = ct => operatorAuthorizer.AuthorizeOperatorAsync(command.ShopId, command.ActorUserId, command.Session, ct),
             RecheckBeforeCommit = ct => operatorAuthorizer.AuthorizeOperatorAsync(command.ShopId, command.ActorUserId, command.Session, ct),
         };
+
+        using var deviceAuditScope = invoiceReceiver.BeginDeviceAuditScope(
+            command.ActorUserId,
+            operatorRole.Value,
+            context.DeviceId);
 
         return await operationExecutor.ExecuteAsync(
             scope,

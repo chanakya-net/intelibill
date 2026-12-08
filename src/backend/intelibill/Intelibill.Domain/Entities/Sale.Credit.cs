@@ -1,4 +1,5 @@
 using Intelibill.Domain.Common;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -35,9 +36,19 @@ public sealed partial class Sale
     public void RecordCreditOverride(string reason, Guid approvedByUserId, decimal observedExposure, decimal limit)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
-        CreditOverrideReason = reason.Trim();
+        var trimmedReason = reason.Trim();
+        CreditOverrideReason = trimmedReason;
         CreditOverrideByUserId = approvedByUserId;
         CreditOverrideObservedExposure = observedExposure;
         CreditOverrideLimit = limit;
+        AddDomainEvent(new SaleCreditLimitOverriddenDomainEvent(
+            ShopId,
+            Id,
+            InvoiceNumber,
+            CustomerId,
+            observedExposure,
+            limit,
+            DueAmount,
+            trimmedReason));
     }
 }

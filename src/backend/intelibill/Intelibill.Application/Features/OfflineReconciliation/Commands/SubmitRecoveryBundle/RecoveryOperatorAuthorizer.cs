@@ -15,12 +15,25 @@ public sealed class RecoveryOperatorAuthorizer(
 {
     internal async Task<Error?> AuthorizeOperatorAsync(Guid shopId, Guid actorUserId, SessionClaims? session, CancellationToken ct)
     {
-        if (liveSessionAuthority is not null && await liveSessionAuthority.SessionDenialAsync(session, actorUserId, shopId, ct) is { } sessionDenied)
+        var authorized = await AuthorizeOperatorWithRoleAsync(shopId, actorUserId, session, ct);
+        return authorized.IsError ? authorized.FirstError : null;
+    }
+
+    internal async Task<ErrorOr<ShopRole>> AuthorizeOperatorWithRoleAsync(
+        Guid shopId,
+        Guid actorUserId,
+        SessionClaims? session,
+        CancellationToken ct)
+    {
+        if (liveSessionAuthority is not null
+            && await liveSessionAuthority.SessionDenialAsync(session, actorUserId, shopId, ct) is { } sessionDenied)
+        {
             return sessionDenied;
+        }
 
         var role = await ReconciliationActor.ResolveRoleAsync(userRepository, actorUserId, shopId, ct);
         return role.IsError || role.Value is not (ShopRole.Owner or ShopRole.Manager)
             ? Errors.Recovery.NotAuthorized
-            : null;
+            : role.Value;
     }
 }
