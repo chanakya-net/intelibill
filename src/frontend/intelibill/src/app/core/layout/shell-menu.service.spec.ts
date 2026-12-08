@@ -278,4 +278,22 @@ describe('ShellMenuService', () => {
     expect(moneyGroup?.items.some((item) => item.id === 'gst-returns')).toBe(false);
     expect(hasLabel(service.mainMenuItems(), 'i18n:nav.gstReturns')).toBe(false);
   });
+
+  it('shows Audit log entry to Owner only, hiding it from Manager and Staff', () => {
+    const service = createService();
+
+    roleSignal.set('Owner');
+    const ownerStoreGroup = service.navGroups().find((group) => group.id === 'store');
+    const auditNav = ownerStoreGroup?.items.find((item) => item.id === 'audit-log');
+    expect(auditNav?.label).toBe('i18n:shell.auditLog');
+    expect(auditNav?.route).toBe('/audit');
+    expect(hasLabel(service.mainMenuItems(), 'i18n:shell.auditLog')).toBe(true);
+
+    for (const role of ['Manager', 'Staff']) {
+      roleSignal.set(role);
+      const storeGroup = service.navGroups().find((group) => group.id === 'store');
+      expect(storeGroup?.items.some((item) => item.id === 'audit-log')).toBe(false);
+      expect(hasLabel(service.mainMenuItems(), 'i18n:shell.auditLog')).toBe(false);
+    }
+  });
 });

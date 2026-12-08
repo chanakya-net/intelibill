@@ -1,5 +1,7 @@
 using ErrorOr;
 using Intelibill.Api.Extensions;
+using Intelibill.Api.Filters.Audit;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Common.Security;
 using Intelibill.Application.Features.GstLedger;
@@ -17,6 +19,7 @@ public sealed class GstOutwardLedgerController(IMessageBus bus) : AuthenticatedC
     [HttpGet("gaps")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(AuditActions.ReportViewed, "Report", ReportKind = "GstOutwardGaps")]
     public async Task<IActionResult> GetGaps(
         [FromQuery] string? from,
         [FromQuery] string? to,

@@ -34,6 +34,7 @@ resolve() {
     INTELIBILL_MAILPIT_SMTP_PORT=21025 \
     INTELIBILL_MAILPIT_UI_PORT=28025 \
     INTELIBILL_AZURITE_BLOB_PORT=20000 \
+    INTELIBILL_AZURITE_TABLE_PORT=20002 \
     docker compose -p intelibill-licensing-stack-contract --profile full config --format json >"${scratch}/isolated.json"
 )
 
@@ -147,7 +148,10 @@ published(services, "mailpit").each do |host_ip, _, _|
 end
 # Azurite uses the well-known public development key, so it must never leave loopback.
 azurite_ports = published(services, "azurite")
-assert(azurite_ports == [["127.0.0.1", "10000", "10000"]], "Azurite must publish only 127.0.0.1:10000->10000, got #{azurite_ports.inspect}")
+assert(
+  azurite_ports == [["127.0.0.1", "10000", "10000"], ["127.0.0.1", "10002", "10002"]],
+  "Azurite must publish only 127.0.0.1:10000->10000 and 127.0.0.1:10002->10002, got #{azurite_ports.inspect}",
+)
 
 builds = {
   "backend" => "src/backend/intelibill/Dockerfile",

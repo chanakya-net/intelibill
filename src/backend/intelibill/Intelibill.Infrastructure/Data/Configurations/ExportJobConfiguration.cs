@@ -10,7 +10,7 @@ internal sealed class ExportJobConfiguration : IEntityTypeConfiguration<ExportJo
     {
         builder.ToTable("export_jobs", table =>
         {
-            table.HasCheckConstraint("ck_export_jobs_kind", "kind BETWEEN 1 AND 8");
+            table.HasCheckConstraint("ck_export_jobs_kind", "kind BETWEEN 1 AND 9");
             table.HasCheckConstraint("ck_export_jobs_state", "state BETWEEN 1 AND 5");
             table.HasCheckConstraint("ck_export_jobs_attempt_count", "attempt_count >= 0");
             table.HasCheckConstraint("ck_export_jobs_size_bytes", "size_bytes IS NULL OR size_bytes >= 0");

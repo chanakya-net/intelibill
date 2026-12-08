@@ -421,6 +421,9 @@ run "prod_excludes_local_stack_settings" {
             setting.name == "Email__Host" && setting.value == "mailpit" ||
             setting.name == "RateLimiting__RelaxEndpointPolicies" ||
             setting.name == "DistributedCache__CreateIfNotExists" && setting.value == "true" ||
+            setting.name == "Audit__ConnectionString" ||
+            setting.name == "Audit__CreateIfNotExists" && setting.value == "true" ||
+            setting.name == "Audit__Provider" && setting.value == "Disabled" ||
             setting.name == "Jwt__Secret" ||
             setting.name == "Identity__OutboxKey" && setting.value != null ||
             setting.name == "Database__Password" ||
@@ -910,4 +913,111 @@ run "reject_file_storage_invalid_container_name" {
     }
   }
   expect_failures = [var.file_storage]
+}
+
+run "audit_storage_wires_managed_identity_settings_to_api_only" {
+  command = plan
+
+  variables {
+    audit_storage = {
+      blob_service_uri      = "https://intelibilldevaudit.blob.core.windows.net"
+      table_service_uri     = "https://intelibilldevaudit.table.core.windows.net"
+      container_name        = "audit"
+      table_name_prefix     = "audit"
+      ship_interval_minutes = 15
+    }
+  }
+
+  assert {
+    condition = {
+      for setting in azurerm_container_app.api.template[0].container[0].env :
+      setting.name => setting.value
+      if startswith(setting.name, "Audit__") && setting.secret_name == null
+      } == {
+      Audit__Provider                = "Azure"
+      Audit__BlobServiceUri          = "https://intelibilldevaudit.blob.core.windows.net"
+      Audit__TableServiceUri         = "https://intelibilldevaudit.table.core.windows.net"
+      Audit__ContainerName           = "audit"
+      Audit__TableNamePrefix         = "audit"
+      Audit__ShipIntervalMinutes     = "15"
+      Audit__ManagedIdentityClientId = var.app_identity.client_id
+    }
+    error_message = "The API must receive all Audit__* plain settings using the app managed identity client ID."
+  }
+
+  assert {
+    condition = {
+      for setting in output.resolved_contract.api.env :
+      setting.name => setting.value
+      if startswith(setting.name, "Audit__") && setting.secret_name == null
+      } == {
+      Audit__Provider                = "Azure"
+      Audit__BlobServiceUri          = "https://intelibilldevaudit.blob.core.windows.net"
+      Audit__TableServiceUri         = "https://intelibilldevaudit.table.core.windows.net"
+      Audit__ContainerName           = "audit"
+      Audit__TableNamePrefix         = "audit"
+      Audit__ShipIntervalMinutes     = "15"
+      Audit__ManagedIdentityClientId = var.app_identity.client_id
+    }
+    error_message = "resolved_contract.api.env must expose the Audit__* settings."
+  }
+
+  assert {
+    condition = (
+      length(azurerm_container_app.api.secret) == 0 &&
+      alltrue([
+        for setting in concat(
+          azurerm_container_app.web.template[0].container[0].env,
+          azurerm_container_app_job.migrate.template[0].container[0].env,
+        ) : !startswith(setting.name, "Audit__")
+      ])
+    )
+    error_message = "Audit storage must use managed identity with no API secrets and must not be exposed to web or migrate."
+  }
+}
+
+run "reject_audit_storage_non_https_blob_uri" {
+  command = plan
+  variables {
+    audit_storage = {
+      blob_service_uri  = "http://intelibilldevaudit.blob.core.windows.net"
+      table_service_uri = "https://intelibilldevaudit.table.core.windows.net"
+    }
+  }
+  expect_failures = [var.audit_storage]
+}
+
+run "reject_audit_storage_non_https_table_uri" {
+  command = plan
+  variables {
+    audit_storage = {
+      blob_service_uri  = "https://intelibilldevaudit.blob.core.windows.net"
+      table_service_uri = "https://intelibilldevaudit.table.core.windows.net/audit"
+    }
+  }
+  expect_failures = [var.audit_storage]
+}
+
+run "reject_audit_storage_invalid_table_prefix" {
+  command = plan
+  variables {
+    audit_storage = {
+      blob_service_uri  = "https://intelibilldevaudit.blob.core.windows.net"
+      table_service_uri = "https://intelibilldevaudit.table.core.windows.net"
+      table_name_prefix = "1audit-bad"
+    }
+  }
+  expect_failures = [var.audit_storage]
+}
+
+run "reject_audit_storage_invalid_ship_interval" {
+  command = plan
+  variables {
+    audit_storage = {
+      blob_service_uri      = "https://intelibilldevaudit.blob.core.windows.net"
+      table_service_uri     = "https://intelibilldevaudit.table.core.windows.net"
+      ship_interval_minutes = 61
+    }
+  }
+  expect_failures = [var.audit_storage]
 }

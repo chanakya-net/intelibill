@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -16,7 +17,23 @@ public sealed class TillCloseReview : BaseEntity
     {
         if (actorId == Guid.Empty || now < close.ClosedAt || string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500)
             return Error.Validation("Till.ReviewInvalid", "A reviewer and reason are required after the count.");
-        return new TillCloseReview { ShopId = close.ShopId, SessionId = close.SessionId, CloseId = close.Id,
-            ReviewedBy = actorId, ReviewedAt = now, Reason = reason.Trim() };
+        var trimmedReason = reason.Trim();
+        var review = new TillCloseReview
+        {
+            ShopId = close.ShopId,
+            SessionId = close.SessionId,
+            CloseId = close.Id,
+            ReviewedBy = actorId,
+            ReviewedAt = now,
+            Reason = trimmedReason,
+        };
+        review.AddDomainEvent(new TillCloseReviewedDomainEvent(
+            review.ShopId,
+            review.SessionId,
+            review.CloseId,
+            review.Id,
+            close.Variance,
+            trimmedReason));
+        return review;
     }
 }

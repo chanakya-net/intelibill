@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -66,7 +67,7 @@ public sealed class OfflineSubmission : BaseEntity
         var claimedUtc = new DateTimeOffset(claimedSoldAt.UtcDateTime, TimeSpan.Zero);
         var receivedUtc = new DateTimeOffset(receivedAt.UtcDateTime, TimeSpan.Zero);
 
-        return new OfflineSubmission
+        var submission = new OfflineSubmission
         {
             ShopId = shopId,
             DeviceId = deviceId.Trim(),
@@ -84,6 +85,29 @@ public sealed class OfflineSubmission : BaseEntity
             RecoveryOperationId = recoveryOperationId,
             CreatedAt = receivedUtc,
         };
+        submission.EmitReceivedEvent();
+        return submission;
+    }
+
+    /// <summary>
+    /// Emits <see cref="OfflineSubmissionReceivedDomainEvent"/> once for a freshly recorded submission
+    /// (used both by <see cref="Record"/> and after an idempotent CTE insert loads the newly created row).
+    /// </summary>
+    public void EmitReceivedEvent()
+    {
+        if (DomainEvents.Any(e => e is OfflineSubmissionReceivedDomainEvent))
+        {
+            return;
+        }
+
+        AddDomainEvent(new OfflineSubmissionReceivedDomainEvent(
+            ShopId,
+            Id,
+            DeviceId,
+            ClientSaleId,
+            InvoiceNumber,
+            Source,
+            ClaimedSoldAt));
     }
 
     /// <summary>Links the posted sale once. The same sale again is a no-op; another sale is refused.</summary>

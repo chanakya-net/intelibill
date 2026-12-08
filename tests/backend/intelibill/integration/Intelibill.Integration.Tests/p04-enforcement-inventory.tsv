@@ -1,4 +1,6 @@
 # kind	entry point	licence action	parent matrix row	request classification
+handler	Intelibill.Application.Features.Audit.Commands.RebuildAuditTable.RebuildAuditTableCommandHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Audit.Queries.ListRecentAuditEvents.ListRecentAuditEventsQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Auth.Commands.Login.LoginCommandHandler.HandleAsync	Authentication	M01	-
 handler	Intelibill.Application.Features.Auth.Commands.RefreshToken.RefreshTokenCommandHandler.HandleAsync	Authentication	M01	-
 handler	Intelibill.Application.Features.Auth.Commands.RequestPasswordReset.RequestPasswordResetCommandHandler.HandleAsync	Authentication	M01	-
@@ -210,6 +212,7 @@ route	GET /scalar/favicon.svg	InternalService	internal	anonymous/request
 route	GET /scalar/scalar.aspnetcore.js	InternalService	internal	anonymous/request
 route	GET /scalar/scalar.js	InternalService	internal	anonymous/request
 route	GET /scalar/{documentName?}	InternalService	internal	protected/request
+route	GET api/audit/events	History	M05	protected/request
 route	GET api/auth/phone/availability	Authentication	M01	protected/request
 route	GET api/auth/sign-in-methods	Authentication	M01	protected/request
 route	GET api/bank-accounts	History	M05	protected/request
@@ -373,6 +376,7 @@ route	POST /internal/licensing/v1/coverage-replacement-exceptions/prepare	Intern
 route	POST /internal/licensing/v1/entitlements	InternalService	internal	anonymous/request
 route	POST /internal/merchant/v1/capacity-reductions/observe	InternalService	internal	anonymous/request
 route	POST /internal/merchant/v1/closures/validate	InternalService	internal	anonymous/request
+route	POST api/audit/tables/rebuild	History	M05	protected/request
 route	POST api/auth/email-change/confirm	Authentication	M01	protected/request
 route	POST api/auth/email-change/request	Authentication	M01	protected/request
 route	POST api/auth/enrollment/email/confirm	Authentication	M01	protected/request
@@ -561,3 +565,4 @@ route	PUT api/shops/{shopId:guid}/tally-profile/ledger-mappings	BasicShopSetup	M
 writer	Intelibill.Infrastructure.Services.Exports.ExportJobRetentionWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.Exports.ExportJobWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.Exports.TallyExportRetentionWorker	InternalService	internal	-
+writer	Intelibill.Infrastructure.Services.Audit.AuditShipperWorker	InternalService	internal	-

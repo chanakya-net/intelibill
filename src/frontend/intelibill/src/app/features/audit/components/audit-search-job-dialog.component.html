@@ -1,0 +1,131 @@
+<ib-dialog
+  [open]="open()"
+  [title]="'audit.olderSearch.title' | transloco"
+  [subtitle]="'audit.olderSearch.subtitle' | transloco"
+  [closeLabel]="'audit.actions.close' | transloco"
+  [busy]="busy()"
+  size="md"
+  (closed)="closed.emit()"
+>
+  <form id="audit-older-search-form" class="audit-job-form" (submit)="onSubmit($event)">
+    @if (activeErrorKey(); as errorKey) {
+      <ib-error-banner [message]="errorKey | transloco: { maxDays: maxRangeDays }" />
+    }
+
+    <div class="audit-job-form__row">
+      <label class="audit-job-form__field">
+        <span class="audit-job-form__label">{{ 'audit.olderSearch.fromDate' | transloco }}</span>
+        <input
+          class="ib-input"
+          type="date"
+          name="olderFromDate"
+          required
+          [ngModel]="draft().fromDate"
+          (ngModelChange)="patchDraft({ fromDate: $event })"
+        />
+      </label>
+
+      <label class="audit-job-form__field">
+        <span class="audit-job-form__label">{{ 'audit.olderSearch.toDate' | transloco }}</span>
+        <input
+          class="ib-input"
+          type="date"
+          name="olderToDate"
+          required
+          [ngModel]="draft().toDate"
+          (ngModelChange)="patchDraft({ toDate: $event })"
+        />
+      </label>
+    </div>
+
+    <div class="audit-job-form__section-label">
+      {{ 'audit.olderSearch.optionalFilters' | transloco }}
+    </div>
+
+    <div class="audit-job-form__row">
+      <label class="audit-job-form__field">
+        <span class="audit-job-form__label">{{ 'audit.filters.actor' | transloco }}</span>
+        <select
+          class="ib-select"
+          name="olderActor"
+          [ngModel]="draft().actorUserId"
+          (ngModelChange)="patchDraft({ actorUserId: $event })"
+        >
+          <option value="">{{ 'audit.filters.allActors' | transloco }}</option>
+          @for (actor of actors(); track actor.userId) {
+            <option [value]="actor.userId">{{ actor.displayName }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="audit-job-form__field">
+        <span class="audit-job-form__label">{{ 'audit.filters.action' | transloco }}</span>
+        <select
+          class="ib-select"
+          name="olderAction"
+          [ngModel]="draft().action"
+          (ngModelChange)="patchDraft({ action: $event })"
+        >
+          <option value="">{{ 'audit.filters.allActions' | transloco }}</option>
+          @for (option of actionOptions; track option.value) {
+            <option [value]="option.value">{{ option.labelKey | transloco }}</option>
+          }
+        </select>
+      </label>
+    </div>
+
+    <div class="audit-job-form__row">
+      <label class="audit-job-form__field">
+        <span class="audit-job-form__label">{{ 'audit.filters.entityType' | transloco }}</span>
+        <select
+          class="ib-select"
+          name="olderEntityType"
+          [ngModel]="draft().entityType"
+          (ngModelChange)="patchDraft({ entityType: $event })"
+        >
+          <option value="">{{ 'audit.filters.allEntityTypes' | transloco }}</option>
+          @for (option of entityTypeOptions; track option.value) {
+            <option [value]="option.value">{{ option.labelKey | transloco }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="audit-job-form__field">
+        <span class="audit-job-form__label">{{ 'audit.filters.entityId' | transloco }}</span>
+        <input
+          class="ib-input"
+          type="text"
+          name="olderEntityId"
+          [placeholder]="'audit.filters.entityIdPlaceholder' | transloco"
+          [ngModel]="draft().entityId"
+          (ngModelChange)="patchDraft({ entityId: $event })"
+        />
+      </label>
+    </div>
+  </form>
+
+  <button
+    ibDialogFooter
+    type="button"
+    ibButton
+    variant="outline"
+    size="sm"
+    [disabled]="busy()"
+    (click)="closed.emit()"
+  >
+    {{ 'audit.actions.close' | transloco }}
+  </button>
+
+  <button
+    ibDialogFooter
+    type="submit"
+    form="audit-older-search-form"
+    ibButton
+    variant="primary"
+    size="sm"
+    [disabled]="busy()"
+  >
+    <svg lucideDownload [size]="14" aria-hidden="true" />
+    <span>{{ submitLabelKey() | transloco }}</span>
+  </button>
+</ib-dialog>

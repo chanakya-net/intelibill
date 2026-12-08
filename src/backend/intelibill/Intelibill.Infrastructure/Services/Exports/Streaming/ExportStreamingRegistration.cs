@@ -15,6 +15,7 @@ internal static class ExportStreamingRegistration
         services.AddScoped<IExportStreamingProducer, Gstr1ExportStreamingProducer>();
         services.AddScoped<IExportStreamingProducer, Gstr2bExportStreamingProducer>();
         services.AddScoped<IExportStreamingProducer, Gstr3bExportStreamingProducer>();
+        services.AddScoped<IExportStreamingProducer, AuditSearchExportStreamingProducer>();
         return services;
     }
 }

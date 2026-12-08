@@ -60,6 +60,20 @@ override_data {
   }
 }
 
+override_data {
+  target = data.azurerm_role_definition.audit_writer
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000015"
+  }
+}
+
+override_data {
+  target = data.azurerm_role_definition.audit_table_rotator
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000016"
+  }
+}
+
 override_module {
   target = module.workload_identities
   outputs = {
@@ -113,6 +127,36 @@ override_resource {
   target = azapi_resource.tenant_files_storage
   values = {
     id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.Storage/storageAccounts/intelibilldevfiles"
+  }
+}
+
+override_resource {
+  target = azapi_resource.audit_storage
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.Storage/storageAccounts/intelibilldevaudit"
+  }
+}
+
+override_resource {
+  target = azapi_resource.audit_container
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.Storage/storageAccounts/intelibilldevaudit/blobServices/default/containers/audit"
+  }
+}
+
+override_resource {
+  target = azurerm_user_assigned_identity.audit_rotator
+  values = {
+    id           = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-audit-rotator-dev"
+    client_id    = "00000000-0000-0000-0000-000000000017"
+    principal_id = "00000000-0000-0000-0000-000000000018"
+  }
+}
+
+override_resource {
+  target = azurerm_container_app_job.audit_table_rotator
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.App/jobs/intelibill-dev-audit-rotator"
   }
 }
 
@@ -1204,4 +1248,185 @@ run "rejects_invalid_tenant_files_storage_account_name" {
   }
 
   expect_failures = [var.tenant_files_storage_account_name]
+}
+
+run "audit_storage_is_private_worm_unlocked_and_least_privilege" {
+  command = plan
+
+  variables {
+    subscription_id = "00000000-0000-0000-0000-000000000001"
+  }
+
+  assert {
+    condition = (
+      azapi_resource.audit_storage.name == "intelibilldevaudit" &&
+      azapi_resource.audit_storage.location == "centralindia" &&
+      azapi_resource.audit_storage.body.sku.name == "Standard_LRS" &&
+      azapi_resource.audit_storage.body.kind == "StorageV2" &&
+      azapi_resource.audit_storage.body.properties.supportsHttpsTrafficOnly == true &&
+      azapi_resource.audit_storage.body.properties.allowBlobPublicAccess == false &&
+      azapi_resource.audit_storage.body.properties.allowSharedKeyAccess == false &&
+      azapi_resource.audit_storage.body.properties.minimumTlsVersion == "TLS1_2" &&
+      azapi_resource.audit_storage.body.properties.publicNetworkAccess == "Enabled" &&
+      !can(azapi_resource.audit_storage.body.properties.networkAcls) &&
+      azapi_resource.audit_container.name == "audit" &&
+      azapi_resource.audit_container.parent_id == "${azapi_resource.audit_storage.id}/blobServices/default" &&
+      azapi_resource.audit_container.body.properties.publicAccess == "None"
+    )
+    error_message = "Audit storage must be a centralindia StorageV2 account with TLS 1.2, shared keys and anonymous access off, no IP rules, and a private audit container."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.audit_container_immutability.name == "default" &&
+      azapi_resource.audit_container_immutability.parent_id == azapi_resource.audit_container.id &&
+      azapi_resource.audit_container_immutability.body.properties.immutabilityPeriodSinceCreationInDays == 1 &&
+      azapi_resource.audit_container_immutability.body.properties.allowProtectedAppendWrites == true &&
+      !can(regex("(?m)^\\s*prevent_destroy\\s*=", file("${path.root}/audit-storage.tf"))) &&
+      !can(regex("(?m)^\\s*resource\\s+\"azapi_resource_action\"", file("${path.root}/audit-storage.tf"))) &&
+      !can(regex("immutabilityPolicies/[^\\s\"']+/lock", file("${path.root}/audit-storage.tf")))
+    )
+    error_message = "Dev audit container must configure an unlocked 1-day WORM policy with protected append writes, no lock resource, and no prevent_destroy."
+  }
+
+  assert {
+    condition = (
+      data.azurerm_role_definition.audit_writer.name == "Intelibill Audit Writer" &&
+      data.azurerm_role_definition.audit_table_rotator.name == "Intelibill Audit Table Rotator" &&
+      azurerm_role_assignment.audit_api_writer.scope == azapi_resource.audit_storage.id &&
+      azurerm_role_assignment.audit_api_writer.role_definition_id == data.azurerm_role_definition.audit_writer.id &&
+      azurerm_role_assignment.audit_api_writer.principal_id == module.workload_identities.identities.app.principal_id &&
+      azurerm_role_assignment.audit_table_rotator.scope == azapi_resource.audit_storage.id &&
+      azurerm_role_assignment.audit_table_rotator.role_definition_id == data.azurerm_role_definition.audit_table_rotator.id &&
+      azurerm_role_assignment.audit_table_rotator.principal_id == azurerm_user_assigned_identity.audit_rotator.principal_id &&
+      !can(regex("role_definition_name\\s*=\\s*\"[^\"]*(Contributor|Storage (Blob|Table) Data|Owner)[^\"]*\"", file("${path.root}/audit-storage.tf"))) &&
+      !can(regex("container_app_deployer|data\\.azurerm_user_assigned_identity\\.deploy", file("${path.root}/audit-storage.tf")))
+    )
+    error_message = "Audit account must use only the two bootstrap custom roles (no built-in Contributor/Storage Data roles) and grant deploy nothing on the rotator job."
+  }
+
+  assert {
+    condition = (
+      toset(regexall("\"Microsoft\\.Storage/[^\"]+\"", file("${path.root}/../../bootstrap/audit-roles.tf"))) == toset([
+        "\"Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read\"",
+        "\"Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action\"",
+        "\"Microsoft.Storage/storageAccounts/tableServices/tables/entities/read\"",
+        "\"Microsoft.Storage/storageAccounts/tableServices/tables/entities/add/action\"",
+        "\"Microsoft.Storage/storageAccounts/tableServices/tables/read\"",
+        "\"Microsoft.Storage/storageAccounts/tableServices/tables/write\"",
+        "\"Microsoft.Storage/storageAccounts/tableServices/tables/delete\"",
+      ]) &&
+      !can(regex("\"[^\"]*(blobs|entities)/(delete|write|update/action)[^\"]*\"", file("${path.root}/../../bootstrap/audit-roles.tf"))) &&
+      can(regex("resource \"azurerm_role_definition\" \"audit_writer\"[\\s\\S]*?data_actions = \\[", file("${path.root}/../../bootstrap/audit-roles.tf"))) &&
+      can(regex("resource \"azurerm_role_definition\" \"audit_table_rotator\"[\\s\\S]*?data_actions\\s*=\\s*\\[\\]", file("${path.root}/../../bootstrap/audit-roles.tf")))
+    )
+    error_message = "Bootstrap audit_writer role must grant only read and add/action (never delete, write, or update), and audit_table_rotator must manage tables via Actions only."
+  }
+
+  assert {
+    condition = (
+      azurerm_container_app_job.audit_table_rotator.name == "intelibill-dev-audit-rotator" &&
+      azurerm_container_app_job.audit_table_rotator.container_app_environment_id == module.environment_infrastructure.environment_id &&
+      azurerm_container_app_job.audit_table_rotator.identity[0].type == "UserAssigned" &&
+      azurerm_container_app_job.audit_table_rotator.identity[0].identity_ids == toset([azurerm_user_assigned_identity.audit_rotator.id]) &&
+      length(azurerm_container_app_job.audit_table_rotator.schedule_trigger_config) == 1 &&
+      azurerm_container_app_job.audit_table_rotator.schedule_trigger_config[0].cron_expression == "15 0,12 * * *" &&
+      can(regex("^mcr\\.microsoft\\.com/azure-cli@sha256:[0-9a-f]{64}$", azurerm_container_app_job.audit_table_rotator.template[0].container[0].image)) &&
+      {
+        for setting in azurerm_container_app_job.audit_table_rotator.template[0].container[0].env :
+        setting.name => setting.value
+        } == {
+        AZURE_CLIENT_ID            = azurerm_user_assigned_identity.audit_rotator.client_id
+        AUDIT_ACCOUNT              = "intelibilldevaudit"
+        AUDIT_TABLE_PREFIX         = "audit"
+        AUDIT_TABLE_RETENTION_DAYS = "8"
+        AUDIT_TABLE_LEAD_DAYS      = "3"
+      } &&
+      strcontains(azurerm_container_app_job.audit_table_rotator.template[0].container[0].args[0], "az login --identity --client-id \"$AZURE_CLIENT_ID\" --allow-no-subscriptions") &&
+      strcontains(azurerm_container_app_job.audit_table_rotator.template[0].container[0].args[0], "--auth-mode")
+    )
+    error_message = "Audit table rotator job must run on schedule with a digest-pinned azure-cli image, user-assigned identity sign-in, and login auth mode."
+  }
+
+  assert {
+    condition = (
+      {
+        for setting in module.environment_infrastructure.resolved_contract.api.env :
+        setting.name => setting.value
+        if startswith(setting.name, "Audit__") && setting.secret_name == null
+        } == {
+        Audit__Provider                = "Azure"
+        Audit__BlobServiceUri          = "https://intelibilldevaudit.blob.core.windows.net"
+        Audit__TableServiceUri         = "https://intelibilldevaudit.table.core.windows.net"
+        Audit__ContainerName           = "audit"
+        Audit__TableNamePrefix         = "audit"
+        Audit__ShipIntervalMinutes     = "15"
+        Audit__ManagedIdentityClientId = module.workload_identities.identities.app.client_id
+      } &&
+      output.audit_storage == {
+        account_name      = "intelibilldevaudit"
+        account_id        = azapi_resource.audit_storage.id
+        blob_service_uri  = "https://intelibilldevaudit.blob.core.windows.net"
+        table_service_uri = "https://intelibilldevaudit.table.core.windows.net"
+        container_name    = "audit"
+        table_name_prefix = "audit"
+        retention_days    = 1
+        rotator_job_name  = "intelibill-dev-audit-rotator"
+        rotator_identity  = "id-audit-rotator-dev"
+      } &&
+      alltrue([
+        for setting in concat(
+          azurerm_container_app.licensing["api"].template[0].container[0].env,
+          azurerm_container_app.licensing["web"].template[0].container[0].env,
+          azurerm_container_app_job.licensing_migrate.template[0].container[0].env,
+          azurerm_container_app.hsn_finder.template[0].container[0].env,
+        ) : !startswith(setting.name, "Audit__")
+      ])
+    )
+    error_message = "Dev must wire Audit__* exclusively to the Merchant API and publish the audit_storage output."
+  }
+}
+
+run "rejects_invalid_audit_storage_account_name" {
+  command = plan
+
+  variables {
+    subscription_id            = "00000000-0000-0000-0000-000000000001"
+    audit_storage_account_name = "Intelibill-Audit"
+  }
+
+  expect_failures = [var.audit_storage_account_name]
+}
+
+run "rejects_invalid_audit_storage_replication" {
+  command = plan
+
+  variables {
+    subscription_id           = "00000000-0000-0000-0000-000000000001"
+    audit_storage_replication = "Premium_LRS"
+  }
+
+  expect_failures = [var.audit_storage_replication]
+}
+
+run "rejects_audit_retention_days_below_minimum" {
+  command = plan
+
+  variables {
+    subscription_id      = "00000000-0000-0000-0000-000000000001"
+    audit_retention_days = 0
+  }
+
+  expect_failures = [var.audit_retention_days]
+}
+
+run "rejects_audit_retention_days_above_maximum" {
+  command = plan
+
+  variables {
+    subscription_id      = "00000000-0000-0000-0000-000000000001"
+    audit_retention_days = 3651
+  }
+
+  expect_failures = [var.audit_retention_days]
 }

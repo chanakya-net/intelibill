@@ -1,6 +1,7 @@
 using Intelibill.Domain.ValueObjects;
 using ErrorOr;
 using Intelibill.Domain.Common;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -33,13 +34,18 @@ public sealed class PaymentReversal : BaseEntity
         Guid ledgerEntryId,
         DateOnly businessDate,
         Guid reversedBy,
-        TillSettlementEvidence? settlementEvidence = null)
+        TillSettlementEvidence? settlementEvidence = null,
+        IReadOnlyList<PaymentAllocation>? releasedAllocations = null)
     {
         var trimmed = reason?.Trim() ?? string.Empty;
         if (trimmed.Length is < MinReasonLength or > MaxReasonLength)
-            return Error.Validation("Payment.ReversalReasonInvalid", $"A reversal reason of {MinReasonLength} to {MaxReasonLength} characters is required.");
+        {
+            return Error.Validation(
+                "Payment.ReversalReasonInvalid",
+                $"A reversal reason of {MinReasonLength} to {MaxReasonLength} characters is required.");
+        }
 
-        return new PaymentReversal
+        var reversal = new PaymentReversal
         {
             ShopId = receipt.ShopId,
             ReceiptId = receipt.Id,
@@ -50,5 +56,32 @@ public sealed class PaymentReversal : BaseEntity
             ReversedBy = reversedBy,
             SettlementEvidence = settlementEvidence,
         };
+        reversal.AddDomainEvent(new PaymentReceiptReversedDomainEvent(
+            reversal.ShopId,
+            reversal.ReceiptId,
+            reversal.Id,
+            receipt.PartyType,
+            receipt.PartyId,
+            reversal.Amount,
+            reversal.Reason,
+            reversal.BusinessDate));
+
+        if (releasedAllocations is { Count: > 0 })
+        {
+            foreach (var allocation in releasedAllocations)
+            {
+                reversal.AddDomainEvent(new PaymentAllocationReleasedDomainEvent(
+                    allocation.ShopId,
+                    allocation.Id,
+                    allocation.ReceiptId,
+                    reversal.Id,
+                    allocation.TargetType,
+                    allocation.TargetId,
+                    allocation.Amount,
+                    reversal.Reason));
+            }
+        }
+
+        return reversal;
     }
 }

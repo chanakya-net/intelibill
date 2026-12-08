@@ -2,6 +2,7 @@ using System.Text.Json;
 using ErrorOr;
 using FluentValidation;
 using FluentValidation.Results;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Domain.Entities;
@@ -80,6 +81,7 @@ public sealed class RequestExportJobCommandHandler(
     IUnitOfWork unitOfWork,
     IExportJobWakeupSignal wakeupSignal,
     IExportJobLimitPolicy limitPolicy,
+    IAuditRecorder auditRecorder,
     TimeProvider clock)
 {
     private const string OperationKeyConstraintName = "ux_export_jobs_shop_id_operation_key";
@@ -89,7 +91,7 @@ public sealed class RequestExportJobCommandHandler(
         RequestExportJobCommand command,
         CancellationToken cancellationToken)
     {
-        if (await AuthorizeRequesterAsync(command.ActorUserId, command.ShopId, cancellationToken) is { } denial)
+        if (await AuthorizeRequesterAsync(command.ActorUserId, command.ShopId, command.Kind, cancellationToken) is { } denial)
         {
             return denial;
         }
@@ -121,6 +123,19 @@ public sealed class RequestExportJobCommandHandler(
         try
         {
             await exportJobRepository.AddAsync(job, cancellationToken);
+            var auditAction = job.Kind == ExportJobKind.AuditSearch
+                ? AuditActions.AuditSearchRequested
+                : AuditActions.ExportJobRequested;
+            auditRecorder.Stage(new StagedAuditEvent(
+                job.ShopId,
+                auditAction,
+                AuditCategory.Fact,
+                new AuditEntityRef("ExportJob", job.Id.ToString("D")),
+                Summary: new Dictionary<string, string?>
+                {
+                    ["exportKind"] = job.Kind.ToString(),
+                    ["jobId"] = job.Id.ToString("D"),
+                }));
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
         catch (Exception ex) when (unitOfWork.IsUniqueViolation(ex, OperationKeyConstraintName))
@@ -135,15 +150,23 @@ public sealed class RequestExportJobCommandHandler(
     private async Task<Error?> AuthorizeRequesterAsync(
         Guid actorUserId,
         Guid shopId,
+        ExportJobKind kind,
         CancellationToken cancellationToken)
     {
         var role = await shopRepository.GetActiveRoleAsync(actorUserId, shopId, cancellationToken);
-        return role switch
+        if (role is null)
         {
-            ShopRole.Owner or ShopRole.Manager => null,
-            null => Errors.Shop.MembershipNotFound,
-            _ => Errors.Export.UserIsNotOwnerOrManager,
-        };
+            return Errors.Shop.MembershipNotFound;
+        }
+
+        if (kind == ExportJobKind.AuditSearch)
+        {
+            return role == ShopRole.Owner ? null : Errors.Audit.OwnerOnly;
+        }
+
+        return role is ShopRole.Owner or ShopRole.Manager
+            ? null
+            : Errors.Export.UserIsNotOwnerOrManager;
     }
 
     private async Task<ErrorOr<ExportJobDto>> ResolveRacedOperationAsync(

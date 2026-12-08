@@ -298,6 +298,86 @@ the fact that an offline invoice has already been handed to a customer:
 Hubs carry change notices, never records; clients refetch. Each send rechecks the recipient's authority. There is
 no backplane, so delivery reaches only clients connected to the replica that sends.
 
+## Audit trail
+
+Merchant audit events are captured into two append-only PostgreSQL outboxes — tenant-isolated `audit_outbox` for
+shop-scoped events (forced RLS with the table-owner read clause, `UPDATE` revoked from the runtime role, per-table
+autovacuum threshold 5,000) and global `identity_audit_outbox` (`GlobalIdentityData`, `UPDATE` revoked, autovacuum
+threshold 5,000) for account and auth events — and shipped periodically off PostgreSQL to immutable WORM Blob storage
+plus a 7-day Azure Table search copy for shop events:
+
+- **Transactional capture**: `AuditCaptureInterceptor` writes events into `audit_outbox` (and `identity_audit_outbox`
+  for account-scoped events) inside the operation's own `SaveChanges` from three sources: (1) domain events collected
+  by `ApplicationDbContext.SaveAndPublishAsync` and mapped via modular `AuditActionMap` providers
+  (`IAuditDomainEventMapProvider`) covering sales, returns, credit notes, payments, offline sync/reconciliation,
+  purchasing, stock/batches, tills, posting periods, GST returns/GSTR-2B/GSTR-3B, shop members/invitations, and account
+  identity (`IdentityAuditActionMapProvider`; events implementing `IAuditOnlyDomainEvent` are audited without being
+  published to Wolverine, and domain events clear only after `base.SaveChangesAsync` succeeds — and on conflicted
+  entries in `UnitOfWork.ReloadConflictedEntitiesAsync` — so retries preserve non-conflicted events without duplicates;
+  cross-shop `GlobalIdentityData` mutations such as member and invitation commands call
+  `ITenantWriteScope.EnterAsync(targetShopId)` before saving so RLS allows writing `AuditCategory.Access` events into
+  the target shop's `audit_outbox`, carrying the locked target-shop actor role — or the invitee on anonymous onboarding
+  — via `ActorOverride`), (2) generic original-versus-current property diffs for master data and shop settings
+  classified in `AuditManifest` (`IAuditManifestProvider`; exact EF-model set equality and
+  `LogEventRedactor.IsCredentialName` guards enforced by unit tests; no-op `DbSet.Update` emits zero events; each
+  event's `ShopId` comes from the entity itself, never `IAuditContext.ActiveShopId`; domain events can suppress
+  redundant generic diffs on the same entity), and (3) explicit staging via `IAuditRecorder.Stage` (export jobs, expiry
+  policy revisions, licensing callbacks and enforcement sweep) or `IIdentityAuditRecorder.Stage` (sessions, password
+  and credential changes, shop switches) inside the write attempt immediately before `SaveChangesAsync`.
+  `AuditEventWriter` (with `LogEventRedactorFieldClassifier`) produces version-1 NDJSON (UUIDv7 `id`, credential names
+  dropped and counted via `audit.event.fields_dropped`, personal fields recorded as `changed: true` with no values,
+  UTF-8 byte bounds of 256 B per string, 32 changes, and 16,384 B per event with `changes` → `summary` → `context`
+  truncation order, never throwing into a business save). Failed saves, `ClearChanges`, `RollbackTransactionAsync`, and
+  `RollbackToSavepointAsync` clear the buffer and detach unsaved outbox entries; `SavedChangesAsync` clears the buffer
+  and detaches saved outbox entries. Actor resolution (`HttpAuditContext` + `IAuditActorScope`) supports `User`,
+  `Device`, `Service` (`"licensing"` on `/internal/**` licensing callbacks and activation sweep), `System` workers, and
+  per-event overrides. A Roslyn source guard classifies every `ExecuteUpdate*`, `ExecuteDelete*`, and write-verb
+  (`INSERT`/`UPDATE`/`DELETE`/`MERGE`/`TRUNCATE`) raw-SQL invocation in an explicit allowlist.
+- **Sensitive reads (fail closed)**: global `AuditedReadFilter` inspects every `FileResult` and every successful (2xx)
+  non-file report GET decorated with `[AuditedRead(AuditActions.ReportViewed, ...)]` (Profit & Loss, GSTR-1/2B/3B, GST
+  outward gaps, customer account, supplier ledger). Every controller HTTP action reaching `File(...)` (directly or via
+  a same-class helper) must carry `[AuditedRead]` or `[NotAuditedRead("reason")]` (enforced by a Roslyn source test).
+  Unmarked file responses are refused with HTTP 503 (`Errors.Audit.RecordingUnavailable.ToUnavailableResult()`).
+  Shop-scoped reads (`Scope = AuditReadScope.Shop`, default) issue a single autocommit `INSERT` into `audit_outbox`
+  through `IAuditOutboxWriter` (`ApplicationDbContext.Database.ExecuteSqlAsync`, so `TenantContextCommandInterceptor`
+  prepends `set_config` in the same round trip; this bypasses `IUnitOfWork` deliberately because read requests have no
+  unit of work to join). Account-scoped billing downloads (`BillingDocument.Downloaded`,
+  `PaymentConfirmation.Downloaded`) carry `[AuditedRead(..., Scope = AuditReadScope.Account)]` and write to
+  `identity_audit_outbox` through `IIdentityAuditOutboxWriter`. If recording fails, the filter disposes any opened file
+  stream, increments `audit.read.recording_failures`, and answers 503 through the safe error path.
+- **Scheduled shipping**: `AuditShipperWorker` (`PeriodicTimer` on `Audit:ShipIntervalMinutes`, default 15 minutes)
+  runs both `AuditShipper` (shop-scoped) and `IdentityAuditShipper` (account-scoped). For shop events, `AuditShipper`
+  asks the read-only `SECURITY DEFINER` lookup `audit_outbox_pending_shops` which shops have pending rows so idle shops
+  open no transactions, then per batch (up to `MaxBatchEvents` rows, `MaxBatchesPerShopPerRun` batches) runs two short
+  transactions with no transaction held across network calls: tx A reads rows under
+  `ITenantWriteScope.EnterAsync(shopId)` and commits; outside any transaction, `AuditBlobArchive` appends one complete
+  gzip member per UTC day (split if > 4 MiB) to Hot WORM append blob `{shopId:N}/{yyyy}/{MM}/{dd}.ndjson.gz` (using
+  `If-None-Match: *` creation and append-only `blobs/add/action`) and `AuditTableIndex` best-effort inserts entities
+  (`PartitionKey = shopId:N`, `RowKey = (MaxTicks - utcTicks):D19_eventId:N`, batches ≤ 100 entities and ≤ 3 MiB, 3
+  attempts, 409 per-entity fallback) into daily tables `audit{yyyyMMdd}` within `SearchWindowDays`; tx B deletes the
+  shipped ids. Only a Blob append failure retains outbox rows; any Table failure is skipped and counted
+  (`audit.table.skipped`) so outbox rows still drain. `IdentityAuditShipper` drains `identity_audit_outbox` per user
+  with the same two-transaction pattern (no Table index) into WORM append blobs at
+  `audit/accounts/{userId:N}/{yyyy}/{MM}/{dd}.ndjson.gz`, retaining rows only on Blob append failure. Global outbox lag
+  (`audit.outbox.lag_seconds`) is published once per tick (0 when idle) with a warning log above
+  `LagAlertMultiplier × ShipIntervalMinutes`.
+- **Recent feed and Table rebuild**: `GET /api/audit/events` (`OwnerOnly`, `LicenceAction.History`) serves shop-scoped
+  events within `Audit:SearchWindowDays` (default 7 days; older ranges fail with `Audit.WindowExceeded`) using an
+  MVCC-safe two-phase opaque base64url cursor (`AuditCursor`: `outbox` phase by descending `id` followed by `table`
+  phase by descending UTC day and `RowKey`, never embedding shop IDs or Table continuation tokens) with ID-based
+  deduplication across the outbox/Table handoff. Viewing the feed records `AuditLog.Viewed` throttled in-process to at
+  most once per owner per shop per hour (`AuditLogViewThrottle`). `POST /api/audit/tables/rebuild` (Owner-only, active
+  shop) and the `audit-rebuild-table` CLI command (`--from-day`, optional `--to-day`, optional `--shop`) replay daily
+  Blob archives back into `audit{yyyyMMdd}` tables (`IAuditTableRebuilder`).
+- **Historical archive exports**: `ExportJobKind.AuditSearch` runs through the background export jobs pipeline,
+  restricted to `Owner` across request, list, detail, and download (`AuditSearch.Requested` /
+  `AuditSearch.ResultDownloaded`), capped at ≤ 366 UTC days per job. `AuditSearchExportStreamingProducer` streams
+  multi-member gzip daily blobs directly from `{shopId:N}/{yyyy}/{MM}/{dd}.ndjson.gz`, deduplicating by event ID and
+  producing a ZIP bundle (`audit-events.ndjson` + `audit-events.csv`, or single-format CSV/NDJSON) in one blob scan.
+- **Startup guardrails**: `AuditOptions` validates on start (`ValidateOnStart`). `Audit:Provider = Disabled`,
+  `Audit:ConnectionString`, and `Audit:CreateIfNotExists = true` are strictly refused outside `Development` and
+  `Testing`.
+
 ## Security invariants
 
 - No external identity provider. An account exists only after its owner proves an email address or phone number;

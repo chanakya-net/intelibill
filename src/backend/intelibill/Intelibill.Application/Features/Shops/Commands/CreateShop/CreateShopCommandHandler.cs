@@ -56,6 +56,7 @@ public sealed class CreateShopCommandHandler(
                 if (declared.IsError) return declared.Errors;
             }
 
+            using var actorScope = access.UseOwnerActor(user.Id);
             await SeedAsync(shop, user, first, now, ct);
             if (source is { } lease && ShopSetupAccess.Denial(lease.CurrentDecision()) is { } denied)
                 return denied;

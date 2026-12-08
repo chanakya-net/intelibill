@@ -13,6 +13,7 @@ export const EXPORT_JOB_KIND_TITLE_KEYS: Readonly<Record<ExportJobKind, string>>
   Gstr1: 'notifications.export.kinds.Gstr1',
   Gstr2b: 'notifications.export.kinds.Gstr2b',
   Gstr3b: 'notifications.export.kinds.Gstr3b',
+  AuditSearch: 'notifications.export.kinds.AuditSearch',
 };
 
 const JOB_STATE_STATUS_KEYS: Readonly<Record<ExportJobState, string>> = {

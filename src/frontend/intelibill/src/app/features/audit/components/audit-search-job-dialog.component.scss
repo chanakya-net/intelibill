@@ -1,0 +1,32 @@
+.audit-job-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.audit-job-form__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+}
+
+.audit-job-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.audit-job-form__label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ib-muted);
+}
+
+.audit-job-form__section-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ib-ink-2);
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--ib-border);
+}

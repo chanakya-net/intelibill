@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Security;
@@ -25,7 +26,8 @@ internal sealed partial class AuthSessionService(
     IRecoveryEpochProvider recoveryEpochs,
     IDeviceMetadataProvider devices,
     TimeProvider clock,
-    ILogger<AuthSessionService> logger) : IAuthSessionService
+    ILogger<AuthSessionService> logger,
+    IIdentityAuditRecorder? identityAudit = null) : IAuthSessionService
 {
     private const string RefreshReuse = "refresh-reuse";
 
@@ -56,7 +58,7 @@ internal sealed partial class AuthSessionService(
             authority.SecurityVersion != proof.VerifiedSecurityVersion)
             return Errors.Auth.InvalidCredentials;
 
-        var result = await IssueAsync(user, authority.SecurityVersion, preferredShopId, ct);
+        var result = await IssueAsync(user, authority.SecurityVersion, proof.Credential, preferredShopId, ct);
         if (!await sessions.CommitAsync(ct))
             return Errors.Auth.InvalidCredentials;
 
@@ -132,6 +134,7 @@ internal sealed partial class AuthSessionService(
             return Errors.Auth.InvalidRefreshToken;
 
         await sessions.RevokeAsync(presented.Session, "signed-out", presented.Now, ct);
+        StageSignedOut(presented.Session.UserId, presented.Session.Id);
 
         return await sessions.CommitAsync(ct) ? Result.Success : Errors.Auth.InvalidRefreshToken;
     }
@@ -166,10 +169,12 @@ internal sealed partial class AuthSessionService(
 
         membership.MarkUsed();
 
+        var previousShopId = session.ActiveShopId;
         var (activeShopId, activeShopRole, shops) = AuthShopSelection.Resolve(user, shopId);
         session.ChangeScope(activeShopId, now);
 
         var (accessToken, accessTokenExpiry) = await tokens.GenerateAccessTokenAsync(user, session, activeShopRole, ct);
+        StageShopSwitched(userId, session.Id, previousShopId, activeShopId, activeShopRole, session.ScopeVersion);
 
         if (!await sessions.CommitAsync(ct))
             return Errors.Auth.SessionInvalidated;
@@ -215,6 +220,7 @@ internal sealed partial class AuthSessionService(
             return Errors.Auth.SessionNotFound;
 
         await sessions.RevokeAsync(session, "user-revoked", now, ct);
+        StageSessionRevoked(userId, "AuthSession", session.Id, "single", "user-revoked");
 
         return await sessions.CommitAsync(ct) ? Result.Success : Errors.Auth.SessionNotFound;
     }
@@ -227,7 +233,8 @@ internal sealed partial class AuthSessionService(
         if (authority is null)
             return Errors.Auth.UserNotFound;
 
-        await sessions.RevokeAllAsync(userId, exceptSessionId: null, "user-revoked-all", clock.GetUtcNow(), ct);
+        var revokedCount = await sessions.RevokeAllAsync(userId, exceptSessionId: null, "user-revoked-all", clock.GetUtcNow(), ct);
+        StageSessionRevoked(userId, "User", userId, "all", "user-revoked-all", revokedCount);
 
         return await sessions.CommitAsync(ct) ? Result.Success : Errors.Auth.SessionNotFound;
     }
@@ -246,12 +253,13 @@ internal sealed partial class AuthSessionService(
         if (proof.UserId != user.Id)
             throw new ArgumentException("The proof names a different account.", nameof(proof));
 
-        return IssueAsync(user, user.SecurityVersion, preferredShopId, ct);
+        return IssueAsync(user, user.SecurityVersion, proof.Credential, preferredShopId, ct);
     }
 
     private async Task<AuthResult> IssueAsync(
         User user,
         long securityVersion,
+        CredentialKind credential,
         Guid? preferredShopId,
         CancellationToken ct)
     {
@@ -277,6 +285,7 @@ internal sealed partial class AuthSessionService(
             ct);
 
         var (accessToken, accessTokenExpiry) = await tokens.GenerateAccessTokenAsync(user, session, activeShopRole, ct);
+        StageSignedIn(user.Id, session.Id, credential, activeShopId, activeShopRole);
 
         return Compose(user, session, accessToken, accessTokenExpiry, secret.Token, secret.ExpiresAt, activeShopId, shops);
     }
@@ -319,6 +328,13 @@ internal sealed partial class AuthSessionService(
     private async Task<Error> EndForReuseAsync(PresentedCredential presented)
     {
         await sessions.RevokeAsync(presented.Session, RefreshReuse, presented.Now, CancellationToken.None);
+        StageSessionRevoked(
+            presented.Session.UserId,
+            "AuthSession",
+            presented.Session.Id,
+            "single",
+            RefreshReuse,
+            actorOverride: new AuditActor(AuditActorKind.System, presented.Session.UserId, "AuthSessionService", null));
         var committed = await sessions.CommitAsync(CancellationToken.None);
 
         LogRefreshReuse(presented.Session.UserId, presented.Session.Id, presented.Credential.Id, committed);

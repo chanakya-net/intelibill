@@ -132,6 +132,10 @@ The `Dockerfile` generates them. To publish outside Docker, first run
 `dotnet run --project src/backend/intelibill/Intelibill.Api --no-launch-profile -c Release -- codegen write`; the
 output (`Intelibill.Api/Internal/Generated/`) is gitignored and never committed.
 
+To rebuild daily audit Azure Tables from the immutable Blob archive, run `audit-rebuild-table`
+(`--from-day yyyy-MM-dd`, optional `--to-day`, optional `--shop <uuid>`):
+`dotnet run --project src/backend/intelibill/Intelibill.Api -- audit-rebuild-table --from-day yyyy-MM-dd`.
+
 A change must pass the unit tests of every layer it touches and the integration tests for its area. A change to
 locking, transactions, dependency registration or persistence must pass the whole integration suite. When you add
 or change a classified entry point, update the enforcement inventory that `LicenceActionClassificationTests`
@@ -159,6 +163,7 @@ checks (`tests/backend/intelibill/integration/Intelibill.Integration.Tests/p04-e
 | `InvitationOnboarding` | `Enabled` (default true): invite an email that has no account yet. |
 | `FileStorage` | `Provider` (`LocalFilesystem` default or `AzureBlob`), `LocalRootPath`, `BlobServiceUri` (`https://` + Managed Identity in deployed environments), `ContainerName` (`tenant-files`), `ManagedIdentityClientId`, `TempDirectory`, `ExportRetentionHours` (default `168`, range `1..192`, kept within the 8-day blob lifecycle rule for `exports/`). Local Azurite emulator options `ConnectionString` and `CreateContainerIfNotExists` are only permitted in Development/Testing (used by `docker-compose.yml`). |
 | `ExportJobs` | `MaxConcurrentJobs` (default `1`, range `1..4`), `LeaseDurationSeconds` (default `300`), `MaxAttempts` (default `2`), `MaxActiveJobsPerShop` (default `5`), `FallbackSweepSeconds` (default `30`), `RetentionSweepMinutes` (default `30`). |
+| `Audit` | `Provider` (`Azure` default, or `Disabled` in Development/Testing only), `BlobServiceUri` & `TableServiceUri` (`https://` + Managed Identity in deployed environments), `ContainerName` (`audit`), `TableNamePrefix` (`audit`), `ManagedIdentityClientId`, `ShipIntervalMinutes` (default `15`, range `1..60`), `MaxBatchEvents` (default `500`, range `50..2000`), `MaxBatchesPerShopPerRun` (default `10`, range `1..100`), `SearchWindowDays` (default `7`, range `1..7`), `LagAlertMultiplier` (default `2`, range `1..10`). Local Azurite options `ConnectionString` and `CreateIfNotExists` (plus `Provider=Disabled`) are refused at startup outside Development and Testing. |
 | `Observability` | Logging level, PII masking, tracing and exporter settings. |
 
 ## Migrations

@@ -1,6 +1,8 @@
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Api.Extensions;
+using Intelibill.Api.Filters.Audit;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Features.Exports.Jobs;
 using Intelibill.Application.Features.Exports.Jobs.Commands.RequestExportJob;
@@ -97,6 +99,11 @@ public sealed class ExportJobsController(IMessageBus bus) : AuthenticatedControl
 
     [HttpGet("{id:guid}/file")]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(
+        AuditActions.ExportJobFileDownloaded,
+        "ExportJob",
+        EntityIdRouteKey = "id",
+        ExportKind = "ExportJob")]
     public async Task<IActionResult> DownloadFile(
         Guid id,
         CancellationToken cancellationToken = default)

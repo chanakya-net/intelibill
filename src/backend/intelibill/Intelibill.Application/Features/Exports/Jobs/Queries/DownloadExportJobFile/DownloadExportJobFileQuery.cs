@@ -45,6 +45,11 @@ public sealed class DownloadExportJobFileQueryHandler(
             return Errors.ExportJob.NotFound;
         }
 
+        if (job.Kind == ExportJobKind.AuditSearch && role != ShopRole.Owner)
+        {
+            return Errors.Audit.OwnerOnly;
+        }
+
         if (job.State is ExportJobState.Queued or ExportJobState.Running or ExportJobState.Failed)
         {
             return Errors.ExportJob.NotReady;

@@ -113,7 +113,9 @@ Logging and diagnostics:
   every depth, scrubs `name=value` secrets, `Bearer`/`Basic` credentials and exception `ToString()`
   text from strings and templates, and bounds depth, element count and string length.
 - Credential masking is unconditional. Personal data is masked only when the host passes
-  `maskPersonalData: true`.
+  `maskPersonalData: true`. `LogEventRedactor.IsCredentialName` and
+  `LogEventRedactor.IsPersonalDataName` expose the same normalized exact-name and suffix rules so
+  other pipelines (such as audit event writers and manifest guards) stay aligned with log redaction.
 - `WriteToRedactedSinks` puts both the host's exporters and any container-registered
   `ILogEventSink` behind the redactor; nothing is written beside them.
 - An exception's message, `Data` or provider payload is never read: only type names, `Type.Method`
@@ -156,8 +158,8 @@ Compatibility is tested through the consumers, in `tests/backend/shared/`. Both 
 real merchant and licensing hosts:
 
 - `SafeDiagnosticsConsumerRegressionTests` (`Shared.Web`): identical safe problem documents from both
-  APIs, no exception text or secrets in sinks or spans, PII and credential masking, and the
-  `Shared.Web` reference rule.
+  APIs, no exception text or secrets in sinks or spans, PII and credential masking, `LogEventRedactor`
+  name classification unit tests, and the `Shared.Web` reference rule.
 - `SharedSecurityConsumerRegressionTests` (`Shared.Security`, `Contracts`): password and token
   compatibility, the `OpaqueTokenV1` wire shape, authority isolation between the two services, and
   `BuildBoundaryTests`, which asserts the dependency rules above and that the merchant Dockerfiles copy

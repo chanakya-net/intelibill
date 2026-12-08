@@ -1,3 +1,5 @@
+using System.Globalization;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Common.Security;
 using Intelibill.Application.Features.Shops.Setup;
@@ -11,8 +13,14 @@ using Intelibill.Domain.Interfaces.Repositories;
 
 namespace Intelibill.Application.Features.Expiry;
 
-public sealed class ExpiryPolicyService(IExpiryPolicyRepository policies, IShopRepository shops, IExpiryPolicyFence fence,
-    IUnitOfWork unitOfWork, IBusinessClock clock, ShopSetupAccess access)
+public sealed class ExpiryPolicyService(
+    IExpiryPolicyRepository policies,
+    IShopRepository shops,
+    IExpiryPolicyFence fence,
+    IUnitOfWork unitOfWork,
+    IBusinessClock clock,
+    ShopSetupAccess access,
+    IAuditRecorder? auditRecorder = null)
 {
     public async Task<ErrorOr<ExpiryPolicyStateDto>> ReadAsync(Guid shopId, Guid actor, Guid? itemId, CancellationToken ct)
     {
@@ -93,8 +101,29 @@ public sealed class ExpiryPolicyService(IExpiryPolicyRepository policies, IShopR
         if (ShopSetupAccess.Denial(lease.CurrentDecision()) is { } denial) return denial;
 
         var version = state.Advance(!itemId.HasValue);
-        await policies.AddRevisionAsync(ExpiryPolicyRevision.Create(shopId, itemId, version, request.Policy?.ToPolicy(version),
-            actor, request.Reason, clock.UtcNow), ct);
+        var revision = ExpiryPolicyRevision.Create(
+            shopId,
+            itemId,
+            version,
+            request.Policy?.ToPolicy(version),
+            actor,
+            request.Reason,
+            clock.UtcNow);
+        await policies.AddRevisionAsync(revision, ct);
+        auditRecorder?.Stage(new StagedAuditEvent(
+            shopId,
+            AuditActions.ExpiryPolicyRevised,
+            AuditCategory.Settings,
+            new AuditEntityRef("ExpiryPolicy", revision.Id.ToString("D")),
+            Summary: new Dictionary<string, string?>
+            {
+                ["catalogVersion"] = version.ToString(CultureInfo.InvariantCulture),
+                ["scope"] = itemId.HasValue ? "Item" : "ShopDefault",
+                ["itemId"] = itemId?.ToString("D"),
+                ["mode"] = revision.Mode?.ToString(),
+                ["expiryRequired"] = revision.ExpiryRequired?.ToString(),
+                ["warningDays"] = revision.WarningDays?.ToString(CultureInfo.InvariantCulture),
+            }));
         await unitOfWork.SaveChangesAsync(ct);
         return await ReadLockedAsync(shopId, itemId, ct);
     }

@@ -1,6 +1,8 @@
 using System.Globalization;
 using ErrorOr;
 using Intelibill.Api.Extensions;
+using Intelibill.Api.Filters.Audit;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Common.Security;
@@ -84,6 +86,7 @@ public sealed class GstReturnsController(IMessageBus bus) : AuthenticatedControl
     /// <param name="period">First month of the return period, written <c>yyyy-MM</c>.</param>
     [HttpGet("{returnType}/{period}/gstr1")]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(AuditActions.ReportViewed, "Report", ReportKind = "Gstr1Summary")]
     public async Task<IActionResult> GetGstr1Summary(
         string returnType,
         string period,
@@ -117,6 +120,7 @@ public sealed class GstReturnsController(IMessageBus bus) : AuthenticatedControl
     /// <param name="format"><c>json</c> (GSTN offline tool) or <c>xlsx</c> (Excel template).</param>
     [HttpGet("{returnType}/{period}/gstr1/export")]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(AuditActions.GstReturnFileDownloaded, "GstReturn", ExportKind = "Gstr1")]
     public async Task<IActionResult> ExportGstr1(
         string returnType,
         string period,

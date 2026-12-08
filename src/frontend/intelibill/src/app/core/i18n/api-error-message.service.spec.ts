@@ -168,6 +168,13 @@ describe('ApiErrorMessageService', () => {
     ['ExportJob.ActiveJobLimitReached', 'apiErrors.exportJobActiveJobLimitReached'],
     ['ExportJob.ExecutionFailed', 'apiErrors.exportJobExecutionFailed'],
     ['ExportJob.RequesterNoLongerAuthorised', 'apiErrors.exportJobRequesterNoLongerAuthorised'],
+    ['Audit.WindowExceeded', 'apiErrors.auditWindowExceeded'],
+    ['Audit.SearchRangeTooLarge', 'apiErrors.auditSearchRangeTooLarge'],
+    ['Audit.RecordingUnavailable', 'apiErrors.auditRecordingUnavailable'],
+    ['Audit.OwnerOnly', 'apiErrors.auditOwnerOnly'],
+    ['Audit.InvalidCursor', 'apiErrors.auditInvalidCursor'],
+    ['Audit.InvalidDateRange', 'apiErrors.auditInvalidDateRange'],
+    ['Audit.ArchiveNotConfigured', 'apiErrors.auditArchiveNotConfigured'],
   ])('maps purchase, expense, till and export code %s to %s', (code, expectedKey) => {
     expect(resolve({ error: { code } }).messageKey).toBe(expectedKey);
   });

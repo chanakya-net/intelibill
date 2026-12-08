@@ -27,6 +27,7 @@ import { gstReturnsFeature } from '../../features/gst-returns/state/gst-returns.
 import { SupplierBillEffects } from '../../features/supplier-bills/state/supplier-bill.effects';
 import { supplierBillFeature } from '../../features/supplier-bills/state/supplier-bill.reducer';
 import { discountsGuard } from '../guards/discounts.guard';
+import { auditGuard } from '../guards/audit.guard';
 import { authGuard } from '../guards/auth.guard';
 import { dashboardGuard } from '../guards/dashboard.guard';
 import { profitLossGuard } from '../guards/profit-loss.guard';
@@ -104,6 +105,12 @@ export const shellRoutes: Routes = [
           import('../../features/users/pages/account-security-page.component').then(
             (m) => m.AccountSecurityPageComponent,
           ),
+      },
+      {
+        path: 'audit',
+        canActivate: [auditGuard],
+        loadChildren: () =>
+          import('../../features/audit/audit.routes').then((m) => m.auditRoutes),
       },
       {
         path: 'billing',

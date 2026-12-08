@@ -46,7 +46,8 @@ public sealed class UpdateShopBankDetailsCommandHandler(ShopSetupAccess access, 
 
         var accountHolderName = ToOptional(command.AccountHolderName);
 
-        var accounts = await banks.FindAsync(x => x.ShopId == shop.Id, ct);
+        // Load tracked so EF retains database original values for audit diff capture.
+        var accounts = await banks.GetByShopIdAsync(shop.Id, ct);
         var decision = lease.CurrentDecision();
         if (ShopSetupAccess.Denial(decision) is { } denied) return denied;
 

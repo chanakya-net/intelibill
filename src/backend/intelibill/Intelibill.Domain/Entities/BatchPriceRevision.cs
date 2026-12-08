@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -74,7 +75,7 @@ public sealed class BatchPriceRevision : BaseEntity
         if (normalizedReason is { Length: > MaxReasonLength })
             return Error.Validation("BatchPriceRevision.ReasonTooLong", $"Reason cannot exceed {MaxReasonLength} characters.");
 
-        return new BatchPriceRevision
+        var revision = new BatchPriceRevision
         {
             ShopId = batch.ShopId,
             ItemId = batch.ItemId,
@@ -91,6 +92,20 @@ public sealed class BatchPriceRevision : BaseEntity
             PerformedAt = performedAt,
             PerformedBy = performedBy,
         };
+        revision.AddDomainEvent(new BatchPriceRevisedDomainEvent(
+            revision.ShopId,
+            revision.ItemId,
+            revision.InventoryBatchId,
+            batch.BatchNumber,
+            revision.PreviousMrp,
+            revision.NewMrp,
+            revision.PreviousSalesPrice,
+            revision.NewSalesPrice,
+            revision.PreviousTaxRatePercent,
+            revision.NewTaxRatePercent,
+            revision.PreviousTaxIncluded,
+            revision.NewTaxIncluded));
+        return revision;
     }
 }
 

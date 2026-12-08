@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208045808_AddExportJobsAndTallyStorageKey";
+    public override string LastMigrationId => "20261208140000_AuditOutbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1624,7 +1624,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_export_jobs_attempt_count", "attempt_count >= 0");
 
-                        t.HasCheckConstraint("ck_export_jobs_kind", "kind BETWEEN 1 AND 8");
+                        t.HasCheckConstraint("ck_export_jobs_kind", "kind BETWEEN 1 AND 9");
 
                         t.HasCheckConstraint("ck_export_jobs_size_bytes", "size_bytes IS NULL OR size_bytes >= 0");
 
@@ -10649,6 +10649,79 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("users", t =>
                     {
                         t.HasCheckConstraint("ck_users_pending_invitation_state", "pending_invitation_email IS NULL OR (email IS NULL AND is_email_verified = FALSE AND phone_number IS NULL AND is_phone_verified = FALSE AND password_hash IS NULL AND is_login_enabled = FALSE AND requires_operator_recovery = FALSE)");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Audit.AuditOutboxEntry", b =>
+            {
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(id);
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("payload");
+
+                b.HasKey("ShopId", "Id")
+                    .HasName("pk_audit_outbox");
+
+                b.ToTable("audit_outbox", t =>
+                    {
+                        t.HasCheckConstraint("ck_audit_outbox_payload_bytes", "octet_length(payload) <= 16384");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Infrastructure.Data.Audit.IdentityAuditOutboxEntry", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(id);
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("payload");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_identity_audit_outbox");
+
+                b.HasIndex("UserId", "Id")
+                    .HasDatabaseName("ix_identity_audit_outbox_user_id_id");
+
+                b.ToTable("identity_audit_outbox", t =>
+                    {
+                        t.HasCheckConstraint("ck_identity_audit_outbox_payload_bytes", "octet_length(payload) <= 16384");
                     });
             });
 

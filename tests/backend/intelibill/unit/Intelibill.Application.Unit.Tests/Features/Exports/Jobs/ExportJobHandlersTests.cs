@@ -1,10 +1,13 @@
 using System.Text;
 using System.Text.Json;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Storage;
 using Intelibill.Application.Features.Exports.Jobs;
 using Intelibill.Application.Features.Exports.Jobs.Commands.RequestExportJob;
 using Intelibill.Application.Features.Exports.Jobs.Queries.DownloadExportJobFile;
+using Intelibill.Application.Features.Exports.Jobs.Queries.GetExportJob;
+using Intelibill.Application.Features.Exports.Jobs.Queries.ListExportJobs;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces;
@@ -24,6 +27,7 @@ public sealed class ExportJobHandlersTests
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IExportJobWakeupSignal _wakeupSignal = Substitute.For<IExportJobWakeupSignal>();
     private readonly IExportJobLimitPolicy _limitPolicy = Substitute.For<IExportJobLimitPolicy>();
+    private readonly IAuditRecorder _auditRecorder = Substitute.For<IAuditRecorder>();
     private readonly ITenantFileStore _fileStore = Substitute.For<ITenantFileStore>();
     private readonly FixedTimeProvider _clock = new(Now);
 
@@ -45,6 +49,8 @@ public sealed class ExportJobHandlersTests
     [InlineData(ExportJobKind.Gstr1, """{"returnType":"gstr1","period":"2026-04","format":"json"}""")]
     [InlineData(ExportJobKind.Gstr2b, """{"period":"2026-04","kind":"ims-advice","format":"xlsx"}""")]
     [InlineData(ExportJobKind.Gstr3b, """{"period":"2026-Q2","format":"pdf","view":"current"}""")]
+    [InlineData(ExportJobKind.AuditSearch, """{"from":"2026-01-01T00:00:00.000Z","to":"2026-12-31T23:59:59.999Z","action":"Sale.Cancelled"}""")]
+    [InlineData(ExportJobKind.AuditSearch, """{"from":"2026-01-01","to":"2026-01-31","format":"csv"}""")]
     public void RequestValidator_AcceptsValidParametersForEveryKind(ExportJobKind kind, string json)
     {
         var validator = new RequestExportJobCommandValidator();
@@ -70,6 +76,22 @@ public sealed class ExportJobHandlersTests
     [InlineData(ExportJobKind.Gstr1, """{"returnType":"gstr3b","period":"2026-04"}""", "ExportJob.InvalidParameters")]
     [InlineData(ExportJobKind.Gstr2b, """{"period":"2026-04","kind":"unknown"}""", "ExportJob.InvalidParameters")]
     [InlineData(ExportJobKind.Gstr3b, """{"period":"bad-period","format":"xlsx"}""", "ExportJob.InvalidParameters")]
+    [InlineData(
+        ExportJobKind.AuditSearch,
+        """{"from":"2025-01-01T00:00:00.000Z","to":"2026-01-03T00:00:00.000Z"}""",
+        "Audit.SearchRangeTooLarge")]
+    [InlineData(
+        ExportJobKind.AuditSearch,
+        """{"from":"2026-02-01T00:00:00.000Z","to":"2026-01-01T00:00:00.000Z"}""",
+        "Audit.InvalidDateRange")]
+    [InlineData(
+        ExportJobKind.AuditSearch,
+        """{"from":"2026-01-01T00:00:00.000Z","to":"2026-01-02T00:00:00.000Z","actorUserId":"not-a-guid"}""",
+        "ExportJob.InvalidParameters")]
+    [InlineData(
+        ExportJobKind.AuditSearch,
+        """{"from":"2026-01-01T00:00:00.000Z","to":"2026-01-02T00:00:00.000Z","format":"xlsx"}""",
+        "Export.UnsupportedFormat")]
     public void RequestValidator_RejectsInvalidParametersSynchronously(
         ExportJobKind kind,
         string json,
@@ -101,6 +123,12 @@ public sealed class ExportJobHandlersTests
         Assert.Equal(ExportJobState.Queued, result.Value.State);
         Assert.Equal("op-1", result.Value.OperationKey);
         await _jobRepository.Received(1).AddAsync(Arg.Any<ExportJob>(), Arg.Any<CancellationToken>());
+        _auditRecorder.Received(1).Stage(Arg.Is<StagedAuditEvent>(e =>
+            e.ShopId == ShopId
+            && e.Action == AuditActions.ExportJobRequested
+            && e.Category == AuditCategory.Fact
+            && e.Entity.Type == "ExportJob"
+            && e.Entity.Id == result.Value.Id.ToString("D")));
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await _wakeupSignal.Received(1).NotifyQueuedAsync(ShopId, result.Value.Id, Arg.Any<CancellationToken>());
     }
@@ -216,12 +244,75 @@ public sealed class ExportJobHandlersTests
         Assert.Equal(Errors.ExportJob.Expired.Code, expired.FirstError.Code);
     }
 
+    [Fact]
+    public async Task AuditSearchJobs_RequireOwnerForRequestGetListAndDownloadAndStageAuditSearchAction()
+    {
+        var managerId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+        _shopRepository.GetActiveRoleAsync(managerId, ShopId, Arg.Any<CancellationToken>())
+            .Returns(ShopRole.Manager);
+
+        var requestSut = CreateRequestSut();
+        var auditParams = ParseJson("""{"from":"2026-10-01T00:00:00.000Z","to":"2026-10-31T23:59:59.999Z"}""");
+
+        // Manager cannot request AuditSearch.
+        var managerRequest = await requestSut.HandleAsync(
+            new RequestExportJobCommand(ShopId, managerId, "op-audit-mgr", ExportJobKind.AuditSearch, auditParams),
+            CancellationToken.None);
+        Assert.True(managerRequest.IsError);
+        Assert.Equal(Errors.Audit.OwnerOnly.Code, managerRequest.FirstError.Code);
+        Assert.Equal(ErrorOr.ErrorType.Forbidden, managerRequest.FirstError.Type);
+
+        // Owner succeeds and stages AuditSearch.Requested.
+        var ownerRequest = await requestSut.HandleAsync(
+            new RequestExportJobCommand(ShopId, UserId, "op-audit-owner", ExportJobKind.AuditSearch, auditParams),
+            CancellationToken.None);
+        Assert.False(ownerRequest.IsError);
+        _auditRecorder.Received(1).Stage(Arg.Is<StagedAuditEvent>(e =>
+            e.Action == AuditActions.AuditSearchRequested
+            && e.Entity.Type == "ExportJob"));
+
+        var auditJob = ExportJob.Queue(ShopId, ExportJobKind.AuditSearch, "op-audit-job", "{}", UserId, Now);
+        var salesJob = ExportJob.Queue(ShopId, ExportJobKind.Sales, "op-sales-job", "{}", UserId, Now);
+        _jobRepository.GetByIdForShopAsync(ShopId, auditJob.Id, Arg.Any<CancellationToken>()).Returns(auditJob);
+        _jobRepository.ListForShopAsync(
+                ShopId,
+                Arg.Any<ExportJobState?>(),
+                Arg.Any<ExportJobKind?>(),
+                Arg.Any<DateTimeOffset?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>())
+            .Returns(([auditJob, salesJob], false));
+
+        var getSut = new GetExportJobQueryHandler(_shopRepository, _jobRepository, _clock);
+        var managerGet = await getSut.HandleAsync(new GetExportJobQuery(ShopId, managerId, auditJob.Id), CancellationToken.None);
+        Assert.Equal(Errors.Audit.OwnerOnly.Code, managerGet.FirstError.Code);
+
+        var downloadSut = CreateDownloadSut();
+        var managerDownload = await downloadSut.HandleAsync(
+            new DownloadExportJobFileQuery(ShopId, managerId, auditJob.Id),
+            CancellationToken.None);
+        Assert.Equal(Errors.Audit.OwnerOnly.Code, managerDownload.FirstError.Code);
+
+        var listSut = new ListExportJobsQueryHandler(_shopRepository, _jobRepository, _clock);
+        var managerFilterAudit = await listSut.HandleAsync(
+            new ListExportJobsQuery(ShopId, managerId, Kind: ExportJobKind.AuditSearch),
+            CancellationToken.None);
+        Assert.Equal(Errors.Audit.OwnerOnly.Code, managerFilterAudit.FirstError.Code);
+
+        var managerListAll = await listSut.HandleAsync(new ListExportJobsQuery(ShopId, managerId), CancellationToken.None);
+        Assert.False(managerListAll.IsError);
+        Assert.Single(managerListAll.Value.Items);
+        Assert.Equal(ExportJobKind.Sales, managerListAll.Value.Items[0].Kind);
+    }
+
     private RequestExportJobCommandHandler CreateRequestSut() => new(
         _shopRepository,
         _jobRepository,
         _unitOfWork,
         _wakeupSignal,
         _limitPolicy,
+        _auditRecorder,
         _clock);
 
     private DownloadExportJobFileQueryHandler CreateDownloadSut() => new(

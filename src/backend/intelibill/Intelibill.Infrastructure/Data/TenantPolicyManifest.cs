@@ -81,6 +81,7 @@ public static class TenantPolicyManifest
     public static IReadOnlyList<TenantPolicyEntry> Entries { get; } =
     [
         // ── Tenant business data: isolated on its own shop_id ────────────────
+        Tenant("audit_outbox"),
         Tenant("bank_accounts"),
         Tenant("license_grant_evidence"),
         Tenant("license_history_review_observations"),
@@ -223,6 +224,10 @@ public static class TenantPolicyManifest
             "identity_sms",
             TenantSecurityClassification.GlobalIdentityData,
             "Delivery outbox drained by a background worker: no request, no token, no shop context."),
+        Exempt(
+            "identity_audit_outbox",
+            TenantSecurityClassification.GlobalIdentityData,
+            "Account- and identity-scoped audit outbox written without shop context and drained into audit/accounts/{userId}/..."),
         Exempt(
             "realtime_connection_leases",
             TenantSecurityClassification.GlobalIdentityData,

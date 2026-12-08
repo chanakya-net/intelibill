@@ -16,26 +16,33 @@ services:
       timeout: 5s
       retries: 5
 
-  # Local Azure Blob Storage emulator (Azurite, blob service only) so the full
-  # stack exercises the real AzureBlobTenantFileStore and Azure.Storage.Blobs SDK.
-  # Full profile only: the containerised backend is its only consumer, and an API
-  # run on the host defaults to local filesystem storage. Bound to 127.0.0.1 only
-  # because it uses the well-known public Azurite dev key.
+  # Local Azure Storage emulator (Azurite, blob and table services) so the full
+  # stack exercises the real AzureBlobTenantFileStore and Merchant audit trail
+  # (AuditBlobArchive + AuditTableIndex) against Azure.Storage.Blobs and
+  # Azure.Data.Tables. Full profile only: the containerised backend is its only
+  # consumer, and an API run on the host defaults to local filesystem storage
+  # with Audit:Provider=Disabled. Bound to 127.0.0.1 only because it uses the
+  # well-known public Azurite dev key.
   azurite:
     profiles: [full]
     image: mcr.microsoft.com/azure-storage/azurite:3.34.0
     container_name: ${INTELIBILL_CONTAINER_PREFIX:-intelibill}_azurite
     command:
-      - azurite-blob
+      - azurite
       - --blobHost
       - "0.0.0.0"
       - --blobPort
       - "10000"
+      - --tableHost
+      - "0.0.0.0"
+      - --tablePort
+      - "10002"
       - --location
       - /data
       - --skipApiVersionCheck
     ports:
       - "127.0.0.1:${INTELIBILL_AZURITE_BLOB_PORT:-10000}:10000"
+      - "127.0.0.1:${INTELIBILL_AZURITE_TABLE_PORT:-10002}:10002"
     volumes:
       - azurite_data:/data
     healthcheck:
@@ -44,7 +51,7 @@ services:
           "CMD",
           "node",
           "-e",
-          "const s=require('net').connect(10000,'127.0.0.1',()=>{s.end();process.exit(0);});s.on('error',()=>process.exit(1));",
+          "const net=require('net');Promise.all([10000,10002].map(p=>new Promise((ok,no)=>{const s=net.connect(p,'127.0.0.1',()=>{s.end();ok();});s.on('error',no);}))).then(()=>process.exit(0),()=>process.exit(1));",
         ]
       interval: 10s
       timeout: 5s
@@ -219,6 +226,15 @@ services:
       - FileStorage__ContainerName=tenant-files
       - FileStorage__ConnectionString=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
       - FileStorage__CreateContainerIfNotExists=true
+      # Local Merchant audit trail storage (Blob archive + 7-day Table search
+      # index) via Azurite. ConnectionString and CreateIfNotExists are refused
+      # by startup validation outside Development and Testing.
+      - Audit__Provider=Azure
+      - Audit__ContainerName=audit
+      - Audit__TableNamePrefix=audit
+      - Audit__ConnectionString=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;TableEndpoint=http://azurite:10002/devstoreaccount1;
+      - Audit__CreateIfNotExists=true
+      - Audit__ShipIntervalMinutes=1
     depends_on:
       postgres:
         condition: service_healthy

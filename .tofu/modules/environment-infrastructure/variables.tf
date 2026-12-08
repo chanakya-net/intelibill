@@ -204,6 +204,37 @@ variable "file_storage" {
   }
 }
 
+variable "audit_storage" {
+  description = "Optional Azure Blob and Table Storage contract for the Merchant audit trail (authenticated via the app managed identity)"
+  type = object({
+    blob_service_uri      = string
+    table_service_uri     = string
+    container_name        = optional(string, "audit")
+    table_name_prefix     = optional(string, "audit")
+    ship_interval_minutes = optional(number, 15)
+  })
+  default  = null
+  nullable = true
+
+  validation {
+    condition = var.audit_storage == null ? true : (
+      can(regex("^https://[^\\s/]+$", var.audit_storage.blob_service_uri)) &&
+      can(regex("^https://[^\\s/]+$", var.audit_storage.table_service_uri)) &&
+      can(regex("^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$", var.audit_storage.container_name)) &&
+      !can(regex("--", var.audit_storage.container_name)) &&
+      can(regex("^[A-Za-z][A-Za-z0-9]{0,54}$", var.audit_storage.table_name_prefix)) &&
+      var.audit_storage.ship_interval_minutes >= 1 &&
+      var.audit_storage.ship_interval_minutes <= 60 &&
+      var.audit_storage.ship_interval_minutes == floor(var.audit_storage.ship_interval_minutes)
+    )
+    error_message = <<-EOT
+      audit_storage requires https blob and table service URIs without paths,
+      a 3-63 char lowercase container_name, an alphanumeric table_name_prefix
+      starting with a letter, and an integer ship_interval_minutes between 1 and 60.
+    EOT
+  }
+}
+
 variable "bootstrap_image" {
   description = "Immutable public multi-architecture image used until pipelines publish application images"
   type        = string

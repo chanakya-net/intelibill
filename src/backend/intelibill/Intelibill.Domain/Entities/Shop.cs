@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -36,6 +37,11 @@ public sealed class Shop : BaseEntity
 
         SupplierPayableBasis = SupplierPayableBasis.SupplierBills;
         SupplierPayableBasisSince = businessDate;
+        AddDomainEvent(new ShopPurchaseBasisChangedDomainEvent(
+            Id,
+            nameof(SupplierPayableBasis),
+            nameof(SupplierPayableBasis.SupplierBills),
+            businessDate));
         return Result.Success;
     }
 
@@ -48,6 +54,11 @@ public sealed class Shop : BaseEntity
 
         InventoryCostBasis = InventoryCostBasis.ExcludeRecoverableGst;
         InventoryCostBasisSince = effectiveFrom;
+        AddDomainEvent(new ShopPurchaseBasisChangedDomainEvent(
+            Id,
+            nameof(InventoryCostBasis),
+            nameof(InventoryCostBasis.ExcludeRecoverableGst),
+            effectiveFrom));
         return Result.Success;
     }
 

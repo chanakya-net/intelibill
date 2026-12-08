@@ -1,6 +1,8 @@
 using Intelibill.Application.Common.Licensing;
 using ErrorOr;
 using Intelibill.Api.Extensions;
+using Intelibill.Api.Filters.Audit;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Features.Exports.ProfitLoss;
 using Intelibill.Application.Features.Exports.ProfitLoss.Queries.ExportProfitLoss;
@@ -24,6 +26,7 @@ public sealed class ExportsController : AuthenticatedControllerBase
     [HttpGet("sales")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(AuditActions.SyncExportDownloaded, "SalesExport", ExportKind = "Sales")]
     public async Task<IActionResult> ExportSales(
         [FromQuery] string format = "xlsx",
         [FromQuery] string level = "summary",
@@ -47,6 +50,7 @@ public sealed class ExportsController : AuthenticatedControllerBase
     [HttpGet("profit-loss")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(AuditActions.SyncExportDownloaded, "ProfitLossExport", ExportKind = "ProfitLoss")]
     public async Task<IActionResult> ExportProfitLoss(
         [FromQuery] DateOnly? from = null,
         [FromQuery] DateOnly? to = null,

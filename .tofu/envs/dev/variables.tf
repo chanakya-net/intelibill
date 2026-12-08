@@ -134,3 +134,49 @@ variable "tenant_files_storage_account_name" {
     error_message = "tenant_files_storage_account_name must be 3-24 lowercase letters and numbers."
   }
 }
+
+variable "audit_storage_account_name" {
+  description = "Globally unique name for the dev Merchant audit trail Azure Storage Account (3-24 lowercase letters and digits)"
+  type        = string
+  default     = "intelibilldevaudit"
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[a-z0-9]{3,24}$", var.audit_storage_account_name))
+    error_message = "audit_storage_account_name must be 3-24 lowercase letters and numbers."
+  }
+}
+
+variable "audit_storage_replication" {
+  description = <<-EOT
+    Azure Storage SKU name for the audit trail account (Dev uses Standard_LRS;
+    production chooses Standard_ZRS or Standard_GRS).
+  EOT
+  type        = string
+  default     = "Standard_LRS"
+  nullable    = false
+
+  validation {
+    condition     = contains(["Standard_LRS", "Standard_ZRS", "Standard_GRS", "Standard_GZRS"], var.audit_storage_replication)
+    error_message = "audit_storage_replication must be Standard_LRS, Standard_ZRS, Standard_GRS, or Standard_GZRS."
+  }
+}
+
+variable "audit_retention_days" {
+  description = <<-EOT
+    Container-level WORM retention period in days (Dev keeps 1 day unlocked so
+    Dev stays rebuildable; production uses 2920 days).
+  EOT
+  type        = number
+  default     = 1
+  nullable    = false
+
+  validation {
+    condition = (
+      var.audit_retention_days >= 1 &&
+      var.audit_retention_days <= 3650 &&
+      var.audit_retention_days == floor(var.audit_retention_days)
+    )
+    error_message = "audit_retention_days must be an integer between 1 and 3650."
+  }
+}

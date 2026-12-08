@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -55,6 +56,12 @@ public sealed class PostingPeriod : BaseEntity
         State = PostingPeriodState.Closed;
         ClosedAt = now;
         ClosedByUserId = actorUserId;
+        AddDomainEvent(new PostingPeriodClosedDomainEvent(
+            ShopId,
+            Id,
+            StartDate,
+            EndDate,
+            trimmed));
         return PostingPeriodEvent.Record(this, PostingPeriodAction.Closed, trimmed, actorUserId, now);
     }
 
@@ -70,6 +77,12 @@ public sealed class PostingPeriod : BaseEntity
         State = PostingPeriodState.Open;
         ClosedAt = null;
         ClosedByUserId = null;
+        AddDomainEvent(new PostingPeriodReopenedDomainEvent(
+            ShopId,
+            Id,
+            StartDate,
+            EndDate,
+            trimmed));
         return PostingPeriodEvent.Record(this, PostingPeriodAction.Reopened, trimmed, actorUserId, now);
     }
 

@@ -1,0 +1,240 @@
+<ib-dialog
+  [open]="isOpen()"
+  [title]="'audit.detail.title' | transloco"
+  [subtitle]="actionKey() ? (actionKey() | transloco) : (event()?.action ?? '')"
+  [closeLabel]="'audit.actions.close' | transloco"
+  size="lg"
+  (closed)="closed.emit()"
+>
+  @if (event(); as detail) {
+    <div class="audit-detail">
+      @if (detail.truncated) {
+        <div class="audit-detail__truncated" role="status">
+          <svg lucideAlertTriangle [size]="16" aria-hidden="true" />
+          <span>{{ 'audit.detail.truncatedNotice' | transloco }}</span>
+        </div>
+      }
+
+      <dl class="audit-detail__grid">
+        <div class="audit-detail__item">
+          <dt>{{ 'audit.detail.occurredAt' | transloco }}</dt>
+          <dd class="ib-num">{{ detail.occurredAt | localeInstant }}</dd>
+        </div>
+
+        <div class="audit-detail__item">
+          <dt>{{ 'audit.detail.action' | transloco }}</dt>
+          <dd [title]="detail.action">
+            @if (actionKey(); as key) {
+              {{ key | transloco }}
+            } @else {
+              {{ detail.action }}
+            }
+          </dd>
+        </div>
+
+        <div class="audit-detail__item">
+          <dt>{{ 'audit.detail.category' | transloco }}</dt>
+          <dd>
+            <ib-tag [tone]="categoryTone()">
+              @if (categoryKey(); as key) {
+                {{ key | transloco }}
+              } @else {
+                {{ detail.category }}
+              }
+            </ib-tag>
+          </dd>
+        </div>
+
+        <div class="audit-detail__item">
+          <dt>{{ 'audit.detail.actor' | transloco }}</dt>
+          <dd>
+            @if (actorFallbackKindKey(); as fallbackKey) {
+              {{ fallbackKey | transloco }}
+            } @else {
+              {{ actorDisplayName() }}
+            }
+          </dd>
+        </div>
+
+        <div class="audit-detail__item">
+          <dt>{{ 'audit.detail.actorKind' | transloco }}</dt>
+          <dd>
+            @if (actorKindKey(); as kindKey) {
+              {{ kindKey | transloco }}
+            } @else {
+              {{ detail.actor.kind }}
+            }
+          </dd>
+        </div>
+
+        @if (detail.actor.role) {
+          <div class="audit-detail__item">
+            <dt>{{ 'audit.detail.actorRole' | transloco }}</dt>
+            <dd>
+              @if (actorRoleKey(); as roleKey) {
+                {{ roleKey | transloco }}
+              } @else {
+                {{ detail.actor.role }}
+              }
+            </dd>
+          </div>
+        }
+
+        @if (detail.actor.deviceId) {
+          <div class="audit-detail__item">
+            <dt>{{ 'audit.detail.deviceId' | transloco }}</dt>
+            <dd class="audit-detail__mono">{{ detail.actor.deviceId }}</dd>
+          </div>
+        }
+
+        <div class="audit-detail__item">
+          <dt>{{ 'audit.detail.entity' | transloco }}</dt>
+          <dd [title]="detail.entity.type + ' / ' + detail.entity.id">
+            @if (entityTypeKey(); as typeKey) {
+              <span>{{ typeKey | transloco }}</span>
+            } @else {
+              <span>{{ detail.entity.type }}</span>
+            }
+            <span aria-hidden="true"> / </span>
+            <span class="audit-detail__mono">{{ detail.entity.id }}</span>
+          </dd>
+        </div>
+
+        <div class="audit-detail__item">
+          <dt>{{ 'audit.detail.eventId' | transloco }}</dt>
+          <dd class="audit-detail__mono">{{ detail.id }}</dd>
+        </div>
+
+        @if (detail.traceId) {
+          <div class="audit-detail__item audit-detail__item--wide">
+            <dt>{{ 'audit.detail.traceId' | transloco }}</dt>
+            <dd class="audit-detail__mono">{{ detail.traceId }}</dd>
+          </div>
+        }
+      </dl>
+
+      @if (changes().length > 0) {
+        <section class="audit-detail__section">
+          <h3 class="audit-detail__heading">{{ 'audit.detail.changesHeading' | transloco }}</h3>
+          <div class="ib-table-viewport">
+            <table class="ib-table">
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'audit.detail.field' | transloco }}</th>
+                  <th scope="col">{{ 'audit.detail.before' | transloco }}</th>
+                  <th scope="col">{{ 'audit.detail.after' | transloco }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (change of changes(); track change.field) {
+                  <tr>
+                    <td [class.audit-detail__mono]="!change.fieldLabelKey" [title]="change.field">
+                      @if (change.fieldLabelKey) {
+                        {{ change.fieldLabelKey | transloco }}
+                      } @else {
+                        {{ change.field }}
+                      }
+                    </td>
+                    @if (change.changed) {
+                      <td colspan="2">
+                        <ib-tag tone="warn">{{ 'audit.detail.redactedChange' | transloco }}</ib-tag>
+                      </td>
+                    } @else {
+                      <td
+                        [class.audit-detail__mono]="change.from !== null && !change.fromLabelKey"
+                        [title]="change.from ?? ''"
+                      >
+                        @if (change.from === null) {
+                          {{ 'audit.detail.none' | transloco }}
+                        } @else if (change.fromLabelKey) {
+                          {{ change.fromLabelKey | transloco }}
+                        } @else {
+                          {{ change.from }}
+                        }
+                      </td>
+                      <td
+                        [class.audit-detail__mono]="change.to !== null && !change.toLabelKey"
+                        [title]="change.to ?? ''"
+                      >
+                        @if (change.to === null) {
+                          {{ 'audit.detail.none' | transloco }}
+                        } @else if (change.toLabelKey) {
+                          {{ change.toLabelKey | transloco }}
+                        } @else {
+                          {{ change.to }}
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+
+      @if (summaryEntries().length > 0) {
+        <section class="audit-detail__section">
+          <h3 class="audit-detail__heading">{{ 'audit.detail.summaryHeading' | transloco }}</h3>
+          <dl class="audit-detail__kv">
+            @for (entry of summaryEntries(); track entry.key) {
+              <div class="audit-detail__kv-row">
+                <dt [class.audit-detail__mono]="!entry.labelKey" [title]="entry.key">
+                  @if (entry.labelKey) {
+                    {{ entry.labelKey | transloco }}
+                  } @else {
+                    {{ entry.key }}
+                  }
+                </dt>
+                <dd [class.audit-detail__mono]="!entry.valueLabelKey" [title]="entry.value">
+                  @if (entry.valueLabelKey) {
+                    {{ entry.valueLabelKey | transloco }}
+                  } @else {
+                    {{ entry.value }}
+                  }
+                </dd>
+              </div>
+            }
+          </dl>
+        </section>
+      }
+
+      @if (contextEntries().length > 0) {
+        <section class="audit-detail__section">
+          <h3 class="audit-detail__heading">{{ 'audit.detail.contextHeading' | transloco }}</h3>
+          <dl class="audit-detail__kv">
+            @for (entry of contextEntries(); track entry.key) {
+              <div class="audit-detail__kv-row">
+                <dt [class.audit-detail__mono]="!entry.labelKey" [title]="entry.key">
+                  @if (entry.labelKey) {
+                    {{ entry.labelKey | transloco }}
+                  } @else {
+                    {{ entry.key }}
+                  }
+                </dt>
+                <dd [class.audit-detail__mono]="!entry.valueLabelKey" [title]="entry.value">
+                  @if (entry.valueLabelKey) {
+                    {{ entry.valueLabelKey | transloco }}
+                  } @else {
+                    {{ entry.value }}
+                  }
+                </dd>
+              </div>
+            }
+          </dl>
+        </section>
+      }
+    </div>
+  }
+
+  <button
+    ibDialogFooter
+    type="button"
+    ibButton
+    variant="outline"
+    size="sm"
+    (click)="closed.emit()"
+  >
+    {{ 'audit.actions.close' | transloco }}
+  </button>
+</ib-dialog>

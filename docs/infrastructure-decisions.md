@@ -100,6 +100,36 @@ synthetic data.
 - Revisit: before real customer data. Add private endpoints on a virtual network, higher redundancy (`ZRS`/`GRS`), and
   blob soft-delete or immutability policies as compliance requires.
 
+### Audit storage: separate account, Hot append blobs, WORM, same region as the apps with sign-in-only access
+
+- Chosen: a separate `StorageV2` account (`audit_storage_account_name`, defaulting to `intelibilldevaudit`; `Standard_LRS`
+  in Dev) in `centralindia` beside the apps, with TLS 1.2+, shared-key access off, anonymous blob access off, and
+  `publicNetworkAccess = "Enabled"` with no IP rules. Access is enforced solely by Entra ID and two bootstrap custom
+  roles: `Intelibill Audit Writer` (blobs/entities `read` and `add/action` only — no `write`, `update/action` or
+  `delete`) for the Merchant API identity, and `Intelibill Audit Table Rotator` (`tableServices/tables/read|write|delete`
+  Actions only, no data actions) for a dedicated scheduled Container Apps job running a digest-pinned `azure-cli` image.
+  No human holds a data role by default.
+- Why a separate account: an account containing locked WORM blobs cannot be deleted until retention expires; isolating
+  audit storage keeps that constraint off `tenant-files` and separates its RBAC and immutability policies.
+- Why Hot append blobs with gzip members: Azure Storage cannot tier append blobs to Cool/Cold (nor can lifecycle rules),
+  and write operations cost more than storage at this volume, making Hot append with concatenated gzip members the
+  lowest-cost option. Daily `audit{yyyyMMdd}` tables hold a 7-day search copy rotated by the scheduled job (today + 3
+  lead days created; tables older than 8 days deleted) so the Merchant API never holds table-delete rights.
+- Why same-region sign-in-only access: Azure Storage ignores IP network rules for requests originating from the same
+  region, and Container Apps here has no VNet or private endpoint. Keeping the account in `centralindia` avoids
+  inter-region transfer fees and matches `tenant-files`.
+- Why WORM is unlocked in Dev (1 day) and locked by runbook in production (8 years): GST law (CGST Act s.36) requires
+  72 months from the annual return due date (~93 months total), so production uses `audit_retention_days = 2920` with
+  `allowProtectedAppendWrites = true`, locked by a manual runbook step after verifying an append and read. Dev stays
+  at 1 day unlocked with no `prevent_destroy` so Dev stays rebuildable.
+- Rejected: reusing `tenant-files` (couples WORM lifecycle to ephemeral exports); moving the account to
+  `postgres_location` to apply IP rules (adds inter-region transfer cost and diverges from `tenant-files`); locking WORM
+  from OpenTofu (cannot be undone if misconfigured); a custom .NET rotator project (adds CI scope for two short CLI
+  runs a day).
+- Revisit: before production, choose `Standard_ZRS` or `Standard_GRS`, set `audit_retention_days = 2920`, add
+  `prevent_destroy`, lock the WORM policy via runbook, verify post-expiry lifecycle deletion in Dev, and add private
+  endpoints only if Container Apps moves into a virtual network.
+
 ## Identity and secrets
 
 ### GitHub signs in by OIDC to user-assigned identities split by duty
@@ -187,6 +217,9 @@ network, public GHCR, no Log Analytics workspace, and app sizes set from measure
   adds cost that synthetic data does not justify.
 - **Key Vault purge protection.** It cannot be turned off and reserves the vault name for the retention period,
   which blocks rebuilding Dev.
+- **Audit WORM lock, `prevent_destroy`, and multi-zone/geo redundancy.** Dev keeps a 1-day unlocked immutability policy
+  on `Standard_LRS` so the environment stays rebuildable; production uses 2,920 days (8 years), `prevent_destroy`,
+  `Standard_ZRS` or `Standard_GRS`, and locks the WORM policy via the runbook.
 - **Custom domains and a DNS zone.** No domain is chosen (`domain_name` is `null`). `App__BaseUrl` (the origin of
   links in mail), `AdminConsole__PublicOrigin` and `ADMIN_PUBLIC_ORIGIN` derive from the Container Apps hostnames
   and change with a domain.

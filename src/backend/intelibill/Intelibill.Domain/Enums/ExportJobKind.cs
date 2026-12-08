@@ -10,4 +10,5 @@ public enum ExportJobKind
     Gstr1 = 6,
     Gstr2b = 7,
     Gstr3b = 8,
+    AuditSearch = 9,
 }

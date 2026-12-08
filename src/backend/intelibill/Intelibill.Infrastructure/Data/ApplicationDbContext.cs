@@ -1,6 +1,8 @@
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
+using Intelibill.Infrastructure.Data.Audit;
 using Microsoft.EntityFrameworkCore;
 using System.Reflection;
 using Wolverine;
@@ -10,10 +12,15 @@ namespace Intelibill.Infrastructure.Data;
 public class ApplicationDbContext(
     DbContextOptions<ApplicationDbContext> options,
     ICurrentSessionContext? currentSessionContext = null,
-    IMessageBus? messageBus = null) : DbContext(options)
+    IMessageBus? messageBus = null,
+    AuditStagingBuffer? auditStagingBuffer = null) : DbContext(options)
 {
     private readonly ICurrentSessionContext? _currentSessionContext = currentSessionContext;
     private readonly IMessageBus? _messageBus = messageBus;
+    internal AuditStagingBuffer? AuditStagingBuffer => auditStagingBuffer;
+
+    public DbSet<AuditOutboxEntry> AuditOutboxEntries => Set<AuditOutboxEntry>();
+    public DbSet<IdentityAuditOutboxEntry> IdentityAuditOutboxEntries => Set<IdentityAuditOutboxEntry>();
 
     public DbSet<OfflineExpiryEvidence> OfflineExpiryEvidence => Set<OfflineExpiryEvidence>();
     public DbSet<BatchDispositionChange> BatchDispositionChanges => Set<BatchDispositionChange>();
@@ -201,12 +208,25 @@ public class ApplicationDbContext(
             .SelectMany(e => e.Entity.DomainEvents)
             .ToList();
 
+        auditStagingBuffer?.SetDomainEvents(domainEvents);
+
+        int result;
+        try
+        {
+            result = await base.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            DetachAddedAuditOutboxEntries();
+            auditStagingBuffer?.Clear();
+            throw;
+        }
+
         foreach (var entry in ChangeTracker.Entries<BaseEntity>())
         {
             entry.Entity.ClearDomainEvents();
         }
 
-        var result = await base.SaveChangesAsync(cancellationToken);
         if (commitTransaction)
             await Database.CommitTransactionAsync(cancellationToken);
 
@@ -214,11 +234,35 @@ public class ApplicationDbContext(
         {
             foreach (var domainEvent in domainEvents)
             {
+                if (domainEvent is IAuditOnlyDomainEvent)
+                {
+                    continue;
+                }
+
                 await _messageBus.PublishAsync(domainEvent);
             }
         }
 
         return result;
+    }
+
+    private void DetachAddedAuditOutboxEntries()
+    {
+        foreach (var entry in ChangeTracker.Entries<AuditOutboxEntry>().ToArray())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.State = EntityState.Detached;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<IdentityAuditOutboxEntry>().ToArray())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.State = EntityState.Detached;
+            }
+        }
     }
 
     /// <summary>

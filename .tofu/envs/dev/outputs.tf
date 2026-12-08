@@ -68,3 +68,18 @@ output "tenant_files_storage" {
     container_name = local.tenant_files_container_name
   }
 }
+
+output "audit_storage" {
+  description = "Dev Azure Storage account, WORM container, and rotator job for the Merchant audit trail"
+  value = {
+    account_name      = azapi_resource.audit_storage.name
+    account_id        = azapi_resource.audit_storage.id
+    blob_service_uri  = local.audit_blob_uri
+    table_service_uri = local.audit_table_uri
+    container_name    = local.audit_container_name
+    table_name_prefix = local.audit_table_prefix
+    retention_days    = var.audit_retention_days
+    rotator_job_name  = azurerm_container_app_job.audit_table_rotator.name
+    rotator_identity  = azurerm_user_assigned_identity.audit_rotator.name
+  }
+}

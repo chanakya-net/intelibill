@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -36,7 +37,7 @@ public sealed class PaymentAllocation : BaseEntity
         if (targetId == Guid.Empty)
             return Errors.Payment.AllocationTargetRequired;
 
-        return new PaymentAllocation
+        var allocation = new PaymentAllocation
         {
             ShopId = receipt.ShopId,
             ReceiptId = receipt.Id,
@@ -45,5 +46,13 @@ public sealed class PaymentAllocation : BaseEntity
             Amount = amount,
             CreatedBy = createdBy,
         };
+        allocation.AddDomainEvent(new PaymentAllocationCreatedDomainEvent(
+            allocation.ShopId,
+            allocation.Id,
+            allocation.ReceiptId,
+            allocation.TargetType,
+            allocation.TargetId,
+            allocation.Amount));
+        return allocation;
     }
 }

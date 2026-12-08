@@ -68,6 +68,12 @@ export function buildRetryRequest(job: ExportJobDto): CreateExportJobRequest | n
         kind: 'Gstr3b',
         parameters: params as unknown as ExportJobParametersMap['Gstr3b'],
       };
+    case 'AuditSearch':
+      return {
+        operationKey,
+        kind: 'AuditSearch',
+        parameters: params as unknown as ExportJobParametersMap['AuditSearch'],
+      };
     default:
       return null;
   }

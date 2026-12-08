@@ -24,3 +24,10 @@ new_relic_api_key_secret_name = null
 // Same, for the HSN finder: remove after hsn-ai-endpoint, hsn-ai-api-key,
 // hsn-ai-model, hsn-service-api-key and hsn-service-base-url are set in the Dev vault.
 // enable_hsn_finder_secrets = false
+
+// Merchant audit trail storage (separate account from tenant-files).
+// Keep audit_retention_days = 1 (unlocked) in Dev so the environment stays rebuildable;
+// production uses 2920 days (8 years) and locks the WORM policy via runbook.
+audit_storage_account_name = "intelibilldevaudit"
+audit_storage_replication  = "Standard_LRS"
+audit_retention_days       = 1

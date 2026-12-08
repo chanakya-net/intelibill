@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -47,7 +48,7 @@ public sealed class CreditNote : BaseEntity
             return Error.Validation("CreditNote.ReasonRequired", "Reason is required.");
         }
 
-        return new CreditNote
+        var note = new CreditNote
         {
             ShopId = shopId,
             SaleReturnId = saleReturnId,
@@ -59,6 +60,15 @@ public sealed class CreditNote : BaseEntity
             LinkedCustomerId = linkedCustomerId,
             IsVoided = false,
         };
+        note.AddDomainEvent(new CreditNoteIssuedDomainEvent(
+            note.ShopId,
+            note.Id,
+            note.SaleReturnId,
+            note.Code,
+            note.OriginalAmount,
+            note.Reason,
+            note.ExpiresAt));
+        return note;
     }
 
     public ErrorOr<CreditNoteRedemption> Redeem(Guid shopId, Guid saleId, decimal amount)
@@ -97,6 +107,14 @@ public sealed class CreditNote : BaseEntity
         var redemption = result.Value;
         _redemptions.Add(redemption);
         AvailableBalance -= amount;
+        AddDomainEvent(new CreditNoteRedeemedDomainEvent(
+            ShopId,
+            Id,
+            redemption.Id,
+            saleId,
+            Code,
+            amount,
+            AvailableBalance));
 
         return redemption;
     }
@@ -121,6 +139,14 @@ public sealed class CreditNote : BaseEntity
         IsVoided = true;
         VoidedAt = now.ToUniversalTime();
         VoidReason = reason.Trim();
+        AddDomainEvent(new CreditNoteVoidedDomainEvent(
+            ShopId,
+            Id,
+            SaleReturnId,
+            Code,
+            OriginalAmount,
+            AvailableBalance,
+            VoidReason));
         return Result.Success;
     }
 

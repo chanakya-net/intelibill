@@ -59,7 +59,7 @@ public sealed partial class Sale
             return Errors.Sale.PaidAndDueAmountMismatch;
         }
 
-        return new Sale
+        var sale = new Sale
         {
             ShopId = shopId,
             ActorUserId = actorUserId,
@@ -93,6 +93,8 @@ public sealed partial class Sale
             SaleDiscountOverrideValue = saleDiscountOverrideValue,
             CreditNoteAppliedAmount = creditNoteAppliedAmount,
         }.WithItems(saleItems);
+        sale.RaiseRecordedEvent();
+        return sale;
     }
 
     private static Error? ValidateRecordInputs(

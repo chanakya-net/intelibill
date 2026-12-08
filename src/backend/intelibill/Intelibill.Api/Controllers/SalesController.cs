@@ -3,6 +3,8 @@ using Intelibill.Application.Common.Licensing.Offline;
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Api.Extensions;
+using Intelibill.Api.Filters.Audit;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Shared.Web.Logging;
 using Intelibill.Shared.Web.PublicErrors;
 using Intelibill.Application.Common.Errors;
@@ -290,6 +292,7 @@ public sealed partial class SalesController : AuthenticatedControllerBase
     [HttpGet("profit-loss")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(AuditActions.ReportViewed, "Report", ReportKind = "ProfitLoss")]
     public async Task<IActionResult> GetProfitLossReport(
         [FromQuery] DateOnly? from = null,
         [FromQuery] DateOnly? to = null,

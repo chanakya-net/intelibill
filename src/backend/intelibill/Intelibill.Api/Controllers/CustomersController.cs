@@ -6,6 +6,8 @@ using Intelibill.Application.Features.Customers.Queries.GetCustomerDirectory;
 using Intelibill.Application.Features.Tills;
 using ErrorOr;
 using Intelibill.Api.Extensions;
+using Intelibill.Api.Filters.Audit;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Features.Customers.Commands.AddCustomer;
 using Intelibill.Application.Features.Customers.Commands.EditCustomer;
 using Intelibill.Application.Features.Customers.Commands.RecordCustomerPayment;
@@ -130,6 +132,11 @@ public sealed class CustomersController : AuthenticatedControllerBase
     [HttpGet("{customerId:guid}/account")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(
+        AuditActions.ReportViewed,
+        "CustomerAccount",
+        EntityIdRouteKey = "customerId",
+        ReportKind = "CustomerAccount")]
     public async Task<IActionResult> GetCustomerAccount(
         Guid customerId,
         [FromQuery] DateOnly? from,

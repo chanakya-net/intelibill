@@ -105,12 +105,20 @@ internal sealed class OfflineSubmissionRepository(ApplicationDbContext context, 
         if (observations is not null && candidate.Source == OfflineSubmissionSource.Sync)
             await observations.AppendSyncAsync(candidate.ShopId, candidate.DeviceId, candidate.ReceivedAt, cancellationToken);
 
-        return await DbSet.SingleAsync(
+        var stored = await DbSet.SingleAsync(
             s => s.ShopId == candidate.ShopId
                 && s.DeviceId == candidate.DeviceId
                 && s.ClientSaleId == candidate.ClientSaleId
                 && s.PayloadHash == candidate.PayloadHash,
             cancellationToken);
+
+        if (stored.Id == candidate.Id)
+        {
+            stored.EmitReceivedEvent();
+            await Context.SaveChangesAsync(cancellationToken);
+        }
+
+        return stored;
     }
 
     public async Task<OfflineSubmission?> FindEarliestByHashAsync(
