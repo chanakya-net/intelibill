@@ -114,6 +114,12 @@ the background. A pack is reported ready only once every file is verified. A dev
 because of an update, a storage error or a missing setting. A new version is offered to the user and applied only
 after their drafts are saved.
 
+The web server caches only hashed bundles for a year. Files that keep their name across builds (`index.html`, the
+worker files and manifests, and everything under `assets/`, including the translations) are served `no-cache`
+(`src/server-cache-policy.ts`). A device without the pack has no copy of its own: its worker passes requests to the
+browser cache, so the translation loader also asks with `cache: 'no-cache'` to read the new build's text after an
+update.
+
 ## Shared styles, themes and palettes
 
 Styles used by more than one component live once, in the shared UI kit, with `--ib-*` design tokens so light, dark
