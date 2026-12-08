@@ -165,7 +165,7 @@ read; no file is ever truncated.
   (`Sales`, `ProfitLoss`, `Tally`, `TallyBatch`, `TallyOpeningBalances`, `Gstr1`, `Gstr2b`, `Gstr3b`) directly to
   tenant-scoped file storage (using bounded-memory page-by-page SAX streaming for Sales XLSX and crash-idempotent
   tracked Tally batches keyed by job ID) for `FileStorage:ExportRetentionHours` (default `168` hours / 7 days,
-  range `1..720`), and pushes an `ExportJobCompleted` SignalR notice on `Completed` or `Failed`.
+  range `1..192`, within the 8-day storage lifecycle for exports), and pushes an `ExportJobCompleted` SignalR notice on `Completed` or `Failed`.
 
 ## Tally export
 

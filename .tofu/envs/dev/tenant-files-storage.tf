@@ -62,6 +62,7 @@ resource "azapi_resource" "tenant_files_lifecycle" {
               actions = {
                 baseBlob = {
                   delete = {
+                    # Merchant API caps FileStorage:ExportRetentionHours at 192 (8 days) to stay within this rule.
                     daysAfterCreationGreaterThan = 8
                   }
                 }

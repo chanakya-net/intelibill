@@ -10,6 +10,10 @@ public sealed class FileStorageOptions
     public const string LocalFilesystemProvider = "LocalFilesystem";
     public const string AzureBlobProvider = "AzureBlob";
 
+    // Must not outlive the blob lifecycle rule that deletes tenant-files/exports/ after 8 days
+    // (.tofu/envs/dev/tenant-files-storage.tf), or completed jobs would offer files that are gone.
+    public const int MaxExportRetentionHours = 192;
+
     [Required]
     public string Provider { get; set; } = LocalFilesystemProvider;
 
@@ -34,7 +38,7 @@ public sealed class FileStorageOptions
 
     public string? TempDirectory { get; set; }
 
-    [Range(1, 720)]
+    [Range(1, MaxExportRetentionHours)]
     public int ExportRetentionHours { get; set; } = 168;
 
     public string ResolveLocalRootPath() =>
@@ -132,9 +136,9 @@ internal sealed class FileStorageOptionsValidator(IHostEnvironment? environment 
             failures.Add("FileStorage:ContainerName is required.");
         }
 
-        if (options.ExportRetentionHours is < 1 or > 720)
+        if (options.ExportRetentionHours is < 1 or > FileStorageOptions.MaxExportRetentionHours)
         {
-            failures.Add("FileStorage:ExportRetentionHours must be between 1 and 720.");
+            failures.Add($"FileStorage:ExportRetentionHours must be between 1 and {FileStorageOptions.MaxExportRetentionHours}.");
         }
     }
 }

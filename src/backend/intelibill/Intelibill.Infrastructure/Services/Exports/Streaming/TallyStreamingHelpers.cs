@@ -16,6 +16,18 @@ namespace Intelibill.Infrastructure.Services.Exports.Streaming;
 
 internal static class TallyStreamingHelpers
 {
+    // Archives are uploaded while the shop and Tally profile rows are locked, because the batch row that
+    // references the archive must commit in the same transaction as the export it records. The budget bounds
+    // how long slow or retrying blob storage can hold those locks; on expiry the export fails and rolls back.
+    private static readonly TimeSpan ArchiveUploadBudget = TimeSpan.FromSeconds(60);
+
+    public static CancellationTokenSource StartArchiveUploadBudget(CancellationToken cancellationToken)
+    {
+        var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(ArchiveUploadBudget);
+        return budget;
+    }
+
     private static readonly JsonSerializerOptions MetadataJsonOptions = new()
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -52,14 +64,15 @@ internal static class TallyStreamingHelpers
         var contentSha256 = Convert.ToHexString(hashBytes);
         payloadStream.Position = startPosition;
 
+        using var budget = StartArchiveUploadBudget(cancellationToken);
         await using var archiveStream = await fileStore.OpenWriteAsync(
             shopId,
             storageKey,
             "application/gzip",
-            cancellationToken);
+            budget.Token);
         await using var gzip = new GZipStream(archiveStream, CompressionLevel.Optimal, leaveOpen: true);
-        await payloadStream.CopyToAsync(gzip, cancellationToken);
-        await gzip.FlushAsync(cancellationToken);
+        await payloadStream.CopyToAsync(gzip, budget.Token);
+        await gzip.FlushAsync(budget.Token);
 
         return contentSha256;
     }

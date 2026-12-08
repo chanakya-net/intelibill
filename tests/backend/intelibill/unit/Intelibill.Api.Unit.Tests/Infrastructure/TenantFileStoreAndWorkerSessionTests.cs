@@ -123,6 +123,18 @@ public sealed class TenantFileStoreAndWorkerSessionTests : IDisposable
     }
 
     [Theory]
+    [InlineData(192, true)]
+    [InlineData(193, false)]
+    [InlineData(720, false)]
+    public void OptionsValidation_KeepsExportRetentionWithinTheEightDayBlobLifecycle(int hours, bool valid)
+    {
+        var validator = new FileStorageOptionsValidator();
+        var options = new FileStorageOptions { ExportRetentionHours = hours };
+
+        Assert.Equal(valid, validator.Validate(null, options).Succeeded);
+    }
+
+    [Theory]
     [InlineData("Production")]
     [InlineData("Staging")]
     public void OptionsValidation_RefusesConnectionStringAndAutoCreateContainerOutsideDevAndTesting(

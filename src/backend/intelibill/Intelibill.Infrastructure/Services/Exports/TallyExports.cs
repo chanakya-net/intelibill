@@ -4,6 +4,7 @@ using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Storage;
 using Intelibill.Application.Features.Exports.Sales.Services;
 using Intelibill.Application.Features.Exports.Tally;
+using Intelibill.Infrastructure.Services.Exports.Streaming;
 using BusinessTimeZones = Intelibill.Domain.Common.BusinessTimeZones;
 using Intelibill.Domain.Entities;
 using Intelibill.Infrastructure.Data;
@@ -229,7 +230,8 @@ public sealed class TallyExports(
     {
         var compressed = TallyExportTracking.Compress(rawContent);
         await using var stream = new MemoryStream(compressed, writable: false);
-        await fileStore.WriteAsync(shopId, storageKey, stream, "application/gzip", ct);
+        using var budget = TallyStreamingHelpers.StartArchiveUploadBudget(ct);
+        await fileStore.WriteAsync(shopId, storageKey, stream, "application/gzip", budget.Token);
     }
 
     private async Task DeleteBatchArchiveBestEffortAsync(Guid shopId, string? storageKey)
