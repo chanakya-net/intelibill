@@ -40,7 +40,7 @@ Tests live under `tests/backend/<project>/` and `tests/contracts/`. Notes that s
 ### One app on the host
 
 ```bash
-docker compose up -d   # PostgreSQL (localhost:5432) and Azurite Blob emulator (127.0.0.1:10000)
+docker compose up -d   # PostgreSQL only, on localhost:5432
 ```
 
 Then follow the app's README: the [merchant API](src/backend/intelibill/README.md#build-run-test) (local settings, migrations, `dotnet run` on `http://localhost:5277`) or the [merchant web](src/frontend/intelibill/README.md#commands) (`bun run start` on `http://localhost:4200`).

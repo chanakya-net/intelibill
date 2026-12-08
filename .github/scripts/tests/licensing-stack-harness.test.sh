@@ -115,7 +115,7 @@ foreign_resources() {
   done
   cp "${root}/docker-compose.yml" "${fixture}/docker-compose.yml"
   for case_name in fresh cleanup; do
-    for volume in postgres_data licensing_keys; do
+    for volume in postgres_data licensing_keys azurite_data; do
       if FOREIGN_LABEL="$volume" case_status "${case_name}" || [[ -e "${RECORDS}" ]]; then
         printf 'FAIL: %s allowed a foreign label on %s\n' "${case_name}" "$volume" >&2
         exit 1

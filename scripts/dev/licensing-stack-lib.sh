@@ -31,7 +31,11 @@ compose() (
 validate_model() {
   jq -e --arg p "${project}" --arg db_scripts "${repository_root}/scripts/db" '
     .name == $p and
-    .volumes == {postgres_data: {name: ($p + "_postgres_data")}, licensing_keys: {name: ($p + "_licensing_keys")}} and
+    .volumes == {
+      postgres_data: {name: ($p + "_postgres_data")},
+      licensing_keys: {name: ($p + "_licensing_keys")},
+      azurite_data: {name: ($p + "_azurite_data")}
+    } and
     (.networks | keys == ["default"] and .default.name == ($p + "_default") and
       (.default | del(.name) == {} or del(.name) == {ipam: {}})) and
     (.services | length > 0 and (to_entries | all(
@@ -44,6 +48,8 @@ validate_model() {
           .type == "volume" and .source == "postgres_data" and .target == "/var/lib/postgresql/data"
         elif $service == "licensing-api" then
           .type == "volume" and .source == "licensing_keys" and .target == "/var/lib/intelibill/licensing-keys"
+        elif $service == "azurite" then
+          .type == "volume" and .source == "azurite_data" and .target == "/data"
         else
           .type == "bind" and .source == $db_scripts and .target == "/scripts" and .read_only == true
         end
@@ -83,6 +89,8 @@ check_live_containers() {
           .Source == $db_scripts and .Destination == "/scripts" and .RW == false
         elif $service == "licensing-api" then
           .Type == "volume" and .Destination == "/var/lib/intelibill/licensing-keys" and .Name == ($p + "_licensing_keys")
+        elif $service == "azurite" then
+          .Type == "volume" and .Destination == "/data" and .Name == ($p + "_azurite_data")
         else
           .Type == "volume" and .Destination == "/var/lib/postgresql/data" and
           (.Name == ($p + "_postgres_data") or (.Name | test("^[a-f0-9]{64}$")))
@@ -90,8 +98,12 @@ check_live_containers() {
       )
     )
   ' <<<"${containers}" >/dev/null || fail "existing fixture containers have foreign ownership, mounts or networks"
-  anonymous="$(jq -r --arg named "${project}_postgres_data" --arg keys "${project}_licensing_keys" \
-    '[.[].Mounts[]? | select(.Type == "volume" and .Name != $named and .Name != $keys) | .Name] | unique[]' <<<"${containers}")"
+  anonymous="$(jq -r \
+    --arg named "${project}_postgres_data" \
+    --arg keys "${project}_licensing_keys" \
+    --arg blobs "${project}_azurite_data" \
+    '[.[].Mounts[]? | select(.Type == "volume" and .Name != $named and .Name != $keys and .Name != $blobs) | .Name] | unique[]' \
+    <<<"${containers}")"
   while IFS= read -r id; do
     [[ -z "${id}" ]] && continue
     docker volume inspect "${id}" --format '{{json .Labels}}' \
@@ -126,13 +138,14 @@ assign_ports() {
   export INTELIBILL_HSN_FINDER_PORT="$((base + 279))"
   export INTELIBILL_MAILPIT_SMTP_PORT="$((base + 25))"
   export INTELIBILL_MAILPIT_UI_PORT="$((base + 825))"
+  export INTELIBILL_AZURITE_BLOB_PORT="$((base + 100))"
   merchant_api="http://localhost:${INTELIBILL_MERCHANT_API_PORT}"
   merchant_web="http://localhost:${INTELIBILL_WEB_PORT}"
   licensing_api="http://localhost:${INTELIBILL_LICENSING_API_PORT}"
   admin_web="http://localhost:${INTELIBILL_ADMIN_WEB_PORT}"
   mailpit_ui="http://localhost:${INTELIBILL_MAILPIT_UI_PORT}"
   if [[ -z "$(compose ps -q 2>/dev/null)" ]]; then
-    for name in MERCHANT_API WEB LICENSING_API ADMIN_WEB HSN_FINDER MAILPIT_SMTP MAILPIT_UI; do
+    for name in MERCHANT_API WEB LICENSING_API ADMIN_WEB HSN_FINDER MAILPIT_SMTP MAILPIT_UI AZURITE_BLOB; do
       port="INTELIBILL_${name}_PORT"
       port="${!port}"
       ! lsof -nP -iTCP:"${port}" -sTCP:LISTEN >/dev/null 2>&1 || fail "host port ${port} is already in use"

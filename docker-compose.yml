@@ -16,10 +16,13 @@ services:
       timeout: 5s
       retries: 5
 
-  # Local Azure Blob Storage emulator (Azurite, blob service only) so local runs
-  # exercise the real AzureBlobTenantFileStore and Azure.Storage.Blobs SDK. Bound
-  # to 127.0.0.1 only because it uses the well-known public Azurite dev key.
+  # Local Azure Blob Storage emulator (Azurite, blob service only) so the full
+  # stack exercises the real AzureBlobTenantFileStore and Azure.Storage.Blobs SDK.
+  # Full profile only: the containerised backend is its only consumer, and an API
+  # run on the host defaults to local filesystem storage. Bound to 127.0.0.1 only
+  # because it uses the well-known public Azurite dev key.
   azurite:
+    profiles: [full]
     image: mcr.microsoft.com/azure-storage/azurite:3.34.0
     container_name: ${INTELIBILL_CONTAINER_PREFIX:-intelibill}_azurite
     command:
