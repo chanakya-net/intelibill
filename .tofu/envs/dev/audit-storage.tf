@@ -118,11 +118,20 @@ resource "azapi_resource" "audit_container" {
   }
 }
 
-# Container-level WORM retention for daily append blobs.
+# Keep the policy if an earlier state tracked it at the original address.
+removed {
+  from = azapi_resource.audit_container_immutability
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+# Azure returns the default policy even when it is inactive, so update it in place.
 # Intentionally unlocked here (no lock resource): a locked immutability policy
 # can never be shortened or deleted and would block rebuilding Dev. Locking is a
 # manual production runbook step only (see .tofu/README.md).
-resource "azapi_resource" "audit_container_immutability" {
+resource "azapi_update_resource" "audit_container_immutability" {
   type      = "Microsoft.Storage/storageAccounts/blobServices/containers/immutabilityPolicies@2025-08-01"
   name      = "default"
   parent_id = azapi_resource.audit_container.id

@@ -1273,6 +1273,14 @@ run "audit_storage_is_private_worm_unlocked_and_least_privilege" {
   }
 
   assert {
+    condition = !can(regex(
+      "(?m)^resource\\s+\"azapi_resource\"\\s+\"audit_container_immutability\"",
+      file("${path.root}/audit-storage.tf"),
+    ))
+    error_message = "The Dev audit retention policy must update Azure's default policy endpoint."
+  }
+
+  assert {
     condition = (
       azapi_resource.audit_storage.name == "intelibilldevaudit" &&
       azapi_resource.audit_storage.location == "centralindia" &&
@@ -1293,10 +1301,10 @@ run "audit_storage_is_private_worm_unlocked_and_least_privilege" {
 
   assert {
     condition = (
-      azapi_resource.audit_container_immutability.name == "default" &&
-      azapi_resource.audit_container_immutability.parent_id == azapi_resource.audit_container.id &&
-      azapi_resource.audit_container_immutability.body.properties.immutabilityPeriodSinceCreationInDays == 1 &&
-      azapi_resource.audit_container_immutability.body.properties.allowProtectedAppendWrites == true &&
+      azapi_update_resource.audit_container_immutability.name == "default" &&
+      azapi_update_resource.audit_container_immutability.parent_id == azapi_resource.audit_container.id &&
+      azapi_update_resource.audit_container_immutability.body.properties.immutabilityPeriodSinceCreationInDays == 1 &&
+      azapi_update_resource.audit_container_immutability.body.properties.allowProtectedAppendWrites == true &&
       !can(regex("(?m)^\\s*prevent_destroy\\s*=", file("${path.root}/audit-storage.tf"))) &&
       !can(regex("(?m)^\\s*resource\\s+\"azapi_resource_action\"", file("${path.root}/audit-storage.tf"))) &&
       !can(regex("immutabilityPolicies/[^\\s\"']+/lock", file("${path.root}/audit-storage.tf")))

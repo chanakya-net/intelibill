@@ -42,6 +42,10 @@ Each root has its own state container. No workflow identity can read or write th
 | File share | Persistent key storage for the Licensing API, kept across revisions. |
 | DNS zone | Optional. Never destroyed by OpenTofu. |
 
+The Dev root uses `azapi_update_resource` for the audit container's WORM policy. Azure returns the `default` policy
+endpoint even when retention is inactive. If state tracks the policy under the former resource address, OpenTofu
+forgets that address without deleting the policy in Azure.
+
 ## Surfaces
 
 | Surface | Reachable from |

@@ -168,6 +168,9 @@ For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off
   with shared keys and anonymous blob access disabled, a private `audit` container with an unlocked container-level
   WORM policy (`audit_retention_days`, `1` in Dev; `allowProtectedAppendWrites = true`), and a scheduled table rotator
   job (`intelibill-dev-audit-rotator`, running at `00:15` and `12:15` UTC).
+  Azure exposes a `default` policy for the container before retention is enabled. OpenTofu updates it in place.
+  For an intentional Dev teardown, an operator must remove the unlocked policy using its current ETag before deleting
+  a nonempty `audit` container. Removing the OpenTofu update resource leaves the policy in Azure.
   - **Rollout order:** apply `.tofu/bootstrap` first to create the `Intelibill Audit Writer` and
     `Intelibill Audit Table Rotator` custom roles, then apply `envs/dev` to create the account and wire `Audit__*`
     settings, then deploy the Merchant API (`AuditOptions` validates on start).
