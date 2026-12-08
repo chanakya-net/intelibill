@@ -1,6 +1,7 @@
 using ClosedXML.Excel;
 using Intelibill.Application.Features.Exports.ProfitLoss;
 using Intelibill.Application.Features.Exports.ProfitLoss.DTOs;
+using Intelibill.Infrastructure.Services.Exports.Streaming;
 using System.Text.RegularExpressions;
 
 namespace Intelibill.Infrastructure.Services.Exports;
@@ -37,6 +38,25 @@ public sealed class ProfitLossExcelExportRenderer : IProfitLossExcelExportRender
             stream.ToArray(),
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             BuildFileName(dataset.Metadata)));
+    }
+
+    public Task WriteToStreamAsync(
+        ProfitLossExportDatasetDto dataset,
+        Stream destination,
+        CancellationToken cancellationToken)
+    {
+        ProfitLossExcelSaxWriter.WriteDataset(dataset, destination, cancellationToken);
+        return Task.CompletedTask;
+    }
+
+    public Task WriteToStreamAsync(
+        ProfitLossExportMetadataDto metadata,
+        ProfitLossExportSummaryDto summary,
+        IAsyncEnumerable<ProfitLossExportRowDto> rows,
+        Stream destination,
+        CancellationToken cancellationToken)
+    {
+        return ProfitLossExcelSaxWriter.WriteStreamingRowsAsync(metadata, summary, rows, destination, cancellationToken);
     }
 
     private static int RenderMetadata(IXLWorksheet worksheet, ProfitLossExportMetadataDto metadata, int startRow)
@@ -207,7 +227,7 @@ public sealed class ProfitLossExcelExportRenderer : IProfitLossExcelExportRender
         }
     }
 
-    private static string BuildFileName(ProfitLossExportMetadataDto metadata)
+    internal static string BuildFileName(ProfitLossExportMetadataDto metadata)
     {
         var sanitizedShop = SanitizeShopName(metadata.ShopName);
         return $"{sanitizedShop}-profit-loss-{metadata.From:yyyy-MM-dd}-to-{metadata.To:yyyy-MM-dd}.xlsx";

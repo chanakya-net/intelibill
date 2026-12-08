@@ -21,4 +21,17 @@ public sealed class SalesPdfExportRenderer : ISalesPdfExportRenderer
         var pdf = new SalesPdfDocument(dataset, cancellationToken).GeneratePdf();
         return Task.FromResult(new SalesExportResult(pdf, ContentType, "sales-export.pdf"));
     }
+
+    public Task WriteToStreamAsync(
+        SalesExportDatasetDto dataset,
+        Stream destination,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(dataset);
+        ArgumentNullException.ThrowIfNull(destination);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        new SalesPdfDocument(dataset, cancellationToken).GeneratePdf(destination);
+        return Task.CompletedTask;
+    }
 }

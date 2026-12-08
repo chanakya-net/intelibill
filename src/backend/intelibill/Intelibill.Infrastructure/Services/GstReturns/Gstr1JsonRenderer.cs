@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Intelibill.Application.Features.GstReturns.Gstr1.Model;
 using Intelibill.Application.Features.GstReturns.Gstr1.Services;
+using Intelibill.Infrastructure.Services.Exports.Streaming;
 
 namespace Intelibill.Infrastructure.Services.GstReturns;
 
@@ -21,26 +22,48 @@ public sealed class Gstr1JsonRenderer : IGstr1JsonRenderer
         using var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = false }))
         {
-            writer.WriteStartObject();
-            writer.WriteString("gstin", report.Gstin);
-            writer.WriteString("fp", report.Fp);
-
-            WriteB2b(writer, report.B2b);
-            WriteB2cl(writer, report.B2cl);
-            WriteB2cs(writer, report.B2cs);
-            WriteCdnr(writer, report.Cdnr);
-            WriteCdnur(writer, report.Cdnur);
-            WriteNil(writer, report.Exemp);
-            WriteHsn(writer, report.HsnB2b, report.HsnB2c);
-            WriteDocIssue(writer, report.Docs);
-
-            writer.WriteEndObject();
+            WriteReport(writer, report, CancellationToken.None);
         }
 
         var bytes = buffer.ToArray();
         var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
         var json = Encoding.UTF8.GetString(bytes);
         return new Gstr1RenderedJson(json, hash);
+    }
+
+    public async Task<string> WriteToStreamAsync(
+        Gstr1Report report,
+        Stream destination,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        ArgumentNullException.ThrowIfNull(destination);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var hashingStream = new HashingWriteStream(destination);
+        await using var writer = new Utf8JsonWriter(hashingStream, new JsonWriterOptions { Indented = false });
+        WriteReport(writer, report, cancellationToken);
+        await writer.FlushAsync(cancellationToken);
+        return hashingStream.GetLowercaseHexHash();
+    }
+
+    private static void WriteReport(Utf8JsonWriter writer, Gstr1Report report, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        writer.WriteStartObject();
+        writer.WriteString("gstin", report.Gstin);
+        writer.WriteString("fp", report.Fp);
+
+        WriteB2b(writer, report.B2b);
+        WriteB2cl(writer, report.B2cl);
+        WriteB2cs(writer, report.B2cs);
+        WriteCdnr(writer, report.Cdnr);
+        WriteCdnur(writer, report.Cdnur);
+        WriteNil(writer, report.Exemp);
+        WriteHsn(writer, report.HsnB2b, report.HsnB2c);
+        WriteDocIssue(writer, report.Docs);
+
+        writer.WriteEndObject();
     }
 
     private static void WriteB2b(Utf8JsonWriter writer, IReadOnlyList<Gstr1B2bInvoice> invoices)

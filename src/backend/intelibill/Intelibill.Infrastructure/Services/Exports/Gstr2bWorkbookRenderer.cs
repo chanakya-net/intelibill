@@ -1,6 +1,7 @@
 using ClosedXML.Excel;
 using Intelibill.Application.Features.GstReturns.Gstr2b.DTOs;
 using Intelibill.Application.Features.GstReturns.Gstr2b.Queries;
+using Intelibill.Infrastructure.Services.Exports.Streaming;
 
 namespace Intelibill.Infrastructure.Services.Exports;
 
@@ -25,6 +26,12 @@ public sealed class Gstr2bWorkbookRenderer : IGstr2bWorkbookRenderer
         ct.ThrowIfCancellationRequested();
         workbook.SaveAs(stream);
         return new Gstr2bExportDto(stream.ToArray(), ExcelContentType, $"gstr2b-{report.Summary.Period}-{suffix}.xlsx");
+    }
+
+    public Task WriteToStreamAsync(Gstr2bReport report, Gstr2bExportKind kind, Stream destination, CancellationToken ct)
+    {
+        Gstr2bWorkbookSaxWriter.Write(report, kind, destination, ct);
+        return Task.CompletedTask;
     }
 
     private static void WriteSummary(XLWorkbook workbook, Gstr2bSummaryDto summary)
@@ -115,7 +122,7 @@ public sealed class Gstr2bWorkbookRenderer : IGstr2bWorkbookRenderer
         note.Style.Font.Italic = true;
     }
 
-    private static string DescribeAdvice(string reason) => reason switch
+    internal static string DescribeAdvice(string reason) => reason switch
     {
         "NoPortalDocument" => "Follow up with the supplier. No matching portal document was found.",
         "ReviewPortalAvailability" => "Review the ITC availability shown by the portal.",
