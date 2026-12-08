@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -82,10 +83,21 @@ public sealed class InventoryBatch : BaseEntity
 
     public void Void(Guid updatedBy)
     {
-        if (QuarantinedQuantity > 0) throw new InvalidOperationException("Quarantined stock cannot be voided.");
+        if (QuarantinedQuantity > 0)
+        {
+            throw new InvalidOperationException("Quarantined stock cannot be voided.");
+        }
+
+        var voidedQuantity = Quantity;
         Quantity = 0;
         IsVoided = true;
         UpdatedBy = updatedBy;
+        AddDomainEvent(new InventoryBatchVoidedAuditDomainEvent(
+            ShopId,
+            ItemId,
+            Id,
+            BatchNumber,
+            voidedQuantity));
     }
 
     public ErrorOr<Success> Update(
@@ -229,8 +241,16 @@ public sealed class InventoryBatch : BaseEntity
 
     public void AssignSupplier(Guid supplierId, Guid updatedBy)
     {
+        var previousSupplierId = SupplierId;
         SupplierId = supplierId;
         UpdatedBy = updatedBy;
+        AddDomainEvent(new InventoryBatchSupplierReassignedDomainEvent(
+            ShopId,
+            ItemId,
+            Id,
+            BatchNumber,
+            previousSupplierId,
+            supplierId));
     }
 
     public decimal GetTaxAmountPerUnit()

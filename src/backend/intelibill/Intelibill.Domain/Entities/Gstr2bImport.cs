@@ -1,5 +1,6 @@
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Domain.Entities;
@@ -44,8 +45,9 @@ public sealed class Gstr2bImport : BaseEntity
         int documentCount,
         Gstr2bAmounts totals,
         Guid importedBy,
-        DateTimeOffset importedAt) =>
-        new()
+        DateTimeOffset importedAt)
+    {
+        var import = new Gstr2bImport
         {
             ShopId = key.ShopId,
             RecipientGstin = key.RecipientGstin,
@@ -68,8 +70,36 @@ public sealed class Gstr2bImport : BaseEntity
             LastMatchedAt = importedAt,
             CreatedAt = importedAt,
         };
+        import.AddDomainEvent(new Gstr2bStatementImportedDomainEvent(
+            import.ShopId,
+            import.Id,
+            import.RecipientGstin,
+            import.ReturnPeriodValue,
+            import.ImportVersion,
+            import.SourceFormat,
+            import.DocumentCount,
+            import.TotalTaxable,
+            import.TotalIgst,
+            import.TotalCgst,
+            import.TotalSgst,
+            import.TotalCess,
+            import.ContentSha256));
+        return import;
+    }
 
     public void MarkMatched(DateTimeOffset at) => LastMatchedAt = at;
+
+    public void RecordManualRematch(DateTimeOffset at)
+    {
+        LastMatchedAt = at;
+        AddDomainEvent(new Gstr2bStatementRematchedDomainEvent(
+            ShopId,
+            Id,
+            RecipientGstin,
+            ReturnPeriodValue,
+            ImportVersion,
+            DocumentCount));
+    }
 
     public void Supersede(DateTimeOffset at)
     {

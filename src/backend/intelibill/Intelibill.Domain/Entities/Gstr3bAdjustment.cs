@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 using Intelibill.Domain.Policies;
 using Intelibill.Domain.ValueObjects;
 
@@ -62,10 +63,28 @@ public sealed class Gstr3bAdjustment : BaseEntity
         }
 
         var result = Create(shopId, returnPeriodId, row, basis, amounts, reason, actor, now, reverses: null);
-        if (!result.IsError && basis == Gstr3bAdjustmentBasis.RcmOffset)
+        if (!result.IsError)
         {
-            result.Value.RcmDocumentId = rcmDocumentId;
-            result.Value.OffsetReference = reference;
+            var recorded = result.Value;
+            if (basis == Gstr3bAdjustmentBasis.RcmOffset)
+            {
+                recorded.RcmDocumentId = rcmDocumentId;
+                recorded.OffsetReference = reference;
+            }
+
+            recorded.AddDomainEvent(new Gstr3bAdjustmentRecordedDomainEvent(
+                recorded.ShopId,
+                recorded.Id,
+                recorded.ReturnPeriodId,
+                recorded.Row,
+                recorded.Basis,
+                recorded.TaxableValue,
+                recorded.Igst,
+                recorded.Cgst,
+                recorded.Sgst,
+                recorded.Cess,
+                recorded.Reason,
+                recorded.RcmDocumentId));
         }
 
         return result;
@@ -81,8 +100,22 @@ public sealed class Gstr3bAdjustment : BaseEntity
         var result = Create(ShopId, ReturnPeriodId, Row, Basis, Amounts, reason, actor, now, Id);
         if (!result.IsError)
         {
-            result.Value.RcmDocumentId = RcmDocumentId;
-            result.Value.OffsetReference = OffsetReference;
+            var reversal = result.Value;
+            reversal.RcmDocumentId = RcmDocumentId;
+            reversal.OffsetReference = OffsetReference;
+            reversal.AddDomainEvent(new Gstr3bAdjustmentReversedDomainEvent(
+                reversal.ShopId,
+                reversal.Id,
+                Id,
+                reversal.ReturnPeriodId,
+                reversal.Row,
+                reversal.Basis,
+                reversal.TaxableValue,
+                reversal.Igst,
+                reversal.Cgst,
+                reversal.Sgst,
+                reversal.Cess,
+                reversal.Reason));
         }
 
         return result;

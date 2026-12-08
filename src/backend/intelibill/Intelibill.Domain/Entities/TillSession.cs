@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Domain.Entities;
@@ -32,9 +33,31 @@ public sealed class TillSession : BaseEntity
             return Error.Validation("Till.OpenInvalid", "Opening requires valid references, labels and a nonnegative INR float.");
         if (actorId != cashierId && (string.IsNullOrWhiteSpace(overrideReason) || overrideReason.Trim().Length > 500))
             return Error.Validation("Till.OverrideReasonRequired", "Acting for another cashier requires a reason.");
-        return new TillSession { ShopId = shopId, TillId = tillId, CashierId = cashierId, TillName = tillName.Trim(),
-            CashierName = cashierName.Trim(), OpenedBy = actorId, OpenedAt = now, BusinessDate = businessDate,
-            BusinessTimeZoneId = zone, OpeningFloat = openingFloat, State = TillSessionState.Open, OverrideReason = overrideReason?.Trim() };
+        var session = new TillSession
+        {
+            ShopId = shopId,
+            TillId = tillId,
+            CashierId = cashierId,
+            TillName = tillName.Trim(),
+            CashierName = cashierName.Trim(),
+            OpenedBy = actorId,
+            OpenedAt = now,
+            BusinessDate = businessDate,
+            BusinessTimeZoneId = zone,
+            OpeningFloat = openingFloat,
+            State = TillSessionState.Open,
+            OverrideReason = overrideReason?.Trim(),
+        };
+        session.AddDomainEvent(new TillSessionOpenedDomainEvent(
+            session.ShopId,
+            session.Id,
+            session.TillId,
+            session.CashierId,
+            session.TillName,
+            session.BusinessDate,
+            session.OpeningFloat,
+            IsOverride: actorId != cashierId));
+        return session;
     }
     public ErrorOr<long> NextSequence()
     {
@@ -63,6 +86,31 @@ public sealed class TillSession : BaseEntity
         if (totals.MovementCount != LastMovementSequence)
             return Error.Conflict("Till.TotalsStale", "Close totals must include every recorded movement.");
         State = TillSessionState.Closed;
-        return TillClose.Record(this, totals, expected, countedCash, actorId, now, reason?.Trim(), overdue, awaitingReview && expected != countedCash, overrideReason?.Trim());
+        var close = TillClose.Record(
+            this,
+            totals,
+            expected,
+            countedCash,
+            actorId,
+            now,
+            reason?.Trim(),
+            overdue,
+            awaitingReview && expected != countedCash,
+            overrideReason?.Trim());
+        AddDomainEvent(new TillSessionClosedDomainEvent(
+            ShopId,
+            Id,
+            TillId,
+            CashierId,
+            TillName,
+            BusinessDate,
+            OpeningFloat,
+            close.ExpectedCash,
+            close.CountedCash,
+            close.Variance,
+            close.IsOverdue,
+            close.AwaitingReview,
+            close.Reason));
+        return close;
     }
 }

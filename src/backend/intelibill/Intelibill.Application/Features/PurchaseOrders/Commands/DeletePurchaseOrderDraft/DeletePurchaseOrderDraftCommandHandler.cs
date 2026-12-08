@@ -57,6 +57,7 @@ public sealed class DeletePurchaseOrderDraftCommandHandler(
         if (!po.CanDeleteDraft)
             return Errors.PurchaseOrder.CannotDeleteNonDraft;
 
+        po.MarkDraftDeleted();
         purchaseOrderRepository.Remove(po);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

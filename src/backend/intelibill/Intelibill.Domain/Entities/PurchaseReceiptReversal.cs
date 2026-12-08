@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -45,7 +46,7 @@ public sealed class PurchaseReceiptReversal : BaseEntity
             || decimal.Round(amount, 2) != amount || requiresLedger != ledgerId.HasValue)
             return Errors.PurchaseReceiptReversal.Invalid;
 
-        return new PurchaseReceiptReversal
+        var reversal = new PurchaseReceiptReversal
         {
             ShopId = shopId,
             ReceiptValueId = receiptId,
@@ -62,5 +63,15 @@ public sealed class PurchaseReceiptReversal : BaseEntity
             Reference = reference,
             PayableBasis = basis,
         };
+        reversal.AddDomainEvent(new PurchaseReceiptReversedDomainEvent(
+            reversal.ShopId,
+            reversal.Id,
+            reversal.ReceiptValueId,
+            reversal.Reference,
+            reversal.Quantity,
+            reversal.EffectiveAmount,
+            reversal.BusinessDate,
+            reversal.Reason));
+        return reversal;
     }
 }

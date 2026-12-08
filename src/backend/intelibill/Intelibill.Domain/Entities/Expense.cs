@@ -1,6 +1,7 @@
-using Intelibill.Domain.ValueObjects;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
+using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Domain.Entities;
 
@@ -34,21 +35,24 @@ public sealed class Expense : BaseEntity
         ExpenseTreatment treatment = ExpenseTreatment.Unclassified,
         TillSettlementEvidence? settlementEvidence = null)
     {
-        return new Expense
-        {
-            Treatment = treatment,
-            SettlementEvidence = settlementEvidence,
-            Id = Guid.NewGuid(),
-            ShopId = shopId,
-            CategoryId = categoryId,
-            Amount = amount,
-            PaidTo = paidTo.Trim(),
-            Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
-            ExpenseDate = expenseDate,
-            ActorUserId = actorUserId,
-            IsVoided = false,
-            OriginalExpenseId = null,
-        };
+        var expense = CreateCore(
+            shopId,
+            categoryId,
+            amount,
+            paidTo,
+            description,
+            expenseDate,
+            actorUserId,
+            treatment,
+            settlementEvidence);
+        expense.AddDomainEvent(new ExpenseRecordedDomainEvent(
+            expense.ShopId,
+            expense.Id,
+            expense.CategoryId,
+            expense.Amount,
+            expense.ExpenseDate,
+            expense.Treatment));
+        return expense;
     }
 
     public static Expense CreateCorrection(
@@ -64,10 +68,27 @@ public sealed class Expense : BaseEntity
         Guid? supplierLedgerEntryId = null,
         TillSettlementEvidence? settlementEvidence = null)
     {
-        var expense = Create(shopId, categoryId, amount, paidTo, description, expenseDate, actorUserId, treatment, settlementEvidence);
+        var expense = CreateCore(
+            shopId,
+            categoryId,
+            amount,
+            paidTo,
+            description,
+            expenseDate,
+            actorUserId,
+            treatment,
+            settlementEvidence);
         expense.OriginalExpenseId = originalExpenseId;
         expense.Treatment = treatment;
         expense.SupplierLedgerEntryId = supplierLedgerEntryId;
+        expense.AddDomainEvent(new ExpenseCorrectedDomainEvent(
+            expense.ShopId,
+            expense.Id,
+            originalExpenseId,
+            expense.CategoryId,
+            expense.Amount,
+            expense.ExpenseDate,
+            expense.Treatment));
         return expense;
     }
 
@@ -81,10 +102,46 @@ public sealed class Expense : BaseEntity
         Guid actorUserId,
         Guid? supplierLedgerEntryId)
     {
-        var expense = Create(shopId, categoryId, amount, paidTo, description, expenseDate, actorUserId);
+        var expense = CreateCore(
+            shopId,
+            categoryId,
+            amount,
+            paidTo,
+            description,
+            expenseDate,
+            actorUserId,
+            ExpenseTreatment.SupplierSettlement,
+            settlementEvidence: null);
         expense.SupplierLedgerEntryId = supplierLedgerEntryId;
-        expense.Treatment = ExpenseTreatment.SupplierSettlement;
         return expense;
+    }
+
+    private static Expense CreateCore(
+        Guid shopId,
+        Guid categoryId,
+        decimal amount,
+        string paidTo,
+        string? description,
+        DateOnly expenseDate,
+        Guid actorUserId,
+        ExpenseTreatment treatment,
+        TillSettlementEvidence? settlementEvidence)
+    {
+        return new Expense
+        {
+            Treatment = treatment,
+            SettlementEvidence = settlementEvidence,
+            Id = Guid.NewGuid(),
+            ShopId = shopId,
+            CategoryId = categoryId,
+            Amount = amount,
+            PaidTo = paidTo.Trim(),
+            Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
+            ExpenseDate = expenseDate,
+            ActorUserId = actorUserId,
+            IsVoided = false,
+            OriginalExpenseId = null,
+        };
     }
 
     public void MarkVoided()

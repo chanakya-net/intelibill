@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Domain.Entities;
@@ -47,21 +48,33 @@ public sealed class SupplierReturn : BaseEntity
         string supplierName)
     {
         if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length is < 3 or > 255)
+        {
             return Error.Validation("SupplierReturn.ReasonInvalid", "Reason must be 3 to 255 characters.");
-        return new SupplierReturn
+        }
+
+        var trimmedReason = reason.Trim();
+        var document = new SupplierReturn
         {
             ShopId = shopId,
             SupplierId = supplierId,
             ReturnNumber = number,
-            Reason = reason.Trim(),
+            Reason = trimmedReason,
             CreatedBy = actor,
             ShippedAt = instant.ToUniversalTime(),
             BusinessDate = date,
             BusinessTimeZoneId = zone,
             ShopName = shopName,
             SupplierName = supplierName,
-            Status = SupplierReturnStatus.PendingSupplierCredit
+            Status = SupplierReturnStatus.PendingSupplierCredit,
         };
+        document.AddDomainEvent(new SupplierReturnRecordedDomainEvent(
+            document.ShopId,
+            document.Id,
+            document.SupplierId,
+            document.ReturnNumber,
+            document.BusinessDate,
+            document.Reason));
+        return document;
     }
     public ErrorOr<Success> AddLine(SupplierReturnLine line)
     {
@@ -76,8 +89,18 @@ public sealed class SupplierReturn : BaseEntity
             return Errors.SupplierReturn.CreditAlreadyAccepted;
         if (credit is not null && (credit.SupplierReturnId != Id || credit.ShopId != ShopId))
             return Error.Validation("SupplierReturn.CreditInvalid", "Credit must belong to this shipment.");
-        Credit=credit;
-        Status=SupplierReturnStatus.CreditAccepted;
+        Credit = credit;
+        Status = SupplierReturnStatus.CreditAccepted;
+        var acceptedAmount = credit?.Lines.Sum(line => line.AcceptedAmount) ?? 0m;
+        var creditLineCount = credit?.Lines.Count ?? 0;
+        AddDomainEvent(new SupplierReturnCreditAcceptedDomainEvent(
+            ShopId,
+            Id,
+            SupplierId,
+            ReturnNumber,
+            credit?.Id,
+            acceptedAmount,
+            creditLineCount));
         return Result.Success;
     }
 }
