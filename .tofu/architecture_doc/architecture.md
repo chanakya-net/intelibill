@@ -35,9 +35,10 @@ Each root has its own state container. No workflow identity can read or write th
 | Resource | Shape |
 |---|---|
 | PostgreSQL server | One server for both stacks, one database each. In India South Central (Hyderabad); everything else is in Central India. |
-| Container Apps environment | Merchant API, web app and migration job; HSN finder; Licensing API, Provider Console and migration job. |
+| Container Apps environment | Merchant API, web app, migration job and scheduled audit table rotator job; HSN finder; Licensing API, Provider Console and migration job. |
 | Key Vaults | The Dev vault (signing keys, mail and HSN secrets) and a separate vault for licensing console and Razorpay test secrets. |
 | Tenant-files blob storage | Private `StorageV2` (`Standard_LRS`) account with an ARM-managed `tenant-files` container (`publicAccess = None`, shared keys off, TLS 1.2+). Lifecycle deletes `exports/` after 8 days and `tally-batches/` after 91 days; `gstr2b-imports/` is retained. |
+| Audit storage | Separate `StorageV2` account (`Standard_LRS` in Dev) in Central India with shared keys off, anonymous access off, TLS 1.2+, sign-in-only access, a private `audit` container with WORM retention (`allowProtectedAppendWrites = true`; 1 day unlocked in Dev, 2920 days locked by runbook in production), and daily `audit{yyyyMMdd}` search tables rotated by a scheduled job. |
 | File share | Persistent key storage for the Licensing API, kept across revisions. |
 | DNS zone | Optional. Never destroyed by OpenTofu. |
 
@@ -49,6 +50,7 @@ Each root has its own state container. No workflow identity can read or write th
 | Merchant API, Licensing API, HSN finder | Internal HTTPS inside the environment only. |
 | PostgreSQL | TLS, from the exact outbound addresses of the apps and migration jobs that use it. |
 | Migration jobs | No ingress; started by hand, normally by a release. |
+| Audit table rotator job | No ingress; runs on schedule (`00:15` and `12:15` UTC) on a digest-pinned `azure-cli` image, not released by the deploy workflow. |
 
 Dev uses Razorpay Test Mode on the private Licensing API. Its managed identity can read only the named Razorpay
 secrets for checkout. The merchant browser opens Razorpay and the Licensing API verifies the payment over outbound
@@ -61,8 +63,9 @@ HTTPS. The public apps do not route Razorpay webhooks.
 | Plan | Same-repository pull requests and `main` | Read the resource group and the Dev state. Nothing else. |
 | Infrastructure apply | The `dev-infra` environment | Manage resources, role assignments and vault keys in the group; write the Dev state. |
 | Deploy | The `dev` environment | Update and start only the named apps and migration jobs. |
-| Runtime, one per service | The app | Use its own database without owning its tables; read its secrets; sign with its own keys. The Merchant API identity also holds container-scoped `Storage Blob Data Contributor` on `tenant-files`. |
+| Runtime, one per service | The app | Use its own database without owning its tables; read its secrets; sign with its own keys. The Merchant API identity also holds container-scoped `Storage Blob Data Contributor` on `tenant-files` and account-scoped custom role `Intelibill Audit Writer` (append/read only, no delete/overwrite/update) on the audit storage account. |
 | Migration, one per service | The migration job | Own its database's schema. |
+| Audit table rotator | The scheduled rotator job | Custom role `Intelibill Audit Table Rotator` on the audit storage account (`tableServices/tables/read`, `write`, `delete` Actions only; no entity or blob data actions). |
 | HSN finder | The app | Read its own secrets. No database. |
 
 ## Rules
@@ -116,6 +119,7 @@ HTTPS. The public apps do not route Razorpay webhooks.
 - No API is publicly reachable.
 - No runtime identity can change a schema, another service's database, or a secret.
 - Tenant files sit in a private, shared-key-free blob container accessible only to the Merchant API runtime identity.
+- Audit trail data sits in a separate shared-key-free, anonymous-access-free storage account with a WORM-protected `audit` container; the Merchant API holds append/read-only custom data rights (no delete, overwrite or update), the table rotator holds table-lifecycle Actions only (no data actions), and no human holds a data role by default.
 
 ## Tests
 

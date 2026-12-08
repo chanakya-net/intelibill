@@ -139,13 +139,14 @@ assign_ports() {
   export INTELIBILL_MAILPIT_SMTP_PORT="$((base + 25))"
   export INTELIBILL_MAILPIT_UI_PORT="$((base + 825))"
   export INTELIBILL_AZURITE_BLOB_PORT="$((base + 100))"
+  export INTELIBILL_AZURITE_TABLE_PORT="$((base + 102))"
   merchant_api="http://localhost:${INTELIBILL_MERCHANT_API_PORT}"
   merchant_web="http://localhost:${INTELIBILL_WEB_PORT}"
   licensing_api="http://localhost:${INTELIBILL_LICENSING_API_PORT}"
   admin_web="http://localhost:${INTELIBILL_ADMIN_WEB_PORT}"
   mailpit_ui="http://localhost:${INTELIBILL_MAILPIT_UI_PORT}"
   if [[ -z "$(compose ps -q 2>/dev/null)" ]]; then
-    for name in MERCHANT_API WEB LICENSING_API ADMIN_WEB HSN_FINDER MAILPIT_SMTP MAILPIT_UI AZURITE_BLOB; do
+    for name in MERCHANT_API WEB LICENSING_API ADMIN_WEB HSN_FINDER MAILPIT_SMTP MAILPIT_UI AZURITE_BLOB AZURITE_TABLE; do
       port="INTELIBILL_${name}_PORT"
       port="${!port}"
       ! lsof -nP -iTCP:"${port}" -sTCP:LISTEN >/dev/null 2>&1 || fail "host port ${port} is already in use"
