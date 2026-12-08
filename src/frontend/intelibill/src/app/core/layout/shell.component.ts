@@ -68,6 +68,7 @@ import {
   OfflineSalesDeviceSettingsStorage,
 } from '../storage/offline-sales-device-settings.storage';
 import { MobileNavComponent } from './mobile-nav.component';
+import { NotificationBellComponent } from './notifications/notification-bell.component';
 import { ShellGlobalStylesComponent } from './shell-global-styles.component';
 import { ShellMenuService } from './shell-menu.service';
 import { ShellShortcutsService } from './shell-shortcuts.service';
@@ -88,6 +89,7 @@ import { SidebarProfileMenuComponent } from './sidebar-profile-menu.component';
     CreateShopOverlayComponent,
     ChangePasswordOverlayComponent,
     MobileNavComponent,
+    NotificationBellComponent,
     SidebarNavComponent,
     SidebarProfileMenuComponent,
     TranslocoPipe,

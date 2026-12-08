@@ -2,6 +2,8 @@ using ClosedXML.Excel;
 
 using Intelibill.Application.Features.Exports.Sales;
 using Intelibill.Application.Features.Exports.Sales.DTOs;
+using Intelibill.Application.Features.Exports.Sales.Services;
+using Intelibill.Infrastructure.Services.Exports.Streaming;
 
 namespace Intelibill.Infrastructure.Services.Exports;
 
@@ -32,6 +34,32 @@ public sealed class SalesExcelExportRenderer : ISalesExcelExportRenderer
             stream.ToArray(),
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "sales-export.xlsx"));
+    }
+
+    public Task WriteToStreamAsync(
+        SalesExportDatasetDto dataset,
+        Stream destination,
+        CancellationToken cancellationToken)
+    {
+        SalesExcelStreamingWriter.WriteDataset(dataset, destination, cancellationToken);
+        return Task.CompletedTask;
+    }
+
+    public Task WriteToStreamAsync(
+        SalesExportMetadataDto metadata,
+        IExportReadSnapshot snapshot,
+        Guid shopId,
+        ExportWindow window,
+        Stream destination,
+        CancellationToken cancellationToken)
+    {
+        return SalesExcelStreamingWriter.WriteFromSnapshotAsync(
+            metadata,
+            snapshot,
+            shopId,
+            window,
+            destination,
+            cancellationToken);
     }
 
     internal static int RenderMetadata(IXLWorksheet worksheet, SalesExportMetadataDto metadata, int startRow)

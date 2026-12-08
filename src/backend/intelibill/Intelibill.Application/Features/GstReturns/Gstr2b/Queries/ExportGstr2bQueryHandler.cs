@@ -9,6 +9,8 @@ namespace Intelibill.Application.Features.GstReturns.Gstr2b.Queries;
 public interface IGstr2bWorkbookRenderer
 {
     Gstr2bExportDto Render(Gstr2bReport report, Gstr2bExportKind kind, CancellationToken ct);
+
+    Task WriteToStreamAsync(Gstr2bReport report, Gstr2bExportKind kind, Stream destination, CancellationToken ct);
 }
 
 public sealed class ExportGstr2bQueryHandler(

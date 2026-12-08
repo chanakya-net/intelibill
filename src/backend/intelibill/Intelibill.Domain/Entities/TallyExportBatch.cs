@@ -20,6 +20,19 @@ public sealed class TallyExportBatch
     public string FileName { get; init; } = "";
     public string ContentType { get; init; } = "";
     public byte[]? Content { get; private set; }
+    public string? StorageKey { get; private set; }
 
     public void StoreContent(byte[] content) => Content = content;
+
+    public void StoreInFileStore(string storageKey)
+    {
+        StorageKey = storageKey;
+        Content = null;
+    }
+
+    public void ClearStoredFile()
+    {
+        StorageKey = null;
+        Content = null;
+    }
 }

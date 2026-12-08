@@ -1,5 +1,4 @@
 import { CommonModule, DOCUMENT } from '@angular/common';
-import { HttpResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,13 +20,10 @@ import { startWith } from 'rxjs';
 
 import { ApiErrorMessageService } from '../../../core/i18n/api-error-message.service';
 import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
-import { readBlobProblem } from '../../../shared/utils/blob-problem.util';
+import { createExportOperationKey } from '../../../core/notifications/export-job-retry.util';
+import { ExportJobsNotificationSource } from '../../../core/notifications/export-jobs-notification.source';
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
-import {
-  SalesExportFormat,
-  SalesExportParams,
-  SalesExportService,
-} from '../services/sales-export.service';
+import type { SalesExportFormat, SalesExportParams } from '../services/sales-export.service';
 
 export interface SalesExportMenuItem {
   readonly id: string;
@@ -58,7 +54,7 @@ let exportMenuSequence = 0;
   styleUrl: './sales-export-toolbar.component.scss',
 })
 export class SalesExportToolbarComponent {
-  private readonly exportService = inject(SalesExportService);
+  private readonly exportJobs = inject(ExportJobsNotificationSource);
   private readonly translocoService = inject(TranslocoService);
   private readonly apiErrors = inject(ApiErrorMessageService);
   private readonly destroyRef = inject(DestroyRef);
@@ -173,38 +169,28 @@ export class SalesExportToolbarComponent {
     this.exportError.set('');
     this.isExporting.set(true);
 
-    const params: SalesExportParams = {
-      format,
-      level: this.level(),
-      startDate: formatLocalIsoDate(this.startDate()),
-      endDate: formatLocalIsoDate(this.endDate()),
-    };
-
-    this.exportService
-      .exportSales(params)
+    const level = this.level() === 'lineItems' ? 'line-items' : 'summary';
+    this.exportJobs
+      .enqueue({
+        operationKey: createExportOperationKey(),
+        kind: 'Sales',
+        parameters: {
+          format,
+          level,
+          startDate: formatLocalIsoDate(this.startDate()),
+          endDate: formatLocalIsoDate(this.endDate()),
+        },
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (response) => {
+        next: () => {
           this.isExporting.set(false);
-          this.saveExportResponse(response);
         },
         error: (error: unknown) => {
           this.isExporting.set(false);
-          void this.showExportError(error);
+          this.showExportError(error);
         },
       });
-  }
-
-  private saveExportResponse(response: HttpResponse<Blob>): void {
-    const filename = this.exportService.extractFilename(response);
-    const blob = response.body;
-
-    if (!blob) {
-      this.exportError.set(this.translocoService.translate('sales.export.error.unexpected'));
-      return;
-    }
-
-    this.exportService.triggerDownload(blob, filename);
   }
 
   private validateDateRange(): boolean {
@@ -226,10 +212,10 @@ export class SalesExportToolbarComponent {
     return true;
   }
 
-  /** The export is a blob request, so a refusal's code has to be read back from the blob before it can be translated. */
-  private async showExportError(error: unknown): Promise<void> {
-    const problem = await readBlobProblem(error);
-    const { messageKey } = this.apiErrors.resolve(problem, { fallbackKey: 'sales.export.error.unexpected' });
+  private showExportError(error: unknown): void {
+    const { messageKey } = this.apiErrors.resolve(error, {
+      fallbackKey: 'sales.export.error.unexpected',
+    });
     this.exportError.set(this.translocoService.translate(messageKey));
   }
 

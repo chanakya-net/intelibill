@@ -6,11 +6,17 @@ import { provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { EMPTY, Subject, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { API_BASE_URL } from '../../../core/auth/auth.constants';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
+import { ExportJobsNotificationSource } from '../../../core/notifications/export-jobs-notification.source';
+import {
+  ShopUpdatesSignalRService,
+  type ShopUpdatePayload,
+} from '../../../core/services/shop-updates-signalr.service';
 import { BlobDownloadService } from '../../../shared/utils/blob-download.service';
 import type { TallyBatch, TallyProfile } from '../models/tally.models';
 import { TallyPageComponent } from './tally-page.component';
@@ -49,6 +55,8 @@ async function setup(isOwner = true) {
     beginMutation: () => ({ release: vi.fn() }),
   };
   const download = vi.fn();
+  const enqueue = vi.fn(() => of({ id: 'job-tally-1', state: 'Queued' }));
+  const exportJobCompleted$ = new Subject<ShopUpdatePayload>();
   TestBed.configureTestingModule({
     imports: [
       TallyPageComponent,
@@ -64,6 +72,11 @@ async function setup(isOwner = true) {
       provideHttpClientTesting(),
       { provide: ShopContextService, useValue: context },
       { provide: ShopPermissionsService, useValue: { isOwnerOfActiveShop: () => isOwner } },
+      { provide: ExportJobsNotificationSource, useValue: { enqueue } },
+      {
+        provide: ShopUpdatesSignalRService,
+        useValue: { exportJobCompleted$: exportJobCompleted$.asObservable(), reconnected$: EMPTY },
+      },
       { provide: BlobDownloadService, useValue: { download } },
     ],
   });
@@ -74,7 +87,7 @@ async function setup(isOwner = true) {
   http.expectOne(`${API_BASE_URL}/shops/shop-1/tally-profile`).flush(profile);
   await settle(fixture);
   const page = fixture.nativeElement as HTMLElement;
-  return { fixture, page, http, download, context };
+  return { fixture, page, http, download, enqueue, exportJobCompleted$, context };
 }
 
 async function settle(fixture: ComponentFixture<TallyPageComponent>) {
@@ -130,25 +143,46 @@ describe('Tally workspace', () => {
     await expectPreviousPage(fixture, page, http);
   });
 
-  it('validates the date range and tracks only new and changed vouchers by default', async () => {
-    const { fixture, page, http, download } = await setup();
+  it('validates the date range and enqueues a tracked TallyBatch job by default', async () => {
+    const { fixture, page, enqueue } = await setup();
     field(page, 'tallyFrom', '2026-12-01');
     field(page, 'tallyTo', '2026-11-01');
     await settle(fixture);
     expect(page.textContent).toContain('The end date must be on or after the start date.');
     click(page, 'Download tracked export');
-    assertNoRequests(http, `${API_BASE_URL}/exports/tally/batches`);
+    expect(enqueue).not.toHaveBeenCalled();
 
     field(page, 'tallyFrom', '2026-10-31');
     await settle(fixture);
     click(page, 'Download tracked export');
-    const request = http.expectOne(`${API_BASE_URL}/exports/tally/batches`);
-    expect(request.request.body).toEqual({ from: '2026-10-31', to: '2026-11-01', scope: 'All', mode: 'OnlyNew' });
-    const blob = new Blob(['<envelope/>'], { type: 'application/xml' });
-    request.flush(blob, { headers: { 'X-Tally-Voucher-Count': '17' } });
     await settle(fixture);
-    expect(page.textContent).toContain('vouchers 17');
-    expect(download).toHaveBeenCalledWith(blob, 'tally-2026-10-31-2026-11-01.xml');
+    expect(enqueue).toHaveBeenCalledWith(
+      {
+        operationKey: expect.any(String),
+        kind: 'TallyBatch',
+        parameters: { from: '2026-10-31', to: '2026-11-01', scope: 'All', mode: 'OnlyNew' },
+      },
+      { shopId: 'shop-1', userId: 'user-1', epoch: 1 },
+    );
+  });
+
+  it('reloads batch history when ExportJobCompleted arrives on SignalR', async () => {
+    const { fixture, page, http, exportJobCompleted$ } = await setup();
+    click(page, 'History');
+    fixture.detectChanges();
+    http.expectOne(`${API_BASE_URL}/exports/tally/batches?pageSize=20`).flush({ items: [], nextCursor: null });
+    await settle(fixture);
+
+    exportJobCompleted$.next({
+      eventType: 'ExportJobCompleted',
+      shopId: 'shop-1',
+      changedIds: ['job-tally-1'],
+      occurredOn: '2026-12-08T10:00:00Z',
+    });
+    fixture.detectChanges();
+    http.expectOne(`${API_BASE_URL}/exports/tally/batches?pageSize=20`).flush({ items: [batch], nextCursor: null });
+    await settle(fixture);
+    expect(page.textContent).toContain('Download again');
   });
 
   it('lets owners update a valid profile and maps a bank using its account ID', async () => {

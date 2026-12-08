@@ -1,0 +1,45 @@
+<brn-popover
+  align="end"
+  [sideOffset]="6"
+  [role]="null"
+  [attachTo]="bellTrigger"
+  [state]="popoverOpen() ? 'open' : 'closed'"
+  (stateChanged)="onPopoverStateChanged($event)"
+  (closed)="onPopoverClosed()"
+>
+  <button
+    #bellTrigger
+    brnPopoverTrigger
+    type="button"
+    class="ib-btn ib-btn--ghost ib-btn--icon notification-bell-trigger"
+    aria-haspopup="dialog"
+    [attr.aria-expanded]="popoverOpen()"
+    [attr.aria-label]="bellAriaLabel()"
+    [attr.title]="bellAriaLabel()"
+    data-testid="notifications-bell"
+  >
+    <svg lucideBell [size]="18" aria-hidden="true" />
+    @if (center.unreadCount() > 0) {
+      <span class="notification-bell-trigger__badge" data-testid="notifications-badge" aria-hidden="true">
+        {{ unreadBadgeText() }}
+      </span>
+    } @else if (center.hasInProgress()) {
+      <span class="notification-bell-trigger__dot" data-testid="notifications-progress-dot" aria-hidden="true"></span>
+    }
+  </button>
+
+  <ng-template brnPopoverContent class="ib-popover-pane">
+    <app-notification-center-panel
+      [items]="center.items()"
+      [categories]="center.categories()"
+      [unreadCount]="center.unreadCount()"
+      [loading]="center.loading()"
+      [errorKey]="center.errorKey()"
+      (refreshRequested)="center.refresh()"
+      (markAllReadRequested)="center.markAllAsRead()"
+      (itemRead)="center.markAsRead($event)"
+      (actionTriggered)="center.triggerAction($event)"
+      (closeRequested)="closePopover()"
+    />
+  </ng-template>
+</brn-popover>

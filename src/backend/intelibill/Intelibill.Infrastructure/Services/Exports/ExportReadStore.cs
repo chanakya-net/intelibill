@@ -9,15 +9,24 @@ namespace Intelibill.Infrastructure.Services.Exports;
 /// <summary>One request owns one read-only database snapshot, including preflight and every dependency read.</summary>
 public sealed class ExportReadStore(ApplicationDbContext context) : IExportReadStore
 {
-    public async Task<IExportReadSnapshot> OpenSnapshotAsync(CancellationToken cancellationToken)
+    public Task<IExportReadSnapshot> OpenSnapshotAsync(CancellationToken cancellationToken) =>
+        OpenReadOnlySnapshotAsync(retainSalesCache: true, cancellationToken);
+
+    public Task<IExportReadSnapshot> OpenStreamingSnapshotAsync(CancellationToken cancellationToken) =>
+        OpenReadOnlySnapshotAsync(retainSalesCache: false, cancellationToken);
+
+    private async Task<IExportReadSnapshot> OpenReadOnlySnapshotAsync(bool retainSalesCache, CancellationToken cancellationToken)
     {
         if (context.Database.CurrentTransaction is not null || System.Transactions.Transaction.Current is not null)
+        {
             throw new InvalidOperationException("Sales exports require their own read-only repeatable-read transaction.");
+        }
+
         var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         try
         {
             await context.Database.ExecuteSqlRawAsync("SET TRANSACTION READ ONLY", cancellationToken);
-            return new ExportReadSnapshot(context, transaction);
+            return new ExportReadSnapshot(context, transaction) { RetainSalesCache = retainSalesCache };
         }
         catch
         {

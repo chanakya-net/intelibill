@@ -16,27 +16,80 @@ internal static class TallyExportPackage
         XDocument vouchersDocument,
         DateTimeOffset timestamp)
     {
-        var normalizedTimestamp = NormalizeZipTimestamp(timestamp);
         using var stream = new MemoryStream();
-        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
-        {
-            WriteEntry(archive, MastersEntryName, TallyEnvelopeWriter.ToUtf8Bytes(mastersDocument), normalizedTimestamp);
-            WriteEntry(archive, VouchersEntryName, TallyEnvelopeWriter.ToUtf8Bytes(vouchersDocument), normalizedTimestamp);
-        }
-
+        WriteToStream(
+            stream,
+            entryStream => TallyEnvelopeWriter.WriteToStream(entryStream, mastersDocument),
+            entryStream => TallyEnvelopeWriter.WriteToStream(entryStream, vouchersDocument),
+            timestamp);
         return stream.ToArray();
+    }
+
+    internal static void WriteToStream(
+        Stream destination,
+        Action<Stream> writeMasters,
+        Action<Stream> writeVouchers,
+        DateTimeOffset timestamp,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(writeMasters);
+        ArgumentNullException.ThrowIfNull(writeVouchers);
+
+        var normalizedTimestamp = NormalizeZipTimestamp(timestamp);
+        using var archive = new ZipArchive(destination, ZipArchiveMode.Create, leaveOpen: true);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        WriteEntry(archive, MastersEntryName, writeMasters, normalizedTimestamp);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        WriteEntry(archive, VouchersEntryName, writeVouchers, normalizedTimestamp);
+    }
+
+    internal static async Task WriteToStreamAsync(
+        Stream destination,
+        Func<Stream, CancellationToken, Task> writeMasters,
+        Func<Stream, CancellationToken, Task> writeVouchers,
+        DateTimeOffset timestamp,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(writeMasters);
+        ArgumentNullException.ThrowIfNull(writeVouchers);
+
+        var normalizedTimestamp = NormalizeZipTimestamp(timestamp);
+        using var archive = new ZipArchive(destination, ZipArchiveMode.Create, leaveOpen: true);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        await WriteEntryAsync(archive, MastersEntryName, writeMasters, normalizedTimestamp, cancellationToken);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        await WriteEntryAsync(archive, VouchersEntryName, writeVouchers, normalizedTimestamp, cancellationToken);
     }
 
     private static void WriteEntry(
         ZipArchive archive,
         string entryName,
-        byte[] content,
+        Action<Stream> writeContent,
         DateTimeOffset timestamp)
     {
         var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
         entry.LastWriteTime = timestamp;
         using var entryStream = entry.Open();
-        entryStream.Write(content, 0, content.Length);
+        writeContent(entryStream);
+    }
+
+    private static async Task WriteEntryAsync(
+        ZipArchive archive,
+        string entryName,
+        Func<Stream, CancellationToken, Task> writeContent,
+        DateTimeOffset timestamp,
+        CancellationToken cancellationToken)
+    {
+        var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
+        entry.LastWriteTime = timestamp;
+        await using var entryStream = entry.Open();
+        await writeContent(entryStream, cancellationToken);
     }
 
     private static DateTimeOffset NormalizeZipTimestamp(DateTimeOffset timestamp)

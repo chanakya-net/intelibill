@@ -46,11 +46,15 @@ public sealed record Gstr1RenderedJson(string CanonicalJson, string FiguresHash)
 public interface IGstr1JsonRenderer
 {
     Gstr1RenderedJson Render(Gstr1Report report);
+
+    Task<string> WriteToStreamAsync(Gstr1Report report, Stream destination, CancellationToken cancellationToken = default);
 }
 
 public interface IGstr1ExcelRenderer
 {
     byte[] Render(Gstr1Report report, CancellationToken cancellationToken);
+
+    Task WriteToStreamAsync(Gstr1Report report, Stream destination, CancellationToken cancellationToken);
 }
 
 public interface IGstr1SummaryProvider

@@ -53,7 +53,119 @@ internal static class TallyEnvelopeWriter
     internal static byte[] ToUtf8Bytes(XDocument document)
     {
         using var stream = new MemoryStream();
-        var settings = new XmlWriterSettings
+        WriteToStream(stream, document);
+        return stream.ToArray();
+    }
+
+    internal static void WriteToStream(Stream destination, XDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(document);
+
+        using var writer = XmlWriter.Create(destination, CreateSettings());
+        document.Save(writer);
+    }
+
+    internal static void WriteEnvelope(
+        Stream destination,
+        string reportName,
+        string? companyName,
+        string accountingExportVersion,
+        IEnumerable<XElement> messages,
+        string? extraComment = null,
+        CancellationToken cancellationToken = default)
+    {
+        WriteEnvelopeCore(
+            destination,
+            reportName,
+            companyName,
+            accountingExportVersion,
+            extraComment,
+            writer =>
+            {
+                foreach (var message in messages)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    message.WriteTo(writer);
+                }
+            });
+    }
+
+    internal static void WritePayloadEnvelope(
+        Stream destination,
+        string reportName,
+        string? companyName,
+        string accountingExportVersion,
+        IEnumerable<XElement> payloads,
+        string? extraComment = null,
+        CancellationToken cancellationToken = default)
+    {
+        WriteEnvelopeCore(
+            destination,
+            reportName,
+            companyName,
+            accountingExportVersion,
+            extraComment,
+            writer =>
+            {
+                foreach (var payload in payloads)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    writer.WriteStartElement("TALLYMESSAGE");
+                    writer.WriteAttributeString("xmlns", "UDF", null, "TallyUDF");
+                    payload.WriteTo(writer);
+                    writer.WriteEndElement();
+                }
+            });
+    }
+
+    private static void WriteEnvelopeCore(
+        Stream destination,
+        string reportName,
+        string? companyName,
+        string accountingExportVersion,
+        string? extraComment,
+        Action<XmlWriter> writeMessages)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+
+        using var writer = XmlWriter.Create(destination, CreateSettings());
+        writer.WriteStartDocument();
+        writer.WriteComment($" Intelibill sales export; Tally format {FormatId}; accounting v{accountingExportVersion} ");
+        if (!string.IsNullOrEmpty(extraComment))
+        {
+            writer.WriteComment(extraComment);
+        }
+
+        writer.WriteStartElement("ENVELOPE");
+        writer.WriteStartElement("HEADER");
+        writer.WriteElementString("TALLYREQUEST", "Import Data");
+        writer.WriteEndElement();
+
+        writer.WriteStartElement("BODY");
+        writer.WriteStartElement("IMPORTDATA");
+        writer.WriteStartElement("REQUESTDESC");
+        writer.WriteElementString("REPORTNAME", reportName);
+        if (!string.IsNullOrWhiteSpace(companyName))
+        {
+            writer.WriteStartElement("STATICVARIABLES");
+            writer.WriteElementString("SVCURRENTCOMPANY", companyName);
+            writer.WriteEndElement();
+        }
+
+        writer.WriteEndElement();
+        writer.WriteStartElement("REQUESTDATA");
+        writeMessages(writer);
+        writer.WriteEndElement();
+        writer.WriteEndElement();
+        writer.WriteEndElement();
+        writer.WriteEndElement();
+        writer.WriteEndDocument();
+        writer.Flush();
+    }
+
+    private static XmlWriterSettings CreateSettings() =>
+        new()
         {
             Encoding = Utf8WithoutBom,
             Indent = true,
@@ -61,13 +173,6 @@ internal static class TallyEnvelopeWriter
             NewLineChars = "\n",
             NewLineHandling = NewLineHandling.Replace,
             OmitXmlDeclaration = false,
+            CloseOutput = false,
         };
-
-        using (var writer = XmlWriter.Create(stream, settings))
-        {
-            document.Save(writer);
-        }
-
-        return stream.ToArray();
-    }
 }

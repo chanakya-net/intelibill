@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207145821_SupplierBillDocumentIdentity";
+    public override string LastMigrationId => "20261208045808_AddExportJobsAndTallyStorageKey";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1489,6 +1489,146 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_expiry_policy_revisions_reason", "length(btrim(reason)) BETWEEN 1 AND 500");
 
                         t.HasCheckConstraint("ck_expiry_policy_revisions_settings", "catalog_version >= 1 AND ((item_id IS NOT NULL AND mode IS NULL AND expiry_required IS NULL AND sell_through_expiry_date IS NULL AND warning_days IS NULL AND override_allowed IS NULL) OR (mode IS NOT NULL AND mode BETWEEN 0 AND 2 AND expiry_required IS NOT NULL AND sell_through_expiry_date IS NOT NULL AND warning_days IS NOT NULL AND warning_days BETWEEN 0 AND 365 AND override_allowed IS NOT NULL))");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.ExportJob", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("AttemptCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempt_count");
+
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at");
+
+                b.Property<string>("ContentSha256")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("content_sha256");
+
+                b.Property<string>("ContentType")
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("content_type");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("ErrorCode")
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("error_code");
+
+                b.Property<string>("ErrorMessage")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("error_message");
+
+                b.Property<DateTimeOffset?>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<string>("FileName")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("file_name");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer")
+                    .HasColumnName("kind");
+
+                b.Property<DateTimeOffset?>("LeaseExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("lease_expires_at");
+
+                b.Property<string>("OperationKey")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("operation_key");
+
+                b.Property<string>("ParametersJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("parameters_json");
+
+                b.Property<Guid>("RequestedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("requested_by");
+
+                b.Property<string>("ResultMetadataJson")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("result_metadata_json");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<long?>("SizeBytes")
+                    .HasColumnType("bigint")
+                    .HasColumnName("size_bytes");
+
+                b.Property<DateTimeOffset?>("StartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started_at");
+
+                b.Property<int>("State")
+                    .HasColumnType("integer")
+                    .HasColumnName("state");
+
+                b.Property<string>("StorageKey")
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("storage_key");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_export_jobs");
+
+                b.HasIndex("RequestedBy")
+                    .HasDatabaseName("ix_export_jobs_requested_by");
+
+                b.HasIndex("ShopId", "ExpiresAt")
+                    .HasDatabaseName("ix_export_jobs_shop_id_expires_at")
+                    .HasFilter("state = 3 AND expires_at IS NOT NULL");
+
+                b.HasIndex("ShopId", "OperationKey")
+                    .IsUnique()
+                    .HasDatabaseName("ux_export_jobs_shop_id_operation_key");
+
+                b.HasIndex("ShopId", "CreatedAt", "Id")
+                    .IsDescending(false, true, true)
+                    .HasDatabaseName("ix_export_jobs_shop_id_created_at_id");
+
+                b.HasIndex("ShopId", "State", "CreatedAt")
+                    .HasDatabaseName("ix_export_jobs_shop_id_state_created_at")
+                    .HasFilter("state IN (1, 2)");
+
+                b.ToTable("export_jobs", t =>
+                    {
+                        t.HasCheckConstraint("ck_export_jobs_attempt_count", "attempt_count >= 0");
+
+                        t.HasCheckConstraint("ck_export_jobs_kind", "kind BETWEEN 1 AND 8");
+
+                        t.HasCheckConstraint("ck_export_jobs_size_bytes", "size_bytes IS NULL OR size_bytes >= 0");
+
+                        t.HasCheckConstraint("ck_export_jobs_state", "state BETWEEN 1 AND 5");
                     });
             });
 
@@ -9508,6 +9648,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("shop_id");
 
+                b.Property<string>("StorageKey")
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("storage_key");
+
                 b.Property<DateOnly>("To")
                     .HasColumnType("date")
                     .HasColumnName("to");
@@ -10782,6 +10927,23 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("Id", "ShopId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_expiry_policy_revisions_items_item_id_shop_id");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.ExportJob", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("RequestedBy")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_export_jobs_users_requested_by");
+
+                b.HasOne("Intelibill.Domain.Entities.Shop", null)
+                    .WithMany()
+                    .HasForeignKey("ShopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_export_jobs_shops_shop_id");
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.GstInwardLine", b =>

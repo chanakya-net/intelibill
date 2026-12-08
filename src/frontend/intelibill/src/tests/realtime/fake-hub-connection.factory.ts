@@ -12,6 +12,7 @@ import {
  */
 export class FakeHubConnection implements HubConnectionLike {
   readonly handlers = new Map<string, (payload: never) => void>();
+  private readonly reconnectedHandlers: Array<(connectionId?: string) => void> = [];
 
   startCalls = 0;
   stopCalls = 0;
@@ -21,6 +22,10 @@ export class FakeHubConnection implements HubConnectionLike {
 
   on<TPayload>(event: string, handler: (payload: TPayload) => void): void {
     this.handlers.set(event, handler as (payload: never) => void);
+  }
+
+  onreconnected(callback: (connectionId?: string) => void): void {
+    this.reconnectedHandlers.push(callback);
   }
 
   async start(): Promise<void> {
@@ -36,6 +41,12 @@ export class FakeHubConnection implements HubConnectionLike {
 
   emit<TPayload>(event: string, payload: TPayload): void {
     (this.handlers.get(event) as ((payload: TPayload) => void) | undefined)?.(payload);
+  }
+
+  triggerReconnected(connectionId?: string): void {
+    for (const handler of this.reconnectedHandlers) {
+      handler(connectionId);
+    }
   }
 }
 

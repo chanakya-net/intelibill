@@ -87,6 +87,7 @@ public class ApplicationDbContext(
     public DbSet<ShopTillSetting> ShopTillSettings => Set<ShopTillSetting>();
     public DbSet<ShopTillSettingEvent> ShopTillSettingEvents => Set<ShopTillSettingEvent>();
     public DbSet<ShopTallySettings> ShopTallySettings => Set<ShopTallySettings>();
+    public DbSet<ExportJob> ExportJobs => Set<ExportJob>();
     public DbSet<ShopGstFilingProfileRevision> ShopGstFilingProfileRevisions => Set<ShopGstFilingProfileRevision>();
     public DbSet<SupplierBill> SupplierBills => Set<SupplierBill>();
     public DbSet<SupplierBillLine> SupplierBillLines => Set<SupplierBillLine>();
@@ -167,6 +168,12 @@ public class ApplicationDbContext(
 
             modelBuilder.Entity<ReconciliationIssue>()
                 .Property(i => i.Version)
+                .IsRowVersion()
+                .HasColumnName("xmin")
+                .HasColumnType("xid");
+
+            modelBuilder.Entity<ExportJob>()
+                .Property(j => j.Version)
                 .IsRowVersion()
                 .HasColumnName("xmin")
                 .HasColumnType("xid");

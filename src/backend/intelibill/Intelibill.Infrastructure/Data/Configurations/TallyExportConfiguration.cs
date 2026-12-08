@@ -25,6 +25,7 @@ internal sealed class TallyExportBatchConfiguration : IEntityTypeConfiguration<T
         builder.Property(batch => batch.ContentSha256).HasMaxLength(64);
         builder.Property(batch => batch.FileName).HasMaxLength(180);
         builder.Property(batch => batch.ContentType).HasMaxLength(50);
+        builder.Property(batch => batch.StorageKey).HasMaxLength(120);
     }
 }
 

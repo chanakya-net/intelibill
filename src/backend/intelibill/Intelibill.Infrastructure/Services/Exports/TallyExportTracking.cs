@@ -87,7 +87,7 @@ public sealed class TallyExportTracking(ApplicationDbContext db)
             .Select(batch => new TallyExportHistoryItem(
                 batch.Id, batch.Scope, batch.Mode, batch.From, batch.To, batch.RequestedAt,
                 batch.MasterCount, batch.VoucherCount, batch.AlterCount, batch.CancelCount, batch.FileName,
-                batch.RequestedAt >= cutoff && batch.Content != null))
+                batch.RequestedAt >= cutoff && (batch.StorageKey != null || batch.Content != null)))
             .ToListAsync(ct);
 
         var hasNext = page.Count > pageSize;
@@ -98,12 +98,36 @@ public sealed class TallyExportTracking(ApplicationDbContext db)
     internal Task<TallyExportBatch?> ReadBatchAsync(Guid shopId, Guid id, CancellationToken ct) =>
         db.Set<TallyExportBatch>().AsNoTracking().SingleOrDefaultAsync(batch => batch.ShopId == shopId && batch.Id == id, ct);
 
-    internal Task ExpireContentAsync(Guid shopId, DateTimeOffset now, CancellationToken ct)
+    internal Task<List<ExpiredTallyBatchFile>> ReadExpiredFilesAsync(
+        Guid shopId,
+        DateTimeOffset now,
+        int limit,
+        CancellationToken ct)
     {
         var cutoff = now.AddDays(-RetentionDays);
-        return db.Set<TallyExportBatch>().Where(batch => batch.ShopId == shopId && batch.RequestedAt < cutoff && batch.Content != null)
-            .ExecuteUpdateAsync(update => update.SetProperty(batch => batch.Content, (byte[]?)null), ct);
+        return db.Set<TallyExportBatch>().AsNoTracking()
+            .Where(batch =>
+                batch.ShopId == shopId
+                && batch.RequestedAt < cutoff
+                && (batch.StorageKey != null || batch.Content != null))
+            .OrderBy(batch => batch.RequestedAt)
+            .ThenBy(batch => batch.Id)
+            .Take(limit)
+            .Select(batch => new ExpiredTallyBatchFile(batch.Id, batch.StorageKey))
+            .ToListAsync(ct);
     }
+
+    internal Task ClearExpiredFilesAsync(
+        Guid shopId,
+        IReadOnlyCollection<Guid> batchIds,
+        CancellationToken ct) =>
+        db.Set<TallyExportBatch>()
+            .Where(batch => batch.ShopId == shopId && batchIds.Contains(batch.Id))
+            .ExecuteUpdateAsync(
+                update => update
+                    .SetProperty(batch => batch.StorageKey, (string?)null)
+                    .SetProperty(batch => batch.Content, (byte[]?)null),
+                ct);
 
     internal void Add(
         TallyExportBatch batch,
@@ -143,7 +167,17 @@ public sealed class TallyExportTracking(ApplicationDbContext db)
         gzip.CopyTo(result);
         return result.ToArray();
     }
+
+    internal static async Task<byte[]> DecompressAsync(Stream compressed, CancellationToken ct)
+    {
+        await using var gzip = new GZipStream(compressed, CompressionMode.Decompress, leaveOpen: true);
+        using var result = new MemoryStream();
+        await gzip.CopyToAsync(result, ct);
+        return result.ToArray();
+    }
 }
+
+internal sealed record ExpiredTallyBatchFile(Guid Id, string? StorageKey);
 
 internal sealed record TallyHistoryCursor(DateTimeOffset At, Guid Id)
 {

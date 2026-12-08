@@ -178,6 +178,9 @@ services:
       # Stated rather than inherited: the cache table belongs to the migration,
       # and the runtime role could not create it anyway.
       - DistributedCache__CreateIfNotExists=false
+      # Local tenant-scoped file storage for async exports and Tally batch archives.
+      - FileStorage__Provider=LocalFilesystem
+      - FileStorage__LocalRootPath=/tmp/intelibill-files
     depends_on:
       postgres:
         condition: service_healthy

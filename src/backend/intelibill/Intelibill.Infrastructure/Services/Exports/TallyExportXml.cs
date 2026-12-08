@@ -8,6 +8,7 @@ using Intelibill.Application.Features.Exports.Sales.DTOs;
 using Intelibill.Application.Features.Exports.Sales.Services;
 using Intelibill.Application.Features.Exports.Tally;
 using Intelibill.Domain.Entities;
+using Intelibill.Infrastructure.Services.Exports.Streaming;
 
 namespace Intelibill.Infrastructure.Services.Exports;
 
@@ -17,6 +18,52 @@ public sealed class TallyExportXml(IAccountingVoucherValidator validator, TallyE
     private const string VoucherKind = "Voucher";
 
     internal async Task<ErrorOr<TallyRenderResult>> RenderAsync(
+        TallyRenderRequest request,
+        TallyPreparedExport source,
+        CancellationToken ct)
+    {
+        var prepared = await PrepareAsync(request, source, ct);
+        if (prepared.IsError)
+        {
+            return prepared.Errors;
+        }
+
+        var (selectedMasters, selectedVouchers, items) = prepared.Value;
+        using var buffer = new MemoryStream();
+        var metadata = TallyExportStreamWriter.WritePayloadStream(
+            request, source.Ledgers, selectedMasters, selectedVouchers, buffer, ct);
+        var file = new TallyExportFile(
+            buffer.ToArray(),
+            metadata.ContentType,
+            metadata.FileName,
+            metadata.MasterCount,
+            metadata.VoucherCount,
+            metadata.AlterCount,
+            metadata.CancelCount,
+            metadata.BatchId);
+        return new TallyRenderResult(file, items);
+    }
+
+    internal async Task<ErrorOr<TallyStreamRenderResult>> WriteToStreamAsync(
+        TallyRenderRequest request,
+        TallyPreparedExport source,
+        Stream destination,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        var prepared = await PrepareAsync(request, source, ct);
+        if (prepared.IsError)
+        {
+            return prepared.Errors;
+        }
+
+        var (selectedMasters, selectedVouchers, items) = prepared.Value;
+        var metadata = TallyExportStreamWriter.WritePayloadStream(
+            request, source.Ledgers, selectedMasters, selectedVouchers, destination, ct);
+        return new TallyStreamRenderResult(metadata, items);
+    }
+
+    private async Task<ErrorOr<(List<TallyXmlRecord> Masters, List<TallyXmlRecord> Vouchers, TallyExportItem[] Items)>> PrepareAsync(
         TallyRenderRequest request,
         TallyPreparedExport source,
         CancellationToken ct)
@@ -56,11 +103,10 @@ public sealed class TallyExportXml(IAccountingVoucherValidator validator, TallyE
             return Errors.Export.RowLimitExceeded(ExportReadLimits.FileRows, rowCount, "tally", "xml");
         }
 
-        var file = BuildFile(request, source.Ledgers, selectedMasters, selectedVouchers);
         var items = request.BatchId is { } batch
             ? selectedMasters.Concat(selectedVouchers).Select(row => ToExportItem(request.ShopId, batch, row)).ToArray()
             : [];
-        return new TallyRenderResult(file, items);
+        return (selectedMasters, selectedVouchers, items);
     }
 
     private async Task<ErrorOr<TallyPreviousExport>> ReadTrackingAsync(
@@ -251,30 +297,6 @@ public sealed class TallyExportXml(IAccountingVoucherValidator validator, TallyE
         var hash = TallyExportTracking.Hash(Encoding.UTF8.GetBytes(element.ToString(SaveOptions.DisableFormatting)));
         element.SetAttributeValue("ACTION", TallyExportAction.Create.ToString());
         return new(kind, id, hash, number, type, date, TallyExportAction.Create, element);
-    }
-
-    private static TallyExportFile BuildFile(
-        TallyRenderRequest request,
-        TallyLedgerResolver ledgers,
-        List<TallyXmlRecord> masters,
-        List<TallyXmlRecord> vouchers)
-    {
-        var stamp = FormattableString.Invariant($"{request.From:yyyy-MM-dd}-to-{request.To:yyyy-MM-dd}");
-        var version = SalesExportMetadataDto.CurrentAccountingExportVersion;
-        var mastersDocument = TallyEnvelopeWriter.Build(TallyEnvelopeWriter.AllMastersReportName, ledgers.CompanyName, version,
-            masters.Select(row => TallyLedgerBuilder.BuildTallyMessage(row.Element)));
-        var vouchersDocument = TallyEnvelopeWriter.Build(TallyEnvelopeWriter.VouchersReportName, ledgers.CompanyName, version,
-            vouchers.Select(row => TallyLedgerBuilder.BuildTallyMessage(row.Element)));
-        var archive = request.Scope == TallyExportScope.All;
-        var content = archive
-            ? TallyExportPackage.Build(mastersDocument, vouchersDocument, request.Now)
-            : TallyEnvelopeWriter.ToUtf8Bytes(request.Scope == TallyExportScope.Masters ? mastersDocument : vouchersDocument);
-        var extension = archive ? "zip" : "xml";
-        return new TallyExportFile(content, archive ? "application/zip" : "application/xml",
-            $"tally-{request.Scope.ToString().ToLowerInvariant()}-{stamp}.{extension}",
-            masters.Count, vouchers.Count,
-            masters.Count(row => row.Action == TallyExportAction.Alter) + vouchers.Count(row => row.Action == TallyExportAction.Alter),
-            vouchers.Count(row => row.Action == TallyExportAction.Cancel), request.BatchId);
     }
 
     private static TallyExportItem ToExportItem(Guid shopId, Guid batchId, TallyXmlRecord row) =>

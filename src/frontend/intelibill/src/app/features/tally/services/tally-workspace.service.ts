@@ -1,10 +1,14 @@
 import { DestroyRef, Injectable, computed, inject, linkedSignal } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { CreateExportJobRequest } from '@intelibill/api';
 import { firstValueFrom, type Observable } from 'rxjs';
 
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
 import { ApiErrorMessageService, type LocalizedError } from '../../../core/i18n/api-error-message.service';
+import { createExportOperationKey } from '../../../core/notifications/export-job-retry.util';
+import { ExportJobsNotificationSource } from '../../../core/notifications/export-jobs-notification.source';
+import { ShopUpdatesSignalRService } from '../../../core/services/shop-updates-signalr.service';
 import { BlobDownloadService } from '../../../shared/utils/blob-download.service';
 import type {
   TallyBatch, TallyBatchRequest, TallyDownload, TallyGeneratedDownload, TallyMappingUpdate, TallyProfile,
@@ -31,6 +35,8 @@ export class TallyWorkspaceService {
   private readonly shop = inject(ShopContextService);
   private readonly profileApi = inject(TallyProfileService);
   private readonly exports = inject(TallyExportService);
+  private readonly exportJobs = inject(ExportJobsNotificationSource);
+  private readonly updates = inject(ShopUpdatesSignalRService);
   private readonly files = inject(BlobDownloadService);
   private readonly errors = inject(ApiErrorMessageService);
   private readonly destroy = inject(DestroyRef);
@@ -61,6 +67,16 @@ export class TallyWorkspaceService {
     stream: ({ params }) => this.exports.history(params.owner, params.cursor),
   });
 
+  constructor() {
+    this.updates.exportJobCompleted$
+      ?.pipe(takeUntilDestroyed(this.destroy))
+      .subscribe(() => {
+        if (this.activeTab() === 'history') {
+          this.history.reload();
+        }
+      });
+  }
+
   selectTab(tab: TallyTab): void {
     if (tab === this.activeTab() || this.operation().busy) return;
     this.operation.update(current => ({ ...current, error: null, success: null }));
@@ -78,16 +94,36 @@ export class TallyWorkspaceService {
   }
 
   async export(request: TallyBatchRequest): Promise<void> {
-    await this.generate(owner => this.exports.createBatch(owner, request));
+    await this.enqueueExport({
+      operationKey: createExportOperationKey(),
+      kind: 'TallyBatch',
+      parameters: {
+        from: request.from,
+        to: request.to,
+        scope: request.scope,
+        mode: request.mode,
+      },
+    });
   }
 
   async exportWithoutTracking(request: TallyBatchRequest): Promise<void> {
-    const { from, to, scope } = request;
-    await this.generate(owner => this.exports.exportFile(owner, { from, to, scope }));
+    await this.enqueueExport({
+      operationKey: createExportOperationKey(),
+      kind: 'Tally',
+      parameters: {
+        from: request.from,
+        to: request.to,
+        scope: request.scope,
+      },
+    });
   }
 
   async openingBalances(asOf: string): Promise<void> {
-    await this.generate(owner => this.exports.openingBalances(owner, asOf));
+    await this.enqueueExport({
+      operationKey: createExportOperationKey(),
+      kind: 'TallyOpeningBalances',
+      parameters: { asOf },
+    });
   }
 
   async redownload(batch: TallyBatch): Promise<void> {
@@ -116,15 +152,14 @@ export class TallyWorkspaceService {
     return this.errors.resolve(problem, { codeMap: TALLY_ERROR_KEYS, fallbackKey: 'tally.errors.requestFailed' });
   }
 
-  private async generate(request: (owner: ShopScope) => Observable<TallyGeneratedDownload>): Promise<void> {
-    await this.run(request, file => {
-      this.cursors.set([null]);
-      const { fileName, batchId, masterCount, voucherCount, alterCount, cancelCount } = file;
-      this.operation.update(current => ({
-        ...current, summary: { fileName, batchId, masterCount, voucherCount, alterCount, cancelCount },
-      }));
-      this.download(file);
-    });
+  private async enqueueExport(request: CreateExportJobRequest): Promise<void> {
+    await this.run(
+      (owner) => this.exportJobs.enqueue(request, owner),
+      () => {
+        this.cursors.set([null]);
+        this.operation.update((current) => ({ ...current, summary: null }));
+      },
+    );
   }
 
   private download({ blob, fileName }: TallyDownload): void {

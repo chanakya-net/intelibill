@@ -114,7 +114,18 @@
     "exportRowLimitExceeded": "This export exceeds the maximum row limit. Narrow the period and try again.",
     "exportUnsupportedFormat": "This export format is not supported.",
     "exportInvalidDateRange": "Start date must be on or before end date.",
-    "exportDateRangeTooLong": "Choose a date range of up to 366 days."
+    "exportDateRangeTooLong": "Choose a date range of up to 366 days.",
+    "exportJobNotFound": "This export job could not be found.",
+    "exportJobNotReady": "This export file is not ready for download yet.",
+    "exportJobExpired": "This export file has expired. Start a new export to download it again.",
+    "exportJobFileMissing": "The exported file is no longer available. Start a new export.",
+    "exportJobUnsupportedKind": "This export type is not supported.",
+    "exportJobInvalidParameters": "Check the selected export filters and try again.",
+    "exportJobOperationKeyRequired": "An operation key is required to start this export.",
+    "exportJobOperationKeyConflict": "This export request conflicts with an earlier request. Try again.",
+    "exportJobActiveJobLimitReached": "Too many exports are currently running for this shop. Wait for one to finish and try again.",
+    "exportJobExecutionFailed": "The export could not be generated. Please try again.",
+    "exportJobRequesterNoLongerAuthorised": "The user who started this export is no longer authorised for this shop."
   },
   "common": {
     "pagination": {
@@ -5773,5 +5784,78 @@
     "detailsInvalid": "Check supplier details, the bill date, and the GST fields.",
     "amountMismatch": "The expense amount must match the calculated supplier total.",
     "amountOutOfRange": "Enter an expense amount above zero and no more than 99,999,999.99."
+  },
+  "notifications": {
+    "title": "Notifications",
+    "loading": "Loading notifications...",
+    "bell": {
+      "ariaLabel": "Open notifications",
+      "ariaLabelUnread": "Open notifications, {{ count }} unread"
+    },
+    "empty": {
+      "title": "You are all caught up",
+      "description": "New alerts and ready export downloads will appear here."
+    },
+    "errors": {
+      "loadFailed": "Could not load notifications right now."
+    },
+    "filters": {
+      "ariaLabel": "Filter notifications by category"
+    },
+    "categories": {
+      "all": "All",
+      "export": "Exports",
+      "system": "System",
+      "stock": "Stock",
+      "gst": "GST",
+      "licence": "Licence"
+    },
+    "actions": {
+      "download": "Download",
+      "retry": "Retry",
+      "refresh": "Refresh notifications",
+      "markAllRead": "Mark all read",
+      "markRead": "Mark read",
+      "close": "Close notifications"
+    },
+    "toast": {
+      "exportStartedTitle": "Export started",
+      "exportStartedDetail": "We will notify you when your file is ready to download.",
+      "exportReadyTitle": "Export ready",
+      "exportReadyDetail": "{{ name }} is ready to download.",
+      "exportReadyFile": "{{ fileName }} is ready to download.",
+      "exportFailedTitle": "Export failed",
+      "downloadFailedTitle": "Download failed"
+    },
+    "export": {
+      "kinds": {
+        "Sales": "Sales export",
+        "ProfitLoss": "Profit & Loss export",
+        "Tally": "Tally export",
+        "TallyBatch": "Tracked Tally export",
+        "TallyOpeningBalances": "Tally opening balances",
+        "Gstr1": "GSTR-1 export",
+        "Gstr2b": "GSTR-2B export",
+        "Gstr3b": "GSTR-3B export"
+      },
+      "status": {
+        "Queued": "Queued",
+        "Running": "Preparing",
+        "Completed": "Ready",
+        "Failed": "Failed",
+        "Expired": "Expired"
+      },
+      "detail": {
+        "inProgress": "Preparing your file in the background.",
+        "ready": "Your file is ready to download.",
+        "readyFile": "Ready to download: {{ fileName }}",
+        "failed": "The export failed. Retry to generate it again.",
+        "expired": "This export file has expired."
+      },
+      "errors": {
+        "downloadFailed": "Could not download this export file.",
+        "retryFailed": "Could not restart this export."
+      }
+    }
   }
 }

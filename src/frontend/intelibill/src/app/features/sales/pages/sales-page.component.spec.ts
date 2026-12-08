@@ -15,8 +15,8 @@ import {
   OfflineSalesQueueSyncService,
   type OfflineReviewSale,
 } from '../services/offline-sales-queue-sync.service';
+import { ExportJobsNotificationSource } from '../../../core/notifications/export-jobs-notification.source';
 import { SaleDetailOverlayComponent } from '../components/sale-detail-overlay.component';
-import { SalesExportService } from '../services/sales-export.service';
 import { SalesPageComponent } from './sales-page.component';
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
 
@@ -61,10 +61,8 @@ describe('SalesPageComponent', () => {
     clearSaleDetail: vi.fn(),
   };
 
-  const salesExportService = {
-    exportSales: vi.fn(),
-    extractFilename: vi.fn(),
-    triggerDownload: vi.fn(),
+  const exportJobs = {
+    enqueue: vi.fn(),
   };
 
   const offlineCountsSignal = signal({
@@ -114,10 +112,7 @@ describe('SalesPageComponent', () => {
     salesFacade.loadSales.mockReset();
     salesFacade.loadSaleDetail.mockReset();
     salesFacade.clearSaleDetail.mockReset();
-    salesExportService.exportSales.mockReset();
-    salesExportService.extractFilename.mockReset();
-    salesExportService.triggerDownload.mockReset();
-    salesExportService.extractFilename.mockReturnValue('sales-export.xlsx');
+    exportJobs.enqueue.mockReset();
     offlineSalesQueueSync.cleanupSyncedRecords.mockClear();
     offlineSalesQueueSync.refreshActiveStatusCounts.mockClear();
     offlineSalesQueueSync.retryActiveShop.mockClear();
@@ -164,7 +159,7 @@ describe('SalesPageComponent', () => {
         provideRouter([]),
         { provide: SalesFacade, useValue: salesFacade },
         { provide: OfflineSalesQueueSyncService, useValue: offlineSalesQueueSync },
-        { provide: SalesExportService, useValue: salesExportService },
+        { provide: ExportJobsNotificationSource, useValue: exportJobs },
       ],
     });
 
@@ -264,8 +259,7 @@ describe('SalesPageComponent', () => {
   });
 
   it('exports the current report level and date range', () => {
-    const response = new HttpResponse({ status: 200, body: new Blob(['sales']) });
-    salesExportService.exportSales.mockReturnValue(of(response));
+    exportJobs.enqueue.mockReturnValue(of({ id: 'job-1', state: 'Queued' }));
 
     const fixture = TestBed.createComponent(SalesPageComponent);
     const component = fixture.componentInstance;
@@ -282,16 +276,16 @@ describe('SalesPageComponent', () => {
     (toolbarDebug.componentInstance as { exportToPdf: () => void }).exportToPdf();
     fixture.detectChanges();
 
-    expect(salesExportService.exportSales).toHaveBeenCalledWith({
-      format: 'pdf',
-      level: 'lineItems',
-      startDate: formatLocalIsoDate(fromDate),
-      endDate: formatLocalIsoDate(toDate),
+    expect(exportJobs.enqueue).toHaveBeenCalledWith({
+      operationKey: expect.any(String),
+      kind: 'Sales',
+      parameters: {
+        format: 'pdf',
+        level: 'line-items',
+        startDate: formatLocalIsoDate(fromDate),
+        endDate: formatLocalIsoDate(toDate),
+      },
     });
-    expect(salesExportService.triggerDownload).toHaveBeenCalledWith(
-      response.body!,
-      'sales-export.xlsx',
-    );
   });
 
   it('clearFilters resets controls to defaults', () => {

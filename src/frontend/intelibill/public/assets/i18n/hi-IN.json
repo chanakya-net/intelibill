@@ -114,7 +114,18 @@
     "exportRowLimitExceeded": "यह निर्यात अधिकतम पंक्ति सीमा से अधिक है। अवधि कम करें और पुनः प्रयास करें।",
     "exportUnsupportedFormat": "यह निर्यात प्रारूप समर्थित नहीं है।",
     "exportInvalidDateRange": "आरंभ तिथि अंतिम तिथि के दिन या उससे पहले होनी चाहिए।",
-    "exportDateRangeTooLong": "अधिकतम 366 दिनों की तारीख सीमा चुनें।"
+    "exportDateRangeTooLong": "अधिकतम 366 दिनों की तारीख सीमा चुनें।",
+    "exportJobNotFound": "यह निर्यात कार्य नहीं मिल सका।",
+    "exportJobNotReady": "यह निर्यात फ़ाइल अभी डाउनलोड के लिए तैयार नहीं है।",
+    "exportJobExpired": "यह निर्यात फ़ाइल समाप्त हो गई है। फिर से डाउनलोड करने के लिए नया निर्यात शुरू करें।",
+    "exportJobFileMissing": "निर्यात की गई फ़ाइल अब उपलब्ध नहीं है। नया निर्यात शुरू करें।",
+    "exportJobUnsupportedKind": "यह निर्यात प्रकार समर्थित नहीं है।",
+    "exportJobInvalidParameters": "चुने गए निर्यात फ़िल्टर जांचें और फिर से प्रयास करें।",
+    "exportJobOperationKeyRequired": "यह निर्यात शुरू करने के लिए ऑपरेशन कुंजी आवश्यक है।",
+    "exportJobOperationKeyConflict": "यह निर्यात अनुरोध पिछले अनुरोध से टकराता है। फिर से प्रयास करें।",
+    "exportJobActiveJobLimitReached": "इस दुकान के लिए अभी बहुत अधिक निर्यात चल रहे हैं। किसी एक के पूरा होने की प्रतीक्षा करें।",
+    "exportJobExecutionFailed": "निर्यात फ़ाइल तैयार नहीं की जा सकी। कृपया फिर से प्रयास करें।",
+    "exportJobRequesterNoLongerAuthorised": "जिस उपयोगकर्ता ने यह निर्यात शुरू किया था, वह अब इस दुकान के लिए अधिकृत नहीं है।"
   },
   "common": {
     "pagination": {
@@ -5773,5 +5784,78 @@
     "detailsInvalid": "आपूर्तिकर्ता का विवरण, बिल की तारीख और GST फ़ील्ड जाँचें।",
     "amountMismatch": "खर्च राशि गणना किए गए आपूर्तिकर्ता कुल से मिलनी चाहिए।",
     "amountOutOfRange": "शून्य से अधिक और 99,999,999.99 से अनधिक खर्च राशि दर्ज करें।"
+  },
+  "notifications": {
+    "title": "सूचनाएं",
+    "loading": "सूचनाएं लोड हो रही हैं...",
+    "bell": {
+      "ariaLabel": "सूचनाएं खोलें",
+      "ariaLabelUnread": "सूचनाएं खोलें, {{ count }} अपठित"
+    },
+    "empty": {
+      "title": "आप सभी सूचनाएं देख चुके हैं",
+      "description": "नए अलर्ट और तैयार निर्यात डाउनलोड यहां दिखाई देंगे।"
+    },
+    "errors": {
+      "loadFailed": "अभी सूचनाएं लोड नहीं की जा सकीं।"
+    },
+    "filters": {
+      "ariaLabel": "श्रेणी के अनुसार सूचनाएं फ़िल्टर करें"
+    },
+    "categories": {
+      "all": "सभी",
+      "export": "निर्यात",
+      "system": "सिस्टम",
+      "stock": "स्टॉक",
+      "gst": "जीएसटी",
+      "licence": "लाइसेंस"
+    },
+    "actions": {
+      "download": "डाउनलोड करें",
+      "retry": "पुनः प्रयास करें",
+      "refresh": "सूचनाएं ताज़ा करें",
+      "markAllRead": "सभी पठित चिह्नित करें",
+      "markRead": "पठित चिह्नित करें",
+      "close": "सूचनाएं बंद करें"
+    },
+    "toast": {
+      "exportStartedTitle": "निर्यात शुरू हुआ",
+      "exportStartedDetail": "फ़ाइल डाउनलोड के लिए तैयार होने पर हम आपको सूचित करेंगे।",
+      "exportReadyTitle": "निर्यात तैयार है",
+      "exportReadyDetail": "{{ name }} डाउनलोड के लिए तैयार है।",
+      "exportReadyFile": "{{ fileName }} डाउनलोड के लिए तैयार है।",
+      "exportFailedTitle": "निर्यात विफल रहा",
+      "downloadFailedTitle": "डाउनलोड विफल रहा"
+    },
+    "export": {
+      "kinds": {
+        "Sales": "बिक्री निर्यात",
+        "ProfitLoss": "लाभ और हानि निर्यात",
+        "Tally": "Tally निर्यात",
+        "TallyBatch": "ट्रैक किया गया Tally निर्यात",
+        "TallyOpeningBalances": "Tally प्रारंभिक शेष",
+        "Gstr1": "GSTR-1 निर्यात",
+        "Gstr2b": "GSTR-2B निर्यात",
+        "Gstr3b": "GSTR-3B निर्यात"
+      },
+      "status": {
+        "Queued": "कतार में",
+        "Running": "तैयार हो रहा है",
+        "Completed": "तैयार",
+        "Failed": "विफल",
+        "Expired": "समाप्त"
+      },
+      "detail": {
+        "inProgress": "पृष्ठभूमि में आपकी फ़ाइल तैयार की जा रही है।",
+        "ready": "आपकी फ़ाइल डाउनलोड के लिए तैयार है।",
+        "readyFile": "डाउनलोड के लिए तैयार: {{ fileName }}",
+        "failed": "निर्यात विफल रहा। इसे फिर से बनाने के लिए पुनः प्रयास करें।",
+        "expired": "यह निर्यात फ़ाइल समाप्त हो गई है।"
+      },
+      "errors": {
+        "downloadFailed": "यह निर्यात फ़ाइल डाउनलोड नहीं की जा सकी।",
+        "retryFailed": "यह निर्यात फिर से शुरू नहीं किया जा सका।"
+      }
+    }
   }
 }

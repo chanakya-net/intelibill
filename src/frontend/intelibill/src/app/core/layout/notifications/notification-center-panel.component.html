@@ -1,0 +1,182 @@
+<section
+  class="notifications-panel"
+  role="dialog"
+  [attr.aria-label]="'notifications.title' | transloco"
+  data-testid="notifications-panel"
+>
+  <header class="notifications-panel__header">
+    <div class="notifications-panel__heading">
+      <h2 class="notifications-panel__title">{{ 'notifications.title' | transloco }}</h2>
+      @if (unreadCount() > 0) {
+        <ib-tag tone="primary">{{ unreadCount() }}</ib-tag>
+      }
+    </div>
+
+    <div class="notifications-panel__header-actions">
+      @if (unreadCount() > 0) {
+        <button
+          type="button"
+          class="notifications-panel__mark-all"
+          data-testid="notifications-mark-all-read"
+          (click)="markAllReadRequested.emit()"
+        >
+          {{ 'notifications.actions.markAllRead' | transloco }}
+        </button>
+      }
+      <button
+        type="button"
+        class="ib-btn ib-btn--ghost ib-btn--icon notifications-panel__icon-btn"
+        [attr.aria-label]="'notifications.actions.refresh' | transloco"
+        [attr.title]="'notifications.actions.refresh' | transloco"
+        [disabled]="loading()"
+        data-testid="notifications-refresh"
+        (click)="refreshRequested.emit()"
+      >
+        <svg lucideRefreshCw [size]="16" [class.is-spinning]="loading()" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        class="ib-btn ib-btn--ghost ib-btn--icon notifications-panel__icon-btn"
+        [attr.aria-label]="'notifications.actions.close' | transloco"
+        [attr.title]="'notifications.actions.close' | transloco"
+        data-testid="notifications-close"
+        (click)="closeRequested.emit()"
+      >
+        <svg lucideX [size]="16" aria-hidden="true" />
+      </button>
+    </div>
+  </header>
+
+  @if (showCategoryFilter()) {
+    <div
+      class="notifications-panel__filters"
+      role="tablist"
+      [attr.aria-label]="'notifications.filters.ariaLabel' | transloco"
+    >
+      <button
+        type="button"
+        role="tab"
+        class="notifications-panel__filter-chip"
+        [class.is-active]="activeCategory() === 'all'"
+        [attr.aria-selected]="activeCategory() === 'all'"
+        (click)="selectCategory('all')"
+      >
+        {{ 'notifications.categories.all' | transloco }}
+      </button>
+      @for (category of categories(); track category) {
+        <button
+          type="button"
+          role="tab"
+          class="notifications-panel__filter-chip"
+          [class.is-active]="activeCategory() === category"
+          [attr.aria-selected]="activeCategory() === category"
+          (click)="selectCategory(category)"
+        >
+          {{ ('notifications.categories.' + category) | transloco }}
+        </button>
+      }
+    </div>
+  }
+
+  @if (errorKey()) {
+    <div class="notifications-panel__error">
+      <ib-error-banner
+        [message]="errorKey() | transloco"
+        [retryLabel]="'notifications.actions.retry' | transloco"
+        (retry)="refreshRequested.emit()"
+      />
+    </div>
+  }
+
+  <div class="notifications-panel__body">
+    @if (showInitialLoading()) {
+      <div class="notifications-panel__loading" role="status">
+        <svg lucideLoader2 [size]="18" class="is-spinning" aria-hidden="true" />
+        <span>{{ 'notifications.loading' | transloco }}</span>
+      </div>
+    } @else if (visibleItems().length === 0) {
+      <div class="notifications-panel__empty" data-testid="notifications-empty">
+        <ib-empty-state
+          [title]="'notifications.empty.title' | transloco"
+          [description]="'notifications.empty.description' | transloco"
+          [icon]="emptyIcon"
+        />
+      </div>
+    } @else {
+      <ul class="notifications-panel__list" role="list">
+        @for (item of visibleItems(); track item.id) {
+          <li
+            class="notifications-item"
+            [class.is-unread]="item.unread"
+            [attr.data-notification-kind]="item.kind"
+            [attr.data-unread]="item.unread"
+            data-testid="notification-item"
+          >
+            <div class="notifications-item__icon" [attr.data-tone]="item.tone" aria-hidden="true">
+              @if (item.inProgress) {
+                <svg lucideLoader2 [size]="17" class="is-spinning" />
+              } @else if (item.tone === 'success') {
+                <svg lucideCheckCircle2 [size]="17" />
+              } @else if (item.tone === 'danger') {
+                <svg lucideAlertCircle [size]="17" />
+              } @else {
+                <svg lucideBell [size]="17" />
+              }
+            </div>
+
+            <div class="notifications-item__content">
+              <div class="notifications-item__top">
+                <span class="notifications-item__title">
+                  {{ item.titleKey | transloco : item.titleParams }}
+                </span>
+                <ib-tag [tone]="item.tone">{{ item.statusKey | transloco }}</ib-tag>
+              </div>
+
+              @if (item.detailKey) {
+                <p class="notifications-item__detail">
+                  {{ item.detailKey | transloco : item.detailParams }}
+                </p>
+              }
+
+              <div class="notifications-item__footer">
+                <time class="notifications-item__time" [attr.datetime]="item.createdAt">
+                  {{ item.createdAt | localeInstant }}
+                </time>
+
+                <div class="notifications-item__actions">
+                  @if (item.unread && !item.action) {
+                    <button
+                      type="button"
+                      class="notifications-item__seen-btn"
+                      (click)="onMarkRead(item)"
+                    >
+                      {{ 'notifications.actions.markRead' | transloco }}
+                    </button>
+                  }
+                  @if (item.action; as action) {
+                    <button
+                      type="button"
+                      ibButton
+                      variant="secondary"
+                      size="sm"
+                      [disabled]="action.busy === true"
+                      [attr.data-testid]="'notification-action-' + action.kind"
+                      (click)="onActionClick(item)"
+                    >
+                      @if (action.kind === 'download') {
+                        <svg lucideDownload [size]="14" aria-hidden="true" />
+                      } @else if (action.kind === 'retry') {
+                        <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+                      }
+                      <span>{{ action.labelKey | transloco }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</section>
