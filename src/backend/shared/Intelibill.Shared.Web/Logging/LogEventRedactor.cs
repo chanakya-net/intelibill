@@ -203,14 +203,27 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
             Add("ProviderStatus", new ScalarValue(providerStatus));
     }
 
-    private bool IsSensitive(string name)
-    {
-        var normalized = Normalize(name);
-        if (CredentialNames.Contains(normalized) || CredentialSuffixes.Any(s => normalized.EndsWith(s, StringComparison.Ordinal)))
-            return true;
-        return _maskPersonalData
-            && (PersonalNames.Contains(normalized) || PersonalSuffixes.Any(s => normalized.EndsWith(s, StringComparison.Ordinal)));
-    }
+    /// <summary>
+    /// Reports whether a property or field name matches the redactor's credential exact-name or
+    /// suffix rules after ASCII alphanumeric lower-case normalization.
+    /// </summary>
+    public static bool IsCredentialName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && Matches(Normalize(name), CredentialNames, CredentialSuffixes);
+
+    /// <summary>
+    /// Reports whether a property or field name matches the redactor's personal-data exact-name or
+    /// suffix rules after ASCII alphanumeric lower-case normalization.
+    /// </summary>
+    public static bool IsPersonalDataName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && Matches(Normalize(name), PersonalNames, PersonalSuffixes);
+
+    private bool IsSensitive(string name) =>
+        IsCredentialName(name) || (_maskPersonalData && IsPersonalDataName(name));
+
+    private static bool Matches(string normalized, HashSet<string> exactNames, string[] suffixes) =>
+        normalized.Length > 0
+        && (exactNames.Contains(normalized)
+            || suffixes.Any(suffix => normalized.EndsWith(suffix, StringComparison.Ordinal)));
 
     private static string Normalize(string name)
     {
