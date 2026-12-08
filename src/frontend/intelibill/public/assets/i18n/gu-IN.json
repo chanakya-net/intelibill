@@ -125,7 +125,10 @@
     "exportJobOperationKeyConflict": "આ નિકાસ વિનંતી અગાઉની વિનંતી સાથે વિરોધાભાસી છે. ફરી પ્રયાસ કરો.",
     "exportJobActiveJobLimitReached": "આ દુકાન માટે હાલમાં ઘણી નિકાસો ચાલી રહી છે. એક પૂર્ણ થાય તેની રાહ જુઓ અને ફરી પ્રયાસ કરો.",
     "exportJobExecutionFailed": "નિકાસ બનાવી શકાઈ નથી. કૃપા કરીને ફરી પ્રયાસ કરો.",
-    "exportJobRequesterNoLongerAuthorised": "જે વપરાશકર્તાએ આ નિકાસ શરૂ કરી હતી તે હવે આ દુકાન માટે અધિકૃત નથી."
+    "exportJobRequesterNoLongerAuthorised": "જે વપરાશકર્તાએ આ નિકાસ શરૂ કરી હતી તે હવે આ દુકાન માટે અધિકૃત નથી.",
+    "auditWindowExceeded": "ઝડપી શોધ છેલ્લા 7 દિવસને આવરી લે છે. જૂનો ઇતિહાસ નિકાસ કરવા માટે જૂના રેકોર્ડ શોધો નો ઉપયોગ કરો.",
+    "auditSearchRangeTooLarge": "ઓડિટ શોધ નિકાસ એક સમયે વધુમાં વધુ 366 દિવસ આવરી શકે છે.",
+    "auditRecordingUnavailable": "ઓડિટ રેકોર્ડિંગ અસ્થાયી રૂપે અનુપલબ્ધ છે. પછીથી ફરી પ્રયાસ કરો."
   },
   "common": {
     "pagination": {
@@ -330,7 +333,8 @@
       "cycle": "થીમ બદલો"
     },
     "close": "બંધ કરો",
-    "subscription": "સબ્સ્ક્રિપ્શન"
+    "subscription": "સબ્સ્ક્રિપ્શન",
+    "auditLog": "ઓડિટ લોગ"
   },
   "dashboard": {
     "header": {
@@ -5836,7 +5840,8 @@
         "TallyOpeningBalances": "Tally પ્રારંભિક બાકી",
         "Gstr1": "GSTR-1 નિકાસ",
         "Gstr2b": "GSTR-2B નિકાસ",
-        "Gstr3b": "GSTR-3B નિકાસ"
+        "Gstr3b": "GSTR-3B નિકાસ",
+        "AuditSearch": "ઓડિટ ટ્રેઇલ શોધ"
       },
       "status": {
         "Queued": "કતારમાં",
@@ -5856,6 +5861,108 @@
         "downloadFailed": "આ નિકાસ ફાઇલ ડાઉનલોડ કરી શકાઈ નથી.",
         "retryFailed": "આ નિકાસ ફરી શરૂ કરી શકાઈ નથી."
       }
+    }
+  },
+  "audit": {
+    "title": "ઓડિટ લોગ",
+    "subtitle": "તાજેતરની દુકાનની પ્રવૃત્તિની સમીક્ષા કરો અને જૂનો ઓડિટ ઇતિહાસ નિકાસ કરો.",
+    "windowTag": "છેલ્લા {{ days }} દિવસ",
+    "showingCount": "{{ count }} ઘટનાઓ લોડ થઈ",
+    "moreAvailable": "વધુ ઘટનાઓ ઉપલબ્ધ છે",
+    "allLoaded": "બધી મેળ ખાતી ઘટનાઓ લોડ થઈ ગઈ",
+    "actions": {
+      "refresh": "રિફ્રેશ કરો",
+      "searchOlder": "જૂના રેકોર્ડ શોધો",
+      "applyFilters": "શોધો",
+      "clearFilters": "સાફ કરો",
+      "loadMore": "વધુ લોડ કરો",
+      "loadingMore": "વધુ લોડ થઈ રહ્યું છે...",
+      "viewDetails": "તપાસો",
+      "close": "બંધ કરો",
+      "startExport": "બેકગ્રાઉન્ડ શોધ શરૂ કરો",
+      "startingExport": "શરૂ થઈ રહ્યું છે...",
+      "retry": "ફરી પ્રયાસ કરો",
+      "download": "ડાઉનલોડ કરો"
+    },
+    "filters": {
+      "fromDate": "શરૂઆતની તારીખ",
+      "toDate": "અંતિમ તારીખ",
+      "actor": "વ્યક્તિ",
+      "allActors": "બધા લોકો",
+      "action": "ક્રિયા",
+      "actionPlaceholder": "દા.ત. Sale.Cancelled",
+      "entityType": "રેકોર્ડ પ્રકાર",
+      "entityTypePlaceholder": "દા.ત. Item, Sale",
+      "entityId": "રેકોર્ડ આઈડી",
+      "entityIdPlaceholder": "રેકોર્ડ આઈડી દ્વારા ફિલ્ટર કરો",
+      "olderHint": "ઝડપી શોધ ફક્ત છેલ્લા {{ days }} દિવસને આવરી લે છે. જૂની ઓડિટ ઘટનાઓ નિકાસ કરવા માટે બેકગ્રાઉન્ડ શોધ ચલાવો."
+    },
+    "table": {
+      "ariaLabel": "ઓડિટ ઘટનાઓ",
+      "occurredAt": "સમય",
+      "action": "ક્રિયા",
+      "category": "શ્રેણી",
+      "actor": "કર્તા",
+      "entity": "રેકોર્ડ",
+      "details": "વિગતો",
+      "changesCount": "{{ count }} ફેરફારો",
+      "emptyTitle": "કોઈ ઓડિટ ઘટના મળી નથી",
+      "emptyDescription": "તમારા ફિલ્ટર્સ બદલો અથવા {{ days }} દિવસથી જૂની ઘટનાઓ માટે બેકગ્રાઉન્ડ શોધ ચલાવો.",
+      "loading": "ઓડિટ ઘટનાઓ લોડ થઈ રહી છે..."
+    },
+    "categories": {
+      "Change": "ફેરફાર",
+      "Fact": "તથ્ય",
+      "Read": "વાંચન",
+      "Access": "પ્રવેશ",
+      "Settings": "સેટિંગ્સ"
+    },
+    "actorKinds": {
+      "User": "વપરાશકર્તા",
+      "Device": "ઉપકરણ",
+      "Service": "સેવા",
+      "System": "સિસ્ટમ"
+    },
+    "detail": {
+      "title": "ઓડિટ ઘટના વિગતો",
+      "occurredAt": "બનવાનો સમય",
+      "eventId": "ઘટના આઈડી",
+      "category": "શ્રેણી",
+      "actor": "કર્તા",
+      "actorKind": "કર્તા પ્રકાર",
+      "actorRole": "ભૂમિકા",
+      "deviceId": "ઉપકરણ આઈડી",
+      "entity": "રેકોર્ડ",
+      "traceId": "ટ્રેસ આઈડી",
+      "changesHeading": "ફીલ્ડ ફેરફારો",
+      "field": "ફીલ્ડ",
+      "before": "પહેલાં",
+      "after": "પછી",
+      "redactedChange": "બદલાયેલ (વ્યક્તિગત મૂલ્ય છુપાવેલ છે)",
+      "summaryHeading": "સારાંશ",
+      "contextHeading": "સંદર્ભ",
+      "truncatedNotice": "આ ઘટના મહત્તમ રેકોર્ડ કદ કરતાં વધી ગઈ હોવાથી કેટલીક વિગતો બાકાત રાખવામાં આવી છે.",
+      "none": "કોઈ નહીં"
+    },
+    "olderSearch": {
+      "title": "જૂના ઓડિટ રેકોર્ડ શોધો",
+      "subtitle": "સંગ્રહિત ઓડિટ રેકોર્ડ્સ (વધુમાં વધુ 366 દિવસ) માં બેકગ્રાઉન્ડ શોધ ચલાવો. પરિણામો સૂચનાઓમાં CSV અને NDJSON તરીકે નિકાસ થાય છે.",
+      "fromDate": "શરૂઆતની તારીખ",
+      "toDate": "અંતિમ તારીખ",
+      "optionalFilters": "વૈકલ્પિક ફિલ્ટર્સ",
+      "validationDatesRequired": "શરૂઆતની તારીખ અને અંતિમ તારીખ બંને પસંદ કરો.",
+      "validationDateOrder": "શરૂઆતની તારીખ અંતિમ તારીખ પર અથવા તે પહેલાં હોવી જોઈએ.",
+      "validationRangeTooLarge": "વધુમાં વધુ {{ maxDays }} દિવસની તારીખ મર્યાદા પસંદ કરો.",
+      "submitFailed": "ઓડિટ શોધ નિકાસ શરૂ થઈ શક્યો નહીં. ફરી પ્રયાસ કરો."
+    },
+    "jobs": {
+      "heading": "તાજેતરના ઓડિટ શોધ નિકાસ",
+      "openHint": "પૂર્ણ થયેલ નિકાસ સૂચના મેનૂમાં પણ દેખાય છે."
+    },
+    "errors": {
+      "loadFailed": "ઓડિટ ઘટનાઓ લોડ થઈ શકી નથી. ફરી પ્રયાસ કરો.",
+      "dateOrder": "શરૂઆતની તારીખ અંતિમ તારીખ પર અથવા તે પહેલાં હોવી જોઈએ.",
+      "windowExceededTitle": "પસંદ કરેલી તારીખો છેલ્લા {{ days }} દિવસની બહાર છે."
     }
   }
 }

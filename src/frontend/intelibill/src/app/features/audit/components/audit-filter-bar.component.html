@@ -1,0 +1,125 @@
+<form class="ib-filter-bar audit-filters" (submit)="onSubmit($event)">
+  <label class="audit-filter audit-filter--date">
+    <span class="audit-filter__label">{{ 'audit.filters.fromDate' | transloco }}</span>
+    <input
+      class="ib-input"
+      type="date"
+      name="auditFromDate"
+      [ngModel]="filters().fromDate"
+      (ngModelChange)="patchFilter({ fromDate: $event })"
+    />
+  </label>
+
+  <label class="audit-filter audit-filter--date">
+    <span class="audit-filter__label">{{ 'audit.filters.toDate' | transloco }}</span>
+    <input
+      class="ib-input"
+      type="date"
+      name="auditToDate"
+      [ngModel]="filters().toDate"
+      (ngModelChange)="patchFilter({ toDate: $event })"
+    />
+  </label>
+
+  <label class="audit-filter audit-filter--actor">
+    <span class="audit-filter__label">{{ 'audit.filters.actor' | transloco }}</span>
+    <select
+      class="ib-select"
+      name="auditActor"
+      [ngModel]="filters().actorUserId"
+      (ngModelChange)="patchFilter({ actorUserId: $event })"
+    >
+      <option value="">{{ 'audit.filters.allActors' | transloco }}</option>
+      @for (actor of actors(); track actor.userId) {
+        <option [value]="actor.userId">{{ actor.displayName }}</option>
+      }
+    </select>
+  </label>
+
+  <label class="audit-filter">
+    <span class="audit-filter__label">{{ 'audit.filters.action' | transloco }}</span>
+    <input
+      class="ib-input"
+      type="text"
+      name="auditAction"
+      list="audit-action-suggestions"
+      [placeholder]="'audit.filters.actionPlaceholder' | transloco"
+      [ngModel]="filters().action"
+      (ngModelChange)="patchFilter({ action: $event })"
+    />
+    <datalist id="audit-action-suggestions">
+      @for (action of knownActions; track action) {
+        <option [value]="action"></option>
+      }
+    </datalist>
+  </label>
+
+  <label class="audit-filter">
+    <span class="audit-filter__label">{{ 'audit.filters.entityType' | transloco }}</span>
+    <input
+      class="ib-input"
+      type="text"
+      name="auditEntityType"
+      list="audit-entity-type-suggestions"
+      [placeholder]="'audit.filters.entityTypePlaceholder' | transloco"
+      [ngModel]="filters().entityType"
+      (ngModelChange)="patchFilter({ entityType: $event })"
+    />
+    <datalist id="audit-entity-type-suggestions">
+      @for (entityType of knownEntityTypes; track entityType) {
+        <option [value]="entityType"></option>
+      }
+    </datalist>
+  </label>
+
+  <label class="audit-filter">
+    <span class="audit-filter__label">{{ 'audit.filters.entityId' | transloco }}</span>
+    <input
+      class="ib-input"
+      type="text"
+      name="auditEntityId"
+      [placeholder]="'audit.filters.entityIdPlaceholder' | transloco"
+      [ngModel]="filters().entityId"
+      (ngModelChange)="patchFilter({ entityId: $event })"
+    />
+  </label>
+
+  <div class="audit-filter__actions">
+    <button type="submit" ibButton variant="primary" size="sm" [disabled]="busy()">
+      <svg lucideSearch [size]="14" aria-hidden="true" />
+      <span>{{ 'audit.actions.applyFilters' | transloco }}</span>
+    </button>
+
+    @if (hasActiveFilters()) {
+      <button
+        type="button"
+        ibButton
+        variant="ghost"
+        size="sm"
+        [disabled]="busy()"
+        (click)="clearFilters.emit()"
+      >
+        <svg lucideUndo2 [size]="14" aria-hidden="true" />
+        <span>{{ 'audit.actions.clearFilters' | transloco }}</span>
+      </button>
+    }
+  </div>
+</form>
+
+@if (outsideSearchWindow()) {
+  <div class="audit-window-hint" role="status">
+    <span class="audit-window-hint__text">
+      {{ 'audit.filters.olderHint' | transloco: { days: searchWindowDays() } }}
+    </span>
+    <button
+      type="button"
+      ibButton
+      variant="outline"
+      size="sm"
+      (click)="openOlderSearch.emit()"
+    >
+      <svg lucideHistory [size]="14" aria-hidden="true" />
+      <span>{{ 'audit.actions.searchOlder' | transloco }}</span>
+    </button>
+  </div>
+}

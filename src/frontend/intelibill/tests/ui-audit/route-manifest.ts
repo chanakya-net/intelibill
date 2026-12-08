@@ -60,6 +60,7 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   })),
   wildcardRoute(),
   shellRoute('account/security'),
+  shellRoute('audit', ['owner']),
   shellRoute('billing'),
   shellRoute('billing/invitations'),
   shellRoute('billing/plans'),

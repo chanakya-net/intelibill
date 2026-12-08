@@ -362,4 +362,31 @@ describe('ExportJobsNotificationSource', () => {
       expect.anything(),
     );
   });
+
+  it('surfaces AuditSearch jobs in notifications and supports retry when failed', async () => {
+    const failedAuditJob = makeJob({
+      id: 'audit-job-1',
+      kind: 'AuditSearch',
+      state: 'Failed',
+      parameters: {
+        from: '2026-10-01T00:00:00.000Z',
+        to: '2026-10-31T23:59:59.999Z',
+        action: 'Sale.Cancelled',
+      },
+      errorCode: 'ExportJob.ExecutionFailed',
+    });
+    const { source, api } = createSut({ role: 'Owner', initialJobs: [failedAuditJob] });
+
+    expect(source.items()[0].titleKey).toBe('notifications.export.kinds.AuditSearch');
+    expect(source.items()[0].action?.kind).toBe('retry');
+
+    await source.handleAction(source.items()[0]);
+    expect(api.create).toHaveBeenCalledWith(
+      { userId: 'user-1', shopId: 'shop-1' },
+      expect.objectContaining({
+        kind: 'AuditSearch',
+        parameters: failedAuditJob.parameters,
+      }),
+    );
+  });
 });

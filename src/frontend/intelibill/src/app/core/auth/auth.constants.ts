@@ -185,6 +185,10 @@ export const EXPORT_ENDPOINTS = {
   tallyOpeningBalances: `${API_BASE_URL}/exports/tally/opening-balances`,
 } as const;
 
+export const AUDIT_ENDPOINTS = {
+  events: `${API_BASE_URL}/audit/events`,
+} as const;
+
 export const CONNECTIVITY_ENDPOINTS = {
   ping: `${API_BASE_URL}/ping`,
 } as const;

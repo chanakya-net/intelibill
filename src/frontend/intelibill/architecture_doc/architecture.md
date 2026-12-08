@@ -218,9 +218,20 @@ notification state is cleared on `ShopContextService.onDetach`.
 - **Role guard**: `GET /api/exports/jobs` is owner/manager only; `Staff` sessions never call it and ignore
   `ExportJobCompleted` SignalR events while keeping the neutral bell ready for future all-role notifications.
 - **Push without polling**: Jobs load once per active owner/manager shop scope, optimistically prepend when any
-  feature (Sales, Profit & Loss, Tally, GSTR-1, GSTR-2B, GSTR-3B) enqueues `POST /api/exports/jobs` with an idempotent
+  feature (Sales, Profit & Loss, Tally, GSTR-1, GSTR-2B, GSTR-3B, Audit Search) enqueues `POST /api/exports/jobs` with an idempotent
   `operationKey`, and refresh strictly on `ShopUpdatesSignalRService.exportJobCompleted$` or `reconnected$` (zero
   polling timers).
 - **Downloads and toasts**: When a job requested by the active user completes, `IbToastService` displays a completion
   toast with a direct **Download** action (`GET /api/exports/jobs/{id}/file` through `BlobDownloadService`); failed
   jobs surface translated `ExportJob.*` error codes and offer a one-click **Retry** inside the notification center.
+
+## Audit trail
+
+The lazy owner-only route `/audit` (`auditGuard`, `features/audit`, NgRx slice `audit`) reads recent shop events from
+`GET /api/audit/events` within the server-reported `searchWindowDays` (default 7 days) and resets automatically on
+shop changes through `scopeResetMetaReducer`. Cursor pagination merges appended pages by event `id` (deduplicating
+overlap between outbox and Table phases) and keeps items sorted by `occurredAt` descending. Dates outside the quick
+search window (or an `Audit.WindowExceeded` refusal) guide the owner directly to the background **Search older records**
+dialog, which enqueues `POST /api/exports/jobs` with `kind: 'AuditSearch'` through `ExportJobsNotificationSource`
+(capped at 366 days, handling `Audit.SearchRangeTooLarge`) and surfaces completed downloads both inline and in the
+topbar notification center via `ExportJobCompleted`.

@@ -125,7 +125,10 @@
     "exportJobOperationKeyConflict": "ही निर्यात विनंती मागील विनंतीशी विसंगत आहे. पुन्हा प्रयत्न करा.",
     "exportJobActiveJobLimitReached": "या दुकानासाठी सध्या खूप निर्यात सुरू आहेत. एक पूर्ण होईपर्यंत थांबा आणि पुन्हा प्रयत्न करा.",
     "exportJobExecutionFailed": "निर्यात तयार करता आली नाही. कृपया पुन्हा प्रयत्न करा.",
-    "exportJobRequesterNoLongerAuthorised": "ज्या वापरकर्त्याने ही निर्यात सुरू केली तो आता या दुकानासाठी अधिकृत नाही."
+    "exportJobRequesterNoLongerAuthorised": "ज्या वापरकर्त्याने ही निर्यात सुरू केली तो आता या दुकानासाठी अधिकृत नाही.",
+    "auditWindowExceeded": "त्वरित शोध मागील 7 दिवसांपुरता मर्यादित आहे. जुना इतिहास निर्यात करण्यासाठी जुने रेकॉर्ड शोधा वापरा.",
+    "auditSearchRangeTooLarge": "ऑडिट शोध निर्यात एकावेळी जास्तीत जास्त 366 दिवसांसाठी करता येते.",
+    "auditRecordingUnavailable": "ऑडिट रेकॉर्डिंग तात्पुरते अनुपलब्ध आहे. नंतर पुन्हा प्रयत्न करा."
   },
   "common": {
     "pagination": {
@@ -330,7 +333,8 @@
       "cycle": "थीम बदला"
     },
     "close": "बंद करा",
-    "subscription": "सदस्यत्व"
+    "subscription": "सदस्यत्व",
+    "auditLog": "ऑडिट लॉग"
   },
   "dashboard": {
     "header": {
@@ -5836,7 +5840,8 @@
         "TallyOpeningBalances": "Tally प्रारंभिक शिल्लक",
         "Gstr1": "GSTR-1 निर्यात",
         "Gstr2b": "GSTR-2B निर्यात",
-        "Gstr3b": "GSTR-3B निर्यात"
+        "Gstr3b": "GSTR-3B निर्यात",
+        "AuditSearch": "ऑडिट ट्रेल शोध"
       },
       "status": {
         "Queued": "रांगेत",
@@ -5856,6 +5861,108 @@
         "downloadFailed": "ही निर्यात फाईल डाउनलोड करता आली नाही.",
         "retryFailed": "ही निर्यात पुन्हा सुरू करता आली नाही."
       }
+    }
+  },
+  "audit": {
+    "title": "ऑडिट लॉग",
+    "subtitle": "दुकानातील अलीकडील घडामोडी पहा आणि जुना ऑडिट इतिहास निर्यात करा.",
+    "windowTag": "मागील {{ days }} दिवस",
+    "showingCount": "{{ count }} घटना लोड झाल्या",
+    "moreAvailable": "अधिक घटना उपलब्ध आहेत",
+    "allLoaded": "सर्व जुळणाऱ्या घटना लोड झाल्या आहेत",
+    "actions": {
+      "refresh": "रिफ्रेश करा",
+      "searchOlder": "जुने रेकॉर्ड शोधा",
+      "applyFilters": "शोधा",
+      "clearFilters": "साफ करा",
+      "loadMore": "अधिक लोड करा",
+      "loadingMore": "अधिक लोड होत आहे...",
+      "viewDetails": "तपासा",
+      "close": "बंद करा",
+      "startExport": "पार्श्वभूमी शोध सुरू करा",
+      "startingExport": "सुरू होत आहे...",
+      "retry": "पुन्हा प्रयत्न करा",
+      "download": "डाउनलोड करा"
+    },
+    "filters": {
+      "fromDate": "प्रारंभ तारीख",
+      "toDate": "अंतिम तारीख",
+      "actor": "व्यक्ती",
+      "allActors": "सर्व लोक",
+      "action": "क्रिया",
+      "actionPlaceholder": "उदा. Sale.Cancelled",
+      "entityType": "रेकॉर्ड प्रकार",
+      "entityTypePlaceholder": "उदा. Item, Sale",
+      "entityId": "रेकॉर्ड आयडी",
+      "entityIdPlaceholder": "रेकॉर्ड आयडी नुसार फिल्टर करा",
+      "olderHint": "त्वरित शोध फक्त मागील {{ days }} दिवसांचा आहे. जुन्या ऑडिट घटना निर्यात करण्यासाठी पार्श्वभूमी शोध चालवा."
+    },
+    "table": {
+      "ariaLabel": "ऑडिट घटना",
+      "occurredAt": "वेळ",
+      "action": "क्रिया",
+      "category": "वर्गवारी",
+      "actor": "कर्ता",
+      "entity": "रेकॉर्ड",
+      "details": "तपशील",
+      "changesCount": "{{ count }} बदल",
+      "emptyTitle": "कोणतीही ऑडिट घटना आढळली नाही",
+      "emptyDescription": "तुमचे फिल्टर बदला किंवा {{ days }} दिवसांपेक्षा जुन्या घटनांसाठी पार्श्वभूमी शोध चालवा.",
+      "loading": "ऑडिट घटना लोड होत आहेत..."
+    },
+    "categories": {
+      "Change": "बदल",
+      "Fact": "नोंद",
+      "Read": "वाचन",
+      "Access": "प्रवेश",
+      "Settings": "सेटिंग्ज"
+    },
+    "actorKinds": {
+      "User": "वापरकर्ता",
+      "Device": "डिव्हाइस",
+      "Service": "सेवा",
+      "System": "सिस्टम"
+    },
+    "detail": {
+      "title": "ऑडिट घटना तपशील",
+      "occurredAt": "घटनेची वेळ",
+      "eventId": "घटना आयडी",
+      "category": "वर्गवारी",
+      "actor": "कर्ता",
+      "actorKind": "कर्ता प्रकार",
+      "actorRole": "भूमिका",
+      "deviceId": "डिव्हाइस आयडी",
+      "entity": "रेकॉर्ड",
+      "traceId": "ट्रेस आयडी",
+      "changesHeading": "फील्ड बदल",
+      "field": "फील्ड",
+      "before": "आधी",
+      "after": "नंतर",
+      "redactedChange": "बदलले (वैयक्तिक माहिती लपवली आहे)",
+      "summaryHeading": "सारांश",
+      "contextHeading": "संदर्भ",
+      "truncatedNotice": "ही घटना कमाल रेकॉर्ड आकारापेक्षा मोठी असल्याने काही तपशील वगळण्यात आले आहेत.",
+      "none": "काहीही नाही"
+    },
+    "olderSearch": {
+      "title": "जुने ऑडिट रेकॉर्ड शोधा",
+      "subtitle": "संग्रहित ऑडिट रेकॉर्ड्समध्ये (जास्तीत जास्त 366 दिवस) पार्श्वभूमी शोध चालवा. परिणाम सूचनांमध्ये CSV आणि NDJSON स्वरूपात निर्यात होतात.",
+      "fromDate": "प्रारंभ तारीख",
+      "toDate": "अंतिम तारीख",
+      "optionalFilters": "पर्यायी फिल्टर",
+      "validationDatesRequired": "प्रारंभ तारीख आणि अंतिम तारीख दोन्ही निवडा.",
+      "validationDateOrder": "प्रारंभ तारीख अंतिम तारखेच्या दिवशी किंवा त्यापूर्वी असावी.",
+      "validationRangeTooLarge": "जास्तीत जास्त {{ maxDays }} दिवसांची तारीख मर्यादा निवडा.",
+      "submitFailed": "ऑडिट शोध निर्यात सुरू करता आला नाही. पुन्हा प्रयत्न करा."
+    },
+    "jobs": {
+      "heading": "अलीकडील ऑडिट शोध निर्यात",
+      "openHint": "पूर्ण झालेल्या निर्यात सूचना मेनूमध्ये देखील दिसतात."
+    },
+    "errors": {
+      "loadFailed": "ऑडिट घटना लोड करता आल्या नाहीत. पुन्हा प्रयत्न करा.",
+      "dateOrder": "प्रारंभ तारीख अंतिम तारखेच्या दिवशी किंवा त्यापूर्वी असावी.",
+      "windowExceededTitle": "निवडलेल्या तारखा मागील {{ days }} दिवसांच्या बाहेर आहेत."
     }
   }
 }

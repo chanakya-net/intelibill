@@ -21,9 +21,18 @@ export type {
   UnbilledReceiptLotPage,
   UnbilledReceiptLotQuery,
 } from './supplier-bill';
+export type {
+  AuditEventActorDto,
+  AuditEventChangeDto,
+  AuditEventDto,
+  AuditEventEntityDto,
+  ListAuditEventsQuery,
+  ListAuditEventsResponse,
+} from './audit';
 export {
   EXPORT_JOB_KINDS,
   EXPORT_JOB_STATES,
+  type AuditSearchExportJobParameters,
   type CreateExportJobRequest,
   type ExportJobDto,
   type ExportJobKind,

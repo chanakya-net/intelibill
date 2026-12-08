@@ -8,6 +8,7 @@ import {
   LucideCreditCard,
   LucideFileSpreadsheet,
   LucideFileText,
+  LucideHistory,
   LucideKeyRound,
   LucideLandmark,
   LucideLayers,
@@ -167,6 +168,9 @@ export class ShellMenuService {
         this.menuLink('nav.gstReturns', 'pi pi-file', '/reports/gst'),
         this.menuLink('tally.title', 'pi pi-file-export', '/reports/tally'),
       );
+    }
+    if (this.permissions.isOwnerOfActiveShop()) {
+      items.push(this.menuLink('shell.auditLog', 'pi pi-history', '/audit'));
     }
     items.push(this.menuLink('tills.title', 'pi pi-money-bill', '/tills'));
     items.push(this.menuLink('shell.subscription', 'pi pi-credit-card', '/billing'));
@@ -455,12 +459,20 @@ export class ShellMenuService {
       });
     }
     if (this.permissions.isOwnerOfActiveShop()) {
-      items.push({
-        id: 'bank-accounts',
-        label: this.t('shell.manageBankAccounts'),
-        route: '/bank-accounts',
-        icon: LucideLandmark.icon,
-      });
+      items.push(
+        {
+          id: 'bank-accounts',
+          label: this.t('shell.manageBankAccounts'),
+          route: '/bank-accounts',
+          icon: LucideLandmark.icon,
+        },
+        {
+          id: 'audit-log',
+          label: this.t('shell.auditLog'),
+          route: '/audit',
+          icon: LucideHistory.icon,
+        },
+      );
     }
     items.push({
       id: 'subscription',

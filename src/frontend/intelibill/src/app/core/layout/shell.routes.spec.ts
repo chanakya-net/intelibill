@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { auditRoutes } from '../../features/audit/audit.routes';
 import { billingRoutes } from '../../features/billing/billing.routes';
 import { gstReturnsGuard, gstReturnsRoutes } from '../../features/gst-returns/gst-returns.routes';
+import { auditGuard } from '../guards/audit.guard';
 import { profitLossGuard } from '../guards/profit-loss.guard';
 import { shellRoutes } from './shell.routes';
 
@@ -93,5 +95,18 @@ describe('shell routes', () => {
     const gstr2b = gstReturnsRoutes.find((candidate) => candidate.path === 'gstr2b');
     expect(gstr2b?.loadComponent).toBeDefined();
     expect(gstr2b?.canActivate).toContain(gstReturnsGuard);
+  });
+
+  it('guards the lazy audit log route for owners only', () => {
+    const childRoutes = shellRoutes.find((route) => route.path === '')?.children ?? [];
+    const auditRoute = childRoutes.find((route) => route.path === 'audit');
+
+    expect(auditRoute?.loadChildren).toBeDefined();
+    expect(auditRoute?.component).toBeUndefined();
+    expect(auditRoute?.canActivate).toContain(auditGuard);
+
+    const auditIndex = auditRoutes.find((candidate) => candidate.path === '');
+    expect(auditIndex?.loadComponent).toBeDefined();
+    expect(auditIndex?.providers?.length).toBeGreaterThan(0);
   });
 });

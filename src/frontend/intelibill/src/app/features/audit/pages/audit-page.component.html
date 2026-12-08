@@ -1,0 +1,301 @@
+<section class="audit-page ib-table-page">
+  <ib-page-header
+    [title]="'audit.title' | transloco"
+    [subtitle]="'audit.subtitle' | transloco"
+  >
+    <div ibHeaderMeta class="inline-flex flex-wrap items-center gap-2">
+      <ib-tag tone="info">
+        {{ 'audit.windowTag' | transloco: { days: facade.searchWindowDays() } }}
+      </ib-tag>
+      @if (!facade.loading() && !facade.errorKey()) {
+        <ib-tag tone="primary" class="ib-num">
+          {{ 'audit.showingCount' | transloco: { count: eventRows().length } }}
+        </ib-tag>
+      }
+    </div>
+
+    <div ibHeaderActions class="inline-flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        ibButton
+        variant="outline"
+        size="sm"
+        [disabled]="facade.loading()"
+        (click)="reload()"
+      >
+        <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+        <span>{{ 'audit.actions.refresh' | transloco }}</span>
+      </button>
+
+      <button
+        type="button"
+        ibButton
+        variant="primary"
+        size="sm"
+        (click)="openOlderSearch()"
+      >
+        <svg lucideHistory [size]="15" aria-hidden="true" />
+        <span>{{ 'audit.actions.searchOlder' | transloco }}</span>
+      </button>
+    </div>
+  </ib-page-header>
+
+  @if (auditSearchJobs().length > 0) {
+    <section class="audit-jobs" [attr.aria-label]="'audit.jobs.heading' | transloco">
+      <div class="audit-jobs__header">
+        <span class="audit-jobs__title">{{ 'audit.jobs.heading' | transloco }}</span>
+        <span class="audit-jobs__hint">{{ 'audit.jobs.openHint' | transloco }}</span>
+      </div>
+      <ul class="audit-jobs__list">
+        @for (item of auditSearchJobs(); track item.job.id) {
+          <li class="audit-jobs__item">
+            <ib-tag [tone]="item.tone" [dot]="true">{{ item.statusKey | transloco }}</ib-tag>
+            <span class="audit-jobs__name">
+              @if (item.job.fileName) {
+                {{ item.job.fileName }}
+              } @else {
+                {{ item.job.createdAt | localeInstant }}
+              }
+            </span>
+            @if (item.canDownload) {
+              <button
+                type="button"
+                ibButton
+                variant="outline"
+                size="sm"
+                (click)="downloadSearchJob(item.job)"
+              >
+                <svg lucideDownload [size]="14" aria-hidden="true" />
+                <span>{{ 'audit.actions.download' | transloco }}</span>
+              </button>
+            } @else if (item.canRetry) {
+              <button
+                type="button"
+                ibButton
+                variant="outline"
+                size="sm"
+                (click)="retrySearchJob(item.job)"
+              >
+                <svg lucideRotateCcw [size]="14" aria-hidden="true" />
+                <span>{{ 'audit.actions.retry' | transloco }}</span>
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <ib-card class="ib-table-fill" [attr.aria-busy]="facade.loading() || facade.loadingMore()">
+    <app-audit-filter-bar
+      [filters]="draftFilters()"
+      [actors]="facade.actors()"
+      [searchWindowDays]="facade.searchWindowDays()"
+      [busy]="facade.loading()"
+      (filtersChange)="onDraftFiltersChange($event)"
+      (submitSearch)="applyFilters()"
+      (clearFilters)="clearFilters()"
+      (openOlderSearch)="openOlderSearch()"
+    />
+
+    @if (dateInvalid()) {
+      <div class="audit-page__banner">
+        <ib-error-banner [message]="'audit.errors.dateOrder' | transloco" />
+      </div>
+    } @else if (facade.windowExceeded()) {
+      <div class="audit-page__window-banner" role="alert">
+        <div class="audit-page__window-copy">
+          <svg lucideAlertTriangle [size]="18" aria-hidden="true" />
+          <div>
+            <strong>
+              {{ 'audit.errors.windowExceededTitle' | transloco: { days: facade.searchWindowDays() } }}
+            </strong>
+            <p>{{ 'apiErrors.auditWindowExceeded' | transloco }}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          ibButton
+          variant="primary"
+          size="sm"
+          (click)="openOlderSearch()"
+        >
+          <svg lucideHistory [size]="14" aria-hidden="true" />
+          <span>{{ 'audit.actions.searchOlder' | transloco }}</span>
+        </button>
+      </div>
+    } @else if (facade.errorKey(); as error) {
+      <div class="audit-page__banner">
+        <ib-error-banner
+          [message]="error | transloco"
+          [retryLabel]="'audit.actions.retry' | transloco"
+          (retry)="reload()"
+        />
+      </div>
+    } @else if (facade.loading()) {
+      <div class="audit-page__skeleton">
+        <app-page-skeleton variant="table" [rows]="6" [label]="'audit.table.loading' | transloco" />
+      </div>
+    } @else if (eventRows().length > 0) {
+      <div
+        class="audit-table ib-table-viewport ib-table-viewport--fill"
+        tabindex="0"
+        role="region"
+        [attr.aria-label]="'audit.table.ariaLabel' | transloco"
+      >
+        <table class="ib-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'audit.table.occurredAt' | transloco }}</th>
+              <th scope="col">{{ 'audit.table.action' | transloco }}</th>
+              <th scope="col">{{ 'audit.table.category' | transloco }}</th>
+              <th scope="col">{{ 'audit.table.actor' | transloco }}</th>
+              <th scope="col">{{ 'audit.table.entity' | transloco }}</th>
+              <th scope="col">{{ 'audit.table.details' | transloco }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of eventRows(); track row.id) {
+              <tr class="ib-table__row--clickable" (click)="inspectEvent(row.id)">
+                <td class="ib-num audit-table__time">{{ row.occurredAt | localeInstant }}</td>
+                <td class="audit-table__action">{{ row.action }}</td>
+                <td>
+                  <ib-tag [tone]="row.categoryTone">
+                    @if (row.categoryKey) {
+                      {{ row.categoryKey | transloco }}
+                    } @else {
+                      {{ row.category }}
+                    }
+                  </ib-tag>
+                </td>
+                <td>
+                  <span class="audit-table__actor">{{ row.actorLabel }}</span>
+                  @if (row.actorRole) {
+                    <span class="audit-table__role">{{ row.actorRole }}</span>
+                  }
+                </td>
+                <td class="audit-table__mono">{{ row.entityLabel }}</td>
+                <td class="audit-table__details">
+                  <div class="flex items-center justify-between gap-2">
+                    @if (row.changesCount > 0) {
+                      <span class="audit-table__meta">
+                        {{ 'audit.table.changesCount' | transloco: { count: row.changesCount } }}
+                      </span>
+                    } @else if (row.summaryPreview) {
+                      <span class="audit-table__meta">{{ row.summaryPreview }}</span>
+                    }
+                    <button
+                      type="button"
+                      ibButton
+                      variant="ghost"
+                      size="sm"
+                      (click)="$event.stopPropagation(); inspectEvent(row.id)"
+                    >
+                      <svg lucideEye [size]="14" aria-hidden="true" />
+                      <span>{{ 'audit.actions.viewDetails' | transloco }}</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <ul
+        class="audit-cards ib-table-viewport ib-table-viewport--fill"
+        tabindex="0"
+        role="region"
+        [attr.aria-label]="'audit.table.ariaLabel' | transloco"
+      >
+        @for (row of eventRows(); track row.id) {
+          <li class="audit-card">
+            <div class="flex items-center justify-between gap-2">
+              <span class="audit-table__action">{{ row.action }}</span>
+              <ib-tag [tone]="row.categoryTone">
+                @if (row.categoryKey) {
+                  {{ row.categoryKey | transloco }}
+                } @else {
+                  {{ row.category }}
+                }
+              </ib-tag>
+            </div>
+            <div class="audit-card__meta ib-num">{{ row.occurredAt | localeInstant }}</div>
+            <div class="audit-card__meta">{{ row.actorLabel }}</div>
+            <div class="audit-card__meta audit-table__mono">{{ row.entityLabel }}</div>
+            <div class="audit-card__foot">
+              <button
+                type="button"
+                ibButton
+                variant="outline"
+                size="sm"
+                (click)="inspectEvent(row.id)"
+              >
+                <svg lucideEye [size]="14" aria-hidden="true" />
+                <span>{{ 'audit.actions.viewDetails' | transloco }}</span>
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="audit-page__empty ib-table-viewport--fill">
+        <ib-empty-state
+          [icon]="emptyIcon"
+          [title]="'audit.table.emptyTitle' | transloco"
+          [description]="'audit.table.emptyDescription' | transloco: { days: facade.searchWindowDays() }"
+        >
+          <button
+            type="button"
+            ibButton
+            variant="outline"
+            size="sm"
+            (click)="openOlderSearch()"
+          >
+            <svg lucideHistory [size]="14" aria-hidden="true" />
+            <span>{{ 'audit.actions.searchOlder' | transloco }}</span>
+          </button>
+        </ib-empty-state>
+      </div>
+    }
+
+    <footer class="ib-pagination">
+      <span class="ib-pagination__summary ib-num">
+        {{ 'audit.showingCount' | transloco: { count: eventRows().length } }}
+        ·
+        {{ footerStatusKey() | transloco }}
+      </span>
+      <div class="ib-pagination__controls">
+        @if (facade.nextCursor()) {
+          <button
+            type="button"
+            ibButton
+            variant="outline"
+            size="sm"
+            [disabled]="facade.loadingMore() || facade.loading()"
+            (click)="loadMore()"
+          >
+            <span>{{ loadMoreLabelKey() | transloco }}</span>
+          </button>
+        }
+      </div>
+    </footer>
+  </ib-card>
+
+  <app-audit-event-detail-dialog
+    [event]="facade.selectedEvent()"
+    [actorNameMap]="facade.actorNameMap()"
+    (closed)="closeDetail()"
+  />
+
+  <app-audit-search-job-dialog
+    [open]="olderSearchOpen()"
+    [initialFilters]="draftFilters()"
+    [actors]="facade.actors()"
+    [searchWindowDays]="facade.searchWindowDays()"
+    [busy]="olderSearchBusy()"
+    [serverErrorKey]="olderSearchErrorKey()"
+    (closed)="closeOlderSearch()"
+    (submitted)="startOlderSearch($event)"
+  />
+</section>

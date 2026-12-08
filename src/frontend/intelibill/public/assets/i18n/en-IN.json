@@ -125,7 +125,10 @@
     "exportJobOperationKeyConflict": "This export request conflicts with an earlier request. Try again.",
     "exportJobActiveJobLimitReached": "Too many exports are currently running for this shop. Wait for one to finish and try again.",
     "exportJobExecutionFailed": "The export could not be generated. Please try again.",
-    "exportJobRequesterNoLongerAuthorised": "The user who started this export is no longer authorised for this shop."
+    "exportJobRequesterNoLongerAuthorised": "The user who started this export is no longer authorised for this shop.",
+    "auditWindowExceeded": "Quick search covers the last 7 days. Use Search older records to export earlier history.",
+    "auditSearchRangeTooLarge": "Audit search exports can cover at most 366 days at a time.",
+    "auditRecordingUnavailable": "Audit recording is temporarily unavailable. Try again later."
   },
   "common": {
     "pagination": {
@@ -330,7 +333,8 @@
       "cycle": "Switch theme"
     },
     "close": "Close",
-    "subscription": "Subscription"
+    "subscription": "Subscription",
+    "auditLog": "Audit log"
   },
   "dashboard": {
     "header": {
@@ -5836,7 +5840,8 @@
         "TallyOpeningBalances": "Tally opening balances",
         "Gstr1": "GSTR-1 export",
         "Gstr2b": "GSTR-2B export",
-        "Gstr3b": "GSTR-3B export"
+        "Gstr3b": "GSTR-3B export",
+        "AuditSearch": "Audit trail search"
       },
       "status": {
         "Queued": "Queued",
@@ -5856,6 +5861,108 @@
         "downloadFailed": "Could not download this export file.",
         "retryFailed": "Could not restart this export."
       }
+    }
+  },
+  "audit": {
+    "title": "Audit log",
+    "subtitle": "Review recent shop activity and export older audit history.",
+    "windowTag": "Last {{ days }} days",
+    "showingCount": "{{ count }} events loaded",
+    "moreAvailable": "More events available",
+    "allLoaded": "All matching events loaded",
+    "actions": {
+      "refresh": "Refresh",
+      "searchOlder": "Search older records",
+      "applyFilters": "Search",
+      "clearFilters": "Clear",
+      "loadMore": "Load more",
+      "loadingMore": "Loading more...",
+      "viewDetails": "Inspect",
+      "close": "Close",
+      "startExport": "Start background search",
+      "startingExport": "Starting...",
+      "retry": "Try again",
+      "download": "Download"
+    },
+    "filters": {
+      "fromDate": "From date",
+      "toDate": "To date",
+      "actor": "Person",
+      "allActors": "All people",
+      "action": "Action",
+      "actionPlaceholder": "e.g. Sale.Cancelled",
+      "entityType": "Record type",
+      "entityTypePlaceholder": "e.g. Item, Sale",
+      "entityId": "Record ID",
+      "entityIdPlaceholder": "Filter by record ID",
+      "olderHint": "Quick search only covers the last {{ days }} days. Run a background search to export older audit events."
+    },
+    "table": {
+      "ariaLabel": "Audit events",
+      "occurredAt": "Time",
+      "action": "Action",
+      "category": "Category",
+      "actor": "Actor",
+      "entity": "Record",
+      "details": "Details",
+      "changesCount": "{{ count }} changes",
+      "emptyTitle": "No audit events found",
+      "emptyDescription": "Adjust your filters or run a background search for events older than {{ days }} days.",
+      "loading": "Loading audit events..."
+    },
+    "categories": {
+      "Change": "Change",
+      "Fact": "Fact",
+      "Read": "Read",
+      "Access": "Access",
+      "Settings": "Settings"
+    },
+    "actorKinds": {
+      "User": "User",
+      "Device": "Device",
+      "Service": "Service",
+      "System": "System"
+    },
+    "detail": {
+      "title": "Audit event details",
+      "occurredAt": "Occurred at",
+      "eventId": "Event ID",
+      "category": "Category",
+      "actor": "Actor",
+      "actorKind": "Actor type",
+      "actorRole": "Role",
+      "deviceId": "Device ID",
+      "entity": "Record",
+      "traceId": "Trace ID",
+      "changesHeading": "Field changes",
+      "field": "Field",
+      "before": "Before",
+      "after": "After",
+      "redactedChange": "Changed (personal value redacted)",
+      "summaryHeading": "Summary",
+      "contextHeading": "Context",
+      "truncatedNotice": "Some details were omitted because this event exceeded the maximum record size.",
+      "none": "None"
+    },
+    "olderSearch": {
+      "title": "Search older audit records",
+      "subtitle": "Run a background search across archived audit records (up to 366 days). Results export as CSV and NDJSON in Notifications.",
+      "fromDate": "From date",
+      "toDate": "To date",
+      "optionalFilters": "Optional filters",
+      "validationDatesRequired": "Choose both a start date and an end date.",
+      "validationDateOrder": "Start date must be on or before end date.",
+      "validationRangeTooLarge": "Choose a date range of at most {{ maxDays }} days.",
+      "submitFailed": "Could not start the audit search export. Try again."
+    },
+    "jobs": {
+      "heading": "Recent audit search exports",
+      "openHint": "Completed exports also appear in the Notifications menu."
+    },
+    "errors": {
+      "loadFailed": "Could not load audit events. Try again.",
+      "dateOrder": "Start date must be on or before end date.",
+      "windowExceededTitle": "Selected dates fall outside the last {{ days }} days."
     }
   }
 }
