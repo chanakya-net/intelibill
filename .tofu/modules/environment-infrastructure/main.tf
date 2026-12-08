@@ -60,6 +60,16 @@ locals {
     FileStorage__ManagedIdentityClientId = var.app_identity.client_id
   }
 
+  audit_environment = var.audit_storage == null ? {} : {
+    Audit__Provider                = "Azure"
+    Audit__BlobServiceUri          = var.audit_storage.blob_service_uri
+    Audit__TableServiceUri         = var.audit_storage.table_service_uri
+    Audit__ContainerName           = var.audit_storage.container_name
+    Audit__TableNamePrefix         = var.audit_storage.table_name_prefix
+    Audit__ShipIntervalMinutes     = tostring(var.audit_storage.ship_interval_minutes)
+    Audit__ManagedIdentityClientId = var.app_identity.client_id
+  }
+
   api_environment = merge({
     ASPNETCORE_ENVIRONMENT                = "Production"
     Email__Enabled                        = tostring(var.mail_delivery.enabled)
@@ -90,7 +100,7 @@ locals {
     Email__FromName    = var.mail_delivery.from_name
     } : {}, {
     for version, pem in var.key_vault.jwt_validation_public_keys : "Jwt__ValidationPublicKeys__${version}" => pem
-  }, local.hsn_plain_environment, local.file_storage_environment, var.peer_environment)
+  }, local.hsn_plain_environment, local.file_storage_environment, local.audit_environment, var.peer_environment)
 
   web_environment = {
     HTTP_PORT  = "4000"

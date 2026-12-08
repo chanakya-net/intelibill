@@ -7,8 +7,8 @@ Design, identities and invariants: [architecture_doc/architecture.md](architectu
 
 | Path | Holds |
 |---|---|
-| `bootstrap/` | Resource group, state account and containers, GitHub identities and custom roles. Applied by an operator. |
-| `envs/dev/` | PostgreSQL, Key Vaults, tenant-files blob storage, workload identities, Container Apps and migration jobs. Applied by the workflow. |
+| `bootstrap/` | Resource group, state account and containers, GitHub identities and custom roles (deploy, audit writer, audit table rotator). Applied by an operator. |
+| `envs/dev/` | PostgreSQL, Key Vaults, tenant-files blob storage, audit trail storage and table rotator job, workload identities, Container Apps and migration jobs. Applied by the workflow. |
 | `modules/` | Components used by `envs/dev`. |
 | `scripts/` | Outbound address discovery, the firewall plan guard and the live-settings guard the workflow runs. |
 
@@ -160,6 +160,41 @@ For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off
   access disabled, an ARM-managed `tenant-files` container, and container-scoped `Storage Blob Data Contributor` for
   the Merchant API runtime identity only. Lifecycle rules delete `tenant-files/exports/` block blobs after 8 days and
   `tenant-files/tally-batches/` after 91 days; `tenant-files/gstr2b-imports/` has no auto-delete rule.
+- **Merchant audit trail storage and table rotator.** `envs/dev/audit-storage.tf` provisions a separate `StorageV2`
+  account (`audit_storage_account_name`, defaulting to `intelibilldevaudit`, `Standard_LRS` in Dev) in `centralindia`
+  with shared keys and anonymous blob access disabled, a private `audit` container with an unlocked container-level
+  WORM policy (`audit_retention_days`, `1` in Dev; `allowProtectedAppendWrites = true`), and a scheduled table rotator
+  job (`intelibill-dev-audit-rotator`, running at `00:15` and `12:15` UTC).
+  - **Rollout order:** apply `.tofu/bootstrap` first to create the `Intelibill Audit Writer` and
+    `Intelibill Audit Table Rotator` custom roles, then apply `envs/dev` to create the account and wire `Audit__*`
+    settings, then deploy the Merchant API (`AuditOptions` validates on start).
+  - **Manual rotator run:** if daily tables are missing or need immediate cleanup, start the job on demand:
+
+    ```bash
+    az containerapp job start \
+      --name intelibill-dev-audit-rotator \
+      --resource-group "$AZURE_RESOURCE_GROUP"
+    ```
+
+  - **Production WORM lock (never in OpenTofu):** keep Dev unlocked so it stays rebuildable. In production, after
+    setting `audit_retention_days = 2920` (8 years) and verifying a test append and read, lock the container policy
+    manually using its ETag:
+
+    ```bash
+    etag="$(az storage container immutability-policy show \
+      --account-name "$AUDIT_ACCOUNT" \
+      --container-name audit \
+      --resource-group "$AZURE_RESOURCE_GROUP" \
+      --query etag -o tsv)"
+    az storage container immutability-policy lock \
+      --account-name "$AUDIT_ACCOUNT" \
+      --container-name audit \
+      --resource-group "$AZURE_RESOURCE_GROUP" \
+      --if-match "$etag"
+    ```
+
+    A locked policy cannot be shortened or deleted and prevents deleting the storage account until all retention
+    periods expire.
 - **Firewall-only change.** Plan with `-target=module.database.azurerm_postgresql_flexible_server_firewall_rule.allowed`
   and check the saved plan for changes to its dependencies.
 - **Replacing the Container Apps environment.** Pause the deployment workflow. Keep the old addresses in

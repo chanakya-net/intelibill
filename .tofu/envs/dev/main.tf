@@ -71,6 +71,13 @@ module "environment_infrastructure" {
     service_uri    = local.tenant_files_blob_uri
     container_name = local.tenant_files_container_name
   }
+  audit_storage = {
+    blob_service_uri      = local.audit_blob_uri
+    table_service_uri     = local.audit_table_uri
+    container_name        = local.audit_container_name
+    table_name_prefix     = local.audit_table_prefix
+    ship_interval_minutes = local.audit_ship_interval
+  }
   bootstrap_image = var.bootstrap_image
   application_images = {
     api = lookup(local.deployed_app_images, "intelibill-${local.env}-api", var.bootstrap_image)
