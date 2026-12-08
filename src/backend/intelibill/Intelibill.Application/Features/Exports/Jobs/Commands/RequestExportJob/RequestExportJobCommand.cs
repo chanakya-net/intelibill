@@ -2,6 +2,7 @@ using System.Text.Json;
 using ErrorOr;
 using FluentValidation;
 using FluentValidation.Results;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Domain.Entities;
@@ -80,6 +81,7 @@ public sealed class RequestExportJobCommandHandler(
     IUnitOfWork unitOfWork,
     IExportJobWakeupSignal wakeupSignal,
     IExportJobLimitPolicy limitPolicy,
+    IAuditRecorder auditRecorder,
     TimeProvider clock)
 {
     private const string OperationKeyConstraintName = "ux_export_jobs_shop_id_operation_key";
@@ -121,6 +123,16 @@ public sealed class RequestExportJobCommandHandler(
         try
         {
             await exportJobRepository.AddAsync(job, cancellationToken);
+            auditRecorder.Stage(new StagedAuditEvent(
+                job.ShopId,
+                AuditActions.ExportJobRequested,
+                AuditCategory.Fact,
+                new AuditEntityRef("ExportJob", job.Id.ToString("D")),
+                Summary: new Dictionary<string, string?>
+                {
+                    ["exportKind"] = job.Kind.ToString(),
+                    ["jobId"] = job.Id.ToString("D"),
+                }));
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
         catch (Exception ex) when (unitOfWork.IsUniqueViolation(ex, OperationKeyConstraintName))

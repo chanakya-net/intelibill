@@ -58,6 +58,15 @@ claiming and retention then visit just those shops, one at a time, through `ITen
 stays behind row-level security. Export artifacts live in `ITenantFileStore` under
 `exports/{shopId:N}/{jobId:N}`, where every read, write and delete validates the shop segment.
 
+Merchant audit outbox rows (`audit_outbox`) use direct shop isolation (`audit_outbox_shop_isolation`, classified
+`TenantBusinessData`), with the table-owner read clause so the read-only `SECURITY DEFINER` lookup
+`audit_outbox_pending_shops(p_after uuid)` can return pending shop identifiers and oldest timestamps without opening
+a transaction for idle shops. The lookup refuses callers carrying `app.active_shop_id` or `app.current_user_id` and
+is executable only by the runtime role. Runtime grants explicitly revoke `UPDATE` on `audit_outbox` (and the
+runtime role never holds `TRUNCATE`), leaving `SELECT, INSERT, DELETE` so the shipper can drain shipped batches
+under `ITenantWriteScope.EnterAsync(shopId)`. Only `AuditOutboxRepository` deletes shipped rows; a source test
+enforces that no other code deletes from `audit_outbox`.
+
 ## Classify a new table
 
 1. Add one entry to `TenantPolicyManifest.Entries`: `Tenant`, `Child`, or `Exempt` with a written reason.

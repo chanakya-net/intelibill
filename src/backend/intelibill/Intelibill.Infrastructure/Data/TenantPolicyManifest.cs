@@ -81,6 +81,7 @@ public static class TenantPolicyManifest
     public static IReadOnlyList<TenantPolicyEntry> Entries { get; } =
     [
         // ── Tenant business data: isolated on its own shop_id ────────────────
+        Tenant("audit_outbox"),
         Tenant("bank_accounts"),
         Tenant("license_grant_evidence"),
         Tenant("license_history_review_observations"),

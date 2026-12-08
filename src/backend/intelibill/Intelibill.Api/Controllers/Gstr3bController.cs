@@ -1,5 +1,7 @@
 using ErrorOr;
 using Intelibill.Api.Extensions;
+using Intelibill.Api.Filters.Audit;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Common.Security;
@@ -39,6 +41,7 @@ public sealed class Gstr3bController(IMessageBus bus) : AuthenticatedControllerB
 
     [HttpGet("export")]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(AuditActions.GstReturnFileDownloaded, "GstReturn", ExportKind = "Gstr3b")]
     public async Task<IActionResult> Export(
         [FromQuery] string? period, [FromQuery] string? format, [FromQuery] string? view, CancellationToken ct)
     {

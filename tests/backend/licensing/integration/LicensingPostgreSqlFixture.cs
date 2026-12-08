@@ -353,6 +353,9 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
             GRANT EXECUTE ON FUNCTION public.finish_entitlement_delivery(uuid,uuid,timestamptz,boolean,boolean,text) TO merchant_runtime;
             GRANT EXECUTE ON FUNCTION public.due_merchant_entitlement_reconciliation(timestamptz) TO merchant_runtime;
             DO $$ BEGIN
+                IF to_regclass('public.audit_outbox') IS NOT NULL THEN
+                    REVOKE UPDATE ON public.audit_outbox FROM merchant_runtime;
+                END IF;
                 IF to_regprocedure('public.pending_shop_enforcement_activations()') IS NOT NULL THEN
                     GRANT EXECUTE ON FUNCTION public.pending_shop_enforcement_activations() TO merchant_runtime;
                 END IF;
@@ -361,6 +364,9 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
                 END IF;
                 IF to_regprocedure('public.expired_export_job_shops(timestamptz,uuid)') IS NOT NULL THEN
                     GRANT EXECUTE ON FUNCTION public.expired_export_job_shops(timestamptz,uuid) TO merchant_runtime;
+                END IF;
+                IF to_regprocedure('public.audit_outbox_pending_shops(uuid)') IS NOT NULL THEN
+                    GRANT EXECUTE ON FUNCTION public.audit_outbox_pending_shops(uuid) TO merchant_runtime;
                 END IF;
             END $$;
             """);

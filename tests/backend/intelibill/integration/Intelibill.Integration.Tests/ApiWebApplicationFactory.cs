@@ -48,6 +48,7 @@ public sealed class ApiWebApplicationFactory(
         "BillingChangeHintListener",
         "ExportJobWorker",
         "ExportJobRetentionWorker",
+        "AuditShipperWorker",
     };
 
     private readonly Lock _clientGate = new();
@@ -384,6 +385,7 @@ public sealed class ApiWebApplicationFactory(
             ["Jwt:AccessTokenExpiryMinutes"] = "15",
             ["Jwt:RefreshTokenExpiryDays"] = "7",
             ["RateLimiting:BucketKey"] = RateLimitTestPeers.BucketKey,
+            ["Audit:Provider"] = "Disabled",
         });
 
         // Tests that measure a lock budget itself keep production's values.
