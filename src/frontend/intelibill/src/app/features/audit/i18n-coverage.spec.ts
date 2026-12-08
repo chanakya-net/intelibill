@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -64,6 +63,10 @@ const CORE_AUDIT_WIRING_KEYS: readonly string[] = [
   'apiErrors.auditArchiveNotConfigured',
 ];
 
+// Angular's test builder bundles specs into shared chunks, so import.meta.url does not point at this
+// folder in a full run; resolve from the project root as the other i18n specs do.
+const AUDIT_FEATURE_DIR = join(process.cwd(), 'src/app/features/audit');
+
 const KEY_PREFIXES = ['audit.', 'apiErrors.', 'notifications.', 'shell.', 'common.'] as const;
 const STATIC_KEY_REGEX = /['"]([a-z][a-zA-Z0-9]*\.[a-zA-Z0-9_.]+)['"]/g;
 
@@ -104,9 +107,8 @@ function collectFeatureSourceFiles(dir: string): string[] {
 }
 
 function extractStaticKeysFromAuditFeature(): string[] {
-  const featureDir = dirname(fileURLToPath(import.meta.url));
   const found = new Set<string>();
-  for (const filePath of collectFeatureSourceFiles(featureDir)) {
+  for (const filePath of collectFeatureSourceFiles(AUDIT_FEATURE_DIR)) {
     const content = readFileSync(filePath, 'utf8');
     for (const match of content.matchAll(STATIC_KEY_REGEX)) {
       const candidate = match[1];
@@ -163,8 +165,7 @@ describe('audit log translations', () => {
   });
 
   it('does not use raw HTML datalist comboboxes that leak backend codes in audit templates', () => {
-    const featureDir = dirname(fileURLToPath(import.meta.url));
-    const templates = collectFeatureSourceFiles(featureDir).filter((file) => file.endsWith('.html'));
+      const templates = collectFeatureSourceFiles(AUDIT_FEATURE_DIR).filter((file) => file.endsWith('.html'));
     expect(templates.length).toBeGreaterThan(0);
 
     for (const templatePath of templates) {
