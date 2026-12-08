@@ -22,24 +22,17 @@ public sealed class AcceptShopInvitationCommandHandler(
         CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-
         await using var transaction = await authority.BeginAsync(cancellationToken);
 
-        // Unlocked read first, only to learn which accounts and shop the lock protocol has to
-        // cover. Every decision below is made against the locked re-read.
+        // Unlocked read first, only to learn which accounts and shop the lock protocol covers.
         var offer = await authority.PeekInvitationAsync(command.InvitationId, cancellationToken);
-        if (offer is null)
-            return Errors.Users.InvitationNotFound;
+        if (ValidatePeekedOffer(offer, command.Token, now) is { } offerError)
+            return offerError;
 
-        // A valid invitation identifies the target independently of the device's selected shop.
-        if (!offer.IsPending(now) || !InvitationTokens.Matches(offer.TokenHash, command.Token))
-            return Errors.Users.InvitationNotAcceptable;
-        await tenantScope.EnterAsync(offer.ShopId, cancellationToken);
+        await tenantScope.EnterAsync(offer!.ShopId, cancellationToken);
         var licence = await fence.EnterAsync(offer.ShopId, LicenceAction.OperationalCapacity, cancellationToken);
 
         await authority.LockUsersAsync([command.ActorUserId, offer.InvitedByUserId], cancellationToken);
-        // Revocation takes the same account lock, so a device signed out while this request queued
-        // is refused here, before any seat detail or write.
         if (!await IsLiveAsync(command, cancellationToken))
             return Errors.Auth.SessionInvalidated;
         if (!await authority.LockShopAsync(offer.ShopId, cancellationToken))
@@ -49,53 +42,60 @@ public sealed class AcceptShopInvitationCommandHandler(
         if (actor is null || !actor.IsLoginEnabled)
             return Errors.Auth.UserNotFound;
 
-        // The invitation row is the serialization point for concurrent redemptions: the second
-        // transaction waits here and then sees it consumed.
         var invitation = await authority.LockInvitationAsync(command.InvitationId, cancellationToken);
-        if (invitation is null)
-            return Errors.Users.InvitationNotFound;
+        if (ValidateLockedInvitation(actor, invitation, command, now) is { } invitationError)
+            return invitationError;
 
-        if (InvitationRefusal(actor, invitation, command, now) is { } refusal)
-            return refusal;
-
-        // An invitation is only as live as the authority that issued it. If the inviter has lost
-        // ownership of the shop, or their membership has moved on since the offer was made, the
-        // grant is stale rather than honoured.
-        var inviter = await authority.LockMembershipAsync(invitation.ShopId, invitation.InvitedByUserId, cancellationToken);
+        var inviter = await authority.LockMembershipAsync(invitation!.ShopId, invitation.InvitedByUserId, cancellationToken);
         if (!IsInviterAuthorityCurrent(inviter, invitation))
             return Errors.Users.InvitationNotAcceptable;
 
-        if (licence.IsError) return licence.Errors;
-        if (licence.Value.SuspensionDenial() is { } denied) return denied;
+        if (licence.IsError)
+            return licence.Errors;
+        if (licence.Value.SuspensionDenial() is { } denied)
+            return denied;
 
         var membership = await authority.LockMembershipAsync(invitation.ShopId, command.ActorUserId, cancellationToken);
-
-        // Every authority lock is now held. The device session is judged again at this instant: one
-        // that lapsed while queued behind the shop root neither seats anyone nor learns the shop is full.
         if (!await IsLiveAsync(command, cancellationToken))
             return Errors.Auth.SessionInvalidated;
 
-        // The offer's deadline is judged when every lock is held, not when the request arrived:
-        // an offer that lapsed while queued neither seats anyone nor reports a full shop.
         var decidedAt = clock.GetUtcNow();
         if (!invitation.IsPending(decidedAt))
             return Errors.Users.InvitationNotAcceptable;
 
-        // Joining or rejoining takes a seat; the offer stays pending when none is free.
         if (membership is not { IsActive: true }
             && await SeatDenialAsync(licence.Value, invitation.ShopId, cancellationToken) is { } full)
             return full;
 
         membership = await SeatMemberAsync(command, actor, invitation, membership, cancellationToken);
-
-        // Already-active members get an idempotent result: the offer is consumed, the membership
-        // is untouched, and no second row appears.
         invitation.Accept(command.ActorUserId, decidedAt);
 
         if (!await authority.CommitAsync(cancellationToken))
             return Errors.Users.InvitationNotAcceptable;
 
         return ToDto(actor, membership);
+    }
+
+    private static Error? ValidatePeekedOffer(ShopInvitation? offer, string token, DateTimeOffset now)
+    {
+        if (offer is null)
+            return Errors.Users.InvitationNotFound;
+
+        return offer.IsPending(now) && InvitationTokens.Matches(offer.TokenHash, token)
+            ? null
+            : Errors.Users.InvitationNotAcceptable;
+    }
+
+    private static Error? ValidateLockedInvitation(
+        User actor,
+        ShopInvitation? invitation,
+        AcceptShopInvitationCommand command,
+        DateTimeOffset now)
+    {
+        if (invitation is null)
+            return Errors.Users.InvitationNotFound;
+
+        return InvitationRefusal(actor, invitation, command, now);
     }
 
     private static Error? InvitationRefusal(
