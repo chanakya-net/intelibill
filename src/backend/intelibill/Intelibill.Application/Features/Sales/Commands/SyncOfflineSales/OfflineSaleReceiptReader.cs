@@ -1,3 +1,4 @@
+using Intelibill.Application.Common.Audit;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -8,8 +9,13 @@ namespace Intelibill.Application.Features.Sales.Commands.SyncOfflineSales;
 public sealed class OfflineSaleReceiptReader(
     IInvoiceLeaseRepository invoiceLeaseRepository,
     IShopRepository shopRepository,
-    IOfflineSubmissionRepository offlineSubmissionRepository)
+    IOfflineSubmissionRepository offlineSubmissionRepository,
+    IAuditActorScope? auditActorScope = null)
 {
+    internal IDisposable? BeginDeviceAuditScope(Guid userId, ShopRole role, string deviceId) =>
+        auditActorScope is not null && !string.IsNullOrWhiteSpace(deviceId)
+            ? auditActorScope.UseDevice(userId, role.ToString(), deviceId)
+            : null;
     /// <summary>Builds the envelope to record for the invoice, with the reserved range its number was found in.</summary>
     internal async Task<(OfflineSubmission Candidate, InvoiceLease? IncomingLease)> ReadCandidateAsync(
         SyncOfflineSalesCommand command,

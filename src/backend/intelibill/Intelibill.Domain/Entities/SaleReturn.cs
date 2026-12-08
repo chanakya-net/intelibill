@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 using Intelibill.Domain.Policies;
 using Intelibill.Domain.ValueObjects;
 
@@ -191,6 +192,7 @@ public sealed class SaleReturn : BaseEntity
         foreach (var item in items)
             item.BelongTo(saleReturn.Id);
         saleReturn._items.AddRange(items);
+        saleReturn.RaiseRecordedEvent();
         return saleReturn;
     }
 
@@ -223,6 +225,15 @@ public sealed class SaleReturn : BaseEntity
                 _gstOutwardLines.AddRange(GstOutwardProjection.ForCreditNoteCancellation(originalRows));
             }
         }
+
+        AddDomainEvent(new SaleReturnVoidedDomainEvent(
+            ShopId,
+            Id,
+            SaleId,
+            ReturnNumber,
+            TotalRefundAmount,
+            VoidReason!,
+            voidedBusinessDate));
 
         return Result.Success;
     }
@@ -347,6 +358,20 @@ public sealed class SaleReturn : BaseEntity
 
         return Result.Success;
     }
+
+    private void RaiseRecordedEvent() =>
+        AddDomainEvent(new SaleReturnRecordedDomainEvent(
+            ShopId,
+            Id,
+            SaleId,
+            ReturnNumber,
+            TotalRefundAmount,
+            DueReductionAmount,
+            PayoutAmount,
+            PayoutDestination,
+            TotalTaxAmount,
+            _items.Count,
+            BusinessDate));
 
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

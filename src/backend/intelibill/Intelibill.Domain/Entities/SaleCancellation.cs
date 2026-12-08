@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
+using Intelibill.Domain.Events;
 using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Domain.Entities;
@@ -105,6 +106,16 @@ public sealed class SaleCancellation : BaseEntity
         }
         if (cancellation._lines.Sum(x => x.RevenueAmount) != input.RevenueAmount)
             return Error.Validation("SaleCancellation.LinesIncomplete", "Cancellation lines must reconcile to the original revenue.");
+
+        cancellation.AddDomainEvent(new SaleCancelledDomainEvent(
+            cancellation.ShopId,
+            cancellation.SaleId,
+            cancellation.Id,
+            cancellation.OriginalInvoiceNumber,
+            cancellation.TotalAmount,
+            cancellation.CashRefundAmount,
+            cancellation.DueReductionAmount,
+            cancellation.Reason));
 
         return cancellation;
     }

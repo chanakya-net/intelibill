@@ -1,6 +1,7 @@
 using Intelibill.Domain.Common;
 using ErrorOr;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 using Intelibill.Domain.Policies;
 using Intelibill.Domain.ValueObjects;
 
@@ -139,6 +140,7 @@ public sealed partial class Sale : BaseEntity
             CreditNoteAppliedAmount = creditNoteAppliedAmount,
         };
         sale._items.AddRange(items);
+        sale.RaiseRecordedEvent();
         return sale;
     }
 
@@ -182,5 +184,39 @@ public sealed partial class Sale : BaseEntity
     {
         _items.AddRange(items);
         return this;
+    }
+
+    private void RaiseRecordedEvent()
+    {
+        if (Source == SaleSource.Offline)
+        {
+            AddDomainEvent(new OfflineInvoicePostedDomainEvent(
+                ShopId,
+                Id,
+                InvoiceNumber,
+                DeviceId,
+                ClientSaleId,
+                TotalAmount,
+                TotalTaxAmount,
+                PaidAmount,
+                DueAmount,
+                PaymentMethod,
+                _items.Count,
+                BusinessDate));
+            return;
+        }
+
+        AddDomainEvent(new SaleRecordedDomainEvent(
+            ShopId,
+            Id,
+            InvoiceNumber,
+            TotalAmount,
+            TotalTaxAmount,
+            PaidAmount,
+            DueAmount,
+            CreditNoteAppliedAmount,
+            PaymentMethod,
+            _items.Count,
+            BusinessDate));
     }
 }

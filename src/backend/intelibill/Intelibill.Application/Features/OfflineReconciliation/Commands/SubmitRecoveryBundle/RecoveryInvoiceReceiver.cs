@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Features.OfflineReconciliation.DTOs;
 using Intelibill.Application.Features.Sales.Commands.SyncOfflineSales;
@@ -17,8 +18,13 @@ public sealed class RecoveryInvoiceReceiver(
     IOfflineSalePoster salePoster,
     IInvoiceLeaseRepository invoiceLeaseRepository,
     IShopRepository shopRepository,
-    IOfflineSubmissionRepository submissionRepository)
+    IOfflineSubmissionRepository submissionRepository,
+    IAuditActorScope? auditActorScope = null)
 {
+    internal IDisposable? BeginDeviceAuditScope(Guid userId, ShopRole role, string deviceId) =>
+        auditActorScope is not null && !string.IsNullOrWhiteSpace(deviceId)
+            ? auditActorScope.UseDevice(userId, role.ToString(), deviceId)
+            : null;
     /// <summary>
     /// Checks the invoice's identity, structure, lease and issuer, then records the submission.
     /// A rejection is returned as its result; otherwise the recorded submission and incoming lease.

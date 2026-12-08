@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -74,7 +75,7 @@ public sealed class PaymentReceipt : BaseEntity
         if (expenseId.HasValue && partyType != PaymentPartyType.Supplier)
             return Error.Validation("Payment.ExpenseNotAllowed", "Only a supplier payment can carry an expense.");
 
-        return new PaymentReceipt
+        var receipt = new PaymentReceipt
         {
             ShopId = shopId,
             PartyType = partyType,
@@ -90,6 +91,16 @@ public sealed class PaymentReceipt : BaseEntity
             ExpenseId = expenseId,
             CreatedBy = createdBy,
         };
+        receipt.AddDomainEvent(new PaymentReceiptRecordedDomainEvent(
+            receipt.ShopId,
+            receipt.Id,
+            receipt.PartyType,
+            receipt.PartyId,
+            receipt.Amount,
+            receipt.Method,
+            receipt.BusinessDate,
+            receipt.BankAccountId));
+        return receipt;
     }
 
     /// <summary>The allocation target type this receipt's party can settle.</summary>
