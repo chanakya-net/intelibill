@@ -1,3 +1,4 @@
+using Intelibill.Application.Common.Audit;
 using Intelibill.Domain.Interfaces;
 using Intelibill.Shared.Web.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -5,7 +6,9 @@ using Npgsql;
 
 namespace Intelibill.Infrastructure.Data;
 
-public class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
+public class UnitOfWork(
+    ApplicationDbContext context,
+    AuditStagingBuffer? auditStagingBuffer = null) : IUnitOfWork
 {
     public bool HasActiveTransaction => context.Database.CurrentTransaction is not null;
 
@@ -15,8 +18,11 @@ public class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
     public Task<int> SaveChangesAndCommitAsync(CancellationToken cancellationToken = default) =>
         context.SaveChangesAndCommitAsync(cancellationToken);
 
-    public void ClearChanges() =>
+    public void ClearChanges()
+    {
         context.ChangeTracker.Clear();
+        auditStagingBuffer?.Clear();
+    }
 
     public Task BeginTransactionAsync(CancellationToken cancellationToken = default) =>
         context.Database.BeginTransactionAsync(cancellationToken);
@@ -26,20 +32,28 @@ public class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
             ? context.Database.CurrentTransaction.CommitAsync(cancellationToken)
             : Task.CompletedTask;
 
-    public Task RollbackTransactionAsync(CancellationToken cancellationToken = default) =>
-        context.Database.CurrentTransaction is not null
-            ? context.Database.CurrentTransaction.RollbackAsync(cancellationToken)
-            : Task.CompletedTask;
+    public async Task RollbackTransactionAsync(CancellationToken cancellationToken = default)
+    {
+        auditStagingBuffer?.Clear();
+        if (context.Database.CurrentTransaction is not null)
+        {
+            await context.Database.CurrentTransaction.RollbackAsync(cancellationToken);
+        }
+    }
 
     public Task CreateSavepointAsync(string name, CancellationToken cancellationToken = default) =>
         context.Database.CurrentTransaction is not null
             ? context.Database.CurrentTransaction.CreateSavepointAsync(name, cancellationToken)
             : Task.CompletedTask;
 
-    public Task RollbackToSavepointAsync(string name, CancellationToken cancellationToken = default) =>
-        context.Database.CurrentTransaction is not null
-            ? context.Database.CurrentTransaction.RollbackToSavepointAsync(name, cancellationToken)
-            : Task.CompletedTask;
+    public async Task RollbackToSavepointAsync(string name, CancellationToken cancellationToken = default)
+    {
+        auditStagingBuffer?.Clear();
+        if (context.Database.CurrentTransaction is not null)
+        {
+            await context.Database.CurrentTransaction.RollbackToSavepointAsync(name, cancellationToken);
+        }
+    }
 
     public Task ReleaseSavepointAsync(string name, CancellationToken cancellationToken = default) =>
         context.Database.CurrentTransaction is not null

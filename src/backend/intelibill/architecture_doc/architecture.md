@@ -298,6 +298,46 @@ the fact that an offline invoice has already been handed to a customer:
 Hubs carry change notices, never records; clients refetch. Each send rechecks the recipient's authority. There is
 no backplane, so delivery reaches only clients connected to the replica that sends.
 
+## Audit trail
+
+Merchant audit events are captured into a tenant-isolated PostgreSQL outbox (`audit_outbox`, forced RLS with the
+table-owner read clause, `UPDATE` revoked from the runtime role, per-table autovacuum threshold 5,000) and shipped
+periodically off the database to immutable Blob storage plus a 7-day Azure Table search copy:
+
+- **Transactional capture**: handlers stage explicit events via `IAuditRecorder.Stage` (backed by scoped
+  `AuditStagingBuffer`) inside the write attempt immediately before `SaveChangesAsync`. `AuditCaptureInterceptor`
+  serializes staged events once per save through `AuditEventWriter` (version 1 NDJSON, UUIDv7 `id`, credential
+  names dropped and counted via `audit.event.fields_dropped`, personal fields recorded as `changed: true` with no
+  values, UTF-8 byte bounds of 256 B per string, 32 changes, and 16,384 B per event with `changes` → `summary` →
+  `context` truncation order, never throwing into a business save). Failed saves, `ClearChanges`,
+  `RollbackTransactionAsync`, and `RollbackToSavepointAsync` clear the buffer and detach unsaved outbox entries;
+  `SavedChangesAsync` clears the buffer and detaches saved outbox entries so retries never duplicate or leak events.
+- **Sensitive reads (fail closed)**: global `AuditedReadFilter` inspects every `FileResult`. Every controller HTTP
+  action reaching `File(...)` (directly or via a same-class helper) must carry `[AuditedRead]` or
+  `[NotAuditedRead("reason")]` (enforced by a Roslyn source test). Unmarked file responses are refused with HTTP
+  503 (`Errors.Audit.RecordingUnavailable.ToUnavailableResult()`). Audited downloads issue a single autocommit
+  `INSERT` through `IAuditOutboxWriter` (`ApplicationDbContext.Database.ExecuteSqlAsync`, so
+  `TenantContextCommandInterceptor` prepends `set_config` in the same round trip; this bypasses `IUnitOfWork`
+  deliberately because read requests have no unit of work to join). If the insert fails, the filter disposes any
+  opened file stream, increments `audit.read.recording_failures`, and answers 503 through the safe error path.
+  Account-scoped billing downloads carry `[NotAuditedRead]` until the account audit outbox arrives.
+- **Scheduled shipping**: `AuditShipperWorker` (`PeriodicTimer` on `Audit:ShipIntervalMinutes`, default 15 minutes)
+  asks the read-only `SECURITY DEFINER` lookup `audit_outbox_pending_shops` which shops have pending rows, so idle
+  shops open no transactions. For each shop batch (up to `MaxBatchEvents` rows, `MaxBatchesPerShopPerRun` batches),
+  `AuditShipper` runs two short transactions with no transaction held across network calls: tx A reads rows under
+  `ITenantWriteScope.EnterAsync(shopId)` and commits; outside any transaction, `AuditBlobArchive` appends one
+  complete gzip member per UTC day (split if > 4 MiB) to Hot WORM append blob
+  `{shopId:N}/{yyyy}/{MM}/{dd}.ndjson.gz` (using `If-None-Match: *` creation and append-only `blobs/add/action`),
+  and `AuditTableIndex` best-effort inserts entities (`PartitionKey = shopId:N`,
+  `RowKey = (MaxTicks - utcTicks):D19_eventId:N`, batches ≤ 100 entities and ≤ 3 MiB, 3 attempts, 409 per-entity
+  fallback) into daily tables `audit{yyyyMMdd}` within `SearchWindowDays`; tx B deletes the shipped ids. Only a
+  Blob append failure retains outbox rows; any Table failure is skipped and counted (`audit.table.skipped`) so
+  outbox rows still drain. Global outbox lag (`audit.outbox.lag_seconds`) is published once per tick (0 when idle)
+  with a warning log above `LagAlertMultiplier × ShipIntervalMinutes`.
+- **Startup guardrails**: `AuditOptions` validates on start (`ValidateOnStart`). `Audit:Provider = Disabled`,
+  `Audit:ConnectionString`, and `Audit:CreateIfNotExists = true` are strictly refused outside `Development` and
+  `Testing`.
+
 ## Security invariants
 
 - No external identity provider. An account exists only after its owner proves an email address or phone number;

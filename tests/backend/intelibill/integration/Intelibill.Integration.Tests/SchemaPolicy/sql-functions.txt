@@ -2,6 +2,7 @@
 # caller and opens a forced-RLS read, or a helper an RLS policy calls (.agents/rules/maintainability.md §4).
 # Some entries below still change state; they are being moved to C#. Delete a line when its function is
 # dropped. Add a line only for a read-only function, and say why in the PR.
+public.audit_outbox_pending_shops
 public.capacity_fence_shops
 public.claim_entitlement_delivery
 public.claimable_export_job_shops

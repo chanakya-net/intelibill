@@ -2,14 +2,17 @@ using Intelibill.Api.Internal;
 using System.Text;
 using Intelibill.Api.Controllers;
 using Intelibill.Api.Extensions;
+using Intelibill.Api.Filters.Audit;
 using Intelibill.Api.Hubs;
 using Intelibill.Api.Middleware;
 using Intelibill.Api.Middleware.RateLimiting;
 using Intelibill.Api.Options;
 using Intelibill.Api.Services;
+using Intelibill.Api.Services.Audit;
 using Intelibill.Api.Services.Realtime;
 using Intelibill.Api.Startup;
 using Intelibill.Application;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Behaviours;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
@@ -45,6 +48,7 @@ builder.Services.AddControllers(options =>
     {
         options.Filters.AddService<RateLimitFilter>(RateLimitFilter.FilterOrder);
         options.Filters.Add<SuspensionAccessFilter>();
+        options.Filters.AddService<AuditedReadFilter>();
     })
     .AddJsonOptions(opts =>
         opts.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
@@ -52,6 +56,8 @@ builder.Services.AddOpenApi();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<HttpCurrentSessionContext>();
 builder.Services.AddScoped<ICurrentSessionContext, CompositeCurrentSessionContext>();
+builder.Services.AddScoped<IAuditContext, HttpAuditContext>();
+builder.Services.AddScoped<AuditedReadFilter>();
 builder.Services.AddScoped<IDeviceMetadataProvider, HttpDeviceMetadataProvider>();
 builder.Services.AddScoped<RateLimitFilter>();
 builder.Services.AddSingleton<IRateLimitPolicyResolver, RateLimitPolicyResolver>();

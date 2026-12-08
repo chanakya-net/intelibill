@@ -134,7 +134,10 @@ WHERE n.nspname = 'public'
   AND c.relname <> '__EFMigrationsHistory'
   AND NOT (has_table_privilege(:'app_role', c.oid, 'SELECT')
        AND has_table_privilege(:'app_role', c.oid, 'INSERT')
-       AND has_table_privilege(:'app_role', c.oid, 'UPDATE')
+       AND (CASE WHEN c.relname = 'audit_outbox'
+                 THEN NOT has_table_privilege(:'app_role', c.oid, 'UPDATE')
+                 ELSE has_table_privilege(:'app_role', c.oid, 'UPDATE')
+            END)
        AND has_table_privilege(:'app_role', c.oid, 'DELETE'))
 ORDER BY c.relname;
 

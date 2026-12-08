@@ -54,7 +54,11 @@ grant select, insert, update, delete on all tables in schema public to intelibil
 grant usage, select on all sequences in schema public to intelibill_app;
 
 -- Bounded integration worker routines are private until explicitly granted.
+-- Audit outbox rows are append-and-drain only: the runtime role never updates them.
 DO $$ BEGIN
+  IF to_regclass('public.audit_outbox') IS NOT NULL THEN
+    REVOKE UPDATE ON public.audit_outbox FROM intelibill_app;
+  END IF;
   IF to_regprocedure('public.claim_entitlement_delivery(timestamptz,uuid)') IS NOT NULL THEN
     GRANT EXECUTE ON FUNCTION public.claim_entitlement_delivery(timestamptz,uuid) TO intelibill_app;
   END IF;
@@ -72,6 +76,9 @@ DO $$ BEGIN
   END IF;
   IF to_regprocedure('public.expired_export_job_shops(timestamptz,uuid)') IS NOT NULL THEN
     GRANT EXECUTE ON FUNCTION public.expired_export_job_shops(timestamptz,uuid) TO intelibill_app;
+  END IF;
+  IF to_regprocedure('public.audit_outbox_pending_shops(uuid)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.audit_outbox_pending_shops(uuid) TO intelibill_app;
   END IF;
 END $$;
 
@@ -100,6 +107,9 @@ where n.nspname = 'public'
   and c.relname <> '__EFMigrationsHistory'
   and not (has_table_privilege('intelibill_app', c.oid, 'SELECT')
        and has_table_privilege('intelibill_app', c.oid, 'INSERT')
-       and has_table_privilege('intelibill_app', c.oid, 'UPDATE')
+       and (case when c.relname = 'audit_outbox'
+                 then not has_table_privilege('intelibill_app', c.oid, 'UPDATE')
+                 else has_table_privilege('intelibill_app', c.oid, 'UPDATE')
+            end)
        and has_table_privilege('intelibill_app', c.oid, 'DELETE'))
 order by c.relname;

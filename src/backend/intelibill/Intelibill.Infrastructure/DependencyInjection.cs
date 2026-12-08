@@ -19,6 +19,7 @@ using Intelibill.Infrastructure.Data.Interceptors;
 using Intelibill.Infrastructure.Options;
 using Intelibill.Infrastructure.Observability;
 using Intelibill.Infrastructure.Repositories;
+using Intelibill.Infrastructure.Services.Audit;
 using Intelibill.Infrastructure.Services.Auth;
 using Intelibill.Infrastructure.Services.Exports;
 using Intelibill.Infrastructure.Services.Exports.Streaming;
@@ -57,6 +58,7 @@ public static class DependencyInjection
         AddExportServices(services);
         services.AddStorageAndExportJobs(configuration);
         services.AddExportStreamingProducers();
+        services.AddAuditTrail(configuration);
         AddSharedCaches(services, configuration);
         AddRateLimiting(services, configuration);
         AddExternalLookupServices(services);
@@ -135,11 +137,8 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        services.AddOptions<ProductLookupOptions>()
-            .Bind(configuration.GetSection(ProductLookupOptions.SectionName));
-
-        services.AddOptions<HsnServiceOptions>()
-            .Bind(configuration.GetSection(HsnServiceOptions.SectionName));
+        services.AddOptions<ProductLookupOptions>().Bind(configuration.GetSection(ProductLookupOptions.SectionName));
+        services.AddOptions<HsnServiceOptions>().Bind(configuration.GetSection(HsnServiceOptions.SectionName));
     }
 
     private static void AddRepositories(IServiceCollection services, IConfiguration configuration)

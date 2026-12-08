@@ -184,6 +184,10 @@ public static class DependencyInjection
         services.AddScoped<Features.OfflineReconciliation.Commands.SubmitRecoveryBundle.RecoveryOperatorAuthorizer>();
         services.AddScoped<Features.OfflineReconciliation.Commands.SubmitRecoveryBundle.RecoveryInvoiceReceiver>();
 
+        services.AddScoped<Common.Audit.AuditStagingBuffer>();
+        services.AddScoped<Common.Audit.IAuditRecorder>(sp => sp.GetRequiredService<Common.Audit.AuditStagingBuffer>());
+        services.AddSingleton<Common.Audit.AuditEventWriter>();
+
         return services;
     }
 }

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Storage;
 using Intelibill.Application.Features.Exports.Jobs;
@@ -24,6 +25,7 @@ public sealed class ExportJobHandlersTests
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IExportJobWakeupSignal _wakeupSignal = Substitute.For<IExportJobWakeupSignal>();
     private readonly IExportJobLimitPolicy _limitPolicy = Substitute.For<IExportJobLimitPolicy>();
+    private readonly IAuditRecorder _auditRecorder = Substitute.For<IAuditRecorder>();
     private readonly ITenantFileStore _fileStore = Substitute.For<ITenantFileStore>();
     private readonly FixedTimeProvider _clock = new(Now);
 
@@ -101,6 +103,12 @@ public sealed class ExportJobHandlersTests
         Assert.Equal(ExportJobState.Queued, result.Value.State);
         Assert.Equal("op-1", result.Value.OperationKey);
         await _jobRepository.Received(1).AddAsync(Arg.Any<ExportJob>(), Arg.Any<CancellationToken>());
+        _auditRecorder.Received(1).Stage(Arg.Is<StagedAuditEvent>(e =>
+            e.ShopId == ShopId
+            && e.Action == AuditActions.ExportJobRequested
+            && e.Category == AuditCategory.Fact
+            && e.Entity.Type == "ExportJob"
+            && e.Entity.Id == result.Value.Id.ToString("D")));
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await _wakeupSignal.Received(1).NotifyQueuedAsync(ShopId, result.Value.Id, Arg.Any<CancellationToken>());
     }
@@ -222,6 +230,7 @@ public sealed class ExportJobHandlersTests
         _unitOfWork,
         _wakeupSignal,
         _limitPolicy,
+        _auditRecorder,
         _clock);
 
     private DownloadExportJobFileQueryHandler CreateDownloadSut() => new(

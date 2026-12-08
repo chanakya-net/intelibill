@@ -48,6 +48,13 @@ internal sealed class MerchantStartupProbeFactory(
                 ["MerchantDeliveryPolling:Interval"] = "00:00:00.050",
                 // A parallel run can delay one in-process licensing reply past production's 5 s budget.
                 ["MerchantBillingDelegation:RequestTimeout"] = "00:00:30",
+                ["Audit:Provider"] = environment is "Development" or "Testing" ? "Disabled" : "Azure",
+                ["Audit:BlobServiceUri"] = environment is "Development" or "Testing"
+                    ? null
+                    : "https://audit-probe.blob.core.windows.net",
+                ["Audit:TableServiceUri"] = environment is "Development" or "Testing"
+                    ? null
+                    : "https://audit-probe.table.core.windows.net",
             });
             configuration.AddInMemoryCollection(TestDatabaseBudgets.Merchant);
             if (settings is not null) configuration.AddInMemoryCollection(settings);
@@ -58,7 +65,7 @@ internal sealed class MerchantStartupProbeFactory(
                 services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => new LocalTelemetrySink());
 
             var mailWorkers = services.Where(service => service.ServiceType == typeof(IHostedService)
-                && service.ImplementationType?.Name is "IdentityMailWorker" or "IdentitySmsWorker").ToArray();
+                && service.ImplementationType?.Name is "IdentityMailWorker" or "IdentitySmsWorker" or "AuditShipperWorker").ToArray();
             foreach (var worker in mailWorkers)
                 services.Remove(worker);
             if (PregeneratedHandlers.Enabled)

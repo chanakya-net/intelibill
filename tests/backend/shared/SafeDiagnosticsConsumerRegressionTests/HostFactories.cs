@@ -103,6 +103,7 @@ internal sealed class MerchantHost(NpgsqlConnectionStringBuilder runtime, bool m
                 ["Jwt:Audience"] = "merchant.test",
                 ["Observability:NewRelic:ApiKey"] = "test-only",
                 ["Observability:NewRelic:OtlpEndpoint"] = "http://127.0.0.1:1",
+                ["Audit:Provider"] = "Disabled",
             });
         });
         builder.ConfigureServices(services =>
@@ -111,7 +112,7 @@ internal sealed class MerchantHost(NpgsqlConnectionStringBuilder runtime, bool m
                 services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => new LocalTelemetrySink());
 
             var workers = services.Where(service => service.ServiceType == typeof(IHostedService)
-                && service.ImplementationType?.Name is "IdentityMailWorker" or "IdentitySmsWorker").ToArray();
+                && service.ImplementationType?.Name is "IdentityMailWorker" or "IdentitySmsWorker" or "AuditShipperWorker").ToArray();
             foreach (var worker in workers)
                 services.Remove(worker);
         });

@@ -1,6 +1,8 @@
 using System.Globalization;
 using ErrorOr;
 using Intelibill.Api.Extensions;
+using Intelibill.Api.Filters.Audit;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Features.Exports.Tally;
 using Microsoft.AspNetCore.Authorization;
@@ -16,6 +18,7 @@ public sealed class TallyExportsController(IMessageBus bus) : AuthenticatedContr
 {
     [HttpGet]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(AuditActions.TallyExportFileDownloaded, "TallyExport", ExportKind = "Tally")]
     public async Task<IActionResult> Export(
         [FromQuery] DateOnly from,
         [FromQuery] DateOnly to,
@@ -34,6 +37,7 @@ public sealed class TallyExportsController(IMessageBus bus) : AuthenticatedContr
 
     [HttpPost("batches")]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(AuditActions.TallyExportFileDownloaded, "TallyExportBatch", ExportKind = "TallyBatch")]
     public async Task<IActionResult> CreateBatch([FromBody] TallyExportSelection selection, CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } auth)
@@ -65,6 +69,11 @@ public sealed class TallyExportsController(IMessageBus bus) : AuthenticatedContr
 
     [HttpGet("batches/{id:guid}/file")]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(
+        AuditActions.TallyExportFileDownloaded,
+        "TallyExportBatch",
+        EntityIdRouteKey = "id",
+        ExportKind = "TallyBatch")]
     public async Task<IActionResult> GetFile(Guid id, CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } auth)
@@ -81,6 +90,7 @@ public sealed class TallyExportsController(IMessageBus bus) : AuthenticatedContr
     // parameter so the request shape matches the other Tally downloads.
     [HttpPost("opening-balances")]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(AuditActions.TallyExportFileDownloaded, "TallyExportBatch", ExportKind = "TallyOpeningBalances")]
     public async Task<IActionResult> OpeningBalances([FromQuery] DateOnly asOf, CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } auth)

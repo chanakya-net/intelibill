@@ -561,3 +561,4 @@ route	PUT api/shops/{shopId:guid}/tally-profile/ledger-mappings	BasicShopSetup	M
 writer	Intelibill.Infrastructure.Services.Exports.ExportJobRetentionWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.Exports.ExportJobWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.Exports.TallyExportRetentionWorker	InternalService	internal	-
+writer	Intelibill.Infrastructure.Services.Audit.AuditShipperWorker	InternalService	internal	-

@@ -3,6 +3,7 @@ using Intelibill.Application.Common.Security;
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Api.Extensions;
+using Intelibill.Api.Filters.Audit;
 using Intelibill.Application.Common.Gst;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Errors;
@@ -164,6 +165,7 @@ public sealed class ItemsController : AuthenticatedControllerBase
     [HttpPost("barcodes/labels")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.History)]
+    [NotAuditedRead("Item barcode label print is a non-sensitive operational print, not a data export.")]
     public async Task<IActionResult> PrintBarcodeLabels(
         [FromBody] PrintBarcodeLabelsRequest request,
         CancellationToken cancellationToken)

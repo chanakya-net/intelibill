@@ -1,6 +1,8 @@
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
+using Intelibill.Infrastructure.Data.Audit;
 using Microsoft.EntityFrameworkCore;
 using System.Reflection;
 using Wolverine;
@@ -10,10 +12,14 @@ namespace Intelibill.Infrastructure.Data;
 public class ApplicationDbContext(
     DbContextOptions<ApplicationDbContext> options,
     ICurrentSessionContext? currentSessionContext = null,
-    IMessageBus? messageBus = null) : DbContext(options)
+    IMessageBus? messageBus = null,
+    AuditStagingBuffer? auditStagingBuffer = null) : DbContext(options)
 {
     private readonly ICurrentSessionContext? _currentSessionContext = currentSessionContext;
     private readonly IMessageBus? _messageBus = messageBus;
+    internal AuditStagingBuffer? AuditStagingBuffer => auditStagingBuffer;
+
+    public DbSet<AuditOutboxEntry> AuditOutboxEntries => Set<AuditOutboxEntry>();
 
     public DbSet<OfflineExpiryEvidence> OfflineExpiryEvidence => Set<OfflineExpiryEvidence>();
     public DbSet<BatchDispositionChange> BatchDispositionChanges => Set<BatchDispositionChange>();

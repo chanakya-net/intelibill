@@ -86,11 +86,17 @@ internal static class RestrictedRuntimeRole
             alter default privileges in schema public
                 grant usage, select on sequences to {Name};
             do $$ begin
+                if to_regclass('public.audit_outbox') is not null then
+                    revoke update on public.audit_outbox from {Name};
+                end if;
                 if to_regprocedure('public.claimable_export_job_shops(timestamptz,uuid)') is not null then
                     grant execute on function public.claimable_export_job_shops(timestamptz,uuid) to {Name};
                 end if;
                 if to_regprocedure('public.expired_export_job_shops(timestamptz,uuid)') is not null then
                     grant execute on function public.expired_export_job_shops(timestamptz,uuid) to {Name};
+                end if;
+                if to_regprocedure('public.audit_outbox_pending_shops(uuid)') is not null then
+                    grant execute on function public.audit_outbox_pending_shops(uuid) to {Name};
                 end if;
             end $$;
             """);

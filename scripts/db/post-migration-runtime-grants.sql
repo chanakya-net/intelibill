@@ -13,6 +13,7 @@ GRANT SELECT ON public."__EFMigrationsHistory" TO :"runtime";
 \if :licensing
   REVOKE ALL ON SEQUENCE public.billing_finance_cursor_revision_seq FROM :"runtime";
   \set private_sequence 'public.billing_finance_cursor_revision_seq'
+  \set audit_outbox_table ''
   SELECT ARRAY[
     :'claim', :'finish',
     'public.due_entitlement_verification(timestamptz)',
@@ -45,13 +46,18 @@ GRANT SELECT ON public."__EFMigrationsHistory" TO :"runtime";
   ] AS routines \gset
 \else
   \set private_sequence ''
+  \set audit_outbox_table 'public.audit_outbox'
+  SELECT format('REVOKE UPDATE ON public.audit_outbox FROM %I', :'runtime')
+  WHERE to_regclass(nullif(:'audit_outbox_table', '')) IS NOT NULL
+  \gexec
   SELECT ARRAY[
     :'claim',
     :'finish',
     'public.due_merchant_entitlement_reconciliation(timestamptz)',
     'public.pending_shop_enforcement_activations()',
     'public.claimable_export_job_shops(timestamptz,uuid)',
-    'public.expired_export_job_shops(timestamptz,uuid)'
+    'public.expired_export_job_shops(timestamptz,uuid)',
+    'public.audit_outbox_pending_shops(uuid)'
   ] AS routines \gset
 \endif
 
@@ -80,7 +86,11 @@ WITH required AS (
     NOT EXISTS (
       SELECT FROM public_objects CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) AS rights(privilege)
       WHERE relkind IN ('r', 'p') AND oid <> 'public."__EFMigrationsHistory"'::regclass
-        AND (NOT has_table_privilege(:'runtime', oid, privilege)
+        AND (CASE
+            WHEN oid = to_regclass(nullif(:'audit_outbox_table', '')) AND privilege = 'UPDATE'
+              THEN has_table_privilege(:'runtime', oid, privilege)
+            ELSE NOT has_table_privilege(:'runtime', oid, privilege)
+          END
           OR has_table_privilege(:'runtime', oid, 'TRUNCATE, REFERENCES, TRIGGER, MAINTAIN'))
     ) AS tables_ok,
     has_table_privilege(:'runtime', 'public."__EFMigrationsHistory"', 'SELECT')
