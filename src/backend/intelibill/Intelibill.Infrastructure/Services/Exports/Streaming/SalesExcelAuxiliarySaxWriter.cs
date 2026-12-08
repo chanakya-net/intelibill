@@ -113,17 +113,7 @@ internal static class SalesExcelAuxiliarySaxWriter
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 totals.ReturnFinancialTotal += entry.FinancialAdjustment;
-                if (rollupsByInvoice is not null)
-                {
-                    if (!rollupsByInvoice.TryGetValue(entry.InvoiceNumber, out var rollup))
-                    {
-                        rollup = new SalesReturnInvoiceRollup();
-                        rollupsByInvoice[entry.InvoiceNumber] = rollup;
-                    }
-
-                    rollup.Add(entry);
-                }
-
+                RecordInvoiceRollup(rollupsByInvoice, entry);
                 WriteReturnRow(writer, entry, row++, sums);
             }
 
@@ -137,6 +127,24 @@ internal static class SalesExcelAuxiliarySaxWriter
 
         WriteReturnTotalsRow(writer, row - firstDataRow, firstDataRow, row + 1, sums);
         writer.SetAutoFilter(SalesSaxMetadataWriter.HeaderRowNumber, ReturnAdjustmentsColumnCount);
+    }
+
+    private static void RecordInvoiceRollup(
+        Dictionary<string, SalesReturnInvoiceRollup>? rollupsByInvoice,
+        ReturnAdjustmentEntry entry)
+    {
+        if (rollupsByInvoice is null)
+        {
+            return;
+        }
+
+        if (!rollupsByInvoice.TryGetValue(entry.InvoiceNumber, out var rollup))
+        {
+            rollup = new SalesReturnInvoiceRollup();
+            rollupsByInvoice[entry.InvoiceNumber] = rollup;
+        }
+
+        rollup.Add(entry);
     }
 
     public static void WriteCancellationsFromList(

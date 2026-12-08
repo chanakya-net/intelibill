@@ -125,28 +125,28 @@ internal static class ProfitLossExcelSaxWriter
         sheet.EndRow();
 
         var e = summary.Economics;
-        WriteSummaryAmount(sheet, row++, "Net sales excluding tax", e.NetSalesExcludingTax, currency: true);
-        WriteSummaryAmount(sheet, row++, "COGS", e.Cogs, currency: true);
-        WriteSummaryAmount(sheet, row++, "Stock loss", e.StockLoss, currency: true);
+        WriteSummaryAmount(sheet, row++, "Net sales excluding tax", e.NetSalesExcludingTax, SaxStyle.Amount);
+        WriteSummaryAmount(sheet, row++, "COGS", e.Cogs, SaxStyle.Amount);
+        WriteSummaryAmount(sheet, row++, "Stock loss", e.StockLoss, SaxStyle.Amount);
         WriteSummaryAmount(
             sheet,
             row++,
             "Returned goods wastage (already included in COGS)",
             e.ReturnedGoodsWastageIncludedInCogs,
-            currency: true);
-        WriteSummaryAmount(sheet, row++, "Gross trading profit", e.GrossTradingProfit, currency: true);
-        WriteSummaryNullableAmount(sheet, row++, "Operating expenses", e.OperatingExpenses, currency: true);
-        WriteSummaryNullableAmount(sheet, row++, "Operating profit", e.OperatingProfit, currency: true);
-        WriteSummaryNullableAmount(sheet, row++, "Gross margin %", e.GrossMarginPercent, currency: false);
-        WriteSummaryNullableAmount(sheet, row++, "Markup %", e.MarkupPercent, currency: false);
+            SaxStyle.Amount);
+        WriteSummaryAmount(sheet, row++, "Gross trading profit", e.GrossTradingProfit, SaxStyle.Amount);
+        WriteSummaryNullableAmount(sheet, row++, "Operating expenses", e.OperatingExpenses, SaxStyle.Amount);
+        WriteSummaryNullableAmount(sheet, row++, "Operating profit", e.OperatingProfit, SaxStyle.Amount);
+        WriteSummaryNullableAmount(sheet, row++, "Gross margin %", e.GrossMarginPercent, SaxStyle.DecimalShort);
+        WriteSummaryNullableAmount(sheet, row++, "Markup %", e.MarkupPercent, SaxStyle.DecimalShort);
         WritePlainPair(sheet, row++, "Operating profit status", e.OperatingProfitStatus);
-        WriteSummaryAmount(sheet, row++, "Period-wide unclassified expenses", e.UnclassifiedExpenseAmount, currency: true);
+        WriteSummaryAmount(sheet, row++, "Period-wide unclassified expenses", e.UnclassifiedExpenseAmount, SaxStyle.Amount);
         WritePlainPair(sheet, row++, "Limitations", string.Join(", ", e.Limitations));
         WriteSummaryCount(sheet, row++, "Invoice Count", summary.InvoiceCount);
         WriteSummaryCount(sheet, row++, "Return Count", summary.ReturnCount);
         WriteSummaryCount(sheet, row++, "Adjustment Count", summary.AdjustmentCount);
         WriteSummaryCount(sheet, row++, "Cancellation Count", summary.CancellationCount);
-        WriteSummaryAmount(sheet, row, "Cancellation Amount", summary.CancellationAmount, currency: true);
+        WriteSummaryAmount(sheet, row, "Cancellation Amount", summary.CancellationAmount, SaxStyle.Amount);
         return row;
     }
 
@@ -209,19 +209,19 @@ internal static class ProfitLossExcelSaxWriter
         sheet.EndRow();
     }
 
-    private static void WriteSummaryAmount(SaxSheetWriter sheet, int row, string label, decimal value, bool currency)
+    private static void WriteSummaryAmount(SaxSheetWriter sheet, int row, string label, decimal value, uint style)
     {
         sheet.BeginRow(row);
         sheet.WriteText(1, label, SaxStyle.Default);
-        sheet.WriteNumber(2, value, currency ? SaxStyle.Amount : SaxStyle.DecimalShort);
+        sheet.WriteNumber(2, value, style);
         sheet.EndRow();
     }
 
-    private static void WriteSummaryNullableAmount(SaxSheetWriter sheet, int row, string label, decimal? value, bool currency)
+    private static void WriteSummaryNullableAmount(SaxSheetWriter sheet, int row, string label, decimal? value, uint style)
     {
         sheet.BeginRow(row);
         sheet.WriteText(1, label, SaxStyle.Default);
-        WriteOptionalNumber(sheet, 2, value, currency ? SaxStyle.Amount : SaxStyle.DecimalShort);
+        WriteOptionalNumber(sheet, 2, value, style);
         sheet.EndRow();
     }
 
