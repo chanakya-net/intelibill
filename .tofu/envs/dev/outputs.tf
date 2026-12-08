@@ -58,3 +58,13 @@ output "dns_name_servers" {
   description = "Authoritative nameservers when the dev root manages DNS"
   value       = var.domain_name == null ? null : module.dns[0].name_servers
 }
+
+output "tenant_files_storage" {
+  description = "Dev private Azure Blob Storage account and container for merchant tenant files"
+  value = {
+    account_name   = azapi_resource.tenant_files_storage.name
+    account_id     = azapi_resource.tenant_files_storage.id
+    service_uri    = local.tenant_files_blob_uri
+    container_name = local.tenant_files_container_name
+  }
+}

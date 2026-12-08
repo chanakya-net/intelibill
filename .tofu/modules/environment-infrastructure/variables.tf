@@ -185,6 +185,25 @@ variable "hsn_service" {
   }
 }
 
+variable "file_storage" {
+  description = "Optional Azure Blob Storage contract for merchant tenant files (authenticated via the app managed identity)"
+  type = object({
+    service_uri    = string
+    container_name = string
+  })
+  default  = null
+  nullable = true
+
+  validation {
+    condition = var.file_storage == null ? true : (
+      can(regex("^https://[^\\s/]+$", var.file_storage.service_uri)) &&
+      can(regex("^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$", var.file_storage.container_name)) &&
+      !can(regex("--", var.file_storage.container_name))
+    )
+    error_message = "file_storage requires an https service_uri without a path and a 3-63 char lowercase container_name."
+  }
+}
+
 variable "bootstrap_image" {
   description = "Immutable public multi-architecture image used until pipelines publish application images"
   type        = string

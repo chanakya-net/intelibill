@@ -122,3 +122,15 @@ variable "domain_name" {
   type        = string
   default     = null
 }
+
+variable "tenant_files_storage_account_name" {
+  description = "Globally unique name for the dev tenant-files Azure Storage Account (3-24 lowercase letters and digits)"
+  type        = string
+  default     = "intelibilldevfiles"
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[a-z0-9]{3,24}$", var.tenant_files_storage_account_name))
+    error_message = "tenant_files_storage_account_name must be 3-24 lowercase letters and numbers."
+  }
+}
