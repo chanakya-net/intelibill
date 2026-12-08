@@ -45,6 +45,7 @@ internal static class StorageAndExportJobRegistration
         services.AddSingleton<ExportJobWakeupQueue>();
         services.AddSingleton<IExportJobWakeupSignal>(sp => sp.GetRequiredService<ExportJobWakeupQueue>());
         services.AddScoped<ExportJobClaimer>();
+        services.AddScoped<ExportJobLeaseKeeper>();
         services.AddScoped<ExportJobTempArtifactWriter>();
         services.AddScoped<IExportJobRunner, ExportJobRunner>();
         services.AddScoped<ExportJobRetentionService>();

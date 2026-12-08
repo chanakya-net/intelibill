@@ -12,8 +12,10 @@ using Intelibill.Infrastructure.Options;
 using Intelibill.Infrastructure.Services.Exports;
 using Intelibill.Infrastructure.Services.Storage;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 
@@ -262,8 +264,15 @@ public sealed class TenantFileStoreAndWorkerSessionTests : IDisposable
                     """{"gstFiguresHash":"abc123"}""");
             });
 
-        var writer = new ExportJobTempArtifactWriter([producer], store, options);
+        // The default lease renews every 100 seconds, so this quick run never reaches the database.
+        var leaseKeeper = new ExportJobLeaseKeeper(
+            Substitute.For<IServiceScopeFactory>(),
+            Microsoft.Extensions.Options.Options.Create(new ExportJobOptions()),
+            TimeProvider.System,
+            NullLogger<ExportJobLeaseKeeper>.Instance);
+        var writer = new ExportJobTempArtifactWriter([producer], store, options, leaseKeeper);
         var jobId = Guid.NewGuid();
+        var lease = new ExportJobLease(ShopA, jobId, 1);
         var context = new ExportJobExecutionContext(
             jobId,
             ShopA,
@@ -272,7 +281,7 @@ public sealed class TenantFileStoreAndWorkerSessionTests : IDisposable
             """{"returnType":"gstr1","period":"2026-04"}""",
             DateTimeOffset.UtcNow);
 
-        var result = await writer.ProduceAndUploadAsync(context, CancellationToken.None);
+        var result = await writer.ProduceAndUploadAsync(context, lease, CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal(payload.Length, result.Value.SizeBytes);
@@ -288,6 +297,7 @@ public sealed class TenantFileStoreAndWorkerSessionTests : IDisposable
         // Unsupported kind fails cleanly without leaving temp files.
         var unsupported = await writer.ProduceAndUploadAsync(
             context with { Kind = ExportJobKind.ProfitLoss },
+            lease,
             CancellationToken.None);
         Assert.True(unsupported.IsError);
         Assert.Equal(Errors.ExportJob.UnsupportedKind.Code, unsupported.FirstError.Code);

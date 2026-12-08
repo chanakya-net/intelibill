@@ -26,13 +26,27 @@ internal sealed record ExportJobUploadedArtifact(
 internal sealed class ExportJobTempArtifactWriter(
     IEnumerable<IExportStreamingProducer> producers,
     ITenantFileStore fileStore,
-    IOptions<FileStorageOptions> storageOptions)
+    IOptions<FileStorageOptions> storageOptions,
+    ExportJobLeaseKeeper leaseKeeper)
 {
     private const int BufferSize = 65536;
 
     public int ExportRetentionHours => storageOptions.Value.ExportRetentionHours;
 
-    public async Task<ErrorOr<ExportJobUploadedArtifact>> ProduceAndUploadAsync(
+    /// <summary>
+    /// Produces and uploads the artifact while the claim's lease is kept alive. Renewal has stopped when
+    /// this returns, so the caller can record the outcome on the job row.
+    /// </summary>
+    public Task<ErrorOr<ExportJobUploadedArtifact>> ProduceAndUploadAsync(
+        ExportJobExecutionContext context,
+        ExportJobLease lease,
+        CancellationToken cancellationToken) =>
+        leaseKeeper.RunWhileLeasedAsync(
+            lease,
+            leasedToken => ProduceAndUploadUnderLeaseAsync(context, leasedToken),
+            cancellationToken);
+
+    private async Task<ErrorOr<ExportJobUploadedArtifact>> ProduceAndUploadUnderLeaseAsync(
         ExportJobExecutionContext context,
         CancellationToken cancellationToken)
     {
@@ -123,6 +137,8 @@ internal sealed partial class ExportJobRunner(
     TimeProvider clock,
     ILogger<ExportJobRunner> logger) : IExportJobRunner
 {
+    private static readonly TimeSpan ShutdownReleaseBudget = TimeSpan.FromSeconds(5);
+
     public async Task RunClaimedJobAsync(
         Guid shopId,
         Guid jobId,
@@ -140,7 +156,7 @@ internal sealed partial class ExportJobRunner(
 
         var job = await db.ExportJobs
             .SingleOrDefaultAsync(row => row.ShopId == shopId && row.Id == jobId, cancellationToken);
-        if (job is null || job.State != ExportJobState.Running)
+        if (job is null || job.State != ExportJobState.Running || job.AttemptCount != header.AttemptCount)
         {
             return;
         }
@@ -156,7 +172,7 @@ internal sealed partial class ExportJobRunner(
             return;
         }
 
-        await ExecuteProducerAsync(job, cancellationToken);
+        await ExecuteProducerAsync(job, new ExportJobLease(shopId, jobId, header.AttemptCount), cancellationToken);
     }
 
     private async Task<ClaimedJobHeader?> ReadClaimedHeaderAsync(
@@ -169,14 +185,14 @@ internal sealed partial class ExportJobRunner(
 
         var header = await db.ExportJobs.AsNoTracking()
             .Where(row => row.ShopId == shopId && row.Id == jobId && row.State == ExportJobState.Running)
-            .Select(row => new ClaimedJobHeader(row.RequestedBy))
+            .Select(row => new ClaimedJobHeader(row.RequestedBy, row.AttemptCount))
             .SingleOrDefaultAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return header;
     }
 
-    private async Task ExecuteProducerAsync(ExportJob job, CancellationToken cancellationToken)
+    private async Task ExecuteProducerAsync(ExportJob job, ExportJobLease lease, CancellationToken cancellationToken)
     {
         var context = new ExportJobExecutionContext(
             job.Id,
@@ -188,7 +204,15 @@ internal sealed partial class ExportJobRunner(
 
         try
         {
-            var result = await artifactWriter.ProduceAndUploadAsync(context, cancellationToken);
+            var result = await artifactWriter.ProduceAndUploadAsync(context, lease, cancellationToken);
+            // The lease renewals changed the row version; reload it and give up if another worker
+            // reclaimed the job, so this run never overwrites the newer claim.
+            if (!await ReloadIfStillClaimedAsync(job, lease, cancellationToken))
+            {
+                LogClaimSuperseded(logger, job.Id, job.ShopId, lease.Attempt);
+                return;
+            }
+
             if (result.IsError)
             {
                 var firstError = result.FirstError;
@@ -215,17 +239,60 @@ internal sealed partial class ExportJobRunner(
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            await ReleaseClaimForShutdownAsync(job, lease);
             throw;
         }
         catch (Exception ex)
         {
             LogExecutionFailure(logger, job.Id, job.ShopId, job.Kind, ex.GetType().Name);
-            await HandleUnexpectedFailureAsync(job, cancellationToken);
+            await HandleUnexpectedFailureAsync(job, lease, cancellationToken);
         }
     }
 
-    private async Task HandleUnexpectedFailureAsync(ExportJob job, CancellationToken cancellationToken)
+    private async Task<bool> ReloadIfStillClaimedAsync(
+        ExportJob job,
+        ExportJobLease lease,
+        CancellationToken cancellationToken)
     {
+        var entry = db.Entry(job);
+        await entry.ReloadAsync(cancellationToken);
+        return entry.State != EntityState.Detached
+            && job.State == ExportJobState.Running
+            && job.AttemptCount == lease.Attempt;
+    }
+
+    private async Task ReleaseClaimForShutdownAsync(ExportJob job, ExportJobLease lease)
+    {
+        // The host is stopping, so the run's token is already cancelled; give the release its own short budget.
+        using var budget = new CancellationTokenSource(ShutdownReleaseBudget, clock);
+        try
+        {
+            if (!await ReloadIfStillClaimedAsync(job, lease, budget.Token))
+            {
+                return;
+            }
+
+            job.ReleaseClaim(clock.GetUtcNow());
+            await db.SaveChangesAsync(budget.Token);
+        }
+        catch (Exception ex)
+        {
+            // The lease expires on its own; the next claim then retries the job.
+            LogShutdownReleaseFailure(logger, job.Id, job.ShopId, ex.GetType().Name);
+        }
+    }
+
+    private async Task HandleUnexpectedFailureAsync(
+        ExportJob job,
+        ExportJobLease lease,
+        CancellationToken cancellationToken)
+    {
+        if (!await ReloadIfStillClaimedAsync(job, lease, cancellationToken))
+        {
+            LogClaimSuperseded(logger, job.Id, job.ShopId, lease.Attempt);
+            return;
+        }
+
         var now = clock.GetUtcNow();
         if (job.AttemptCount < jobOptions.Value.MaxAttempts)
         {
@@ -276,6 +343,16 @@ internal sealed partial class ExportJobRunner(
     }
 
     [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Export job {JobId} in shop {ShopId} was reclaimed after attempt {Attempt}; leaving it to the new claim.")]
+    private static partial void LogClaimSuperseded(ILogger logger, Guid jobId, Guid shopId, int attempt);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Returning export job {JobId} in shop {ShopId} to the queue at shutdown failed ({Cause}).")]
+    private static partial void LogShutdownReleaseFailure(ILogger logger, Guid jobId, Guid shopId, string cause);
+
+    [LoggerMessage(
         Level = LogLevel.Error,
         Message = "Export job {JobId} ({Kind}) in shop {ShopId} failed unexpectedly ({Cause}).")]
     private static partial void LogExecutionFailure(
@@ -290,5 +367,5 @@ internal sealed partial class ExportJobRunner(
         Message = "Failed to push ExportJobCompleted signal for job {JobId} in shop {ShopId} ({Cause}).")]
     private static partial void LogNotificationFailure(ILogger logger, Guid jobId, Guid shopId, string cause);
 
-    private sealed record ClaimedJobHeader(Guid RequestedBy);
+    private sealed record ClaimedJobHeader(Guid RequestedBy, int AttemptCount);
 }

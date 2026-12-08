@@ -138,8 +138,11 @@ positive charge after credit. Licensing owns the credit calculation and the deci
   Identity under `exports/{shopId:N}/{jobId:N}`; Development/Testing may alternatively target local Azurite via
   `FileStorage:ConnectionString` and `FileStorage:CreateContainerIfNotExists=true`, both refused at startup in
   deployed environments), commits `Completed`/`Failed`, and announces via
-  `IShopUpdatesNotifier` (`ExportJobCompleted`). `ExportJobRetentionWorker` deletes expired files outside DB
-  transactions and transitions rows to `Expired`.
+  `IShopUpdatesNotifier` (`ExportJobCompleted`). While the producer and upload run, `ExportJobLeaseKeeper` renews
+  the claim's lease every third of `ExportJobs:LeaseDurationSeconds`, guarded by the claim's attempt number, and
+  cancels the run if another worker reclaimed the job; the runner reloads the row and writes the outcome only while
+  its claim still holds. On host shutdown the runner returns the job to the queue and gives back the attempt.
+  `ExportJobRetentionWorker` deletes expired files outside DB transactions and transitions rows to `Expired`.
 - **GST outward ledger signs**: `gst_outward_lines` stores original invoice lines as non-negative (`≥ 0`), original
   credit-note lines as non-positive (`≤ 0`), and append-only cancellation rows with the opposite sign of the row they
   reverse (while keeping that row's `return_period`). `rate_percent` is always unsigned, so `SUM()` over a period

@@ -114,6 +114,22 @@ public sealed class ExportJobTests
     }
 
     [Fact]
+    public void ReleaseClaim_ReturnsRunningJobToQueueAndGivesBackTheAttempt()
+    {
+        var job = ExportJob.Queue(ShopId, ExportJobKind.Sales, "op-release", "{}", UserId, Now);
+        Assert.Throws<InvalidOperationException>(() => job.ReleaseClaim(Now));
+        Assert.True(job.TryClaim(Now, Now.AddMinutes(5), maxAttempts: 2));
+
+        job.ReleaseClaim(Now.AddSeconds(30));
+
+        Assert.Equal(ExportJobState.Queued, job.State);
+        Assert.Equal(0, job.AttemptCount);
+        Assert.Null(job.LeaseExpiresAt);
+        Assert.Equal(Now.AddSeconds(30), job.UpdatedAt);
+        Assert.True(job.TryClaim(Now.AddMinutes(1), Now.AddMinutes(6), maxAttempts: 1));
+    }
+
+    [Fact]
     public void TallyExportBatch_StoreInFileStore_ClearsLegacyBytesAndCanBeCleared()
     {
         var batch = new TallyExportBatch

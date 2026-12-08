@@ -214,6 +214,23 @@ public sealed class ExportJob : BaseEntity
         UpdatedAt = now;
     }
 
+    /// <summary>
+    /// Returns a running job to the queue when its worker stops for shutdown, giving back the attempt
+    /// the claim took: the export itself did not fail, so a deployment must not count towards the limit.
+    /// </summary>
+    public void ReleaseClaim(DateTimeOffset now)
+    {
+        if (State != ExportJobState.Running)
+        {
+            throw new InvalidOperationException($"Cannot release export job from state '{State}'.");
+        }
+
+        State = ExportJobState.Queued;
+        AttemptCount = Math.Max(0, AttemptCount - 1);
+        LeaseExpiresAt = null;
+        UpdatedAt = now;
+    }
+
     public void MarkExpired(DateTimeOffset now)
     {
         if (State != ExportJobState.Completed)
