@@ -148,7 +148,10 @@ variable "audit_storage_account_name" {
 }
 
 variable "audit_storage_replication" {
-  description = "Azure Storage SKU name for the audit trail account (Dev uses Standard_LRS; production chooses Standard_ZRS or Standard_GRS)"
+  description = <<-EOT
+    Azure Storage SKU name for the audit trail account (Dev uses Standard_LRS;
+    production chooses Standard_ZRS or Standard_GRS).
+  EOT
   type        = string
   default     = "Standard_LRS"
   nullable    = false
@@ -160,7 +163,10 @@ variable "audit_storage_replication" {
 }
 
 variable "audit_retention_days" {
-  description = "Container-level WORM retention period in days (Dev keeps 1 day unlocked so Dev stays rebuildable; production uses 2920 days)"
+  description = <<-EOT
+    Container-level WORM retention period in days (Dev keeps 1 day unlocked so
+    Dev stays rebuildable; production uses 2920 days).
+  EOT
   type        = number
   default     = 1
   nullable    = false

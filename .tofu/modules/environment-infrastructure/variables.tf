@@ -227,7 +227,11 @@ variable "audit_storage" {
       var.audit_storage.ship_interval_minutes <= 60 &&
       var.audit_storage.ship_interval_minutes == floor(var.audit_storage.ship_interval_minutes)
     )
-    error_message = "audit_storage requires https blob and table service URIs without paths, a 3-63 char lowercase container_name, an alphanumeric table_name_prefix starting with a letter, and an integer ship_interval_minutes between 1 and 60."
+    error_message = <<-EOT
+      audit_storage requires https blob and table service URIs without paths,
+      a 3-63 char lowercase container_name, an alphanumeric table_name_prefix
+      starting with a letter, and an integer ship_interval_minutes between 1 and 60.
+    EOT
   }
 }
 

@@ -132,6 +132,10 @@ The `Dockerfile` generates them. To publish outside Docker, first run
 `dotnet run --project src/backend/intelibill/Intelibill.Api --no-launch-profile -c Release -- codegen write`; the
 output (`Intelibill.Api/Internal/Generated/`) is gitignored and never committed.
 
+To rebuild daily audit Azure Tables from the immutable Blob archive, run `audit-rebuild-table`
+(`--from-day yyyy-MM-dd`, optional `--to-day`, optional `--shop <uuid>`):
+`dotnet run --project src/backend/intelibill/Intelibill.Api -- audit-rebuild-table --from-day yyyy-MM-dd`.
+
 A change must pass the unit tests of every layer it touches and the integration tests for its area. A change to
 locking, transactions, dependency registration or persistence must pass the whole integration suite. When you add
 or change a classified entry point, update the enforcement inventory that `LicenceActionClassificationTests`
