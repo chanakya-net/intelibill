@@ -48,9 +48,11 @@ the shop so a party or item fact cannot reference another shop's batch. Batch ar
 tenant-scoped file storage (`tally-batches/{shopId:N}/{batchId:N}`) with legacy `bytea` fallback reads;
 archives expire after 90 days while the history metadata remains available.
 
-Background export jobs (`export_jobs`) use direct shop isolation (`export_jobs_shop_isolation`) with no
-exempt tables, triggers or SQL functions. Worker claiming and retention sweeps iterate shops one at a time
-through `ITenantWriteScope.EnterAsync(shopId)`. During job execution inside a fresh DI scope,
+Background export jobs (`export_jobs`) use direct shop isolation (`export_jobs_shop_isolation`), whose read
+clause also admits the table owner, as `shop_license_states` does. Two read-only `SECURITY DEFINER` lookups,
+`claimable_export_job_shops` and `expired_export_job_shops`, return only the identifiers of shops with due
+jobs, refuse callers that carry a shop or user context, and are executable only by the runtime role. Worker
+claiming and retention then visit just those shops, one at a time, through `ITenantWriteScope.EnterAsync(shopId)`. During job execution inside a fresh DI scope,
 `IWorkerSessionScope` sets both `app.active_shop_id` and `app.current_user_id` (refused whenever an
 `HttpContext` is active and single-use per scope), so every query and inner `REPEATABLE READ` snapshot
 stays behind row-level security. Export artifacts live in `ITenantFileStore` under

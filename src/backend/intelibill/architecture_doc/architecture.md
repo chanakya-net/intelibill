@@ -126,7 +126,8 @@ positive charge after credit. Licensing owns the credit calculation and the deci
   are excluded. Outside-till refunds and unresolved stand-alone store-credit voids use clearing ledgers.
 - **Background export jobs & tenant file storage**: `export_jobs` is tenant-isolated by forced RLS
   (`export_jobs_shop_isolation`). Requests enqueue idempotently per `(shopId, operationKey)`, wake
-  `ExportJobWorker` via an in-process channel (backed by a per-shop `ITenantWriteScope` fallback sweep), and
+  `ExportJobWorker` via an in-process channel (backed by a fallback sweep that asks the read-only
+  `claimable_export_job_shops` lookup which shops have due jobs, then claims per shop under `ITenantWriteScope`), and
   execute inside a fresh DI scope where single-use `IWorkerSessionScope` establishes `app.active_shop_id` and
   `app.current_user_id` for every query and inner `REPEATABLE READ` snapshot. Eight `IExportStreamingProducer`
   implementations (`Sales`, `ProfitLoss`, `Tally`, `TallyBatch`, `TallyOpeningBalances`, `Gstr1`, `Gstr2b`, `Gstr3b`)
@@ -142,7 +143,8 @@ positive charge after credit. Licensing owns the credit calculation and the deci
   the claim's lease every third of `ExportJobs:LeaseDurationSeconds`, guarded by the claim's attempt number, and
   cancels the run if another worker reclaimed the job; the runner reloads the row and writes the outcome only while
   its claim still holds. On host shutdown the runner returns the job to the queue and gives back the attempt.
-  `ExportJobRetentionWorker` deletes expired files outside DB transactions and transitions rows to `Expired`.
+  `ExportJobRetentionWorker` finds shops through `expired_export_job_shops`, deletes expired files outside DB
+  transactions and transitions rows to `Expired`.
 - **GST outward ledger signs**: `gst_outward_lines` stores original invoice lines as non-negative (`≥ 0`), original
   credit-note lines as non-positive (`≤ 0`), and append-only cancellation rows with the opposite sign of the row they
   reverse (while keeping that row's `return_period`). `rate_percent` is always unsigned, so `SUM()` over a period

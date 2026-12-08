@@ -49,7 +49,9 @@ GRANT SELECT ON public."__EFMigrationsHistory" TO :"runtime";
     :'claim',
     :'finish',
     'public.due_merchant_entitlement_reconciliation(timestamptz)',
-    'public.pending_shop_enforcement_activations()'
+    'public.pending_shop_enforcement_activations()',
+    'public.claimable_export_job_shops(timestamptz,uuid)',
+    'public.expired_export_job_shops(timestamptz,uuid)'
   ] AS routines \gset
 \endif
 

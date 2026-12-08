@@ -18,6 +18,7 @@ internal sealed partial class ExportJobClaimer(
     TimeProvider clock,
     ILogger<ExportJobClaimer> logger)
 {
+    // Matches the LIMIT of public.claimable_export_job_shops: a short page means the last page.
     private const int ShopPageSize = 100;
 
     public async Task<bool> TryClaimSpecificAsync(
@@ -38,11 +39,11 @@ internal sealed partial class ExportJobClaimer(
     public async Task<(Guid ShopId, Guid JobId)?> ClaimNextAcrossShopsAsync(CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        Guid? cursor = null;
+        var cursor = Guid.Empty;
 
         while (true)
         {
-            var shops = await ReadShopPageAsync(cursor, cancellationToken);
+            var shops = await ReadClaimableShopPageAsync(now, cursor, cancellationToken);
             foreach (var shopId in shops)
             {
                 var (claimedJobId, failedJobId) = await TryClaimOldestInShopAsync(shopId, now, cancellationToken);
@@ -163,20 +164,15 @@ internal sealed partial class ExportJobClaimer(
         return (false, false);
     }
 
-    private Task<List<Guid>> ReadShopPageAsync(Guid? cursor, CancellationToken cancellationToken)
-    {
-        var query = db.Shops.AsNoTracking();
-        if (cursor is { } last)
-        {
-            query = query.Where(shop => shop.Id.CompareTo(last) > 0);
-        }
-
-        return query
-            .OrderBy(shop => shop.Id)
-            .Take(ShopPageSize)
-            .Select(shop => shop.Id)
+    // Only shops with a queued job or an expired lease, so an idle sweep costs one query rather than
+    // one transaction per shop. The lookup refuses callers that carry a shop or user context.
+    private Task<List<Guid>> ReadClaimableShopPageAsync(
+        DateTimeOffset now,
+        Guid after,
+        CancellationToken cancellationToken) =>
+        db.Database
+            .SqlQuery<Guid>($"SELECT shop_id AS \"Value\" FROM public.claimable_export_job_shops({now}, {after})")
             .ToListAsync(cancellationToken);
-    }
 
     private async Task NotifyCompletedBestEffortAsync(
         Guid shopId,

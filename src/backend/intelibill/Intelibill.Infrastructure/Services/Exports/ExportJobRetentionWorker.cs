@@ -51,17 +51,18 @@ public sealed class ExportJobRetentionService(
     ITenantWriteScope tenantScope,
     ITenantFileStore fileStore)
 {
+    // Matches the LIMIT of public.expired_export_job_shops: a short page means the last page.
     private const int ShopPageSize = 100;
     private const int ExpiredBatchSize = 100;
 
     public async Task<int> PurgeExpiredAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var totalExpired = 0;
-        Guid? cursor = null;
+        var cursor = Guid.Empty;
 
         while (true)
         {
-            var shops = await ReadShopPageAsync(cursor, cancellationToken);
+            var shops = await ReadExpiredShopPageAsync(now, cursor, cancellationToken);
             foreach (var shopId in shops)
             {
                 totalExpired += await PurgeShopExpiredAsync(shopId, now, cancellationToken);
@@ -158,20 +159,14 @@ public sealed class ExportJobRetentionService(
         await transaction.CommitAsync(cancellationToken);
     }
 
-    private Task<List<Guid>> ReadShopPageAsync(Guid? cursor, CancellationToken cancellationToken)
-    {
-        var query = db.Shops.AsNoTracking();
-        if (cursor is { } last)
-        {
-            query = query.Where(shop => shop.Id.CompareTo(last) > 0);
-        }
-
-        return query
-            .OrderBy(shop => shop.Id)
-            .Take(ShopPageSize)
-            .Select(shop => shop.Id)
+    // Only shops holding expired completed exports; the lookup refuses callers with a shop or user context.
+    private Task<List<Guid>> ReadExpiredShopPageAsync(
+        DateTimeOffset now,
+        Guid after,
+        CancellationToken cancellationToken) =>
+        db.Database
+            .SqlQuery<Guid>($"SELECT shop_id AS \"Value\" FROM public.expired_export_job_shops({now}, {after})")
             .ToListAsync(cancellationToken);
-    }
 
     private sealed record ExpiredJobRef(Guid Id, string? StorageKey);
 }

@@ -66,8 +66,9 @@ internal static class RestrictedRuntimeRole
 
     /// <summary>
     /// Grants the runtime role exactly what the application needs: schema
-    /// USAGE, table DML, sequence usage. Called once the schema exists: on the
-    /// template, and by tests that migrate a database of their own.
+    /// USAGE, table DML, sequence usage, and the export workers' due-shop
+    /// lookups, which hosted services call in every test host. Called once the
+    /// schema exists: on the template, and by tests that migrate a database of their own.
     /// </summary>
     public static async Task GrantAsync(string migratorConnectionString)
     {
@@ -84,6 +85,14 @@ internal static class RestrictedRuntimeRole
                 grant select, insert, update, delete on tables to {Name};
             alter default privileges in schema public
                 grant usage, select on sequences to {Name};
+            do $$ begin
+                if to_regprocedure('public.claimable_export_job_shops(timestamptz,uuid)') is not null then
+                    grant execute on function public.claimable_export_job_shops(timestamptz,uuid) to {Name};
+                end if;
+                if to_regprocedure('public.expired_export_job_shops(timestamptz,uuid)') is not null then
+                    grant execute on function public.expired_export_job_shops(timestamptz,uuid) to {Name};
+                end if;
+            end $$;
             """);
     }
 

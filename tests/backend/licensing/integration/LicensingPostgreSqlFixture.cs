@@ -356,6 +356,12 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
                 IF to_regprocedure('public.pending_shop_enforcement_activations()') IS NOT NULL THEN
                     GRANT EXECUTE ON FUNCTION public.pending_shop_enforcement_activations() TO merchant_runtime;
                 END IF;
+                IF to_regprocedure('public.claimable_export_job_shops(timestamptz,uuid)') IS NOT NULL THEN
+                    GRANT EXECUTE ON FUNCTION public.claimable_export_job_shops(timestamptz,uuid) TO merchant_runtime;
+                END IF;
+                IF to_regprocedure('public.expired_export_job_shops(timestamptz,uuid)') IS NOT NULL THEN
+                    GRANT EXECUTE ON FUNCTION public.expired_export_job_shops(timestamptz,uuid) TO merchant_runtime;
+                END IF;
             END $$;
             """);
     }

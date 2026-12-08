@@ -82,6 +82,33 @@ public sealed class ExportJobLeaseIntegrationTests(PostgreSqlTestFixture fixture
         Assert.Null(job.LeaseExpiresAt);
     }
 
+    [Fact]
+    public async Task ClaimableShopLookup_ReturnsOnlyShopsWithDueJobsAndRefusesTenantCallers()
+    {
+        var producer = new DelegatingGstr1Producer((_, _) => Task.CompletedTask);
+        await using var factory = await CreateFactoryAsync(producer);
+        var (busyShop, _) = await EnqueueAsync(factory, "lookup-busy");
+        using var idleClient = CreateClient(factory);
+        var (idleShop, _) = await TenantRowLevelSecurityTests.CreateShopWithTokenAsync(idleClient, "lookup-idle");
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var now = DateTimeOffset.UtcNow;
+
+        var due = await ReadClaimableShopsAsync(db, now);
+        Assert.Contains(busyShop, due);
+        Assert.DoesNotContain(idleShop, due);
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await scope.ServiceProvider.GetRequiredService<ITenantWriteScope>().EnterAsync(busyShop, CancellationToken.None);
+        Assert.Empty(await ReadClaimableShopsAsync(db, now));
+    }
+
+    private static Task<List<Guid>> ReadClaimableShopsAsync(ApplicationDbContext db, DateTimeOffset now) =>
+        db.Database
+            .SqlQuery<Guid>($"SELECT shop_id AS \"Value\" FROM public.claimable_export_job_shops({now}, {Guid.Empty})")
+            .ToListAsync();
+
     private async Task<ApiWebApplicationFactory> CreateFactoryAsync(IExportStreamingProducer producer)
     {
         var factory = new ApiWebApplicationFactory(
