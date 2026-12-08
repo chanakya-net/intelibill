@@ -110,7 +110,7 @@ HTTPS. The public apps do not route Razorpay webhooks.
 | GitHub Actions | Federated sign-in only, no stored Azure secrets. Images are pulled anonymously from public GHCR packages. |
 | SMTP provider | Both APIs, through vault references. |
 | AI provider | HSN finder only. |
-| New Relic | Optional telemetry from the Merchant API, enabled by naming a vault secret. |
+| New Relic | Merchant API telemetry uses the `new-relic-api-key` vault secret by default; set the secret name to null for placeholder provisioning. |
 
 ## Security invariants
 

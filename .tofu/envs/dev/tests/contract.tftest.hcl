@@ -865,6 +865,21 @@ run "owns_foundation_and_wires_dev_workloads" {
   }
 }
 
+run "new_relic_is_enabled_by_default" {
+  command = plan
+  variables {
+    subscription_id = "00000000-0000-0000-0000-000000000001"
+  }
+
+  assert {
+    condition = contains([
+      for setting in module.environment_infrastructure.resolved_contract.api.env : setting.secret_name
+      if setting.name == "Observability__NewRelic__ApiKey"
+    ], "new-relic-api-key")
+    error_message = "Dev must attach the New Relic Key Vault secret by default."
+  }
+}
+
 run "placeholder_mail_delivery_can_be_disabled" {
   command = plan
   variables {

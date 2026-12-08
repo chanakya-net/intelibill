@@ -14,6 +14,9 @@ Design, identities and invariants: [architecture_doc/architecture.md](architectu
 
 Real tfvars, state and saved plans never go in Git.
 
+Dev references the `new-relic-api-key` Key Vault secret by default. Enter its value out of band before
+deploying; set `new_relic_api_key_secret_name = null` only for initial placeholder provisioning.
+
 ## Local checks
 
 Run from the repository root.
