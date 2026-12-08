@@ -1,5 +1,6 @@
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -29,7 +30,7 @@ public sealed class ShopGstFilingProfileRevision : BaseEntity
         DateTimeOffset declaredAt,
         string reason)
     {
-        return new ShopGstFilingProfileRevision
+        var entity = new ShopGstFilingProfileRevision
         {
             ShopId = shopId,
             Revision = revision,
@@ -41,5 +42,15 @@ public sealed class ShopGstFilingProfileRevision : BaseEntity
             CreatedAt = declaredAt,
             Reason = reason,
         };
+
+        entity.AddDomainEvent(new ShopGstFilingProfileRevisedDomainEvent(
+            shopId,
+            entity.Id,
+            revision,
+            effectiveFrom,
+            filingFrequency,
+            turnoverBand));
+
+        return entity;
     }
 }

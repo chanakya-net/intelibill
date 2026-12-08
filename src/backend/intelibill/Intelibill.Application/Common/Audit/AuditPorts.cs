@@ -53,3 +53,25 @@ public interface IAuditFieldDropReporter
 {
     void RecordFieldsDropped(int count);
 }
+
+public interface IAuditFieldClassifier
+{
+    bool IsCredentialName(string? name);
+
+    bool IsPersonalFieldName(string? name);
+}
+
+/// <summary>
+/// Establishes an explicit actor for the current DI scope (e.g. background worker, offline
+/// device submission, licensing service callback, or cross-shop/anonymous user action).
+/// </summary>
+public interface IAuditActorScope
+{
+    IDisposable UseActor(AuditActor actor);
+
+    IDisposable UseWorker(string workerName);
+
+    IDisposable UseDevice(Guid? userId, string? role, string deviceId);
+
+    IDisposable UseService(string serviceName);
+}

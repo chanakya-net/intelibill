@@ -9,7 +9,7 @@ namespace Intelibill.Api.Unit.Tests.Architecture;
 ///    helper call or method-group reference) must carry <c>[AuditedRead]</c> or <c>[NotAuditedRead]</c>.
 /// 2. Only <c>AuditOutboxRepository</c> may delete rows from <c>audit_outbox</c>.
 /// </summary>
-public sealed class AuditSourceGuardTests
+public sealed partial class AuditSourceGuardTests
 {
     private static readonly HashSet<string> HttpMethodAttributes = new(StringComparer.Ordinal)
     {
@@ -82,10 +82,13 @@ public sealed class AuditSourceGuardTests
     public void OnlyAuditOutboxRepository_DeletesFromAuditOutbox()
     {
         var merchantSrc = Path.Combine(FindRepoRoot(), "src/backend/intelibill");
+        var migrationsDir = $"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}";
+        var objDir = $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}";
+        var binDir = $"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}";
         var sourceFiles = Directory.GetFiles(merchantSrc, "*.cs", SearchOption.AllDirectories)
-            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Where(path => !path.Contains(migrationsDir, StringComparison.Ordinal))
+            .Where(path => !path.Contains(objDir, StringComparison.Ordinal))
+            .Where(path => !path.Contains(binDir, StringComparison.Ordinal))
             .ToArray();
 
         var offenders = new List<string>();
