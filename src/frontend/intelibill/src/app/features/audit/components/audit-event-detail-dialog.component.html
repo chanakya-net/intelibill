@@ -22,8 +22,14 @@
         </div>
 
         <div class="audit-detail__item">
-          <dt>{{ 'audit.detail.actionCode' | transloco }}</dt>
-          <dd class="audit-detail__mono">{{ detail.action }}</dd>
+          <dt>{{ 'audit.detail.action' | transloco }}</dt>
+          <dd [title]="detail.action">
+            @if (actionKey(); as key) {
+              {{ key | transloco }}
+            } @else {
+              {{ detail.action }}
+            }
+          </dd>
         </div>
 
         <div class="audit-detail__item">
@@ -122,14 +128,42 @@
               <tbody>
                 @for (change of changes(); track change.field) {
                   <tr>
-                    <td class="audit-detail__mono">{{ change.field }}</td>
+                    <td [class.audit-detail__mono]="!change.fieldLabelKey" [title]="change.field">
+                      @if (change.fieldLabelKey) {
+                        {{ change.fieldLabelKey | transloco }}
+                      } @else {
+                        {{ change.field }}
+                      }
+                    </td>
                     @if (change.changed) {
                       <td colspan="2">
                         <ib-tag tone="warn">{{ 'audit.detail.redactedChange' | transloco }}</ib-tag>
                       </td>
                     } @else {
-                      <td class="audit-detail__mono">{{ change.from ?? ('audit.detail.none' | transloco) }}</td>
-                      <td class="audit-detail__mono">{{ change.to ?? ('audit.detail.none' | transloco) }}</td>
+                      <td
+                        [class.audit-detail__mono]="change.from !== null && !change.fromLabelKey"
+                        [title]="change.from ?? ''"
+                      >
+                        @if (change.from === null) {
+                          {{ 'audit.detail.none' | transloco }}
+                        } @else if (change.fromLabelKey) {
+                          {{ change.fromLabelKey | transloco }}
+                        } @else {
+                          {{ change.from }}
+                        }
+                      </td>
+                      <td
+                        [class.audit-detail__mono]="change.to !== null && !change.toLabelKey"
+                        [title]="change.to ?? ''"
+                      >
+                        @if (change.to === null) {
+                          {{ 'audit.detail.none' | transloco }}
+                        } @else if (change.toLabelKey) {
+                          {{ change.toLabelKey | transloco }}
+                        } @else {
+                          {{ change.to }}
+                        }
+                      </td>
                     }
                   </tr>
                 }
@@ -152,7 +186,13 @@
                     {{ entry.key }}
                   }
                 </dt>
-                <dd class="audit-detail__mono">{{ entry.value }}</dd>
+                <dd [class.audit-detail__mono]="!entry.valueLabelKey" [title]="entry.value">
+                  @if (entry.valueLabelKey) {
+                    {{ entry.valueLabelKey | transloco }}
+                  } @else {
+                    {{ entry.value }}
+                  }
+                </dd>
               </div>
             }
           </dl>
@@ -172,7 +212,13 @@
                     {{ entry.key }}
                   }
                 </dt>
-                <dd class="audit-detail__mono">{{ entry.value }}</dd>
+                <dd [class.audit-detail__mono]="!entry.valueLabelKey" [title]="entry.value">
+                  @if (entry.valueLabelKey) {
+                    {{ entry.valueLabelKey | transloco }}
+                  } @else {
+                    {{ entry.value }}
+                  }
+                </dd>
               </div>
             }
           </dl>

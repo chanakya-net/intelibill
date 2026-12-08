@@ -60,40 +60,34 @@
 
       <label class="audit-job-form__field">
         <span class="audit-job-form__label">{{ 'audit.filters.action' | transloco }}</span>
-        <input
-          class="ib-input"
-          type="text"
+        <select
+          class="ib-select"
           name="olderAction"
-          list="audit-older-action-suggestions"
-          [placeholder]="'audit.filters.actionPlaceholder' | transloco"
           [ngModel]="draft().action"
           (ngModelChange)="patchDraft({ action: $event })"
-        />
-        <datalist id="audit-older-action-suggestions">
+        >
+          <option value="">{{ 'audit.filters.allActions' | transloco }}</option>
           @for (option of actionOptions; track option.value) {
             <option [value]="option.value">{{ option.labelKey | transloco }}</option>
           }
-        </datalist>
+        </select>
       </label>
     </div>
 
     <div class="audit-job-form__row">
       <label class="audit-job-form__field">
         <span class="audit-job-form__label">{{ 'audit.filters.entityType' | transloco }}</span>
-        <input
-          class="ib-input"
-          type="text"
+        <select
+          class="ib-select"
           name="olderEntityType"
-          list="audit-older-entity-suggestions"
-          [placeholder]="'audit.filters.entityTypePlaceholder' | transloco"
           [ngModel]="draft().entityType"
           (ngModelChange)="patchDraft({ entityType: $event })"
-        />
-        <datalist id="audit-older-entity-suggestions">
+        >
+          <option value="">{{ 'audit.filters.allEntityTypes' | transloco }}</option>
           @for (option of entityTypeOptions; track option.value) {
             <option [value]="option.value">{{ option.labelKey | transloco }}</option>
           }
-        </datalist>
+        </select>
       </label>
 
       <label class="audit-job-form__field">

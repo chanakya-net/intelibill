@@ -52,6 +52,8 @@ import {
   auditCategoryKey,
   auditCategoryTone,
   auditEntityTypeKey,
+  toAuditSummaryPreview,
+  type AuditSummaryPreviewItem,
 } from '../state/audit-labels.util';
 import {
   EMPTY_AUDIT_FILTERS,
@@ -75,7 +77,7 @@ interface AuditEventRowView {
   readonly entityTypeKey: string;
   readonly entityId: string;
   readonly changesCount: number;
-  readonly summaryPreview: string;
+  readonly summaryPreview: readonly AuditSummaryPreviewItem[];
 }
 
 interface AuditSearchJobView {
@@ -265,7 +267,6 @@ function toEventRow(
     ? (actorNames.get(event.actor.userId) ?? event.actor.userId)
     : (event.actor.deviceId ?? event.actor.kind);
   const actorLabelKey = hasActorIdentity ? '' : auditActorKindKey(event.actor.kind);
-  const summaryValues = event.summary ? Object.values(event.summary).slice(0, 2) : [];
 
   return {
     id: event.id,
@@ -283,7 +284,7 @@ function toEventRow(
     entityTypeKey: auditEntityTypeKey(event.entity.type),
     entityId: event.entity.id,
     changesCount: event.changes?.length ?? 0,
-    summaryPreview: summaryValues.join(' · '),
+    summaryPreview: toAuditSummaryPreview(event.summary),
   };
 }
 

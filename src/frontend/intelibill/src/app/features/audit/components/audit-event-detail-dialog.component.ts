@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import type { AuditEventDto } from '@intelibill/api';
+import type { AuditEventChangeDto, AuditEventDto } from '@intelibill/api';
 import { IbButtonDirective, IbDialogComponent, IbTagComponent, type IbTagTone } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideAlertTriangle } from '@lucide/angular';
@@ -11,14 +11,27 @@ import {
   auditActorRoleKey,
   auditCategoryKey,
   auditCategoryTone,
+  auditChangeFieldKey,
   auditDetailFieldKey,
   auditEntityTypeKey,
+  auditValueKey,
 } from '../state/audit-labels.util';
 
 interface KeyValueEntry {
   readonly key: string;
   readonly labelKey: string;
   readonly value: string;
+  readonly valueLabelKey: string;
+}
+
+interface ChangeEntry {
+  readonly field: string;
+  readonly fieldLabelKey: string;
+  readonly changed: boolean;
+  readonly from: string | null;
+  readonly fromLabelKey: string;
+  readonly to: string | null;
+  readonly toLabelKey: string;
 }
 
 @Component({
@@ -86,7 +99,9 @@ export class AuditEventDetailDialogComponent {
     auditCategoryTone(this.event()?.category ?? ''),
   );
 
-  protected readonly changes = computed(() => this.event()?.changes ?? []);
+  protected readonly changes = computed<readonly ChangeEntry[]>(() =>
+    toChangeEntries(this.event()?.changes),
+  );
 
   protected readonly summaryEntries = computed<readonly KeyValueEntry[]>(() =>
     toEntries(this.event()?.summary),
@@ -97,6 +112,21 @@ export class AuditEventDetailDialogComponent {
   );
 }
 
+function toChangeEntries(changes: readonly AuditEventChangeDto[] | undefined): readonly ChangeEntry[] {
+  if (!changes) {
+    return [];
+  }
+  return changes.map((change) => ({
+    field: change.field,
+    fieldLabelKey: auditChangeFieldKey(change.field),
+    changed: Boolean(change.changed),
+    from: change.from ?? null,
+    fromLabelKey: auditValueKey(change.field, change.from),
+    to: change.to ?? null,
+    toLabelKey: auditValueKey(change.field, change.to),
+  }));
+}
+
 function toEntries(record: Readonly<Record<string, string>> | undefined): readonly KeyValueEntry[] {
   if (!record) {
     return [];
@@ -105,5 +135,6 @@ function toEntries(record: Readonly<Record<string, string>> | undefined): readon
     key,
     labelKey: auditDetailFieldKey(key),
     value,
+    valueLabelKey: auditValueKey(key, value),
   }));
 }

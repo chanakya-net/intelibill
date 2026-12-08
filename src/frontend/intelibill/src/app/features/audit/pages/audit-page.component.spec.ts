@@ -284,4 +284,52 @@ describe('AuditPageComponent', () => {
     downloadBtn?.click();
     expect(exportJobs.downloadJob).toHaveBeenCalledWith(completedJob);
   });
+
+  it('uses translated select controls for Action and Record type without leaking raw wire codes', () => {
+    const { fixture } = createSut();
+
+    expect(fixture.nativeElement.querySelector('datalist')).toBeNull();
+
+    const actionSelect = fixture.nativeElement.querySelector(
+      'select[name="auditAction"]',
+    ) as HTMLSelectElement | null;
+    const entitySelect = fixture.nativeElement.querySelector(
+      'select[name="auditEntityType"]',
+    ) as HTMLSelectElement | null;
+
+    expect(actionSelect).not.toBeNull();
+    expect(entitySelect).not.toBeNull();
+
+    const saleRecordedOption = Array.from(actionSelect?.options ?? []).find(
+      (option) => option.value === 'Sale.Recorded',
+    );
+    expect(saleRecordedOption?.textContent?.trim()).toBe('audit.eventActions.Sale_Recorded');
+
+    const bankAccountOption = Array.from(entitySelect?.options ?? []).find(
+      (option) => option.value === 'BankAccount',
+    );
+    expect(bankAccountOption?.textContent?.trim()).toBe('audit.entityTypes.BankAccount');
+  });
+
+  it('translates summary preview values and skips raw UUIDs when readable summary values exist', () => {
+    const expenseEvent = makeEvent({
+      id: 'evt-exp',
+      action: 'Expense.Recorded',
+      category: 'Fact',
+      entity: { type: 'Expense', id: 'exp-1' },
+      changes: undefined,
+      summary: {
+        categoryId: '48757800-2e61-4f7f-ae45-4e868de7fd84',
+        amount: '400',
+        treatment: 'Operating',
+      },
+    });
+    const { fixture } = createSut({ items: [expenseEvent] });
+
+    const detailsText =
+      fixture.nativeElement.querySelector('.audit-table__details')?.textContent ?? '';
+    expect(detailsText).toContain('400');
+    expect(detailsText).toContain('audit.fieldValues.Operating');
+    expect(detailsText).not.toContain('48757800-2e61-4f7f-ae45-4e868de7fd84');
+  });
 });

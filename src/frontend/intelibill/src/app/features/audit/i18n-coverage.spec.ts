@@ -17,11 +17,14 @@ import {
   KNOWN_AUDIT_ACTOR_KINDS,
   KNOWN_AUDIT_ACTOR_ROLES,
   KNOWN_AUDIT_CATEGORIES,
+  KNOWN_AUDIT_CHANGE_FIELDS,
   KNOWN_AUDIT_DETAIL_FIELDS,
+  KNOWN_AUDIT_FIELD_VALUES,
   auditActionKey,
   auditActorKindKey,
   auditActorRoleKey,
   auditCategoryKey,
+  auditChangeFieldKey,
   auditDetailFieldKey,
   auditEntityTypeKey,
 } from './state/audit-labels.util';
@@ -123,6 +126,8 @@ function collectDynamicAuditKeys(): string[] {
     ...KNOWN_AUDIT_ACTOR_KINDS.map(auditActorKindKey),
     ...KNOWN_AUDIT_ACTOR_ROLES.map(auditActorRoleKey),
     ...KNOWN_AUDIT_DETAIL_FIELDS.map(auditDetailFieldKey),
+    ...KNOWN_AUDIT_CHANGE_FIELDS.map(auditChangeFieldKey),
+    ...KNOWN_AUDIT_FIELD_VALUES.map((value) => `audit.fieldValues.${value}`),
   ];
 }
 
@@ -146,11 +151,26 @@ describe('audit log translations', () => {
     },
   );
 
-  it('maps every known action, entity type, category, actor kind, role, and detail field to a key', () => {
+  it('maps every known action, entity type, category, actor kind, role, detail field, change field, and value to a key', () => {
     const dynamicKeys = collectDynamicAuditKeys();
     expect(dynamicKeys.every((key) => key.startsWith('audit.'))).toBe(true);
     expect(KNOWN_AUDIT_ACTIONS).toHaveLength(110);
     expect(KNOWN_AUDIT_ENTITY_TYPES).toHaveLength(56);
+    expect(KNOWN_AUDIT_ACTOR_ROLES).toHaveLength(4);
+    expect(KNOWN_AUDIT_DETAIL_FIELDS).toHaveLength(219);
+    expect(KNOWN_AUDIT_CHANGE_FIELDS).toHaveLength(81);
+    expect(KNOWN_AUDIT_FIELD_VALUES).toHaveLength(181);
+  });
+
+  it('does not use raw HTML datalist comboboxes that leak backend codes in audit templates', () => {
+    const featureDir = dirname(fileURLToPath(import.meta.url));
+    const templates = collectFeatureSourceFiles(featureDir).filter((file) => file.endsWith('.html'));
+    expect(templates.length).toBeGreaterThan(0);
+
+    for (const templatePath of templates) {
+      const html = readFileSync(templatePath, 'utf8');
+      expect(html, templatePath).not.toMatch(/<datalist\b/i);
+    }
   });
 
   it.each(ALL_LOCALES)(

@@ -38,38 +38,32 @@
 
   <label class="audit-filter">
     <span class="audit-filter__label">{{ 'audit.filters.action' | transloco }}</span>
-    <input
-      class="ib-input"
-      type="text"
+    <select
+      class="ib-select"
       name="auditAction"
-      list="audit-action-suggestions"
-      [placeholder]="'audit.filters.actionPlaceholder' | transloco"
       [ngModel]="filters().action"
       (ngModelChange)="patchFilter({ action: $event })"
-    />
-    <datalist id="audit-action-suggestions">
+    >
+      <option value="">{{ 'audit.filters.allActions' | transloco }}</option>
       @for (option of actionOptions; track option.value) {
         <option [value]="option.value">{{ option.labelKey | transloco }}</option>
       }
-    </datalist>
+    </select>
   </label>
 
   <label class="audit-filter">
     <span class="audit-filter__label">{{ 'audit.filters.entityType' | transloco }}</span>
-    <input
-      class="ib-input"
-      type="text"
+    <select
+      class="ib-select"
       name="auditEntityType"
-      list="audit-entity-type-suggestions"
-      [placeholder]="'audit.filters.entityTypePlaceholder' | transloco"
       [ngModel]="filters().entityType"
       (ngModelChange)="patchFilter({ entityType: $event })"
-    />
-    <datalist id="audit-entity-type-suggestions">
+    >
+      <option value="">{{ 'audit.filters.allEntityTypes' | transloco }}</option>
       @for (option of entityTypeOptions; track option.value) {
         <option [value]="option.value">{{ option.labelKey | transloco }}</option>
       }
-    </datalist>
+    </select>
   </label>
 
   <label class="audit-filter">

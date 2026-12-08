@@ -211,8 +211,19 @@
                     <span class="audit-table__meta">
                       {{ 'audit.table.changesCount' | transloco: { count: row.changesCount } }}
                     </span>
-                  } @else if (row.summaryPreview) {
-                    <span class="audit-table__meta">{{ row.summaryPreview }}</span>
+                  } @else if (row.summaryPreview.length > 0) {
+                    <span class="audit-table__meta">
+                      @for (part of row.summaryPreview; track part.key; let isLast = $last) {
+                        @if (part.labelKey) {
+                          {{ part.labelKey | transloco }}
+                        } @else {
+                          {{ part.raw }}
+                        }
+                        @if (!isLast) {
+                          <span aria-hidden="true"> · </span>
+                        }
+                      }
+                    </span>
                   } @else {
                     <span class="audit-table__meta" aria-hidden="true">—</span>
                   }
