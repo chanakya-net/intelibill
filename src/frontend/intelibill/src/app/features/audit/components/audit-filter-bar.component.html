@@ -48,8 +48,8 @@
       (ngModelChange)="patchFilter({ action: $event })"
     />
     <datalist id="audit-action-suggestions">
-      @for (action of knownActions; track action) {
-        <option [value]="action"></option>
+      @for (option of actionOptions; track option.value) {
+        <option [value]="option.value">{{ option.labelKey | transloco }}</option>
       }
     </datalist>
   </label>
@@ -66,8 +66,8 @@
       (ngModelChange)="patchFilter({ entityType: $event })"
     />
     <datalist id="audit-entity-type-suggestions">
-      @for (entityType of knownEntityTypes; track entityType) {
-        <option [value]="entityType"></option>
+      @for (option of entityTypeOptions; track option.value) {
+        <option [value]="option.value">{{ option.labelKey | transloco }}</option>
       }
     </datalist>
   </label>

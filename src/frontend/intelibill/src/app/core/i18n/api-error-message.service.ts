@@ -170,6 +170,10 @@ const COMMON_CODES: Readonly<Record<string, string>> = {
   'Audit.WindowExceeded': 'apiErrors.auditWindowExceeded',
   'Audit.SearchRangeTooLarge': 'apiErrors.auditSearchRangeTooLarge',
   'Audit.RecordingUnavailable': 'apiErrors.auditRecordingUnavailable',
+  'Audit.OwnerOnly': 'apiErrors.auditOwnerOnly',
+  'Audit.InvalidCursor': 'apiErrors.auditInvalidCursor',
+  'Audit.InvalidDateRange': 'apiErrors.auditInvalidDateRange',
+  'Audit.ArchiveNotConfigured': 'apiErrors.auditArchiveNotConfigured',
 };
 
 const SAFE_REFERENCE = /^[A-Za-z0-9._:-]{1,128}$/;

@@ -1,7 +1,7 @@
 <ib-dialog
   [open]="isOpen()"
   [title]="'audit.detail.title' | transloco"
-  [subtitle]="event()?.action ?? ''"
+  [subtitle]="actionKey() ? (actionKey() | transloco) : (event()?.action ?? '')"
   [closeLabel]="'audit.actions.close' | transloco"
   size="lg"
   (closed)="closed.emit()"
@@ -22,6 +22,11 @@
         </div>
 
         <div class="audit-detail__item">
+          <dt>{{ 'audit.detail.actionCode' | transloco }}</dt>
+          <dd class="audit-detail__mono">{{ detail.action }}</dd>
+        </div>
+
+        <div class="audit-detail__item">
           <dt>{{ 'audit.detail.category' | transloco }}</dt>
           <dd>
             <ib-tag [tone]="categoryTone()">
@@ -36,7 +41,13 @@
 
         <div class="audit-detail__item">
           <dt>{{ 'audit.detail.actor' | transloco }}</dt>
-          <dd>{{ actorDisplayName() }}</dd>
+          <dd>
+            @if (actorFallbackKindKey(); as fallbackKey) {
+              {{ fallbackKey | transloco }}
+            } @else {
+              {{ actorDisplayName() }}
+            }
+          </dd>
         </div>
 
         <div class="audit-detail__item">
@@ -53,7 +64,13 @@
         @if (detail.actor.role) {
           <div class="audit-detail__item">
             <dt>{{ 'audit.detail.actorRole' | transloco }}</dt>
-            <dd>{{ detail.actor.role }}</dd>
+            <dd>
+              @if (actorRoleKey(); as roleKey) {
+                {{ roleKey | transloco }}
+              } @else {
+                {{ detail.actor.role }}
+              }
+            </dd>
           </div>
         }
 
@@ -66,7 +83,15 @@
 
         <div class="audit-detail__item">
           <dt>{{ 'audit.detail.entity' | transloco }}</dt>
-          <dd class="audit-detail__mono">{{ detail.entity.type }} / {{ detail.entity.id }}</dd>
+          <dd [title]="detail.entity.type + ' / ' + detail.entity.id">
+            @if (entityTypeKey(); as typeKey) {
+              <span>{{ typeKey | transloco }}</span>
+            } @else {
+              <span>{{ detail.entity.type }}</span>
+            }
+            <span aria-hidden="true"> / </span>
+            <span class="audit-detail__mono">{{ detail.entity.id }}</span>
+          </dd>
         </div>
 
         <div class="audit-detail__item">
@@ -120,7 +145,13 @@
           <dl class="audit-detail__kv">
             @for (entry of summaryEntries(); track entry.key) {
               <div class="audit-detail__kv-row">
-                <dt class="audit-detail__mono">{{ entry.key }}</dt>
+                <dt [class.audit-detail__mono]="!entry.labelKey" [title]="entry.key">
+                  @if (entry.labelKey) {
+                    {{ entry.labelKey | transloco }}
+                  } @else {
+                    {{ entry.key }}
+                  }
+                </dt>
                 <dd class="audit-detail__mono">{{ entry.value }}</dd>
               </div>
             }
@@ -134,7 +165,13 @@
           <dl class="audit-detail__kv">
             @for (entry of contextEntries(); track entry.key) {
               <div class="audit-detail__kv-row">
-                <dt class="audit-detail__mono">{{ entry.key }}</dt>
+                <dt [class.audit-detail__mono]="!entry.labelKey" [title]="entry.key">
+                  @if (entry.labelKey) {
+                    {{ entry.labelKey | transloco }}
+                  } @else {
+                    {{ entry.key }}
+                  }
+                </dt>
                 <dd class="audit-detail__mono">{{ entry.value }}</dd>
               </div>
             }

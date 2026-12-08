@@ -46,6 +46,14 @@ import { AuditFilterBarComponent } from '../components/audit-filter-bar.componen
 import { AuditSearchJobDialogComponent } from '../components/audit-search-job-dialog.component';
 import { AuditFacade } from '../state/audit.facade';
 import {
+  auditActionKey,
+  auditActorKindKey,
+  auditActorRoleKey,
+  auditCategoryKey,
+  auditCategoryTone,
+  auditEntityTypeKey,
+} from '../state/audit-labels.util';
+import {
   EMPTY_AUDIT_FILTERS,
   isDateRangeInverted,
   type AuditFilters,
@@ -55,12 +63,17 @@ interface AuditEventRowView {
   readonly id: string;
   readonly occurredAt: string;
   readonly action: string;
+  readonly actionKey: string;
   readonly category: string;
   readonly categoryKey: string;
   readonly categoryTone: IbTagTone;
   readonly actorLabel: string;
+  readonly actorLabelKey: string;
   readonly actorRole: string | null;
-  readonly entityLabel: string;
+  readonly actorRoleKey: string;
+  readonly entityType: string;
+  readonly entityTypeKey: string;
+  readonly entityId: string;
   readonly changesCount: number;
   readonly summaryPreview: string;
 }
@@ -74,7 +87,6 @@ interface AuditSearchJobView {
   readonly canRetry: boolean;
 }
 
-const KNOWN_CATEGORIES = new Set(['Change', 'Fact', 'Read', 'Access', 'Settings']);
 const MAX_VISIBLE_AUDIT_JOBS = 3;
 
 const JOB_TONES: Readonly<Record<ExportJobState, IbTagTone>> = {
@@ -248,41 +260,31 @@ function toEventRow(
   event: AuditEventDto,
   actorNames: ReadonlyMap<string, string>,
 ): AuditEventRowView {
+  const hasActorIdentity = Boolean(event.actor.userId || event.actor.deviceId);
   const actorLabel = event.actor.userId
     ? (actorNames.get(event.actor.userId) ?? event.actor.userId)
     : (event.actor.deviceId ?? event.actor.kind);
+  const actorLabelKey = hasActorIdentity ? '' : auditActorKindKey(event.actor.kind);
   const summaryValues = event.summary ? Object.values(event.summary).slice(0, 2) : [];
 
   return {
     id: event.id,
     occurredAt: event.occurredAt,
     action: event.action,
+    actionKey: auditActionKey(event.action),
     category: event.category,
-    categoryKey: KNOWN_CATEGORIES.has(event.category)
-      ? `audit.categories.${event.category}`
-      : '',
-    categoryTone: categoryToneFor(event.category),
+    categoryKey: auditCategoryKey(event.category),
+    categoryTone: auditCategoryTone(event.category),
     actorLabel,
+    actorLabelKey,
     actorRole: event.actor.role,
-    entityLabel: `${event.entity.type} · ${event.entity.id}`,
+    actorRoleKey: auditActorRoleKey(event.actor.role),
+    entityType: event.entity.type,
+    entityTypeKey: auditEntityTypeKey(event.entity.type),
+    entityId: event.entity.id,
     changesCount: event.changes?.length ?? 0,
     summaryPreview: summaryValues.join(' · '),
   };
-}
-
-function categoryToneFor(category: string): IbTagTone {
-  switch (category) {
-    case 'Fact':
-      return 'success';
-    case 'Read':
-      return 'info';
-    case 'Access':
-      return 'warn';
-    case 'Settings':
-      return 'primary';
-    default:
-      return 'neutral';
-  }
 }
 
 function toJobView(job: ExportJobDto): AuditSearchJobView {

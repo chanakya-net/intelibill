@@ -114,6 +114,17 @@
   color: var(--ib-muted);
 }
 
+.audit-table__entity-type {
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--ib-ink);
+}
+
+.audit-table__entity-sep {
+  margin-inline: 0.35rem;
+  color: var(--ib-muted);
+}
+
 .audit-table__mono {
   font-family: var(--ib-font-mono);
   font-size: 0.8rem;
@@ -124,6 +135,12 @@
 .audit-table__meta {
   font-size: 0.8rem;
   color: var(--ib-muted);
+}
+
+.audit-table__actions-head,
+.audit-table__actions {
+  text-align: end;
+  white-space: nowrap;
 }
 
 .audit-cards {

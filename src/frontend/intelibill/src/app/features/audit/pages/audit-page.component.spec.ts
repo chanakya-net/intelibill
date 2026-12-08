@@ -145,16 +145,59 @@ describe('AuditPageComponent', () => {
     vi.clearAllMocks();
   });
 
-  it('loads actors and events on init and renders event rows with resolved actor names', () => {
+  it('loads actors and events on init and renders translated action, role, entity type and actor name', () => {
     const { fixture, facade } = createSut();
 
     expect(facade.loadActors).toHaveBeenCalledTimes(1);
     expect(facade.loadEvents).toHaveBeenCalledWith(EMPTY_AUDIT_FILTERS);
 
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Item.Updated');
+    expect(text).toContain('audit.eventActions.Item_Updated');
     expect(text).toContain('Asha Rao');
-    expect(text).toContain('Item · item-42');
+    expect(text).toContain('audit.actorRoles.Owner');
+    expect(text).toContain('audit.entityTypes.Item');
+    expect(text).toContain('item-42');
+
+    const actionCell = fixture.nativeElement.querySelector('.audit-table__action') as HTMLElement | null;
+    expect(actionCell?.getAttribute('title')).toBe('Item.Updated');
+  });
+
+  it('keeps Details placeholder and right-aligned Actions column aligned on rows without summary or changes', () => {
+    const bareEvent = makeEvent({
+      id: 'evt-read',
+      action: 'AuditLog.Viewed',
+      category: 'Read',
+      entity: { type: 'AuditLog', id: 'shop-1' },
+      changes: undefined,
+      summary: undefined,
+    });
+    const { fixture } = createSut({ items: [makeEvent(), bareEvent] });
+
+    const rows = Array.from(
+      fixture.nativeElement.querySelectorAll('.audit-table tbody tr') as NodeListOf<HTMLTableRowElement>,
+    );
+    expect(rows).toHaveLength(2);
+
+    const bareRow = rows[1];
+    expect(bareRow.querySelectorAll('td')).toHaveLength(7);
+    expect(bareRow.querySelector('.audit-table__details')?.textContent?.trim()).toBe('—');
+    expect(bareRow.querySelector('.audit-table__actions button')?.textContent).toContain(
+      'audit.actions.viewDetails',
+    );
+  });
+
+  it('falls back safely to raw codes when an unknown action or entity type arrives', () => {
+    const customEvent = makeEvent({
+      id: 'evt-custom',
+      action: 'Custom.SomethingNew',
+      entity: { type: 'CustomEntity', id: 'c-9' },
+    });
+    const { fixture } = createSut({ items: [customEvent] });
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Custom.SomethingNew');
+    expect(text).toContain('CustomEntity');
+    expect(text).toContain('c-9');
   });
 
   it('loads next page via facade when Load more is clicked', () => {

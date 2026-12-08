@@ -152,13 +152,22 @@
               <th scope="col">{{ 'audit.table.actor' | transloco }}</th>
               <th scope="col">{{ 'audit.table.entity' | transloco }}</th>
               <th scope="col">{{ 'audit.table.details' | transloco }}</th>
+              <th scope="col" class="audit-table__actions-head">
+                {{ 'common.actions' | transloco }}
+              </th>
             </tr>
           </thead>
           <tbody>
             @for (row of eventRows(); track row.id) {
               <tr class="ib-table__row--clickable" (click)="inspectEvent(row.id)">
                 <td class="ib-num audit-table__time">{{ row.occurredAt | localeInstant }}</td>
-                <td class="audit-table__action">{{ row.action }}</td>
+                <td class="audit-table__action" [title]="row.action">
+                  @if (row.actionKey) {
+                    {{ row.actionKey | transloco }}
+                  } @else {
+                    {{ row.action }}
+                  }
+                </td>
                 <td>
                   <ib-tag [tone]="row.categoryTone">
                     @if (row.categoryKey) {
@@ -169,32 +178,56 @@
                   </ib-tag>
                 </td>
                 <td>
-                  <span class="audit-table__actor">{{ row.actorLabel }}</span>
+                  <span class="audit-table__actor">
+                    @if (row.actorLabelKey) {
+                      {{ row.actorLabelKey | transloco }}
+                    } @else {
+                      {{ row.actorLabel }}
+                    }
+                  </span>
                   @if (row.actorRole) {
-                    <span class="audit-table__role">{{ row.actorRole }}</span>
+                    <span class="audit-table__role">
+                      @if (row.actorRoleKey) {
+                        {{ row.actorRoleKey | transloco }}
+                      } @else {
+                        {{ row.actorRole }}
+                      }
+                    </span>
                   }
                 </td>
-                <td class="audit-table__mono">{{ row.entityLabel }}</td>
-                <td class="audit-table__details">
-                  <div class="flex items-center justify-between gap-2">
-                    @if (row.changesCount > 0) {
-                      <span class="audit-table__meta">
-                        {{ 'audit.table.changesCount' | transloco: { count: row.changesCount } }}
-                      </span>
-                    } @else if (row.summaryPreview) {
-                      <span class="audit-table__meta">{{ row.summaryPreview }}</span>
+                <td class="audit-table__entity" [title]="row.entityType + ' · ' + row.entityId">
+                  <span class="audit-table__entity-type">
+                    @if (row.entityTypeKey) {
+                      {{ row.entityTypeKey | transloco }}
+                    } @else {
+                      {{ row.entityType }}
                     }
-                    <button
-                      type="button"
-                      ibButton
-                      variant="ghost"
-                      size="sm"
-                      (click)="$event.stopPropagation(); inspectEvent(row.id)"
-                    >
-                      <svg lucideEye [size]="14" aria-hidden="true" />
-                      <span>{{ 'audit.actions.viewDetails' | transloco }}</span>
-                    </button>
-                  </div>
+                  </span>
+                  <span class="audit-table__entity-sep" aria-hidden="true">·</span>
+                  <span class="audit-table__mono">{{ row.entityId }}</span>
+                </td>
+                <td class="audit-table__details">
+                  @if (row.changesCount > 0) {
+                    <span class="audit-table__meta">
+                      {{ 'audit.table.changesCount' | transloco: { count: row.changesCount } }}
+                    </span>
+                  } @else if (row.summaryPreview) {
+                    <span class="audit-table__meta">{{ row.summaryPreview }}</span>
+                  } @else {
+                    <span class="audit-table__meta" aria-hidden="true">—</span>
+                  }
+                </td>
+                <td class="audit-table__actions">
+                  <button
+                    type="button"
+                    ibButton
+                    variant="ghost"
+                    size="sm"
+                    (click)="$event.stopPropagation(); inspectEvent(row.id)"
+                  >
+                    <svg lucideEye [size]="14" aria-hidden="true" />
+                    <span>{{ 'audit.actions.viewDetails' | transloco }}</span>
+                  </button>
                 </td>
               </tr>
             }
@@ -211,7 +244,13 @@
         @for (row of eventRows(); track row.id) {
           <li class="audit-card">
             <div class="flex items-center justify-between gap-2">
-              <span class="audit-table__action">{{ row.action }}</span>
+              <span class="audit-table__action" [title]="row.action">
+                @if (row.actionKey) {
+                  {{ row.actionKey | transloco }}
+                } @else {
+                  {{ row.action }}
+                }
+              </span>
               <ib-tag [tone]="row.categoryTone">
                 @if (row.categoryKey) {
                   {{ row.categoryKey | transloco }}
@@ -221,8 +260,30 @@
               </ib-tag>
             </div>
             <div class="audit-card__meta ib-num">{{ row.occurredAt | localeInstant }}</div>
-            <div class="audit-card__meta">{{ row.actorLabel }}</div>
-            <div class="audit-card__meta audit-table__mono">{{ row.entityLabel }}</div>
+            <div class="audit-card__meta">
+              @if (row.actorLabelKey) {
+                {{ row.actorLabelKey | transloco }}
+              } @else {
+                {{ row.actorLabel }}
+              }
+              @if (row.actorRole) {
+                <span> · </span>
+                @if (row.actorRoleKey) {
+                  {{ row.actorRoleKey | transloco }}
+                } @else {
+                  {{ row.actorRole }}
+                }
+              }
+            </div>
+            <div class="audit-card__meta">
+              @if (row.entityTypeKey) {
+                {{ row.entityTypeKey | transloco }}
+              } @else {
+                {{ row.entityType }}
+              }
+              <span aria-hidden="true"> · </span>
+              <span class="audit-table__mono">{{ row.entityId }}</span>
+            </div>
             <div class="audit-card__foot">
               <button
                 type="button"

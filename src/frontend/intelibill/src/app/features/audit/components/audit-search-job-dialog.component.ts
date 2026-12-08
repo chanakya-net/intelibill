@@ -13,9 +13,11 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideDownload } from '@lucide/angular';
 
 import {
+  KNOWN_AUDIT_ACTION_OPTIONS,
+  KNOWN_AUDIT_ENTITY_TYPE_OPTIONS,
+} from '../state/audit-labels.util';
+import {
   EMPTY_AUDIT_FILTERS,
-  KNOWN_AUDIT_ACTIONS,
-  KNOWN_AUDIT_ENTITY_TYPES,
   MAX_AUDIT_SEARCH_RANGE_DAYS,
   buildAuditSearchParameters,
   defaultOlderSearchDates,
@@ -51,8 +53,8 @@ export class AuditSearchJobDialogComponent {
   readonly closed = output<void>();
   readonly submitted = output<AuditSearchExportJobParameters>();
 
-  protected readonly knownActions = KNOWN_AUDIT_ACTIONS;
-  protected readonly knownEntityTypes = KNOWN_AUDIT_ENTITY_TYPES;
+  protected readonly actionOptions = KNOWN_AUDIT_ACTION_OPTIONS;
+  protected readonly entityTypeOptions = KNOWN_AUDIT_ENTITY_TYPE_OPTIONS;
   protected readonly maxRangeDays = MAX_AUDIT_SEARCH_RANGE_DAYS;
 
   protected readonly draft = linkedSignal<AuditFilters>(() => {

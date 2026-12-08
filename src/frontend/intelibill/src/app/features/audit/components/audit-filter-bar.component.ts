@@ -11,8 +11,10 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideHistory, LucideSearch, LucideUndo2 } from '@lucide/angular';
 
 import {
-  KNOWN_AUDIT_ACTIONS,
-  KNOWN_AUDIT_ENTITY_TYPES,
+  KNOWN_AUDIT_ACTION_OPTIONS,
+  KNOWN_AUDIT_ENTITY_TYPE_OPTIONS,
+} from '../state/audit-labels.util';
+import {
   isDateOutsideSearchWindow,
   type AuditActorOption,
   type AuditFilters,
@@ -44,8 +46,8 @@ export class AuditFilterBarComponent {
   readonly clearFilters = output<void>();
   readonly openOlderSearch = output<void>();
 
-  protected readonly knownActions = KNOWN_AUDIT_ACTIONS;
-  protected readonly knownEntityTypes = KNOWN_AUDIT_ENTITY_TYPES;
+  protected readonly actionOptions = KNOWN_AUDIT_ACTION_OPTIONS;
+  protected readonly entityTypeOptions = KNOWN_AUDIT_ENTITY_TYPE_OPTIONS;
 
   protected readonly hasActiveFilters = computed(() => {
     const current = this.filters();
