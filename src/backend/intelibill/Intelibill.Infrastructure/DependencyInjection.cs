@@ -21,6 +21,7 @@ using Intelibill.Infrastructure.Observability;
 using Intelibill.Infrastructure.Repositories;
 using Intelibill.Infrastructure.Services.Auth;
 using Intelibill.Infrastructure.Services.Exports;
+using Intelibill.Infrastructure.Services.Exports.Streaming;
 using Intelibill.Infrastructure.Services.Barcodes;
 using Intelibill.Application.Features.Exports.Sales;
 using Intelibill.Application.Features.GstLedger;
@@ -30,6 +31,7 @@ using Intelibill.Infrastructure.Services.PurchaseOrders;
 using Intelibill.Infrastructure.Services.Operations;
 using Intelibill.Infrastructure.Services.Payments;
 using Intelibill.Infrastructure.Services.StockIntake;
+using Intelibill.Infrastructure.Services.Storage;
 using Intelibill.Infrastructure.Services.RateLimiting;
 using Intelibill.Shared.Security;
 using Microsoft.EntityFrameworkCore;
@@ -53,11 +55,12 @@ public static class DependencyInjection
         AddRepositories(services, configuration);
         AddAuthServices(services, configuration);
         AddExportServices(services);
+        services.AddStorageAndExportJobs(configuration);
+        services.AddExportStreamingProducers();
         AddSharedCaches(services, configuration);
         AddRateLimiting(services, configuration);
         AddExternalLookupServices(services);
         AddPurchaseOrderNumbering(services);
-
         return services;
     }
 
@@ -101,7 +104,6 @@ public static class DependencyInjection
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ITenantWriteScope, TenantWriteScope>();
-
         // Before the revision serves a request: a connection secret pointing at a
         // privileged role would disarm every tenant policy silently.
         services.AddHostedService<RuntimeRoleGuard>();
@@ -320,10 +322,8 @@ public static class DependencyInjection
         services.AddScoped<IBarcodeLabelPdfRenderer, BarcodeLabelPdfRenderer>();
         services.AddSingleton<Application.Features.GstReturns.Gstr3b.IGstr3bExcelRenderer, Gstr3bExcelRenderer>();
         services.AddSingleton<Application.Features.GstReturns.Gstr3b.IGstr3bPdfRenderer, Gstr3bPdfExportRenderer>();
-        services.AddScoped<Application.Features.GstReturns.Gstr1.Services.IGstReturnReadStore,
-            Services.GstReturns.GstReturnReadStore>();
-        services.AddSingleton<Application.Features.GstReturns.Gstr1.Services.IGstr1JsonRenderer,
-            Services.GstReturns.Gstr1JsonRenderer>();
+        services.AddScoped<Application.Features.GstReturns.Gstr1.Services.IGstReturnReadStore, Services.GstReturns.GstReturnReadStore>();
+        services.AddSingleton<Application.Features.GstReturns.Gstr1.Services.IGstr1JsonRenderer, Services.GstReturns.Gstr1JsonRenderer>();
         services.AddSingleton<Application.Features.GstReturns.Gstr1.Services.IGstr1ExcelRenderer,
             Services.GstReturns.Gstr1ExcelRenderer>();
     }

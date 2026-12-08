@@ -21,6 +21,10 @@ export class ShopUpdatesSignalRService extends RealtimeHubConnection<ShopUpdateP
 
   readonly authorityChanged$ = this.updateSubject.pipe(filter((event) => event.eventType === 'LicenceAuthorityChanged'));
 
+  readonly exportJobCompleted$: Observable<ShopUpdatePayload> = this.updateSubject.asObservable().pipe(
+    filter((event) => event.eventType === 'ExportJobCompleted' && !!this.authService.session()?.activeShopId),
+  );
+
   readonly updates$: Observable<ShopUpdatePayload> = this.updateSubject.asObservable().pipe(
     filter((event) => event.eventType !== 'LicenceAuthorityChanged' && !!this.authService.session()?.activeShopId),
   );

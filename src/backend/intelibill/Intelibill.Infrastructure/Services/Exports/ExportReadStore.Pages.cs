@@ -18,6 +18,7 @@ internal sealed partial class ExportReadSnapshot
     internal IReadOnlyDictionary<Guid, Sale> LoadedSales => _sales;
     internal IReadOnlyDictionary<Guid, CreditNote> LoadedTallyCreditNotes => _tallyCreditNotes;
     internal bool CaptureTallyEvidence { get; init; }
+    internal bool RetainSalesCache { get; init; } = true;
 
     public async Task<ExportPage> ReadPageAsync(Guid shopId, ExportWindow window, string level, ExportCursor? cursor, int pageSize, CancellationToken cancellationToken)
     {
@@ -41,7 +42,13 @@ internal sealed partial class ExportReadSnapshot
         var sales = await query.OrderByDescending(s => s.SoldAt).ThenByDescending(s => s.Id).Take(size).ToListAsync(ct);
         var ids = sales.Select(s => s.Id).ToArray();
         await PopulateSaleItemsAsync(shopId, sales, ct);
-        foreach (var sale in sales) _sales[sale.Id] = sale;
+        if (RetainSalesCache)
+        {
+            foreach (var sale in sales)
+            {
+                _sales[sale.Id] = sale;
+            }
+        }
         var cancellationFacts = await db.SaleCancellations.AsNoTracking().Where(c => c.ShopId == shopId && ids.Contains(c.SaleId))
             .Select(c => new { c.SaleId, c.ReferenceNumber, c.BusinessDate }).Take(size).ToListAsync(ct);
         var cancellations = cancellationFacts.ToDictionary(c => c.SaleId);
@@ -97,10 +104,7 @@ internal sealed partial class ExportReadSnapshot
         await PopulateReturnItemsAsync(shopId, returns, ct);
         var settlements = await ReadChildrenAsync(db.SaleReturnSettlements.AsNoTracking().Where(s => s.ShopId == shopId && ids.Contains(s.SaleReturnId)), s => s.SaleReturnId, ct);
         Attach(returns, settlements, nameof(SaleReturn.Settlements), s => s.SaleReturnId);
-        var missing = returns.Select(r => r.SaleId).Distinct().Where(id => !_sales.ContainsKey(id)).ToArray();
-        var originalSales = await ReadChildrenAsync(db.Sales.AsNoTracking().Where(s => s.ShopId == shopId && missing.Contains(s.Id)), s => s.Id, ct);
-        await PopulateSaleItemsAsync(shopId, originalSales, ct);
-        foreach (var sale in originalSales) _sales[sale.Id] = sale;
+        var salesById = await LoadReturnOriginalSalesAsync(shopId, returns, ct);
         var creditIds = settlements.Where(s => s.CreditNoteId.HasValue).Select(s => s.CreditNoteId!.Value).Distinct().ToArray();
         var notes = await ReadChildrenAsync(db.CreditNotes.AsNoTracking().Where(n => n.ShopId == shopId && creditIds.Contains(n.Id)), n => n.Id, ct);
         if (CaptureTallyEvidence)
@@ -110,7 +114,12 @@ internal sealed partial class ExportReadSnapshot
                 _tallyCreditNotes.TryAdd(note.Id, note);
             }
         }
-        var postings = ReturnAdjustmentProjector.Project(returns, _sales, notes.ToDictionary(n => n.Id, n => n.Code), window.From, window.To);
+        var postings = ReturnAdjustmentProjector.Project(
+            returns,
+            salesById,
+            notes.ToDictionary(n => n.Id, n => n.Code),
+            window.From,
+            window.To);
         var taxes = postings.SelectMany(p => p.TaxComponents).GroupBy(c => c.TaxRatePercent)
             .Select(g => new SalesExportTaxBreakupDto(g.Key, 0, 0, g.Sum(c => c.TaxableAmount), g.Sum(c => c.TaxAmount))).ToList();
         var last = returns.LastOrDefault();
@@ -136,6 +145,41 @@ internal sealed partial class ExportReadSnapshot
         var last = facts.LastOrDefault();
         var complete = facts.Count < size;
         return new([], [], taxes, [], adjustments, complete ? null : new(ExportSource.Cancellations, last!.CancelledAt, last.Id), complete);
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, Sale>> LoadReturnOriginalSalesAsync(
+        Guid shopId,
+        List<SaleReturn> returns,
+        CancellationToken ct)
+    {
+        if (RetainSalesCache)
+        {
+            var missing = returns.Select(r => r.SaleId).Distinct().Where(id => !_sales.ContainsKey(id)).ToArray();
+            var originalSales = await ReadChildrenAsync(
+                db.Sales.AsNoTracking().Where(s => s.ShopId == shopId && missing.Contains(s.Id)),
+                s => s.Id,
+                ct);
+            await PopulateSaleItemsAsync(shopId, originalSales, ct);
+            foreach (var sale in originalSales)
+            {
+                _sales[sale.Id] = sale;
+            }
+
+            return _sales;
+        }
+
+        var pageSaleIds = returns.Select(r => r.SaleId).Distinct().ToArray();
+        if (pageSaleIds.Length == 0)
+        {
+            return new Dictionary<Guid, Sale>();
+        }
+
+        var pageSales = await ReadChildrenAsync(
+            db.Sales.AsNoTracking().Where(s => s.ShopId == shopId && pageSaleIds.Contains(s.Id)),
+            s => s.Id,
+            ct);
+        await PopulateSaleItemsAsync(shopId, pageSales, ct);
+        return pageSales.ToDictionary(s => s.Id);
     }
 
     private async Task PopulateCancellationSalesAsync(Guid shopId, IReadOnlyList<SaleCancellation> cancellations, CancellationToken ct)

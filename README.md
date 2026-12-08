@@ -65,6 +65,7 @@ The script wires all signed channels bidirectionally — including licensing-to-
 | Admin web | `http://127.0.0.1:4001` |
 | HSN finder | `http://127.0.0.1:5279` |
 | Mail capture (Mailpit) | `http://127.0.0.1:8025` |
+| Azurite Blob emulator | `http://127.0.0.1:10000` |
 | PostgreSQL | `localhost:5432` |
 
 ## Deployment

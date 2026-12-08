@@ -82,6 +82,24 @@ synthetic data.
 - Why: both services share one server's connection limit, so excess load must queue in the app.
 - Revisit: with scale-out. A pooler must leave the Licensing API's `LISTEN` on a direct session connection.
 
+## Storage
+
+### Private Azure Blob Storage for merchant tenant files, managed-identity only
+
+- Chosen: a `Standard_LRS` `StorageV2` account (`tenant_files_storage_account_name`, defaulting to `intelibilldevfiles`)
+  with HTTPS-only (`TLS1_2`), anonymous access off, shared-key access off, and one ARM-managed `tenant-files` container.
+  Only the Merchant API managed identity holds container-scoped `Storage Blob Data Contributor`; migrator, web, HSN
+  finder, and licensing hold no blob permissions.
+- Category-first prefixes (`exports/`, `tally-batches/`, `gstr2b-imports/`) let Azure lifecycle management enforce
+  orphan-safe retention without application scans: `delete-expired-exports` removes block blobs after 8 days (7-day app
+  retention plus 1-day grace), `delete-expired-tally-batches` removes them after 91 days (90-day retention plus 1-day
+  grace), and `gstr2b-imports/` has no auto-delete rule so GST audit uploads stay retained.
+- Rejected: storing generated exports or uploaded filings as `bytea` in PostgreSQL (inflates the 32 GB `B_Standard_B2s`
+  server and backups); per-tenant containers (control-plane churn); shared keys or SAS tokens (credentials to rotate
+  and leak); Azure Files mounts (blob streaming and prefix lifecycle policies fit object storage better).
+- Revisit: before real customer data. Add private endpoints on a virtual network, higher redundancy (`ZRS`/`GRS`), and
+  blob soft-delete or immutability policies as compliance requires.
+
 ## Identity and secrets
 
 ### GitHub signs in by OIDC to user-assigned identities split by duty

@@ -16,11 +16,15 @@ public sealed record Gstr3bExportData(
 public interface IGstr3bExcelRenderer
 {
     byte[] Render(Gstr3bExportData data, CancellationToken ct);
+
+    Task WriteToStreamAsync(Gstr3bExportData data, Stream destination, CancellationToken ct);
 }
 
 public interface IGstr3bPdfRenderer
 {
     byte[] Render(Gstr3bExportData data, CancellationToken ct);
+
+    Task WriteToStreamAsync(Gstr3bExportData data, Stream destination, CancellationToken ct);
 }
 
 public sealed class ExportGstr3bWorksheetQueryHandler(

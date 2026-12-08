@@ -67,7 +67,11 @@ module "environment_infrastructure" {
   mail_delivery                 = local.merchant_mail_delivery
   new_relic_api_key_secret_name = var.new_relic_api_key_secret_name
   hsn_service                   = local.merchant_hsn_service
-  bootstrap_image               = var.bootstrap_image
+  file_storage = {
+    service_uri    = local.tenant_files_blob_uri
+    container_name = local.tenant_files_container_name
+  }
+  bootstrap_image = var.bootstrap_image
   application_images = {
     api = lookup(local.deployed_app_images, "intelibill-${local.env}-api", var.bootstrap_image)
     web = lookup(local.deployed_app_images, "intelibill-${local.env}-web", var.bootstrap_image)

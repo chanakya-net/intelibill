@@ -95,6 +95,7 @@ public static class TenantPolicyManifest
         Tenant("discount_rules"),
         Tenant("expense_categories"),
         Tenant("expenses"),
+        Tenant("export_jobs"),
         Tenant("gst_outward_lines"),
         Tenant("gst_return_periods"),
         Tenant("gst_return_period_events"),

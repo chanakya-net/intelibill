@@ -37,6 +37,7 @@ Each root has its own state container. No workflow identity can read or write th
 | PostgreSQL server | One server for both stacks, one database each. In India South Central (Hyderabad); everything else is in Central India. |
 | Container Apps environment | Merchant API, web app and migration job; HSN finder; Licensing API, Provider Console and migration job. |
 | Key Vaults | The Dev vault (signing keys, mail and HSN secrets) and a separate vault for licensing console and Razorpay test secrets. |
+| Tenant-files blob storage | Private `StorageV2` (`Standard_LRS`) account with an ARM-managed `tenant-files` container (`publicAccess = None`, shared keys off, TLS 1.2+). Lifecycle deletes `exports/` after 8 days and `tally-batches/` after 91 days; `gstr2b-imports/` is retained. |
 | File share | Persistent key storage for the Licensing API, kept across revisions. |
 | DNS zone | Optional. Never destroyed by OpenTofu. |
 
@@ -60,7 +61,7 @@ HTTPS. The public apps do not route Razorpay webhooks.
 | Plan | Same-repository pull requests and `main` | Read the resource group and the Dev state. Nothing else. |
 | Infrastructure apply | The `dev-infra` environment | Manage resources, role assignments and vault keys in the group; write the Dev state. |
 | Deploy | The `dev` environment | Update and start only the named apps and migration jobs. |
-| Runtime, one per service | The app | Use its own database without owning its tables; read its secrets; sign with its own keys. |
+| Runtime, one per service | The app | Use its own database without owning its tables; read its secrets; sign with its own keys. The Merchant API identity also holds container-scoped `Storage Blob Data Contributor` on `tenant-files`. |
 | Migration, one per service | The migration job | Own its database's schema. |
 | HSN finder | The app | Read its own secrets. No database. |
 
@@ -114,6 +115,7 @@ HTTPS. The public apps do not route Razorpay webhooks.
 - No secret value is in the repository, the state or a workflow log.
 - No API is publicly reachable.
 - No runtime identity can change a schema, another service's database, or a secret.
+- Tenant files sit in a private, shared-key-free blob container accessible only to the Merchant API runtime identity.
 
 ## Tests
 

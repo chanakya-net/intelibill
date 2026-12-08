@@ -8,6 +8,7 @@ import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorMessageService } from '../../../core/i18n/api-error-message.service';
+import { ExportJobsNotificationSource } from '../../../core/notifications/export-jobs-notification.source';
 import type {
   GstReturnPeriodDetailDto,
   GstReturnPeriodsOverviewDto,
@@ -181,6 +182,9 @@ describe('GST returns store (reducer, selectors, effects, facade)', () => {
       triggerDownload: vi.fn(),
       backfillOutwardLedger: vi.fn(),
     };
+    const exportJobs = {
+      enqueue: vi.fn(),
+    };
     const toast = { show: vi.fn() };
     const transloco = { translate: vi.fn((key: string) => key) };
 
@@ -194,6 +198,7 @@ describe('GST returns store (reducer, selectors, effects, facade)', () => {
           provideMockActions(() => actions$),
           { provide: GstReturnsService, useValue: gstReturnsService },
           { provide: Gstr1Service, useValue: gstr1Service },
+          { provide: ExportJobsNotificationSource, useValue: exportJobs },
           { provide: IbToastService, useValue: toast },
           { provide: TranslocoService, useValue: transloco },
         ],
@@ -205,11 +210,8 @@ describe('GST returns store (reducer, selectors, effects, facade)', () => {
       vi.clearAllMocks();
     });
 
-    it('triggers browser download via Gstr1Service inside downloadGstr1Export$', async () => {
-      const blob = new Blob(['{}']);
-      gstr1Service.exportReport.mockReturnValue(
-        of({ blob, filename: 'GSTR1_29ABC_102026.json', figuresHash: SAMPLE_HASH }),
-      );
+    it('enqueues an async Gstr1 export job inside downloadGstr1Export$', async () => {
+      exportJobs.enqueue.mockReturnValue(of({ id: 'job-gstr1-1', state: 'Queued' }));
       createEffectsSut(
         of(
           GstReturnsActions.downloadGstr1ExportRequested({
@@ -221,19 +223,24 @@ describe('GST returns store (reducer, selectors, effects, facade)', () => {
       );
 
       const action = await firstValueFrom(effects.downloadGstr1Export$);
-      expect(gstr1Service.triggerDownload).toHaveBeenCalledWith(blob, 'GSTR1_29ABC_102026.json');
+      expect(exportJobs.enqueue).toHaveBeenCalledWith({
+        operationKey: expect.any(String),
+        kind: 'Gstr1',
+        parameters: { returnType: 'gstr1', period: '2026-10', format: 'json' },
+      });
       expect(action).toEqual(
         GstReturnsActions.downloadGstr1ExportSucceeded({
           format: 'json',
-          figuresHash: SAMPLE_HASH,
+          figuresHash: null,
         }),
       );
     });
 
-    it('reads the error code out of a refused export whose problem body arrives as a Blob', async () => {
-      const body = new Blob([JSON.stringify({ code: 'GstReturn.Gstr1BlockingIssues' })], { type: 'application/json' });
-      gstr1Service.exportReport.mockReturnValue(
-        throwError(() => new HttpErrorResponse({ status: 422, error: body })),
+    it('maps error codes when GSTR-1 export enqueue fails', async () => {
+      exportJobs.enqueue.mockReturnValue(
+        throwError(
+          () => new HttpErrorResponse({ status: 422, error: { code: 'GstReturn.Gstr1BlockingIssues' } }),
+        ),
       );
       createEffectsSut(
         of(GstReturnsActions.downloadGstr1ExportRequested({ returnType: 'gstr1', period: '2026-10', format: 'json' })),

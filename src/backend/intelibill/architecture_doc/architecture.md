@@ -120,9 +120,31 @@ positive charge after credit. Licensing owns the credit calculation and the deci
   its bill/stock allocations before rendering. Separate UTF-8 TallyPrime envelopes use the configured company
   and names, with entity-derived voucher IDs and immutable party names for tracked exports.
   The tracked operation locks the profile and saves the batch, canonical item hashes and new party names
-  atomically. History is tenant-scoped and keeps the original ZIP or XML for 90 days of downloads.
+  atomically. History is tenant-scoped and keeps the original ZIP or XML in `ITenantFileStore`
+  (`tally-batches/{shopId:N}/{batchId:N}`, with fallback reads for legacy `bytea` rows) for 90 days of downloads.
   Expense copies created for supplier settlements and till movements already represented by source vouchers
   are excluded. Outside-till refunds and unresolved stand-alone store-credit voids use clearing ledgers.
+- **Background export jobs & tenant file storage**: `export_jobs` is tenant-isolated by forced RLS
+  (`export_jobs_shop_isolation`). Requests enqueue idempotently per `(shopId, operationKey)`, wake
+  `ExportJobWorker` via an in-process channel (backed by a fallback sweep that asks the read-only
+  `claimable_export_job_shops` lookup which shops have due jobs, then claims per shop under `ITenantWriteScope`), and
+  execute inside a fresh DI scope where single-use `IWorkerSessionScope` establishes `app.active_shop_id` and
+  `app.current_user_id` for every query and inner `REPEATABLE READ` snapshot. Eight `IExportStreamingProducer`
+  implementations (`Sales`, `ProfitLoss`, `Tally`, `TallyBatch`, `TallyOpeningBalances`, `Gstr1`, `Gstr2b`, `Gstr3b`)
+  stream directly into an ephemeral temp file — using bounded-memory page-by-page SAX streaming
+  (`IExportReadStore.OpenStreamingSnapshotAsync`) for Sales XLSX, SAX `OpenXmlWriter` for P&L/GSTR-1/GSTR-2B,
+  direct stream writers for PDF/JSON/Tally XML & ZIP, and crash-idempotent tracked `TallyExportBatch` creation keyed
+  by `batchId = jobId` (with streaming gzip archival to `tally-batches/{shopId:N}/{batchId:N}`). `ExportJobRunner`
+  hashes (SHA-256) the temp file, uploads to `ITenantFileStore` (`LocalFilesystem` or `AzureBlob` with Managed
+  Identity under `exports/{shopId:N}/{jobId:N}`; Development/Testing may alternatively target local Azurite via
+  `FileStorage:ConnectionString` and `FileStorage:CreateContainerIfNotExists=true`, both refused at startup in
+  deployed environments), commits `Completed`/`Failed`, and announces via
+  `IShopUpdatesNotifier` (`ExportJobCompleted`). While the producer and upload run, `ExportJobLeaseKeeper` renews
+  the claim's lease every third of `ExportJobs:LeaseDurationSeconds`, guarded by the claim's attempt number, and
+  cancels the run if another worker reclaimed the job; the runner reloads the row and writes the outcome only while
+  its claim still holds. On host shutdown the runner returns the job to the queue and gives back the attempt.
+  `ExportJobRetentionWorker` finds shops through `expired_export_job_shops`, deletes expired files outside DB
+  transactions and transitions rows to `Expired`.
 - **GST outward ledger signs**: `gst_outward_lines` stores original invoice lines as non-negative (`≥ 0`), original
   credit-note lines as non-positive (`≤ 0`), and append-only cancellation rows with the opposite sign of the row they
   reverse (while keeping that row's `return_period`). `rate_percent` is always unsigned, so `SUM()` over a period

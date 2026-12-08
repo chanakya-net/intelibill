@@ -8,11 +8,10 @@ import type {
   ProfitLossReportItemDto,
   ProfitLossSummaryDto,
 } from '../../services/sale.models';
+import { ExportJobsNotificationSource } from '../../../../core/notifications/export-jobs-notification.source';
 import { formatLocalIsoDate } from '../../../../shared/utils/date-time.util';
 import { SalesFacade } from '../../state/sales.facade';
 import { ProfitLossPageComponent } from './profit-loss-page.component';
-import { SalesExportService } from '../../services/sales-export.service';
-import { HttpResponse } from '@angular/common/http';
 import { of } from 'rxjs';
 
 describe('ProfitLossPageComponent', () => {
@@ -31,10 +30,8 @@ describe('ProfitLossPageComponent', () => {
     loadProfitLossReport: vi.fn(),
   };
 
-  const salesExportService = {
-    exportProfitLoss: vi.fn(),
-    extractFilenameWithPrefix: vi.fn(),
-    triggerDownload: vi.fn(),
+  const exportJobs = {
+    enqueue: vi.fn(),
   };
 
   const baseTranslation = {
@@ -146,10 +143,7 @@ describe('ProfitLossPageComponent', () => {
     paginationSignal.set({ totalCount: 0, pageNumber: 1, pageSize: 20 });
 
     salesFacade.loadProfitLossReport.mockReset();
-    salesExportService.exportProfitLoss.mockReset();
-    salesExportService.extractFilenameWithPrefix.mockReset();
-    salesExportService.triggerDownload.mockReset();
-    salesExportService.extractFilenameWithPrefix.mockReturnValue('profit-loss-export.xlsx');
+    exportJobs.enqueue.mockReset();
 
     TestBed.configureTestingModule({
       imports: [
@@ -168,7 +162,7 @@ describe('ProfitLossPageComponent', () => {
       ],
       providers: [
         { provide: SalesFacade, useValue: salesFacade },
-        { provide: SalesExportService, useValue: salesExportService },
+        { provide: ExportJobsNotificationSource, useValue: exportJobs },
       ],
     });
   });
@@ -385,9 +379,8 @@ describe('ProfitLossPageComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('₹-');
   });
 
-  it('exports the current profit-loss filters and downloads the file', () => {
-    const response = new HttpResponse({ status: 200, body: new Blob(['pl']) });
-    salesExportService.exportProfitLoss.mockReturnValue(of(response));
+  it('enqueues an async profit-loss export job with the current filters', () => {
+    exportJobs.enqueue.mockReturnValue(of({ id: 'job-pl-1', state: 'Queued' }));
 
     const fixture = TestBed.createComponent(ProfitLossPageComponent);
     const component = fixture.componentInstance;
@@ -404,15 +397,17 @@ describe('ProfitLossPageComponent', () => {
     component.onExport();
     fixture.detectChanges();
 
-    expect(salesExportService.exportProfitLoss).toHaveBeenCalledWith({
-      from: formatLocalIsoDate(fromDate),
-      to: formatLocalIsoDate(toDate),
-      type: 'saleReturn',
-      search: 'customer',
-      format: 'xlsx',
+    expect(exportJobs.enqueue).toHaveBeenCalledWith({
+      operationKey: expect.any(String),
+      kind: 'ProfitLoss',
+      parameters: {
+        from: formatLocalIsoDate(fromDate),
+        to: formatLocalIsoDate(toDate),
+        type: 'saleReturn',
+        search: 'customer',
+        format: 'xlsx',
+      },
     });
-    expect(salesExportService.extractFilenameWithPrefix).toHaveBeenCalledWith(response, 'profit-loss-export');
-    expect(salesExportService.triggerDownload).toHaveBeenCalledWith(response.body!, 'profit-loss-export.xlsx');
   });
 
   it('renders not available when economic ratio is null', () => {

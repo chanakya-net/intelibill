@@ -1,0 +1,155 @@
+using Intelibill.Application.Features.Exports.Accounting;
+using Intelibill.Application.Features.Exports.Sales.DTOs;
+using Intelibill.Domain.Enums;
+
+namespace Intelibill.Infrastructure.Services.Exports.Streaming;
+
+internal sealed class SalesReturnInvoiceRollup
+{
+    public List<string> Labels { get; } = [];
+
+    public List<string> CreditNoteCodes { get; } = [];
+
+    public decimal ReturnAmount { get; private set; }
+
+    public decimal ReturnTaxableAmount { get; private set; }
+
+    public decimal ReturnTaxAmount { get; private set; }
+
+    public decimal StoreCreditAmount { get; private set; }
+
+    public bool MatchedInPeriod { get; set; }
+
+    public void Add(ReturnAdjustmentEntry entry)
+    {
+        Labels.Add(entry.Label);
+        ReturnAmount += entry.FinancialAdjustment;
+        ReturnTaxableAmount += entry.TaxableAdjustment;
+        ReturnTaxAmount += entry.TaxAdjustment;
+
+        foreach (var settlement in entry.Settlements)
+        {
+            if (settlement.Kind != ReturnSettlementKind.StoreCreditIssued)
+            {
+                continue;
+            }
+
+            StoreCreditAmount += settlement.Amount;
+            if (!string.IsNullOrWhiteSpace(settlement.CreditNoteCode)
+                && !CreditNoteCodes.Contains(settlement.CreditNoteCode, StringComparer.Ordinal))
+            {
+                CreditNoteCodes.Add(settlement.CreditNoteCode);
+            }
+        }
+    }
+
+    public SalesExportSummaryRowDto ApplyTo(SalesExportSummaryRowDto row)
+    {
+        MatchedInPeriod = true;
+        return row with
+        {
+            ReturnNumbers = string.Join(", ", Labels),
+            ReturnAmount = ReturnAmount,
+            ReturnTaxableAmount = ReturnTaxableAmount,
+            ReturnTaxAmount = ReturnTaxAmount,
+            NetSalesAmount = row.TotalAmount - ReturnAmount,
+            HasReturns = true,
+            IssuedCreditNoteCodes = CreditNoteCodes.Count == 0 ? null : string.Join(", ", CreditNoteCodes),
+            IssuedCreditNoteAmount = StoreCreditAmount,
+        };
+    }
+}
+
+internal sealed class SalesTaxRateAccumulator
+{
+    public decimal SaleTaxableAmount { get; set; }
+
+    public decimal SaleTaxAmount { get; set; }
+
+    public decimal ReturnTaxableAmount { get; set; }
+
+    public decimal ReturnTaxAmount { get; set; }
+
+    public decimal CancellationTaxableAmount { get; set; }
+
+    public SalesExportTaxBreakupDto ToDto(decimal rate) =>
+        new(rate, SaleTaxableAmount, SaleTaxAmount, ReturnTaxableAmount, ReturnTaxAmount)
+        {
+            CancellationTaxableAmount = CancellationTaxableAmount,
+        };
+}
+
+internal sealed class SalesPeriodTotals
+{
+    private readonly SortedDictionary<decimal, SalesTaxRateAccumulator> _taxByRate = new();
+
+    public int OriginalInvoiceCount { get; set; }
+
+    public decimal IssuedSalesTotal { get; set; }
+
+    public decimal ReturnFinancialTotal { get; set; }
+
+    public int CancellationCount { get; set; }
+
+    public decimal CancellationTotal { get; set; }
+
+    public IReadOnlyDictionary<decimal, SalesTaxRateAccumulator> TaxByRate => _taxByRate;
+
+    public void AddTaxBreakup(IEnumerable<SalesExportTaxBreakupDto> items)
+    {
+        foreach (var item in items)
+        {
+            if (!_taxByRate.TryGetValue(item.TaxRatePercent, out var accumulator))
+            {
+                accumulator = new SalesTaxRateAccumulator();
+                _taxByRate[item.TaxRatePercent] = accumulator;
+            }
+
+            accumulator.SaleTaxableAmount += item.SaleTaxableAmount;
+            accumulator.SaleTaxAmount += item.SaleTaxAmount;
+            accumulator.ReturnTaxableAmount += item.ReturnTaxableAmount;
+            accumulator.ReturnTaxAmount += item.ReturnTaxAmount;
+            accumulator.CancellationTaxableAmount += item.CancellationTaxableAmount;
+        }
+    }
+
+    public decimal NetTaxableRevenue =>
+        _taxByRate.Values.Sum(t => t.SaleTaxableAmount - t.ReturnTaxableAmount - t.CancellationTaxableAmount);
+
+    public decimal NetTax =>
+        _taxByRate.Values.Sum(t => t.SaleTaxAmount - t.ReturnTaxAmount);
+
+    public IReadOnlyList<SalesExportTaxBreakupDto> ToTaxBreakupList() =>
+        _taxByRate.Select(kvp => kvp.Value.ToDto(kvp.Key)).ToList();
+}
+
+internal static class SalesSaxMetadataWriter
+{
+    public const int HeaderRowNumber = 9;
+
+    public static int WriteMetadata(SaxSheetWriter writer, SalesExportMetadataDto metadata, int startRow = 1)
+    {
+        var row = startRow;
+        WritePair(writer, row++, "Shop:", metadata.ShopName);
+        WritePair(writer, row++, "Address:", metadata.ShopAddress);
+        WritePair(writer, row++, "Period:", $"{metadata.StartDate:yyyy-MM-dd} to {metadata.EndDate:yyyy-MM-dd}");
+
+        writer.BeginRow(row++);
+        writer.WriteText(1, "Generated:", SaxStyle.Bold);
+        writer.WriteDate(2, metadata.GeneratedAt.DateTime, SaxStyle.DateTime);
+        writer.EndRow();
+
+        WritePair(writer, row++, "Generated By:", metadata.GeneratedBy);
+        WritePair(writer, row++, "Level:", metadata.ExportLevel);
+        WritePair(writer, row, "Accounting Export:", $"v{metadata.AccountingExportVersion}");
+        return row;
+    }
+
+    private static void WritePair(SaxSheetWriter writer, int row, string label, string? value)
+    {
+        writer.BeginRow(row);
+        writer.WriteText(1, label, SaxStyle.Bold);
+        writer.WriteText(2, value, SaxStyle.Default);
+        writer.EndRow();
+    }
+}

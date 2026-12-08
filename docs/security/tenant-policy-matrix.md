@@ -44,8 +44,19 @@ refuses updates, deletes and truncation.
 
 Tally profiles, ledger mappings, frozen party names, export batches and export items use direct shop isolation.
 Party names and export item facts reject updates, deletes and truncation. The batch foreign keys include
-the shop so a party or item fact cannot reference another shop's batch. Batch file bytes can expire while the
-history metadata remains available.
+the shop so a party or item fact cannot reference another shop's batch. Batch archives are stored in
+tenant-scoped file storage (`tally-batches/{shopId:N}/{batchId:N}`) with legacy `bytea` fallback reads;
+archives expire after 90 days while the history metadata remains available.
+
+Background export jobs (`export_jobs`) use direct shop isolation (`export_jobs_shop_isolation`), whose read
+clause also admits the table owner, as `shop_license_states` does. Two read-only `SECURITY DEFINER` lookups,
+`claimable_export_job_shops` and `expired_export_job_shops`, return only the identifiers of shops with due
+jobs, refuse callers that carry a shop or user context, and are executable only by the runtime role. Worker
+claiming and retention then visit just those shops, one at a time, through `ITenantWriteScope.EnterAsync(shopId)`. During job execution inside a fresh DI scope,
+`IWorkerSessionScope` sets both `app.active_shop_id` and `app.current_user_id` (refused whenever an
+`HttpContext` is active and single-use per scope), so every query and inner `REPEATABLE READ` snapshot
+stays behind row-level security. Export artifacts live in `ITenantFileStore` under
+`exports/{shopId:N}/{jobId:N}`, where every read, write and delete validates the shop segment.
 
 ## Classify a new table
 

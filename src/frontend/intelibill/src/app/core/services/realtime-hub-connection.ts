@@ -1,4 +1,5 @@
 import { effect, inject } from '@angular/core';
+import { Observable, Subject } from 'rxjs';
 
 import { AuthService } from '../auth/auth.service';
 import { HUB_BASE_URL } from '../auth/auth.constants';
@@ -49,6 +50,10 @@ export abstract class RealtimeHubConnection<TPayload extends ShopScopedPayload> 
   private generation = 0;
   private syncPromise: Promise<void> | null = null;
   private syncRequested = false;
+  private readonly reconnectedSubject = new Subject<void>();
+
+  /** Emits when the current hub connection finishes automatic reconnection for the active scope. */
+  readonly reconnected$: Observable<void> = this.reconnectedSubject.asObservable();
 
   /** Path under the hub origin, e.g. `/hubs/products`. */
   protected abstract readonly hubPath: string;
@@ -164,6 +169,19 @@ export abstract class RealtimeHubConnection<TPayload extends ShopScopedPayload> 
       }
 
       this.handle(payload);
+    });
+
+    this.connection.onreconnected?.(() => {
+      if (
+        generation !== this.generation ||
+        this.context.epoch() !== epoch ||
+        this.context.dataRestricted() ||
+        !this.authService.session()?.activeShopId
+      ) {
+        return;
+      }
+
+      this.reconnectedSubject.next();
     });
 
     try {

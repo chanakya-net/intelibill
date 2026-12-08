@@ -1,5 +1,6 @@
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
+using Intelibill.Application.Common.Storage;
 using Intelibill.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,9 +44,11 @@ internal sealed partial class TallyExportRetentionWorker(
 public sealed class TallyExportFileRetention(
     ApplicationDbContext db,
     ITenantWriteScope tenantScope,
-    TallyExportTracking tracking)
+    TallyExportTracking tracking,
+    ITenantFileStore fileStore)
 {
     private const int ShopPageSize = 100;
+    private const int ExpiredBatchSize = 100;
 
     public async Task PurgeExpiredAsync(DateTimeOffset now, CancellationToken ct)
     {
@@ -55,11 +58,7 @@ public sealed class TallyExportFileRetention(
             var shops = await ReadShopPageAsync(cursor, ct);
             foreach (var shopId in shops)
             {
-                await using var transaction = await db.Database.BeginTransactionAsync(ct);
-                // The internal retention sweep visits registered shops one at a time without bypassing tenant policies.
-                await tenantScope.EnterAsync(shopId, ct);
-                await tracking.ExpireContentAsync(shopId, now, ct);
-                await transaction.CommitAsync(ct);
+                await PurgeShopAsync(shopId, now, ct);
             }
 
             if (shops.Count < ShopPageSize)
@@ -68,6 +67,48 @@ public sealed class TallyExportFileRetention(
             }
 
             cursor = shops[^1];
+        }
+    }
+
+    private async Task PurgeShopAsync(Guid shopId, DateTimeOffset now, CancellationToken ct)
+    {
+        while (true)
+        {
+            List<ExpiredTallyBatchFile> expired;
+            await using (var readTransaction = await db.Database.BeginTransactionAsync(ct))
+            {
+                // The internal retention sweep visits registered shops one at a time without bypassing tenant policies.
+                await tenantScope.EnterAsync(shopId, ct);
+                expired = await tracking.ReadExpiredFilesAsync(shopId, now, ExpiredBatchSize, ct);
+                await readTransaction.CommitAsync(ct);
+            }
+
+            if (expired.Count == 0)
+            {
+                return;
+            }
+
+            // Delete archive blobs outside any DB transaction so network I/O never holds connections or locks.
+            foreach (var item in expired)
+            {
+                if (!string.IsNullOrWhiteSpace(item.StorageKey))
+                {
+                    await fileStore.DeleteAsync(shopId, item.StorageKey, ct);
+                }
+            }
+
+            var ids = expired.Select(item => item.Id).ToArray();
+            await using (var clearTransaction = await db.Database.BeginTransactionAsync(ct))
+            {
+                await tenantScope.EnterAsync(shopId, ct);
+                await tracking.ClearExpiredFilesAsync(shopId, ids, ct);
+                await clearTransaction.CommitAsync(ct);
+            }
+
+            if (expired.Count < ExpiredBatchSize)
+            {
+                return;
+            }
         }
     }
 

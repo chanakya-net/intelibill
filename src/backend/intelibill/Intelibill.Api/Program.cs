@@ -50,7 +50,8 @@ builder.Services.AddControllers(options =>
         opts.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<ICurrentSessionContext, HttpCurrentSessionContext>();
+builder.Services.AddScoped<HttpCurrentSessionContext>();
+builder.Services.AddScoped<ICurrentSessionContext, CompositeCurrentSessionContext>();
 builder.Services.AddScoped<IDeviceMetadataProvider, HttpDeviceMetadataProvider>();
 builder.Services.AddScoped<RateLimitFilter>();
 builder.Services.AddSingleton<IRateLimitPolicyResolver, RateLimitPolicyResolver>();

@@ -96,6 +96,7 @@ output "resolved_contract" {
           startswith(setting.name, "Email__") ||
           setting.name == "Identity__OutboxKey" ||
           startswith(setting.name, "HsnService__") ||
+          startswith(setting.name, "FileStorage__") ||
           setting.name == "Observability__NewRelic__ApiKey"
         )
       ]

@@ -199,17 +199,62 @@ public sealed class TallyExportTrackingTests(PostgreSqlTestFixture fixture) : IA
         var sweep = scope.ServiceProvider.GetRequiredService<TallyExportFileRetention>();
         await sweep.PurgeExpiredAsync(DateTimeOffset.UtcNow, CancellationToken.None);
 
-        await using var contents = new NpgsqlCommand("select content is null from tally_export_batches where id = @id", connection);
+        await using var contents = new NpgsqlCommand(
+            "select content is null and storage_key is null from tally_export_batches where id = @id",
+            connection);
         contents.Parameters.AddWithValue("id", oldId);
         Assert.Equal(true, await contents.ExecuteScalarAsync());
         contents.Parameters["id"].Value = currentId;
         Assert.Equal(false, await contents.ExecuteScalarAsync());
+
+        await using var storageCheck = new NpgsqlCommand(
+            "select storage_key is not null and content is null from tally_export_batches where id = @id",
+            connection);
+        storageCheck.Parameters.AddWithValue("id", currentId);
+        Assert.Equal(true, await storageCheck.ExecuteScalarAsync());
+
+        using var expiredDownload = await client.GetAsync($"/api/exports/tally/batches/{oldId}/file");
+        Assert.Equal(HttpStatusCode.NotFound, expiredDownload.StatusCode);
+
+        using var currentDownload = await client.GetAsync($"/api/exports/tally/batches/{currentId}/file");
+        Assert.Equal(HttpStatusCode.OK, currentDownload.StatusCode);
 
         using var history = await client.GetAsync("/api/exports/tally/batches");
         history.EnsureSuccessStatusCode();
         var page = await history.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Contains(page.GetProperty("items").EnumerateArray(), item =>
             item.GetProperty("id").GetGuid() == oldId && !item.GetProperty("canDownload").GetBoolean());
+    }
+
+    [Fact]
+    public async Task LegacyBatchDownload_FallsBackToStoredBytesWhenStorageKeyIsNull()
+    {
+        using var client = CreateClient();
+        var (shopId, token) = await TenantRowLevelSecurityTests.CreateShopWithTokenAsync(client, "tally-legacy-bytes");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        await SetProfileAsync(client, shopId);
+
+        using var created = await ExportAsync(client);
+        created.EnsureSuccessStatusCode();
+        var batchId = Guid.Parse(created.Headers.GetValues("X-Tally-Batch-Id").Single());
+        var expectedBytes = await created.Content.ReadAsByteArrayAsync();
+        var compressed = TallyExportTracking.Compress(expectedBytes);
+
+        await using var connection = new NpgsqlConnection(_factory.MigratorConnectionString);
+        await connection.OpenAsync();
+        await using var shopScope = new NpgsqlCommand("select set_config('app.active_shop_id', @shop, false)", connection);
+        shopScope.Parameters.AddWithValue("shop", shopId.ToString("D"));
+        await shopScope.ExecuteNonQueryAsync();
+        await using var convertLegacy = new NpgsqlCommand(
+            "update tally_export_batches set storage_key = null, content = @bytes where id = @id",
+            connection);
+        convertLegacy.Parameters.AddWithValue("bytes", compressed);
+        convertLegacy.Parameters.AddWithValue("id", batchId);
+        Assert.Equal(1, await convertLegacy.ExecuteNonQueryAsync());
+
+        using var download = await client.GetAsync($"/api/exports/tally/batches/{batchId}/file");
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal(expectedBytes, await download.Content.ReadAsByteArrayAsync());
     }
 
     [Fact]

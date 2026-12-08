@@ -30,6 +30,7 @@ import { ProtectedCacheSafetyService } from '../service-worker/protected-cache-s
 import { selectSidebarCollapsed, selectSidebarPinned } from '../state/app-shell.selectors';
 import { LicenseNoticeService } from '../../features/billing/status/license-notice.service';
 import { SubscriptionStatusService } from '../../features/billing/status/subscription-status.service';
+import { ExportJobsService } from '../notifications/export-jobs.service';
 import { ShopUpdatesSignalRService } from '../services/shop-updates-signalr.service';
 
 @Component({ standalone: true, template: '<p>Account content</p>' })
@@ -140,7 +141,11 @@ describe('ShellComponent', () => {
         { provide: AppReloadService, useValue: { restartAtAppRoot: vi.fn() } },
         { provide: LicenseNoticeService, useValue: { shop: () => EMPTY, account: () => EMPTY } },
         { provide: SubscriptionStatusService, useValue: { shop: () => EMPTY, tradingAuthority: () => EMPTY, account: () => EMPTY } },
-        { provide: ShopUpdatesSignalRService, useValue: { authorityChanged$: EMPTY } },
+        {
+          provide: ShopUpdatesSignalRService,
+          useValue: { authorityChanged$: EMPTY, exportJobCompleted$: EMPTY, reconnected$: EMPTY },
+        },
+        { provide: ExportJobsService, useValue: { list: () => EMPTY } },
       ],
     });
   }

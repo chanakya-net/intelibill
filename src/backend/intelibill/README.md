@@ -16,7 +16,9 @@ Owners and Managers can export masters, vouchers or both at `GET /api/exports/ta
 only-new export at `POST /api/exports/tally/batches`, list batches at `GET /api/exports/tally/batches`,
 re-download one at `GET /api/exports/tally/batches/{id}/file`, and download opening balances at
 `POST /api/exports/tally/opening-balances?asOf=yyyy-MM-dd` (a POST because it records a batch). For both, the ZIP contains `1-masters.xml`
-and `2-vouchers.xml`. The sales endpoint now supports Excel and PDF. See the
+and `2-vouchers.xml`. The sales endpoint now supports Excel and PDF. Background export jobs live at `POST /api/exports/jobs`,
+`GET /api/exports/jobs`, `GET /api/exports/jobs/{id}` and `GET /api/exports/jobs/{id}/file` (Owner/Manager,
+`History`), pushing `ExportJobCompleted` notices on `/hubs/shop-updates` when a job finishes or fails. See the
 [TallyPrime test guide](../../frontend/intelibill/tests/tally-export-manual.md) for local verification.
 Shop GST filing profiles live at `GET/PUT /api/shops/{shopId}/gst-filing-profile` (Owner declares revisions,
 Owner/Manager reads).
@@ -155,6 +157,8 @@ checks (`tests/backend/intelibill/integration/Intelibill.Integration.Tests/p04-e
 | `Licensing` | `EnforcementEnabled` (default `false`, omitted from `appsettings*.json`): enables licence enforcement for all shops and one-way `enforcement_activated_at` persistence on projections and sweep. Turning it off pauses new activations without releasing already-enforced shops. |
 | `BillingChangeHints` | `Enabled` (default true) and `IdleRecheckSeconds` (default 300) for live billing screens. |
 | `InvitationOnboarding` | `Enabled` (default true): invite an email that has no account yet. |
+| `FileStorage` | `Provider` (`LocalFilesystem` default or `AzureBlob`), `LocalRootPath`, `BlobServiceUri` (`https://` + Managed Identity in deployed environments), `ContainerName` (`tenant-files`), `ManagedIdentityClientId`, `TempDirectory`, `ExportRetentionHours` (default `168`, range `1..192`, kept within the 8-day blob lifecycle rule for `exports/`). Local Azurite emulator options `ConnectionString` and `CreateContainerIfNotExists` are only permitted in Development/Testing (used by `docker-compose.yml`). |
+| `ExportJobs` | `MaxConcurrentJobs` (default `1`, range `1..4`), `LeaseDurationSeconds` (default `300`), `MaxAttempts` (default `2`), `MaxActiveJobsPerShop` (default `5`), `FallbackSweepSeconds` (default `30`), `RetentionSweepMinutes` (default `30`). |
 | `Observability` | Logging level, PII masking, tracing and exporter settings. |
 
 ## Migrations

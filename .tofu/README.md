@@ -8,7 +8,7 @@ Design, identities and invariants: [architecture_doc/architecture.md](architectu
 | Path | Holds |
 |---|---|
 | `bootstrap/` | Resource group, state account and containers, GitHub identities and custom roles. Applied by an operator. |
-| `envs/dev/` | PostgreSQL, Key Vaults, workload identities, Container Apps and migration jobs. Applied by the workflow. |
+| `envs/dev/` | PostgreSQL, Key Vaults, tenant-files blob storage, workload identities, Container Apps and migration jobs. Applied by the workflow. |
 | `modules/` | Components used by `envs/dev`. |
 | `scripts/` | Outbound address discovery, the firewall plan guard and the live-settings guard the workflow runs. |
 
@@ -155,6 +155,11 @@ For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off
   API reads the latest secret versions, so rotate both for the same Razorpay account and verify a new checkout
   after the revision picks them up. Dev checkout accepts full INR payments by net banking, UPI or card, up to
   ₹10,000 per order. Test with a Dev shop and verify both capture in Razorpay and applied access in Intelibill.
+- **Tenant-files blob storage.** `envs/dev/tenant-files-storage.tf` provisions a private `StorageV2` (`Standard_LRS`)
+  account (`tenant_files_storage_account_name`, defaulting to `intelibilldevfiles`) with anonymous and shared-key
+  access disabled, an ARM-managed `tenant-files` container, and container-scoped `Storage Blob Data Contributor` for
+  the Merchant API runtime identity only. Lifecycle rules delete `tenant-files/exports/` block blobs after 8 days and
+  `tenant-files/tally-batches/` after 91 days; `tenant-files/gstr2b-imports/` has no auto-delete rule.
 - **Firewall-only change.** Plan with `-target=module.database.azurerm_postgresql_flexible_server_firewall_rule.allowed`
   and check the saved plan for changes to its dependencies.
 - **Replacing the Container Apps environment.** Pause the deployment workflow. Keep the old addresses in

@@ -110,6 +110,13 @@ override_resource {
 }
 
 override_resource {
+  target = azapi_resource.tenant_files_storage
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.Storage/storageAccounts/intelibilldevfiles"
+  }
+}
+
+override_resource {
   target = azurerm_key_vault.licensing_console
   values = {
     id        = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.KeyVault/vaults/intellibill-ring1-lic-kv"
@@ -1089,4 +1096,112 @@ run "plans_exact_dev_firewall_rules_from_known_inputs" {
     ])
     error_message = "Dev must plan exact firewall rules for new and retained addresses."
   }
+}
+
+run "tenant_files_storage_is_private_lifecycle_managed_and_scoped_to_merchant_api" {
+  command = plan
+
+  variables {
+    subscription_id = "00000000-0000-0000-0000-000000000001"
+  }
+
+  assert {
+    condition = (
+      azapi_resource.tenant_files_storage.name == "intelibilldevfiles" &&
+      azapi_resource.tenant_files_storage.body.sku.name == "Standard_LRS" &&
+      azapi_resource.tenant_files_storage.body.kind == "StorageV2" &&
+      azapi_resource.tenant_files_storage.body.properties.supportsHttpsTrafficOnly == true &&
+      azapi_resource.tenant_files_storage.body.properties.allowBlobPublicAccess == false &&
+      azapi_resource.tenant_files_storage.body.properties.allowSharedKeyAccess == false &&
+      azapi_resource.tenant_files_storage.body.properties.minimumTlsVersion == "TLS1_2" &&
+      azapi_resource.tenant_files_container.name == "tenant-files" &&
+      azapi_resource.tenant_files_container.parent_id == "${azapi_resource.tenant_files_storage.id}/blobServices/default" &&
+      azapi_resource.tenant_files_container.body.properties.publicAccess == "None"
+    )
+    error_message = "Tenant files storage must be a private TLS 1.2 Standard_LRS StorageV2 account with shared keys disabled and a private ARM-managed tenant-files container."
+  }
+
+  assert {
+    condition = (
+      azapi_resource.tenant_files_lifecycle.name == "default" &&
+      azapi_resource.tenant_files_lifecycle.parent_id == azapi_resource.tenant_files_storage.id &&
+      length(azapi_resource.tenant_files_lifecycle.body.properties.policy.rules) == 2 &&
+      {
+        for rule in azapi_resource.tenant_files_lifecycle.body.properties.policy.rules :
+        rule.name => {
+          enabled   = rule.enabled
+          type      = rule.type
+          blobTypes = rule.definition.filters.blobTypes
+          prefixes  = rule.definition.filters.prefixMatch
+          days      = rule.definition.actions.baseBlob.delete.daysAfterCreationGreaterThan
+        }
+        } == {
+        delete-expired-exports = {
+          enabled   = true
+          type      = "Lifecycle"
+          blobTypes = ["blockBlob"]
+          prefixes  = ["tenant-files/exports/"]
+          days      = 8
+        }
+        delete-expired-tally-batches = {
+          enabled   = true
+          type      = "Lifecycle"
+          blobTypes = ["blockBlob"]
+          prefixes  = ["tenant-files/tally-batches/"]
+          days      = 91
+        }
+      }
+    )
+    error_message = "Lifecycle policy must delete exports after 8 days and Tally batches after 91 days, with no auto-delete rule for gstr2b-imports/."
+  }
+
+  assert {
+    condition = (
+      azurerm_role_assignment.tenant_files_blob_contributor.scope == "${azapi_resource.tenant_files_storage.id}/blobServices/default/containers/tenant-files" &&
+      azurerm_role_assignment.tenant_files_blob_contributor.role_definition_name == "Storage Blob Data Contributor" &&
+      azurerm_role_assignment.tenant_files_blob_contributor.principal_id == module.workload_identities.identities.app.principal_id
+    )
+    error_message = "Only the Merchant API managed identity may hold container-scoped Storage Blob Data Contributor on tenant-files."
+  }
+
+  assert {
+    condition = (
+      {
+        for setting in module.environment_infrastructure.resolved_contract.api.env :
+        setting.name => setting.value
+        if startswith(setting.name, "FileStorage__") && setting.secret_name == null
+        } == {
+        FileStorage__Provider                = "AzureBlob"
+        FileStorage__BlobServiceUri          = "https://intelibilldevfiles.blob.core.windows.net"
+        FileStorage__ContainerName           = "tenant-files"
+        FileStorage__ManagedIdentityClientId = module.workload_identities.identities.app.client_id
+      } &&
+      output.tenant_files_storage == {
+        account_name   = "intelibilldevfiles"
+        account_id     = azapi_resource.tenant_files_storage.id
+        service_uri    = "https://intelibilldevfiles.blob.core.windows.net"
+        container_name = "tenant-files"
+      } &&
+      alltrue([
+        for setting in concat(
+          azurerm_container_app.licensing["api"].template[0].container[0].env,
+          azurerm_container_app.licensing["web"].template[0].container[0].env,
+          azurerm_container_app_job.licensing_migrate.template[0].container[0].env,
+          azurerm_container_app.hsn_finder.template[0].container[0].env,
+        ) : !startswith(setting.name, "FileStorage__")
+      ])
+    )
+    error_message = "Dev must wire FileStorage__* exclusively to the Merchant API and publish the tenant_files_storage output."
+  }
+}
+
+run "rejects_invalid_tenant_files_storage_account_name" {
+  command = plan
+
+  variables {
+    subscription_id                   = "00000000-0000-0000-0000-000000000001"
+    tenant_files_storage_account_name = "Intelibill-Files"
+  }
+
+  expect_failures = [var.tenant_files_storage_account_name]
 }

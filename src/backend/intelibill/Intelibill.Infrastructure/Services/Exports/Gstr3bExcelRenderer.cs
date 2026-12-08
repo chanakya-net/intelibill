@@ -11,18 +11,34 @@ public sealed class Gstr3bExcelRenderer : IGstr3bExcelRenderer
 
     public byte[] Render(Gstr3bExportData data, CancellationToken ct)
     {
+        using var workbook = BuildWorkbook(data, ct);
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
         ct.ThrowIfCancellationRequested();
-        using var workbook = new XLWorkbook();
+        return stream.ToArray();
+    }
+
+    public Task WriteToStreamAsync(Gstr3bExportData data, Stream destination, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(destination);
+        using var workbook = BuildWorkbook(data, ct);
+        workbook.SaveAs(destination);
+        ct.ThrowIfCancellationRequested();
+        return Task.CompletedTask;
+    }
+
+    private static XLWorkbook BuildWorkbook(Gstr3bExportData data, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var workbook = new XLWorkbook();
         foreach (var table in Gstr3bExportPresentation.Build(data))
         {
             ct.ThrowIfCancellationRequested();
             WriteSheet(workbook.Worksheets.Add(table.Title), table, ct);
         }
 
-        using var stream = new MemoryStream();
-        workbook.SaveAs(stream);
-        ct.ThrowIfCancellationRequested();
-        return stream.ToArray();
+        return workbook;
     }
 
     private static void WriteSheet(IXLWorksheet sheet, Gstr3bExportTable table, CancellationToken ct)

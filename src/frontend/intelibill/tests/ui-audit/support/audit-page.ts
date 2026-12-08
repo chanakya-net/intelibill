@@ -531,6 +531,11 @@ export async function mockExternalRequests(
       return;
     }
 
+    if (route.request().method() === 'GET' && requestUrl.pathname === '/api/exports/jobs') {
+      await fulfillJson(route, { items: [], nextCursor: null });
+      return;
+    }
+
     if (requestUrl.pathname === '/api/bank-accounts') {
       if (route.request().method() === 'GET') {
         if (listState === 'loading') await delay(1_000);

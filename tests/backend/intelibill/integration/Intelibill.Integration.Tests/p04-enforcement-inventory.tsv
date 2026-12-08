@@ -33,6 +33,10 @@ handler	Intelibill.Application.Features.Expenses.Commands.RecordExpense.RecordEx
 handler	Intelibill.Application.Features.Expenses.Queries.GetExpenseCategories.GetExpenseCategoriesQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Expenses.Queries.GetExpenseDetail.GetExpenseDetailQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Expenses.Queries.GetExpenses.GetExpensesQueryHandler.Handle	History	M05	-
+handler	Intelibill.Application.Features.Exports.Jobs.Commands.RequestExportJob.RequestExportJobCommandHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Exports.Jobs.Queries.DownloadExportJobFile.DownloadExportJobFileQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Exports.Jobs.Queries.GetExportJob.GetExportJobQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Exports.Jobs.Queries.ListExportJobs.ListExportJobsQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Exports.ProfitLoss.Queries.ExportProfitLoss.ExportProfitLossQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Exports.Sales.Queries.ExportSales.ExportSalesQueryHandler.Handle	History	M05	-
 handler	Intelibill.Application.Features.Exports.Tally.CreateTallyExportBatchCommandHandler.HandleAsync	History	M05	-
@@ -265,6 +269,9 @@ route	GET api/expenses/{id:guid}	History	M05	protected/request
 route	GET api/expiry-policies	History	M05	protected/request
 route	GET api/expiry-policies/items/{id:guid}	History	M05	protected/request
 route	GET api/expiry-policies/readiness	History	M05	protected/request
+route	GET api/exports/jobs	History	M05	protected/request
+route	GET api/exports/jobs/{id:guid}	History	M05	protected/request
+route	GET api/exports/jobs/{id:guid}/file	History	M05	protected/request
 route	GET api/exports/profit-loss	History	M05	protected/request
 route	GET api/exports/sales	History	M05	protected/request
 route	GET api/shops/{shopId:guid}/tally-profile	History	M05	protected/request
@@ -546,8 +553,11 @@ writer	Intelibill.Infrastructure.Services.Auth.IdentitySmsWorker	InternalService
 writer	Intelibill.Infrastructure.Services.Auth.PendingInvitationUserCleanupWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.RateLimiting.RateLimitBucketCleanupWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.StockIntake.InboundRowExecutor	NewTrading	M03	-
+route	POST api/exports/jobs	History	M05	protected/request
 route	POST api/exports/tally/batches	History	M05	protected/request
 route	POST api/exports/tally/opening-balances	History	M05	protected/request
 route	PUT api/shops/{shopId:guid}/tally-profile	BasicShopSetup	M02	protected/source
 route	PUT api/shops/{shopId:guid}/tally-profile/ledger-mappings	BasicShopSetup	M02	protected/source
+writer	Intelibill.Infrastructure.Services.Exports.ExportJobRetentionWorker	InternalService	internal	-
+writer	Intelibill.Infrastructure.Services.Exports.ExportJobWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.Exports.TallyExportRetentionWorker	InternalService	internal	-

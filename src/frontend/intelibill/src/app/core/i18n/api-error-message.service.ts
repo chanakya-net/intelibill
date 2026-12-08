@@ -155,6 +155,18 @@ const COMMON_CODES: Readonly<Record<string, string>> = {
   'Export.UnsupportedFormat': 'apiErrors.exportUnsupportedFormat',
   'Export.InvalidDateRange': 'apiErrors.exportInvalidDateRange',
   'Export.DateRangeTooLong': 'apiErrors.exportDateRangeTooLong',
+  'Export.UserIsNotOwnerOrManager': 'apiErrors.unauthorized',
+  'ExportJob.NotFound': 'apiErrors.exportJobNotFound',
+  'ExportJob.NotReady': 'apiErrors.exportJobNotReady',
+  'ExportJob.Expired': 'apiErrors.exportJobExpired',
+  'ExportJob.FileMissing': 'apiErrors.exportJobFileMissing',
+  'ExportJob.UnsupportedKind': 'apiErrors.exportJobUnsupportedKind',
+  'ExportJob.InvalidParameters': 'apiErrors.exportJobInvalidParameters',
+  'ExportJob.OperationKeyRequired': 'apiErrors.exportJobOperationKeyRequired',
+  'ExportJob.OperationKeyConflict': 'apiErrors.exportJobOperationKeyConflict',
+  'ExportJob.ActiveJobLimitReached': 'apiErrors.exportJobActiveJobLimitReached',
+  'ExportJob.ExecutionFailed': 'apiErrors.exportJobExecutionFailed',
+  'ExportJob.RequesterNoLongerAuthorised': 'apiErrors.exportJobRequesterNoLongerAuthorised',
 };
 
 const SAFE_REFERENCE = /^[A-Za-z0-9._:-]{1,128}$/;

@@ -18,4 +18,14 @@ public sealed class Gstr3bPdfExportRenderer : IGstr3bPdfRenderer
         ct.ThrowIfCancellationRequested();
         return content;
     }
+
+    public Task WriteToStreamAsync(Gstr3bExportData data, Stream destination, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(destination);
+        ct.ThrowIfCancellationRequested();
+        new Gstr3bPdfDocument(data, ct).GeneratePdf(destination);
+        ct.ThrowIfCancellationRequested();
+        return Task.CompletedTask;
+    }
 }

@@ -1,6 +1,7 @@
-import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
+import type { ExportJobDto } from '@intelibill/api';
 import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,26 +9,41 @@ import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
-import { SalesExportService } from '../services/sales-export.service';
+import { ExportJobsNotificationSource } from '../../../core/notifications/export-jobs-notification.source';
 import { SalesExportToolbarComponent } from './sales-export-toolbar.component';
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
 
 const enIN = JSON.parse(readFileSync(join(process.cwd(), 'public/assets/i18n/en-IN.json'), 'utf-8')) as Record<string, unknown>;
 
-const salesExportService = {
-  exportSales: vi.fn(),
-  extractFilename: vi.fn(),
-  triggerDownload: vi.fn(),
+const queuedJob: ExportJobDto = {
+  id: 'job-sales-1',
+  shopId: 'shop-1',
+  kind: 'Sales',
+  state: 'Queued',
+  operationKey: 'op-1',
+  parameters: { format: 'pdf', level: 'line-items' },
+  requestedBy: 'user-1',
+  createdAt: '2026-05-13T12:00:00.000Z',
+  startedAt: null,
+  completedAt: null,
+  expiresAt: null,
+  fileName: null,
+  contentType: null,
+  sizeBytes: null,
+  contentSha256: null,
+  resultMetadata: null,
+  errorCode: null,
+  errorMessage: null,
+  canDownload: false,
+};
+
+const exportJobs = {
+  enqueue: vi.fn(),
 };
 
 describe('SalesExportToolbarComponent', () => {
   beforeEach(() => {
-    salesExportService.exportSales.mockReset();
-    salesExportService.extractFilename.mockReset();
-    salesExportService.triggerDownload.mockReset();
-
-    salesExportService.extractFilename.mockReturnValue('sales-export.xlsx');
-    salesExportService.triggerDownload.mockReturnValue(undefined);
+    exportJobs.enqueue.mockReset();
 
     TestBed.configureTestingModule({
       imports: [
@@ -40,7 +56,7 @@ describe('SalesExportToolbarComponent', () => {
       ],
       providers: [
         provideRouter([]),
-        { provide: SalesExportService, useValue: salesExportService },
+        { provide: ExportJobsNotificationSource, useValue: exportJobs },
         { provide: ShopPermissionsService, useValue: { isOwnerOrManagerOfActiveShop: () => true } },
       ],
     }).compileComponents();
@@ -100,9 +116,8 @@ describe('SalesExportToolbarComponent', () => {
     fixture.destroy();
   });
 
-  it('exports the controlled values with requested format', () => {
-    const response = new HttpResponse({ status: 200, body: new Blob(['sales']) });
-    salesExportService.exportSales.mockReturnValue(of(response));
+  it('enqueues an async sales export job with controlled values and mapped line-items level', () => {
+    exportJobs.enqueue.mockReturnValue(of(queuedJob));
 
     const fixture = TestBed.createComponent(SalesExportToolbarComponent);
     const startDate = new Date('2026-05-01T12:00:00.000Z');
@@ -114,13 +129,16 @@ describe('SalesExportToolbarComponent', () => {
 
     fixture.componentInstance.exportToPdf();
 
-    expect(salesExportService.exportSales).toHaveBeenCalledWith({
-      format: 'pdf',
-      level: 'lineItems',
-      startDate: formatLocalIsoDate(startDate),
-      endDate: formatLocalIsoDate(endDate),
+    expect(exportJobs.enqueue).toHaveBeenCalledWith({
+      operationKey: expect.any(String),
+      kind: 'Sales',
+      parameters: {
+        format: 'pdf',
+        level: 'line-items',
+        startDate: formatLocalIsoDate(startDate),
+        endDate: formatLocalIsoDate(endDate),
+      },
     });
-    expect(salesExportService.triggerDownload).toHaveBeenCalledWith(response.body!, 'sales-export.xlsx');
   });
 
   it('rejects invalid date ranges before exporting', () => {
@@ -133,13 +151,13 @@ describe('SalesExportToolbarComponent', () => {
     fixture.componentInstance.exportToExcel();
     fixture.detectChanges();
 
-    expect(salesExportService.exportSales).not.toHaveBeenCalled();
+    expect(exportJobs.enqueue).not.toHaveBeenCalled();
     expect(fixture.componentInstance.exportError()).toBe(transloco.translate('sales.export.validation.invalidDateRange'));
   });
 
-  it('disables export controls while export is in progress', () => {
-    const subject = new Subject<HttpResponse<Blob>>();
-    salesExportService.exportSales.mockReturnValue(subject.asObservable());
+  it('disables export controls while enqueue request is in progress', () => {
+    const subject = new Subject<ExportJobDto>();
+    exportJobs.enqueue.mockReturnValue(subject.asObservable());
 
     const fixture = TestBed.createComponent(SalesExportToolbarComponent);
     fixture.detectChanges();
@@ -153,8 +171,7 @@ describe('SalesExportToolbarComponent', () => {
     expect(trigger.disabled).toBe(true);
     expect(fixture.componentInstance.exportMenuItems().every((item) => item.disabled)).toBe(true);
 
-    const response = new HttpResponse({ status: 200, body: new Blob(['sales']) });
-    subject.next(response);
+    subject.next(queuedJob);
     subject.complete();
     fixture.detectChanges();
 
@@ -162,42 +179,37 @@ describe('SalesExportToolbarComponent', () => {
     expect(trigger.disabled).toBe(false);
   });
 
-  it('shows the translated message for an export the server refuses', async () => {
-    const problem = { code: 'Export.DateRangeTooLong', title: 'Export.DateRangeTooLong', status: 400 };
+  it('shows the translated message for an export the server refuses', () => {
     const responseError = new HttpErrorResponse({
       status: 400,
-      error: new Blob([JSON.stringify(problem)], { type: 'application/problem+json' }),
+      error: { code: 'Export.DateRangeTooLong', title: 'Export.DateRangeTooLong', status: 400 },
     });
-    salesExportService.exportSales.mockReturnValue(throwError(() => responseError));
+    exportJobs.enqueue.mockReturnValue(throwError(() => responseError));
     const transloco = TestBed.inject(TranslocoService);
 
     const fixture = TestBed.createComponent(SalesExportToolbarComponent);
     fixture.detectChanges();
 
     fixture.componentInstance.exportToExcel();
-    await vi.waitFor(() =>
-      expect(fixture.componentInstance.exportError()).toBe(transloco.translate('apiErrors.exportDateRangeTooLong')),
-    );
     fixture.detectChanges();
 
+    expect(fixture.componentInstance.exportError()).toBe(transloco.translate('apiErrors.exportDateRangeTooLong'));
     const errorText = fixture.nativeElement.querySelector('[data-export-error]')?.textContent;
     expect(errorText).toContain('Choose a date range of up to 366 days.');
   });
 
-  it('never shows raw server text for an unrecognised failure', async () => {
+  it('never shows raw server text for an unrecognised failure', () => {
     const responseError = new HttpErrorResponse({
       status: 500,
       error: { message: 'Export generation failed' },
     });
-    salesExportService.exportSales.mockReturnValue(throwError(() => responseError));
+    exportJobs.enqueue.mockReturnValue(throwError(() => responseError));
     const transloco = TestBed.inject(TranslocoService);
 
     const fixture = TestBed.createComponent(SalesExportToolbarComponent);
     fixture.detectChanges();
 
     fixture.componentInstance.exportToExcel();
-    await vi.waitFor(() =>
-      expect(fixture.componentInstance.exportError()).toBe(transloco.translate('sales.export.error.unexpected')),
-    );
+    expect(fixture.componentInstance.exportError()).toBe(transloco.translate('sales.export.error.unexpected'));
   });
 });

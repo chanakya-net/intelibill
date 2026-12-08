@@ -33,6 +33,7 @@ resolve() {
     INTELIBILL_HSN_FINDER_PORT=25279 \
     INTELIBILL_MAILPIT_SMTP_PORT=21025 \
     INTELIBILL_MAILPIT_UI_PORT=28025 \
+    INTELIBILL_AZURITE_BLOB_PORT=20000 \
     docker compose -p intelibill-licensing-stack-contract --profile full config --format json >"${scratch}/isolated.json"
 )
 
@@ -51,7 +52,7 @@ end
 services = full.fetch("services")
 
 expected = %w[
-  postgres db-bootstrap mailpit
+  postgres db-bootstrap mailpit azurite
   merchant-migrate db-runtime-role backend frontend
   licensing-migrate licensing-runtime-role licensing-api admin-frontend
   hsn-finder
@@ -72,6 +73,7 @@ edges = {
   "backend" => {
     "db-runtime-role" => "service_completed_successfully",
     "mailpit" => "service_started",
+    "azurite" => "service_healthy",
   },
   "frontend" => { "backend" => "service_healthy" },
   "licensing-migrate" => { "db-bootstrap" => "service_completed_successfully" },
@@ -107,7 +109,7 @@ end
   assert(overlap.empty?, "#{name} depends on the merchant branch: #{overlap.inspect}")
 end
 
-# Acyclic: every service resolves to PostgreSQL or Mailpit without revisiting itself.
+# Acyclic: every service resolves to PostgreSQL, Mailpit or Azurite without revisiting itself.
 services.each_key do |name|
   assert(!closure.call(name).include?(name), "#{name} has a circular dependency")
 end
@@ -143,6 +145,9 @@ assert(published(services, "postgres") == [[nil, "5432", "5432"]], "PostgreSQL d
 published(services, "mailpit").each do |host_ip, _, _|
   assert(host_ip == "127.0.0.1", "Mailpit must stay on loopback")
 end
+# Azurite uses the well-known public development key, so it must never leave loopback.
+azurite_ports = published(services, "azurite")
+assert(azurite_ports == [["127.0.0.1", "10000", "10000"]], "Azurite must publish only 127.0.0.1:10000->10000, got #{azurite_ports.inspect}")
 
 builds = {
   "backend" => "src/backend/intelibill/Dockerfile",

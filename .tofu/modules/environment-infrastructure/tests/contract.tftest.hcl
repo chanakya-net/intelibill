@@ -826,3 +826,88 @@ run "reject_mail_outbox_key_secret_name_too_long" {
   }
   expect_failures = [var.mail_delivery]
 }
+
+run "file_storage_wires_managed_identity_blob_settings_to_api_only" {
+  command = plan
+
+  variables {
+    file_storage = {
+      service_uri    = "https://intelibilldevfiles.blob.core.windows.net"
+      container_name = "tenant-files"
+    }
+  }
+
+  assert {
+    condition = {
+      for setting in azurerm_container_app.api.template[0].container[0].env :
+      setting.name => setting.value
+      if startswith(setting.name, "FileStorage__") && setting.secret_name == null
+      } == {
+      FileStorage__Provider                = "AzureBlob"
+      FileStorage__BlobServiceUri          = "https://intelibilldevfiles.blob.core.windows.net"
+      FileStorage__ContainerName           = "tenant-files"
+      FileStorage__ManagedIdentityClientId = var.app_identity.client_id
+    }
+    error_message = "The API must receive all four FileStorage__* plain settings using the app managed identity client ID."
+  }
+
+  assert {
+    condition = {
+      for setting in output.resolved_contract.api.env :
+      setting.name => setting.value
+      if startswith(setting.name, "FileStorage__") && setting.secret_name == null
+      } == {
+      FileStorage__Provider                = "AzureBlob"
+      FileStorage__BlobServiceUri          = "https://intelibilldevfiles.blob.core.windows.net"
+      FileStorage__ContainerName           = "tenant-files"
+      FileStorage__ManagedIdentityClientId = var.app_identity.client_id
+    }
+    error_message = "resolved_contract.api.env must expose the FileStorage__* settings."
+  }
+
+  assert {
+    condition = (
+      length(azurerm_container_app.api.secret) == 0 &&
+      alltrue([
+        for setting in concat(
+          azurerm_container_app.web.template[0].container[0].env,
+          azurerm_container_app_job.migrate.template[0].container[0].env,
+        ) : !startswith(setting.name, "FileStorage__")
+      ])
+    )
+    error_message = "Blob storage must use managed identity with no API secrets and must not be exposed to web or migrate."
+  }
+}
+
+run "reject_file_storage_non_https_uri" {
+  command = plan
+  variables {
+    file_storage = {
+      service_uri    = "http://intelibilldevfiles.blob.core.windows.net"
+      container_name = "tenant-files"
+    }
+  }
+  expect_failures = [var.file_storage]
+}
+
+run "reject_file_storage_uri_with_path" {
+  command = plan
+  variables {
+    file_storage = {
+      service_uri    = "https://intelibilldevfiles.blob.core.windows.net/tenant-files"
+      container_name = "tenant-files"
+    }
+  }
+  expect_failures = [var.file_storage]
+}
+
+run "reject_file_storage_invalid_container_name" {
+  command = plan
+  variables {
+    file_storage = {
+      service_uri    = "https://intelibilldevfiles.blob.core.windows.net"
+      container_name = "Tenant--Files"
+    }
+  }
+  expect_failures = [var.file_storage]
+}

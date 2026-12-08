@@ -53,6 +53,13 @@ locals {
     HsnService__BaseUrl = var.hsn_service.base_url
   } : {}
 
+  file_storage_environment = var.file_storage == null ? {} : {
+    FileStorage__Provider                = "AzureBlob"
+    FileStorage__BlobServiceUri          = var.file_storage.service_uri
+    FileStorage__ContainerName           = var.file_storage.container_name
+    FileStorage__ManagedIdentityClientId = var.app_identity.client_id
+  }
+
   api_environment = merge({
     ASPNETCORE_ENVIRONMENT                = "Production"
     Email__Enabled                        = tostring(var.mail_delivery.enabled)
@@ -83,7 +90,7 @@ locals {
     Email__FromName    = var.mail_delivery.from_name
     } : {}, {
     for version, pem in var.key_vault.jwt_validation_public_keys : "Jwt__ValidationPublicKeys__${version}" => pem
-  }, local.hsn_plain_environment, var.peer_environment)
+  }, local.hsn_plain_environment, local.file_storage_environment, var.peer_environment)
 
   web_environment = {
     HTTP_PORT  = "4000"

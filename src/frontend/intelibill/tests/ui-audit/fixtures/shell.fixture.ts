@@ -1,6 +1,7 @@
 import { observeOnlyShopSetup } from '../support/shop-setup-mock';
 import type { Page, Request, Route } from '@playwright/test';
 
+import type { ExportJobDto } from '../../../../shared/api/src/export-job';
 import type { AuthSession, UserShop } from '../../../src/app/core/auth/auth.models';
 import type { SupportedLanguage } from '../../../src/app/core/i18n/language.constants';
 import type { OfflineSalesDeviceSettings } from '../../../src/app/core/storage/offline-sales-device-settings.storage';
@@ -26,6 +27,7 @@ export type ShellApiResource =
   | 'connectivity'
   | 'itemStream'
   | 'shellData'
+  | 'exportJobs'
   | 'offlineSnapshot'
   | 'offlineLease';
 export type ShellApiState = 'ready' | 'loading';
@@ -47,6 +49,7 @@ export interface ShellScenario {
   readonly shopDetails: Readonly<Record<string, ShopDetails>>;
   readonly users: readonly ShopUser[];
   readonly offlineSettings: Readonly<Record<string, OfflineSalesDeviceSettings>>;
+  readonly exportJobs: readonly ExportJobDto[];
   readonly apiStates: Readonly<Partial<Record<ShellApiResource, ShellApiState>>>;
   readonly declaredErrors: readonly DeclaredShellError[];
 }
@@ -58,6 +61,7 @@ export interface ShellScenarioOptions {
   readonly palette?: string;
   readonly offlineEnabled?: boolean;
   readonly longLabels?: boolean;
+  readonly exportJobs?: readonly ExportJobDto[];
   readonly apiStates?: ShellScenario['apiStates'];
   readonly declaredErrors?: readonly DeclaredShellError[];
 }
@@ -132,6 +136,7 @@ export function createShellScenario(options: ShellScenarioOptions = {}): ShellSc
     shopDetails,
     users,
     offlineSettings,
+    exportJobs: options.exportJobs ?? [],
     apiStates: options.apiStates ?? {},
     declaredErrors: options.declaredErrors ?? [],
   };
@@ -365,6 +370,12 @@ function resourceForRequest(request: Request): ShellApiResource | null {
   if (request.method() === 'GET' && path === '/api/ping') return 'connectivity';
   if (request.method() === 'GET' && path === '/api/items/stream') return 'itemStream';
   if (
+    path === '/api/exports/jobs' ||
+    /^\/api\/exports\/jobs\/[^/]+(?:\/file)?$/.test(path)
+  ) {
+    return 'exportJobs';
+  }
+  if (
     request.method() === 'GET' &&
     (path === '/api/tills/capabilities' ||
       path === '/api/dashboard' ||
@@ -579,6 +590,62 @@ async function fulfillShellDataRequest(
   }
   if (method === 'GET' && path === '/api/items/stream') {
     await route.fulfill({ status: 200, contentType: 'text/event-stream', body: '' });
+    return true;
+  }
+  if (method === 'GET' && path === '/api/exports/jobs') {
+    await fulfillJson(route, { items: scenario.exportJobs, nextCursor: null });
+    return true;
+  }
+  const exportJobMatch = path.match(/^\/api\/exports\/jobs\/([^/]+)$/);
+  if (method === 'GET' && exportJobMatch?.[1]) {
+    const job = scenario.exportJobs.find((item) => item.id === exportJobMatch[1]);
+    await fulfillJson(route, job ?? { code: 'ExportJob.NotFound' }, job ? 200 : 404);
+    return true;
+  }
+  const exportFileMatch = path.match(/^\/api\/exports\/jobs\/([^/]+)\/file$/);
+  if (method === 'GET' && exportFileMatch?.[1]) {
+    const job = scenario.exportJobs.find((item) => item.id === exportFileMatch[1]);
+    await route.fulfill({
+      status: 200,
+      contentType: job?.contentType ?? 'application/octet-stream',
+      headers: {
+        'Content-Disposition': `attachment; filename="${job?.fileName ?? 'export-file.xlsx'}"`,
+      },
+      body: 'mock-export-file-bytes',
+    });
+    return true;
+  }
+  if (method === 'POST' && path === '/api/exports/jobs') {
+    const body = route.request().postDataJSON() as {
+      operationKey?: string;
+      kind?: ExportJobDto['kind'];
+      parameters?: Record<string, unknown>;
+    } | null;
+    await fulfillJson(
+      route,
+      {
+        id: 'job-queued-mock',
+        shopId: scenario.session.activeShopId,
+        kind: body?.kind ?? 'Sales',
+        state: 'Queued',
+        operationKey: body?.operationKey ?? 'op-mock',
+        parameters: body?.parameters ?? {},
+        requestedBy: scenario.session.user.id,
+        createdAt: '2026-07-29T09:45:00.000Z',
+        startedAt: null,
+        completedAt: null,
+        expiresAt: null,
+        fileName: null,
+        contentType: null,
+        sizeBytes: null,
+        contentSha256: null,
+        resultMetadata: null,
+        errorCode: null,
+        errorMessage: null,
+        canDownload: false,
+      } satisfies ExportJobDto,
+      202,
+    );
     return true;
   }
   return fulfillCatalogAndOfflineRequest(route, method, path, scenario);

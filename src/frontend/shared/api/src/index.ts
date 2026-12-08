@@ -21,3 +21,23 @@ export type {
   UnbilledReceiptLotPage,
   UnbilledReceiptLotQuery,
 } from './supplier-bill';
+export {
+  EXPORT_JOB_KINDS,
+  EXPORT_JOB_STATES,
+  type CreateExportJobRequest,
+  type ExportJobDto,
+  type ExportJobKind,
+  type ExportJobListQuery,
+  type ExportJobListResponse,
+  type ExportJobParameters,
+  type ExportJobParametersMap,
+  type ExportJobState,
+  type Gstr1ExportJobParameters,
+  type Gstr2bExportJobParameters,
+  type Gstr3bExportJobParameters,
+  type ProfitLossExportJobParameters,
+  type SalesExportJobParameters,
+  type TallyBatchExportJobParameters,
+  type TallyExportJobParameters,
+  type TallyOpeningBalancesExportJobParameters,
+} from './export-job';

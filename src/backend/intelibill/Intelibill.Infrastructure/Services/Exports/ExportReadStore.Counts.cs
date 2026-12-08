@@ -85,4 +85,40 @@ internal sealed partial class ExportReadSnapshot
         }
         return new(output, source);
     }
+
+    public async Task<IReadOnlyList<decimal>> ReadDistinctTaxRatesAsync(
+        Guid shopId,
+        ExportWindow window,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var saleIds = PeriodSales(shopId, window).Select(s => s.Id);
+        var returnSaleIds = PeriodReturns(shopId, window).Select(r => r.SaleId);
+
+        var saleRates = await db.SaleItems.AsNoTracking()
+            .Where(i => i.ShopId == shopId && saleIds.Contains(i.SaleId))
+            .Select(i => i.TaxRatePercent)
+            .Distinct()
+            .OrderBy(r => r)
+            .Take(ExportReadLimits.PageSize)
+            .ToListAsync(cancellationToken);
+
+        var returnRates = await db.SaleItems.AsNoTracking()
+            .Where(i => i.ShopId == shopId && returnSaleIds.Contains(i.SaleId))
+            .Select(i => i.TaxRatePercent)
+            .Distinct()
+            .OrderBy(r => r)
+            .Take(ExportReadLimits.PageSize)
+            .ToListAsync(cancellationToken);
+
+        var hasCancellations = await PeriodCancellations(shopId, window).AnyAsync(cancellationToken);
+        var rates = new SortedSet<decimal>(saleRates);
+        rates.UnionWith(returnRates);
+        if (hasCancellations)
+        {
+            rates.Add(0m);
+        }
+
+        return rates.ToList();
+    }
 }

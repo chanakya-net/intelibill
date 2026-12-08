@@ -156,6 +156,16 @@ read; no file is ever truncated.
 - Directory search is a case-insensitive literal substring: `%`, `_` and backslash are plain characters.
 - `GET /api/customers` and `GET /api/suppliers` still return whole unbounded arrays. New callers use
   `/directory` and the by-id routes.
+- **Background export jobs** (`POST /api/exports/jobs`, `GET /api/exports/jobs`, `GET /api/exports/jobs/{id}`,
+  `GET /api/exports/jobs/{id}/file`) are available to Owners and Managers under `History` access. Parameters are
+  validated synchronously at request time. Enqueueing is idempotent per `(shopId, operationKey)` and capped at
+  `ExportJobs:MaxActiveJobsPerShop` (default `5`) concurrent queued/running jobs per shop. The worker executes
+  at most `ExportJobs:MaxConcurrentJobs` (default `1`, range `1..4`) jobs at once, re-verifies live Owner/Manager
+  authority before generating output (`ExportJob.RequesterNoLongerAuthorised`), streams all eight export kinds
+  (`Sales`, `ProfitLoss`, `Tally`, `TallyBatch`, `TallyOpeningBalances`, `Gstr1`, `Gstr2b`, `Gstr3b`) directly to
+  tenant-scoped file storage (using bounded-memory page-by-page SAX streaming for Sales XLSX and crash-idempotent
+  tracked Tally batches keyed by job ID) for `FileStorage:ExportRetentionHours` (default `168` hours / 7 days,
+  range `1..192`, within the 8-day storage lifecycle for exports), and pushes an `ExportJobCompleted` SignalR notice on `Completed` or `Failed`.
 
 ## Tally export
 
