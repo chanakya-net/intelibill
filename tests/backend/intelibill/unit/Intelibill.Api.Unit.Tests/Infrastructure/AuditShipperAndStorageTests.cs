@@ -9,6 +9,7 @@ using Intelibill.Infrastructure.Options;
 using Intelibill.Infrastructure.Repositories;
 using Intelibill.Infrastructure.Services.Audit;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -195,12 +196,40 @@ public sealed class AuditShipperAndStorageTests
         };
         Assert.True(validator.Validate(null, azurite).Succeeded);
 
+        var unconfiguredAzure = new AuditOptions
+        {
+            Provider = AuditOptions.AzureProvider,
+        };
+        Assert.True(validator.Validate(null, unconfiguredAzure).Failed);
+
         var badWindow = new AuditOptions
         {
             Provider = AuditOptions.DisabledProvider,
             SearchWindowDays = 8,
         };
         Assert.True(validator.Validate(null, badWindow).Failed);
+    }
+
+    [Fact]
+    public void AppSettingsDefaults_ValidateInDevelopmentAndFailClosedInProduction()
+    {
+        var configuration = new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile("appsettings.json")
+            .Build();
+
+        var options = configuration
+            .GetSection(AuditOptions.SectionName)
+            .Get<AuditOptions>();
+
+        Assert.NotNull(options);
+        Assert.Equal(AuditOptions.DisabledProvider, options.Provider);
+
+        var devValidator = new AuditOptionsValidator(new FakeHostEnvironment("Development"));
+        Assert.True(devValidator.Validate(null, options).Succeeded);
+
+        var prodValidator = new AuditOptionsValidator(new FakeHostEnvironment("Production"));
+        Assert.True(prodValidator.Validate(null, options).Failed);
     }
 
     [Fact]

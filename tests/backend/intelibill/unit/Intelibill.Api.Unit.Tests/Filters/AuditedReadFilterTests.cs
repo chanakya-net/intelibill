@@ -117,15 +117,18 @@ public sealed class AuditedReadFilterTests : IDisposable
             .Returns(_ => Task.FromException(new InvalidOperationException("DB down")));
 
         var nextCalled = false;
+        IActionResult? executedResult = null;
         await sut.OnResultExecutionAsync(context, () =>
         {
             nextCalled = true;
+            executedResult = context.Result;
+            Assert.True(stream.WasDisposed);
             return Task.FromResult(CreateExecutedContext(context));
         });
 
-        Assert.False(nextCalled);
+        Assert.True(nextCalled);
         Assert.True(stream.WasDisposed);
-        var objectResult = Assert.IsType<ObjectResult>(context.Result);
+        var objectResult = Assert.IsType<ObjectResult>(executedResult);
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, objectResult.StatusCode);
         var problem = Assert.IsType<ProblemDetails>(objectResult.Value);
         Assert.Equal(Errors.Audit.RecordingUnavailable.Code, problem.Title);
@@ -140,15 +143,18 @@ public sealed class AuditedReadFilterTests : IDisposable
         var context = CreateContext(fileResult, []);
 
         var nextCalled = false;
+        IActionResult? executedResult = null;
         await sut.OnResultExecutionAsync(context, () =>
         {
             nextCalled = true;
+            executedResult = context.Result;
+            Assert.True(stream.WasDisposed);
             return Task.FromResult(CreateExecutedContext(context));
         });
 
-        Assert.False(nextCalled);
+        Assert.True(nextCalled);
         Assert.True(stream.WasDisposed);
-        var objectResult = Assert.IsType<ObjectResult>(context.Result);
+        var objectResult = Assert.IsType<ObjectResult>(executedResult);
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, objectResult.StatusCode);
         var problem = Assert.IsType<ProblemDetails>(objectResult.Value);
         Assert.Equal(Errors.Audit.RecordingUnavailable.Code, problem.Title);

@@ -63,6 +63,17 @@ public sealed class AuditTrailIntegrationTests(PostgreSqlTestFixture fixture)
                 ("at", occurredA),
                 ("payload", payloadA));
 
+            await tx.CommitAsync();
+        }
+
+        await using (var tx = await runtimeConn.BeginTransactionAsync())
+        {
+            await ExecuteNonQueryAsync(
+                runtimeConn,
+                tx,
+                "SELECT set_config('app.active_shop_id', @shop, true);",
+                ("shop", shopA.ToString("D")));
+
             var crossShopInsert = await Assert.ThrowsAsync<PostgresException>(() =>
                 ExecuteNonQueryAsync(
                     runtimeConn,
@@ -73,7 +84,7 @@ public sealed class AuditTrailIntegrationTests(PostgreSqlTestFixture fixture)
                     ("at", occurredA),
                     ("payload", payloadA)));
             Assert.Equal("42501", crossShopInsert.SqlState);
-            await tx.CommitAsync();
+            await tx.RollbackAsync();
         }
 
         // 2. Under shopB, shopA's row is invisible.

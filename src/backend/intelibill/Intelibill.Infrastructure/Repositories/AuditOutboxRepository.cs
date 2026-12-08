@@ -20,7 +20,7 @@ internal sealed class AuditOutboxRepository(ApplicationDbContext db)
         db.Database
             .SqlQuery<PendingAuditShop>(
                 $"""
-                SELECT shop_id AS "ShopId", oldest_occurred_at AS "OldestOccurredAt"
+                SELECT shop_id, oldest_occurred_at
                 FROM public.audit_outbox_pending_shops({afterShopId})
                 """)
             .ToListAsync(cancellationToken);

@@ -43,22 +43,22 @@ internal sealed partial class AuditedReadFilter(
 
         if (audited is null || excluded is not null)
         {
-            await FailClosedAsync(context, fileResult);
             LogUnmarkedFileResult(logger, context.ActionDescriptor.DisplayName ?? "unknown");
+            await FailClosedAsync(context, fileResult, next);
             return;
         }
 
         var shopId = auditContext.ActiveShopId;
         if (!shopId.HasValue || shopId.Value == Guid.Empty)
         {
-            await FailClosedAsync(context, fileResult);
             LogMissingShopContext(logger, context.ActionDescriptor.DisplayName ?? "unknown", audited.Action);
+            await FailClosedAsync(context, fileResult, next);
             return;
         }
 
         if (!await TryRecordAsync(context, fileResult, audited, shopId.Value))
         {
-            await FailClosedAsync(context, fileResult);
+            await FailClosedAsync(context, fileResult, next);
             return;
         }
 
@@ -93,11 +93,15 @@ internal sealed partial class AuditedReadFilter(
         }
     }
 
-    private async Task FailClosedAsync(ResultExecutingContext context, FileResult fileResult)
+    private async Task FailClosedAsync(
+        ResultExecutingContext context,
+        FileResult fileResult,
+        ResultExecutionDelegate next)
     {
         await DisposeFileStreamAsync(fileResult);
         metrics.RecordReadRecordingFailure();
         context.Result = Errors.Audit.RecordingUnavailable.ToUnavailableResult();
+        await next();
     }
 
     private static string ResolveEntityId(
