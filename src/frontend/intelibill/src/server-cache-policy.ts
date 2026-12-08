@@ -17,8 +17,16 @@ const REVALIDATED_ROOT_FILES: ReadonlySet<string> = new Set([
   'manifest.webmanifest',
 ]);
 
+/**
+ * Copied from `public/assets/` under the same name in every build, so their content changes while
+ * their URL does not. The translation files are here: a year-long copy would leave a new build
+ * reading the previous build's translations, showing raw keys for every string added since.
+ */
+const REVALIDATED_FOLDER = 'assets/';
+
 /** The Cache-Control for a file under the browser build folder, or null for the static default. */
 export function cacheControlFor(relativePath: string): string | null {
   const normalized = relativePath.replaceAll('\\', '/');
-  return REVALIDATED_ROOT_FILES.has(normalized) ? 'no-cache' : null;
+  const revalidated = REVALIDATED_ROOT_FILES.has(normalized) || normalized.startsWith(REVALIDATED_FOLDER);
+  return revalidated ? 'no-cache' : null;
 }
