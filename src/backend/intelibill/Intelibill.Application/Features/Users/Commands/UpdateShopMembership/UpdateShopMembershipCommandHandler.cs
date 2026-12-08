@@ -58,16 +58,32 @@ public sealed class UpdateShopMembershipCommandHandler(
             return targetError;
 
         var action = MembershipLicenceActions.For(target!.Status, status, role != target.Role);
-        if (await ValidateLicenceAndSeatsAsync(licence.Value, command.ShopId, target.Status, status, action, cancellationToken) is { } denial)
-            return denial;
+        var denial = await ValidateLicenceAndSeatsAsync(
+            licence.Value,
+            command.ShopId,
+            target.Status,
+            status,
+            action,
+            cancellationToken);
+        if (denial is { } seatOrLicenceDenial)
+            return seatOrLicenceDenial;
 
         var now = clock.GetUtcNow();
-        target.ChangeAuthority(role, status);
+        target.ChangeAuthority(role, status, command.ActorUserId, actorMembership!.Role);
 
         // Any grant still outstanding for this person was issued under the authority that just
         // changed, so it is void in the same transaction as the change that caused it.
         if (target.User?.Email is { Length: > 0 } email)
-            await authority.RevokePendingInvitationsAsync(command.ShopId, email, now, cancellationToken);
+        {
+            await authority.RevokePendingInvitationsAsync(
+                command.ShopId,
+                email,
+                now,
+                cancellationToken,
+                command.ActorUserId,
+                actorMembership.Role,
+                "MembershipChanged");
+        }
 
         if (!await authority.CommitAsync(cancellationToken))
             return Errors.Users.MembershipVersionConflict;

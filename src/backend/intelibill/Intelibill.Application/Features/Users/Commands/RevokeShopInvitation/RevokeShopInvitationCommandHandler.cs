@@ -1,6 +1,7 @@
-using Intelibill.Application.Common.Licensing;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
+using Intelibill.Application.Common.Interfaces;
+using Intelibill.Application.Common.Licensing;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
 
@@ -8,6 +9,7 @@ namespace Intelibill.Application.Features.Users.Commands.RevokeShopInvitation;
 
 public sealed class RevokeShopInvitationCommandHandler(
     IMembershipAuthorityRepository authority,
+    ITenantWriteScope tenantScope,
     TimeProvider clock)
 {
     [LicenceAction(LicenceAction.MemberRemoval)]
@@ -28,6 +30,9 @@ public sealed class RevokeShopInvitationCommandHandler(
         if (actorMembership.Role != ShopRole.Owner)
             return Errors.Shop.UserIsNotOwner;
 
+        // Enter the target shop's transaction-local RLS scope before emitting shop audit rows.
+        await tenantScope.EnterAsync(command.ShopId, cancellationToken);
+
         var invitation = await authority.LockInvitationAsync(command.InvitationId, cancellationToken);
         if (invitation is null || invitation.ShopId != command.ShopId)
             return Errors.Users.InvitationNotFound;
@@ -36,7 +41,7 @@ public sealed class RevokeShopInvitationCommandHandler(
         if (!invitation.IsPending(now))
             return Errors.Users.InvitationNotAcceptable;
 
-        invitation.Revoke(now);
+        invitation.Revoke(now, command.ActorUserId, actorMembership.Role, "Revoked");
 
         return await authority.CommitAsync(cancellationToken)
             ? true

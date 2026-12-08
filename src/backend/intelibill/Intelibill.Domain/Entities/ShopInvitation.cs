@@ -1,5 +1,6 @@
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -42,7 +43,10 @@ public sealed class ShopInvitation : BaseEntity
         Guid invitedByUserId,
         long inviterAuthorityVersion,
         DateTimeOffset expiresAt,
-        Guid? pendingUserId = null) => new()
+        Guid? pendingUserId = null,
+        ShopRole? actorRole = null)
+    {
+        var invitation = new ShopInvitation
         {
             ShopId = shopId,
             Email = email.Trim().ToLowerInvariant(),
@@ -54,6 +58,18 @@ public sealed class ShopInvitation : BaseEntity
             PendingUserId = pendingUserId,
         };
 
+        invitation.AddDomainEvent(new ShopMemberInvitedDomainEvent(
+            invitation.ShopId,
+            invitation.Id,
+            invitation.Role,
+            invitation.InvitedByUserId,
+            actorRole,
+            invitation.ExpiresAt,
+            invitation.PendingUserId.HasValue));
+
+        return invitation;
+    }
+
     public void ClearPendingUser()
     {
         PendingUserId = null;
@@ -62,17 +78,45 @@ public sealed class ShopInvitation : BaseEntity
     public bool IsPending(DateTimeOffset now) =>
         AcceptedAt is null && RevokedAt is null && ExpiresAt > now;
 
-    public void Accept(Guid userId, DateTimeOffset now)
+    public void Accept(
+        Guid userId,
+        DateTimeOffset now,
+        ShopRole? actorRole = null,
+        Guid? membershipId = null,
+        bool viaOnboarding = false,
+        bool reinstated = false)
     {
         AcceptedAt = now;
         AcceptedByUserId = userId;
         UpdatedAt = now;
+
+        AddDomainEvent(new ShopInvitationAcceptedDomainEvent(
+            ShopId,
+            Id,
+            userId,
+            membershipId,
+            Role,
+            actorRole ?? Role,
+            viaOnboarding,
+            reinstated));
     }
 
-    public void Revoke(DateTimeOffset now)
+    public void Revoke(
+        DateTimeOffset now,
+        Guid? actorUserId = null,
+        ShopRole? actorRole = null,
+        string reason = "Revoked")
     {
         RevokedAt = now;
         UpdatedAt = now;
+
+        AddDomainEvent(new ShopInvitationRevokedDomainEvent(
+            ShopId,
+            Id,
+            Role,
+            actorUserId,
+            actorRole,
+            reason));
     }
 
     public string DescribeStatus(DateTimeOffset now) =>

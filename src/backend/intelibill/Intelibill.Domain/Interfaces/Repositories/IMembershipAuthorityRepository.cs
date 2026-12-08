@@ -1,4 +1,5 @@
 using Intelibill.Domain.Entities;
+using Intelibill.Domain.Enums;
 
 namespace Intelibill.Domain.Interfaces.Repositories;
 
@@ -94,7 +95,14 @@ public interface IMembershipAuthorityRepository
     /// when a new invitation supersedes an old one and when an authority change invalidates grants
     /// issued under the previous authority.
     /// </summary>
-    Task RevokePendingInvitationsAsync(Guid shopId, string? email, DateTimeOffset now, CancellationToken ct);
+    Task RevokePendingInvitationsAsync(
+        Guid shopId,
+        string? email,
+        DateTimeOffset now,
+        CancellationToken ct,
+        Guid? actorUserId = null,
+        ShopRole? actorRole = null,
+        string reason = "Revoked");
 
     Task<int> CountRecentInvitationsAsync(Guid shopId, DateTimeOffset since, CancellationToken ct);
 

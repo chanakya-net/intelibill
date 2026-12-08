@@ -110,6 +110,7 @@ public sealed class CompleteInvitationOnboardingCommandHandler(
     {
         pendingUser.ActivateFromInvitation(invitation.Email, passwordHasher.Hash(password));
 
+        var wasInactive = existingMembership is { IsActive: false };
         var membership = existingMembership;
         if (membership is null)
         {
@@ -124,7 +125,14 @@ public sealed class CompleteInvitationOnboardingCommandHandler(
             shop.AddMembership(membership);
         }
 
-        invitation.Accept(pendingUser.Id, decidedAt);
+        // Anonymous onboarding has no session user or role; carry the invitee and target-shop role explicitly.
+        invitation.Accept(
+            pendingUser.Id,
+            decidedAt,
+            membership.Role,
+            membership.Id,
+            viaOnboarding: true,
+            reinstated: wasInactive);
 
         var proof = AuthenticationProof.FromInvitationActivation(
             pendingUser.Id,

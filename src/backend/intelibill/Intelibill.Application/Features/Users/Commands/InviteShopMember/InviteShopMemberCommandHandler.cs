@@ -14,6 +14,7 @@ public sealed class InviteShopMemberCommandHandler(
     IShopRepository shopRepository,
     IIdentityMailOutbox mail,
     IInvitationOnboardingPolicy onboardingPolicy,
+    ITenantWriteScope tenantScope,
     TimeProvider clock)
 {
     private const int InvitationLifetimeDays = 7;
@@ -30,14 +31,9 @@ public sealed class InviteShopMemberCommandHandler(
         CancellationToken cancellationToken)
     {
         if (!MembershipAuthority.TryParseAssignableRole(command.Role, out var role))
-        {
             return Errors.Users.RoleNotSupported;
-        }
-
         if (!mail.Enabled)
-        {
             return Errors.Users.InvitationDeliveryUnavailable;
-        }
 
         var email = command.Email.Trim().ToLowerInvariant();
         var now = clock.GetUtcNow();
@@ -55,32 +51,34 @@ public sealed class InviteShopMemberCommandHandler(
 
         await authority.LockUsersAsync(CollectUsersToLock(command.ActorUserId, existingUser, pendingUser), cancellationToken);
         if (!await authority.LockShopAsync(command.ShopId, cancellationToken))
-        {
             return Errors.Shop.ShopNotFound;
-        }
 
         var actorMembership = await authority.LockMembershipAsync(command.ShopId, command.ActorUserId, cancellationToken);
         if (ValidateActorOwnership(actorMembership) is { } actorError)
-        {
             return actorError;
-        }
+
+        // Enter the target shop's transaction-local RLS scope before emitting shop audit rows.
+        await tenantScope.EnterAsync(command.ShopId, cancellationToken);
 
         var shop = await shopRepository.GetByIdWithMembersAsync(command.ShopId, cancellationToken);
         if (await ValidateInvitationEligibilityAsync(shop, command.ShopId, email, now, cancellationToken) is { } eligibilityError)
-        {
             return eligibilityError;
-        }
 
         // A resend supersedes: at most one link for this shop and address is ever redeemable.
-        await authority.RevokePendingInvitationsAsync(command.ShopId, email, now, cancellationToken);
+        await authority.RevokePendingInvitationsAsync(
+            command.ShopId,
+            email,
+            now,
+            cancellationToken,
+            command.ActorUserId,
+            actorMembership!.Role,
+            "Superseded");
 
         var pendingUserId = ResolveOrProvisionPendingUserId(existingUser, pendingUser, email);
-        var invitation = CreateAndQueueInvitation(command, shop!, email, role, actorMembership!.AuthorityVersion, pendingUserId, now);
+        var invitation = CreateAndQueueInvitation(command, shop!, email, role, actorMembership, pendingUserId, now);
 
         if (!await authority.CommitAsync(cancellationToken))
-        {
             return Errors.Users.InvitationAlreadyMember;
-        }
 
         return ToDto(invitation, now);
     }
@@ -162,7 +160,7 @@ public sealed class InviteShopMemberCommandHandler(
         Shop shop,
         string email,
         ShopRole role,
-        long inviterAuthorityVersion,
+        ShopMembership actorMembership,
         Guid? pendingUserId,
         DateTimeOffset now)
     {
@@ -173,9 +171,10 @@ public sealed class InviteShopMemberCommandHandler(
             role,
             InvitationTokens.Hash(token),
             command.ActorUserId,
-            inviterAuthorityVersion,
+            actorMembership.AuthorityVersion,
             now.AddDays(InvitationLifetimeDays),
-            pendingUserId);
+            pendingUserId,
+            actorMembership.Role);
 
         authority.AddInvitation(invitation);
         mail.QueueShopInvitation(

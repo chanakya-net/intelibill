@@ -67,8 +67,15 @@ public sealed class AcceptShopInvitationCommandHandler(
             && await SeatDenialAsync(licence.Value, invitation.ShopId, cancellationToken) is { } full)
             return full;
 
+        var wasInactive = membership is { IsActive: false };
         membership = await SeatMemberAsync(command, actor, invitation, membership, cancellationToken);
-        invitation.Accept(command.ActorUserId, decidedAt);
+        invitation.Accept(
+            command.ActorUserId,
+            decidedAt,
+            membership.Role,
+            membership.Id,
+            viaOnboarding: false,
+            reinstated: wasInactive);
 
         if (!await authority.CommitAsync(cancellationToken))
             return Errors.Users.InvitationNotAcceptable;

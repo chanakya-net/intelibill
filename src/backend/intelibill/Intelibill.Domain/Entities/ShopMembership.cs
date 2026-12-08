@@ -1,5 +1,6 @@
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
@@ -67,6 +68,33 @@ public sealed class ShopMembership : BaseEntity
         if (status != MembershipStatus.Active)
         {
             IsDefault = false;
+        }
+    }
+
+    /// <summary>
+    /// Applies a shop-scoped authority decision taken by a live-verified shop administrator and
+    /// emits an audit-only domain event carrying the actor's locked target-shop role.
+    /// </summary>
+    public void ChangeAuthority(ShopRole role, MembershipStatus status, Guid actorUserId, ShopRole actorRole)
+    {
+        var previousRole = Role;
+        var previousStatus = Status;
+
+        ChangeAuthority(role, status);
+
+        if (previousRole != role || previousStatus != status)
+        {
+            AddDomainEvent(new ShopMembershipAuthorityChangedDomainEvent(
+                ShopId,
+                Id,
+                UserId,
+                previousRole,
+                role,
+                previousStatus,
+                status,
+                AuthorityVersion,
+                actorUserId,
+                actorRole));
         }
     }
 

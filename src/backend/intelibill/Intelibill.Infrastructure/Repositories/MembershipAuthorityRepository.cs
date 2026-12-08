@@ -182,7 +182,14 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
             .OrderByDescending(x => x.CreatedAt)
             .ToListAsync(ct);
 
-    public async Task RevokePendingInvitationsAsync(Guid shopId, string? email, DateTimeOffset now, CancellationToken ct)
+    public async Task RevokePendingInvitationsAsync(
+        Guid shopId,
+        string? email,
+        DateTimeOffset now,
+        CancellationToken ct,
+        Guid? actorUserId = null,
+        ShopRole? actorRole = null,
+        string reason = "Revoked")
     {
         var normalized = email?.Trim().ToLowerInvariant();
 
@@ -195,7 +202,7 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
 
         foreach (var invitation in pending)
         {
-            invitation.Revoke(now);
+            invitation.Revoke(now, actorUserId, actorRole, reason);
         }
     }
 

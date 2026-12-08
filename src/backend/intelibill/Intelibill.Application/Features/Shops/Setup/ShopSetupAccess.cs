@@ -1,9 +1,11 @@
 using ErrorOr;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Common.Security;
 using Intelibill.Application.Features.Shops.DTOs;
+using Intelibill.Application.Features.Users;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces;
@@ -17,7 +19,8 @@ public sealed class ShopSetupAccess(
     IMembershipAuthorityRepository authority,
     ILiveSessionAuthority sessions,
     ITenantWriteScope tenantScope,
-    IShopLicenceFence fence)
+    IShopLicenceFence fence,
+    IAuditActorScope? auditActorScope = null)
 {
     private static readonly IReadOnlyList<string> RecoveryFields = Array.AsReadOnly(new[] { "name", "contactPerson", "mobileNumber" });
     private static readonly IReadOnlyList<string> ProfileFields = Array.AsReadOnly(
@@ -41,6 +44,7 @@ public sealed class ShopSetupAccess(
                     allowRecovery: action == LicenceAction.BasicShopSetup) is { } denial)
                 return denial;
             var previousDisplay = (shop.Value.Name, shop.Value.City);
+            using var actorScope = UseOwnerActor(actor);
             var result = await write(shop.Value, lease.Value, ct);
             if (result.IsError) return result;
             await unitOfWork.SaveChangesAsync(ct);
@@ -59,6 +63,13 @@ public sealed class ShopSetupAccess(
             }
         }
     }
+
+    internal IDisposable? UseOwnerActor(Guid actorUserId) =>
+        auditActorScope?.UseActor(new AuditActor(
+            AuditActorKind.User,
+            actorUserId,
+            MembershipAuthority.ToRoleLabel(ShopRole.Owner),
+            null));
 
     internal Task<bool> IsLiveAsync(SessionClaims? session, Guid actor, CancellationToken ct) =>
         session is not null && session.UserId == actor ? sessions.IsValidAsync(session, ct) : Task.FromResult(false);
