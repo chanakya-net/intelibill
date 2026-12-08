@@ -33,8 +33,28 @@ public sealed class AuditEventWriter(
         }
         catch (Exception)
         {
-            var fallback = SerializeMinimalFallback(eventId, shopId, utcOccurredAt, staged?.Action);
+            var fallback = SerializeMinimalFallback(eventId, shopId, null, utcOccurredAt, staged?.Action);
             return new SerializedAuditEvent(eventId, shopId, utcOccurredAt, fallback, 0);
+        }
+    }
+
+    public SerializedIdentityAuditEvent WriteIdentity(
+        StagedIdentityAuditEvent staged,
+        IAuditContext context,
+        DateTimeOffset occurredAt)
+    {
+        var utcOccurredAt = occurredAt.ToUniversalTime();
+        var eventId = Guid.CreateVersion7(utcOccurredAt);
+        var userId = staged?.UserId ?? Guid.Empty;
+
+        try
+        {
+            return BuildIdentityCore(staged, context, eventId, userId, utcOccurredAt);
+        }
+        catch (Exception)
+        {
+            var fallback = SerializeMinimalFallback(eventId, null, userId, utcOccurredAt, staged?.Action);
+            return new SerializedIdentityAuditEvent(eventId, userId, utcOccurredAt, fallback, 0);
         }
     }
 
@@ -90,6 +110,7 @@ public sealed class AuditEventWriter(
         var envelope = new AuditPayloadEnvelope(
             eventId,
             shopId,
+            null,
             occurredAt,
             actor,
             action,
@@ -108,6 +129,48 @@ public sealed class AuditEventWriter(
         }
 
         return new SerializedAuditEvent(eventId, shopId, occurredAt, json, droppedFields);
+    }
+
+    private SerializedIdentityAuditEvent BuildIdentityCore(
+        StagedIdentityAuditEvent? staged,
+        IAuditContext? context,
+        Guid eventId,
+        Guid userId,
+        DateTimeOffset occurredAt)
+    {
+        var droppedFields = 0;
+
+        var actor = ResolveSafeActor(staged?.ActorOverride, context);
+        var action = TruncateUtf8(string.IsNullOrWhiteSpace(staged?.Action) ? "Unknown.Action" : staged.Action.Trim());
+        var category = staged?.Category ?? AuditCategory.Access;
+        var entity = ResolveSafeEntity(staged?.Entity);
+        var traceId = string.IsNullOrWhiteSpace(context?.TraceId) ? null : TruncateUtf8(context.TraceId.Trim());
+
+        var summary = SanitizeMetadata(staged?.Summary, ref droppedFields);
+        var eventContext = SanitizeMetadata(staged?.Context, ref droppedFields);
+
+        var envelope = new AuditPayloadEnvelope(
+            eventId,
+            null,
+            userId,
+            occurredAt,
+            actor,
+            action,
+            category,
+            entity,
+            traceId,
+            null,
+            summary,
+            eventContext,
+            Truncated: false);
+        var json = SerializeWithBounds(envelope);
+
+        if (droppedFields > 0)
+        {
+            fieldDropReporter?.RecordFieldsDropped(droppedFields);
+        }
+
+        return new SerializedIdentityAuditEvent(eventId, userId, occurredAt, json, droppedFields);
     }
 
     private bool IsCredentialName(string? name) =>
@@ -236,7 +299,8 @@ public sealed class AuditEventWriter(
 
     private static string SerializeMinimalFallback(
         Guid eventId,
-        Guid shopId,
+        Guid? shopId,
+        Guid? userId,
         DateTimeOffset occurredAt,
         string? action)
     {
@@ -244,6 +308,7 @@ public sealed class AuditEventWriter(
         var envelope = new AuditPayloadEnvelope(
             eventId,
             shopId,
+            userId,
             occurredAt,
             new AuditActor(AuditActorKind.System, null, null, null),
             safeAction,

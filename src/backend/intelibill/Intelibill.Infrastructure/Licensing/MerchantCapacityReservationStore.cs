@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text.Json;
 using ErrorOr;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
@@ -10,8 +12,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Intelibill.Infrastructure.Licensing;
 
-internal sealed class MerchantCapacityReservationStore(ApplicationDbContext db, EntitlementProjectionStore projection,
-    TimeProvider transportClock, [FromKeyedServices(ShopTrialsV1.DeliverySection)] TimeProvider businessClock)
+internal sealed class MerchantCapacityReservationStore(
+    ApplicationDbContext db,
+    EntitlementProjectionStore projection,
+    TimeProvider transportClock,
+    [FromKeyedServices(ShopTrialsV1.DeliverySection)] TimeProvider businessClock,
+    IAuditRecorder? auditRecorder = null,
+    IAuditActorScope? auditActorScope = null)
     : ICapacityReservationReceiver
 {
     public async Task<ErrorOr<Success>> ReceiveAsync(CapacityReservationV1 c, byte[] body, VerifiedServiceAssertion proof,
@@ -65,6 +72,27 @@ internal sealed class MerchantCapacityReservationStore(ApplicationDbContext db, 
         var bytes = JsonSerializer.SerializeToUtf8Bytes(ack, EntitlementSnapshotsV1.Json);
         await new LeasedHttpOutbox(db).AppendAsync(c.EventId, c.AccountId, c.RoutingShopId, CapacityReservationV1.Receipt,
             bytes, SignedServiceAssertion.Digest(bytes), EntitlementSnapshotsV1.Instant(transportClock), ct);
+        if (auditRecorder is not null)
+        {
+            using var auditScope = auditActorScope?.UseService("licensing");
+            auditRecorder.Stage(new StagedAuditEvent(
+                c.RoutingShopId,
+                AuditActions.LicenceCapacityReservationDecided,
+                AuditCategory.Fact,
+                new AuditEntityRef("CapacityReservation", c.OrderId.ToString("D")),
+                Summary: new Dictionary<string, string?>(StringComparer.Ordinal)
+                {
+                    ["eventId"] = c.EventId.ToString("D"),
+                    ["accountId"] = c.AccountId.ToString("D"),
+                    ["termId"] = c.TermId.ToString("D"),
+                    ["phase"] = c.Phase,
+                    ["outcome"] = outcome,
+                    ["reason"] = reason,
+                    ["targetRevision"] = c.TargetRevision.ToString(CultureInfo.InvariantCulture),
+                }));
+            await db.SaveChangesAsync(ct);
+        }
+
         return true;
     }
 

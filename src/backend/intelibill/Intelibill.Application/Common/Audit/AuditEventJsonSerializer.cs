@@ -12,7 +12,8 @@ internal readonly record struct SanitizedAuditChange(
 
 internal readonly record struct AuditPayloadEnvelope(
     Guid EventId,
-    Guid ShopId,
+    Guid? ShopId,
+    Guid? UserId,
     DateTimeOffset OccurredAt,
     AuditActor Actor,
     string Action,
@@ -43,7 +44,16 @@ internal static class AuditEventJsonSerializer
         writer.WriteStartObject();
         writer.WriteNumber("v", AuditEventWriter.CurrentVersion);
         writer.WriteString("id", envelope.EventId.ToString("D"));
-        writer.WriteString("shopId", envelope.ShopId.ToString("D"));
+        if (envelope.ShopId.HasValue)
+        {
+            writer.WriteString("shopId", envelope.ShopId.Value.ToString("D"));
+        }
+
+        if (envelope.UserId.HasValue)
+        {
+            writer.WriteString("userId", envelope.UserId.Value.ToString("D"));
+        }
+
         writer.WriteString("occurredAt", envelope.OccurredAt.ToString("O", CultureInfo.InvariantCulture));
 
         WriteActor(writer, envelope.Actor);

@@ -1,3 +1,4 @@
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Licensing;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
@@ -21,7 +22,8 @@ public sealed class ChangeMyPasswordCommandHandler(
     IAuthSessionRepository sessions,
     IPasswordHasher passwordHasher,
     IIdentityMailOutbox mail,
-    TimeProvider clock)
+    TimeProvider clock,
+    IIdentityAuditRecorder? identityAudit = null)
 {
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<bool>> HandleAsync(ChangeMyPasswordCommand command, CancellationToken cancellationToken)
@@ -62,6 +64,18 @@ public sealed class ChangeMyPasswordCommandHandler(
         // Only a verified address hears about it: an unverified one was never proven to be theirs.
         if (mail.Enabled && user.IsEmailVerified && !string.IsNullOrWhiteSpace(user.Email))
             mail.QueuePasswordChangedNotice(user.Email);
+
+        identityAudit?.Stage(new StagedIdentityAuditEvent(
+            user.Id,
+            AuditActions.UserCredentialChanged,
+            AuditCategory.Access,
+            new AuditEntityRef("User", user.Id.ToString("D")),
+            Summary: new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["kind"] = "password-changed",
+                ["sessionsRevoked"] = "true",
+            },
+            ActorOverride: new AuditActor(AuditActorKind.User, user.Id, null, null)));
 
         return await sessions.CommitAsync(cancellationToken)
             ? true

@@ -22,6 +22,7 @@ public sealed class AuditedReadFilterTests : IDisposable
     private readonly Meter _meter = new("Test.Audit.ReadFilter");
     private readonly IAuditContext _auditContext = Substitute.For<IAuditContext>();
     private readonly IAuditOutboxWriter _outboxWriter = Substitute.For<IAuditOutboxWriter>();
+    private readonly IIdentityAuditOutboxWriter _identityOutboxWriter = Substitute.For<IIdentityAuditOutboxWriter>();
     private readonly AuditMetrics _metrics;
 
     public AuditedReadFilterTests()
@@ -163,6 +164,7 @@ public sealed class AuditedReadFilterTests : IDisposable
     private AuditedReadFilter CreateSut() => new(
         _auditContext,
         _outboxWriter,
+        _identityOutboxWriter,
         new AuditEventWriter(_metrics),
         TimeProvider.System,
         _metrics,

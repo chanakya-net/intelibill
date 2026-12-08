@@ -34,12 +34,16 @@ public sealed partial class AuditSourceGuardTests
         // Audit outbox infrastructure
         ["Intelibill.Infrastructure/Repositories/AuditOutboxRepository.cs::DeleteShippedAsync"] =
             "NotAudited: Shipper drains already-archived audit_outbox rows.",
+        ["Intelibill.Infrastructure/Repositories/IdentityAuditOutboxRepository.cs::DeleteShippedAsync"] =
+            "NotAudited: Identity shipper drains already-archived identity_audit_outbox rows.",
         ["Intelibill.Infrastructure/Services/Audit/AuditOutboxWriter.cs::WriteAsync"] =
-            "Audited: Single-statement autocommit INSERT for AuditedReadFilter downloads (design §3.2 exception).",
+            "Audited: Single-statement autocommit INSERT for AuditedReadFilter downloads and reports (design §3.2 exception).",
+        ["Intelibill.Infrastructure/Services/Audit/IdentityAuditOutboxWriter.cs::WriteAsync"] =
+            "Audited: Single-statement autocommit INSERT for account-scoped billing downloads in identity_audit_outbox.",
 
-        // Identity, sessions, tokens, realtime leases (account-scoped or ephemeral; slice 5 for identity events)
+        // Identity, sessions, tokens, realtime leases
         ["Intelibill.Infrastructure/Repositories/AuthSessionRepository.cs::RevokeAllAsync"] =
-            "NotAudited (slice 5): Account-scoped auth_sessions revocation.",
+            "Audited at caller: AuthSessionService and password-change/reset handlers stage identity audit events.",
         ["Intelibill.Infrastructure/Repositories/EmailOwnershipChallengeRepository.cs::InvalidateCredentialsAsync"] =
             "NotAudited: Ephemeral email ownership challenge revocation and pending mail purge.",
         ["Intelibill.Infrastructure/Repositories/PhoneChallengeRepository.cs::DetachUnverifiedPhoneAsync"] =

@@ -71,7 +71,7 @@ WHERE n.nspname = 'public'
   AND c.relname IN ('users', 'shops', 'shop_memberships', 'shop_invitations', 'auth_sessions',
                     'refresh_tokens', 'password_reset_tokens', 'phone_challenges',
                     'email_ownership_challenges', 'identity_mail', 'identity_sms',
-                    'rate_limit_buckets')
+                    'identity_audit_outbox', 'rate_limit_buckets')
   AND (c.relrowsecurity OR EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid))
 ORDER BY c.relname;
 
@@ -134,7 +134,7 @@ WHERE n.nspname = 'public'
   AND c.relname <> '__EFMigrationsHistory'
   AND NOT (has_table_privilege(:'app_role', c.oid, 'SELECT')
        AND has_table_privilege(:'app_role', c.oid, 'INSERT')
-       AND (CASE WHEN c.relname = 'audit_outbox'
+       AND (CASE WHEN c.relname IN ('audit_outbox', 'identity_audit_outbox')
                  THEN NOT has_table_privilege(:'app_role', c.oid, 'UPDATE')
                  ELSE has_table_privilege(:'app_role', c.oid, 'UPDATE')
             END)

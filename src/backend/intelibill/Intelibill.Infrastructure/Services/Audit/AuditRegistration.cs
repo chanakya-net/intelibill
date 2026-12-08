@@ -25,10 +25,14 @@ internal static class AuditRegistration
         services.AddSingleton<IAuditFieldDropReporter>(sp => sp.GetRequiredService<AuditMetrics>());
         services.AddAuditCapture();
 
+        services.AddScoped<IIdentityAuditRecorder>(sp => sp.GetRequiredService<AuditStagingBuffer>());
         services.AddScoped<IInterceptor, AuditCaptureInterceptor>();
         services.AddScoped<IAuditOutboxWriter, AuditOutboxWriter>();
+        services.AddScoped<IIdentityAuditOutboxWriter, IdentityAuditOutboxWriter>();
         services.AddScoped<AuditOutboxRepository>();
+        services.AddScoped<IdentityAuditOutboxRepository>();
         services.AddScoped<IAuditOutboxStore, PostgresAuditOutboxStore>();
+        services.AddScoped<IIdentityAuditOutboxStore, PostgresIdentityAuditOutboxStore>();
 
         var configuredProvider = configuration
             .GetSection(AuditOptions.SectionName)
@@ -36,9 +40,12 @@ internal static class AuditRegistration
 
         if (!string.Equals(configuredProvider, AuditOptions.DisabledProvider, StringComparison.Ordinal))
         {
-            services.AddSingleton<IAuditArchive, AuditBlobArchive>();
+            services.AddSingleton<AuditBlobArchive>();
+            services.AddSingleton<IAuditArchive>(sp => sp.GetRequiredService<AuditBlobArchive>());
+            services.AddSingleton<IIdentityAuditArchive>(sp => sp.GetRequiredService<AuditBlobArchive>());
             services.AddSingleton<IAuditSearchIndex, AuditTableIndex>();
             services.AddScoped<AuditShipper>();
+            services.AddScoped<IdentityAuditShipper>();
             services.AddHostedService<AuditShipperWorker>();
         }
 

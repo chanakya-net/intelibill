@@ -22,6 +22,7 @@ public sealed class Gstr3bController(IMessageBus bus) : AuthenticatedControllerB
 {
     [HttpGet]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(AuditActions.ReportViewed, "Report", ReportKind = "Gstr3bWorksheet")]
     public async Task<IActionResult> GetWorksheet([FromQuery] string? period, CancellationToken ct)
     {
         if (CheckAuthAndShop() is { } denial)

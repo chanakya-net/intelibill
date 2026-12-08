@@ -20,6 +20,7 @@ public class ApplicationDbContext(
     internal AuditStagingBuffer? AuditStagingBuffer => auditStagingBuffer;
 
     public DbSet<AuditOutboxEntry> AuditOutboxEntries => Set<AuditOutboxEntry>();
+    public DbSet<IdentityAuditOutboxEntry> IdentityAuditOutboxEntries => Set<IdentityAuditOutboxEntry>();
 
     public DbSet<OfflineExpiryEvidence> OfflineExpiryEvidence => Set<OfflineExpiryEvidence>();
     public DbSet<BatchDispositionChange> BatchDispositionChanges => Set<BatchDispositionChange>();
@@ -248,6 +249,14 @@ public class ApplicationDbContext(
     private void DetachAddedAuditOutboxEntries()
     {
         foreach (var entry in ChangeTracker.Entries<AuditOutboxEntry>().ToArray())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.State = EntityState.Detached;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<IdentityAuditOutboxEntry>().ToArray())
         {
             if (entry.State == EntityState.Added)
             {

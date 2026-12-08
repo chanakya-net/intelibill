@@ -1,3 +1,4 @@
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Licensing;
 using System.Security.Cryptography;
 using System.Text;
@@ -18,7 +19,8 @@ public sealed class RequestPasswordResetCommandHandler(
     IUserRepository userRepository,
     IPasswordResetTokenRepository passwordResetTokenRepository,
     IIdentityMailOutbox mail,
-    IEmailOwnershipRepository ownership)
+    IEmailOwnershipRepository ownership,
+    IIdentityAuditRecorder? identityAudit = null)
 {
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<bool>> HandleAsync(
@@ -48,6 +50,16 @@ public sealed class RequestPasswordResetCommandHandler(
             var resetToken = PasswordResetToken.Create(user.Id, tokenHash, expiryMinutes: 15, securityVersion: user.SecurityVersion, destination: user.Email!);
             await passwordResetTokenRepository.AddAsync(resetToken, cancellationToken);
             mail.QueuePasswordReset(resetToken.Id, resetToken.Destination, rawToken, resetToken.ExpiresAt);
+            identityAudit?.Stage(new StagedIdentityAuditEvent(
+                user.Id,
+                AuditActions.UserPasswordResetRequested,
+                AuditCategory.Access,
+                new AuditEntityRef("User", user.Id.ToString("D")),
+                Summary: new Dictionary<string, string?>(StringComparer.Ordinal)
+                {
+                    ["kind"] = "email-reset-link",
+                },
+                ActorOverride: new AuditActor(AuditActorKind.User, user.Id, null, null)));
             await ownership.CommitAsync(cancellationToken);
         }
 

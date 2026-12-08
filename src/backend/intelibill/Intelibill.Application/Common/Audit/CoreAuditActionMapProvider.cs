@@ -66,10 +66,6 @@ public sealed class CoreAuditActionMapProvider : IAuditDomainEventMapProvider
                 SuppressGenericCaptureFor: entity);
         });
 
-        builder.Ignore<PasswordResetRequestedEvent>(
-            "Account-scoped credential reset event; deferred to slice 5 identity outbox and never carries ResetLink.");
-        builder.Ignore<UserRegisteredEvent>(
-            "Account-scoped identity registration event; deferred to slice 5 identity outbox.");
         builder.Ignore<DiscountRuleChangedDomainEvent>(
             "Cache invalidation signal; DiscountRule changes are captured via generic change capture.");
         builder.Ignore<ItemApplicabilityChangedDomainEvent>(

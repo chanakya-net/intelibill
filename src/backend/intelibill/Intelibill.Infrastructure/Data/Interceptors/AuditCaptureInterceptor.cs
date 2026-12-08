@@ -75,7 +75,8 @@ internal sealed class AuditCaptureInterceptor(
         DetachOutboxEntries(context, addedOnly: true);
 
         var eventsToWrite = CollectEvents(context);
-        if (eventsToWrite.Count == 0)
+        var identityEventsToWrite = CollectIdentityEvents();
+        if (eventsToWrite.Count == 0 && identityEventsToWrite.Count == 0)
         {
             return;
         }
@@ -96,6 +97,43 @@ internal sealed class AuditCaptureInterceptor(
                 serialized.PayloadJson);
             context.Add(entry);
         }
+
+        foreach (var staged in identityEventsToWrite)
+        {
+            if (staged.UserId == Guid.Empty)
+            {
+                continue;
+            }
+
+            var serialized = eventWriter.WriteIdentity(staged, auditContext, occurredAt);
+            var entry = IdentityAuditOutboxEntry.Create(
+                serialized.EventId,
+                serialized.UserId,
+                serialized.OccurredAt,
+                serialized.PayloadJson);
+            context.Add(entry);
+        }
+    }
+
+    private List<StagedIdentityAuditEvent> CollectIdentityEvents()
+    {
+        var events = new List<StagedIdentityAuditEvent>(
+            stagingBuffer.StagedIdentityEvents.Count + stagingBuffer.DomainEvents.Count);
+
+        if (actionMap is not null && stagingBuffer.DomainEvents.Count > 0)
+        {
+            foreach (var domainEvent in stagingBuffer.DomainEvents)
+            {
+                events.AddRange(actionMap.MapIdentity(domainEvent));
+            }
+        }
+
+        if (stagingBuffer.StagedIdentityEvents.Count > 0)
+        {
+            events.AddRange(stagingBuffer.StagedIdentityEvents);
+        }
+
+        return events;
     }
 
     private List<StagedAuditEvent> CollectEvents(DbContext context)
@@ -152,8 +190,15 @@ internal sealed class AuditCaptureInterceptor(
 
     private static void DetachOutboxEntries(DbContext context, bool addedOnly)
     {
-        var entries = context.ChangeTracker.Entries<AuditOutboxEntry>().ToArray();
-        foreach (var entry in entries)
+        foreach (var entry in context.ChangeTracker.Entries<AuditOutboxEntry>().ToArray())
+        {
+            if (!addedOnly || entry.State == EntityState.Added)
+            {
+                entry.State = EntityState.Detached;
+            }
+        }
+
+        foreach (var entry in context.ChangeTracker.Entries<IdentityAuditOutboxEntry>().ToArray())
         {
             if (!addedOnly || entry.State == EntityState.Added)
             {

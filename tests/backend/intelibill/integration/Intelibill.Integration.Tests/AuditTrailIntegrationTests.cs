@@ -416,7 +416,7 @@ public sealed class AuditTrailIntegrationTests(PostgreSqlTestFixture fixture)
               AND c.relname <> '__EFMigrationsHistory'
               AND NOT (has_table_privilege(@role, c.oid, 'SELECT')
                    AND has_table_privilege(@role, c.oid, 'INSERT')
-                   AND (CASE WHEN c.relname = 'audit_outbox'
+                   AND (CASE WHEN c.relname IN ('audit_outbox', 'identity_audit_outbox')
                              THEN NOT has_table_privilege(@role, c.oid, 'UPDATE')
                              ELSE has_table_privilege(@role, c.oid, 'UPDATE')
                         END)

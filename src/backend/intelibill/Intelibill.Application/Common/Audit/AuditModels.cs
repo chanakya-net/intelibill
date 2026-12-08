@@ -56,3 +56,26 @@ public sealed record AuditOutboxItem(
     Guid ShopId,
     DateTimeOffset OccurredAt,
     string Payload);
+
+public sealed record StagedIdentityAuditEvent(
+    Guid UserId,
+    string Action,
+    AuditCategory Category,
+    AuditEntityRef Entity,
+    IReadOnlyDictionary<string, string?>? Summary = null,
+    IReadOnlyDictionary<string, string?>? Context = null,
+    AuditActor? ActorOverride = null);
+
+public sealed record SerializedIdentityAuditEvent(
+    Guid EventId,
+    Guid UserId,
+    DateTimeOffset OccurredAt,
+    string PayloadJson,
+    int DroppedFieldCount);
+
+public sealed record IdentityAuditOutboxItem(
+    long Id,
+    Guid EventId,
+    Guid UserId,
+    DateTimeOffset OccurredAt,
+    string Payload);

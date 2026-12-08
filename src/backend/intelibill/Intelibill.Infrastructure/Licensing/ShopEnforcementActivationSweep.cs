@@ -1,3 +1,5 @@
+using System.Globalization;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Domain.Entities;
 using Intelibill.Infrastructure.Data;
 using Intelibill.Infrastructure.Options;
@@ -11,7 +13,9 @@ public sealed class ShopEnforcementActivationSweep(
     ApplicationDbContext db,
     EntitlementProjectionStore projection,
     IOptionsMonitor<LicensingEnforcementOptions> enforcementOptions,
-    TimeProvider clock)
+    TimeProvider clock,
+    IAuditRecorder? auditRecorder = null,
+    IAuditActorScope? auditActorScope = null)
 {
     public async Task<int> ActivatePendingAsync(CancellationToken ct)
     {
@@ -46,6 +50,19 @@ public sealed class ShopEnforcementActivationSweep(
             var activated = shop.ActivateEnforcement(now);
             if (activated.IsError)
                 return false;
+
+            using var auditScope = auditActorScope?.UseService("licensing");
+            auditRecorder?.Stage(new StagedAuditEvent(
+                item.ShopId,
+                AuditActions.ShopEnforcementActivated,
+                AuditCategory.Settings,
+                new AuditEntityRef("ShopLicenseState", item.ShopId.ToString("D")),
+                Summary: new Dictionary<string, string?>(StringComparer.Ordinal)
+                {
+                    ["accountId"] = item.AccountId.ToString("D"),
+                    ["activatedAt"] = now.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+                    ["trigger"] = "ActivationSweep",
+                }));
 
             await db.SaveChangesAsync(ct);
             await db.Database.ExecuteSqlAsync($"""

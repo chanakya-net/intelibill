@@ -1,7 +1,9 @@
 using Intelibill.Shared.Web.Persistence;
 using System.Data;
+using System.Globalization;
 using System.Text.Json;
 using ErrorOr;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
@@ -17,7 +19,9 @@ internal sealed class MerchantCoverageExceptionReceiver(
     EntitlementProjectionStore projection,
     ShopLicenceFence fence,
     TimeProvider transportClock,
-    [FromKeyedServices(ShopTrialsV1.DeliverySection)] TimeProvider businessClock)
+    [FromKeyedServices(ShopTrialsV1.DeliverySection)] TimeProvider businessClock,
+    IAuditRecorder? auditRecorder = null,
+    IAuditActorScope? auditActorScope = null)
     : ICoverageExceptionReceiver
 {
     public async Task<ErrorOr<Success>> ReceiveAsync(CoverageExceptionCommandV1 c, byte[] body,
@@ -102,6 +106,27 @@ internal sealed class MerchantCoverageExceptionReceiver(
         await new LeasedHttpOutbox(db).AppendAsync(c.EventId, c.AccountId, c.OutgoingShopId,
             CoverageReplacementExceptionsV1.ReceiptKind, bytes, SignedServiceAssertion.Digest(bytes),
             EntitlementSnapshotsV1.Instant(transportClock), ct);
+        if (auditRecorder is not null)
+        {
+            using var auditScope = auditActorScope?.UseService("licensing");
+            auditRecorder.Stage(new StagedAuditEvent(
+                c.OutgoingShopId,
+                AuditActions.LicenceCoverageExceptionDecided,
+                AuditCategory.Fact,
+                new AuditEntityRef("CoverageException", c.ExceptionId.ToString("D")),
+                Summary: new Dictionary<string, string?>(StringComparer.Ordinal)
+                {
+                    ["eventId"] = c.EventId.ToString("D"),
+                    ["accountId"] = c.AccountId.ToString("D"),
+                    ["incomingShopId"] = c.IncomingShopId.ToString("D"),
+                    ["generation"] = c.Generation.ToString(CultureInfo.InvariantCulture),
+                    ["phase"] = c.Phase,
+                    ["outcome"] = outcome,
+                    ["reason"] = reason,
+                }));
+            await db.SaveChangesAsync(ct);
+        }
+
         return true;
     }
 

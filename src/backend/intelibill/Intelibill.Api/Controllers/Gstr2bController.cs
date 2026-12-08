@@ -75,6 +75,7 @@ public sealed class Gstr2bController(IMessageBus bus) : AuthenticatedControllerB
 
     [HttpGet("summary")]
     [LicenceAction(LicenceAction.History)]
+    [AuditedRead(AuditActions.ReportViewed, "Report", ReportKind = "Gstr2bSummary")]
     public Task<IActionResult> GetSummary([FromQuery] string period, CancellationToken ct) =>
         ReadAsync<Gstr2bSummaryDto>(period, (shop, actor, month) => new GetGstr2bSummaryQuery(shop, actor, month), ct);
 

@@ -1,4 +1,5 @@
 using Intelibill.Api.Filters.Audit;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Api.Middleware.RateLimiting;
 using Intelibill.Application.Features.Billing;
@@ -19,7 +20,11 @@ public sealed partial class BillingController
     [HttpGet(PaymentRoute + "/confirmations/{id:guid}/document")]
     [RateLimit(Limit = 120, PeriodInMinutes = 60, BackoffMinutes = 5, FailClosed = true)]
     [LicenceAction(LicenceAction.Billing)]
-    [NotAuditedRead("Account-scoped billing download; audited through the account outbox in slice 5.")]
+    [AuditedRead(
+        AuditActions.PaymentConfirmationDownloaded,
+        "PaymentConfirmation",
+        EntityIdRouteKey = "id",
+        Scope = AuditReadScope.Account)]
     public async Task<IActionResult> DownloadConfirmation(Guid accountId, Guid orderId, Guid id,
         [FromServices] IMerchantPaymentConfirmations service, CancellationToken ct)
     {

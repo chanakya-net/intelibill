@@ -20,6 +20,11 @@ public static class AuditBlobFormat
             CultureInfo.InvariantCulture,
             $"{shopId:N}/{utcDay.Year:D4}/{utcDay.Month:D2}/{utcDay.Day:D2}.ndjson.gz");
 
+    public static string AccountBlobPath(Guid userId, DateOnly utcDay) =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"accounts/{userId:N}/{utcDay.Year:D4}/{utcDay.Month:D2}/{utcDay.Day:D2}.ndjson.gz");
+
     /// <summary>
     /// Compresses NDJSON lines into one or more complete gzip members, each at most
     /// <paramref name="maxChunkBytes"/> bytes. Concatenated gzip members are valid gzip
@@ -115,7 +120,7 @@ public static class AuditBlobFormat
     }
 }
 
-internal sealed class AuditBlobArchive : IAuditArchive, IDisposable
+internal sealed class AuditBlobArchive : IAuditArchive, IIdentityAuditArchive, IDisposable
 {
     private const string NdjsonContentType = "application/x-ndjson";
     private const string GzipContentEncoding = "gzip";
@@ -136,22 +141,39 @@ internal sealed class AuditBlobArchive : IAuditArchive, IDisposable
         _createIfNotExists = createIfNotExists;
     }
 
-    public async Task AppendAsync(
+    public Task AppendAsync(
         Guid shopId,
         DateOnly utcDay,
         IReadOnlyList<AuditOutboxItem> events,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        AppendPayloadsAsync(
+            AuditBlobFormat.BlobPath(shopId, utcDay),
+            events.Select(e => e.Payload).ToArray(),
+            cancellationToken);
+
+    public Task AppendAccountAsync(
+        Guid userId,
+        DateOnly utcDay,
+        IReadOnlyList<IdentityAuditOutboxItem> events,
+        CancellationToken cancellationToken = default) =>
+        AppendPayloadsAsync(
+            AuditBlobFormat.AccountBlobPath(userId, utcDay),
+            events.Select(e => e.Payload).ToArray(),
+            cancellationToken);
+
+    private async Task AppendPayloadsAsync(
+        string blobName,
+        string[] payloads,
+        CancellationToken cancellationToken)
     {
-        if (events.Count == 0)
+        if (payloads.Length == 0)
         {
             return;
         }
 
         await EnsureContainerAsync(cancellationToken);
 
-        var blobName = AuditBlobFormat.BlobPath(shopId, utcDay);
         var appendBlob = _containerClient.GetAppendBlobClient(blobName);
-        var payloads = events.Select(e => e.Payload).ToArray();
         var chunks = AuditBlobFormat.CompressInGzipMembers(payloads);
 
         foreach (var chunk in chunks)

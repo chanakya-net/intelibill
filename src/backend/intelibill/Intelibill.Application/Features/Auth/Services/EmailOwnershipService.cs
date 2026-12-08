@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using ErrorOr;
 using FluentValidation;
+using Intelibill.Application.Common.Audit;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Features.Auth.DTOs;
 using Intelibill.Domain.Entities;
@@ -9,9 +10,15 @@ using Intelibill.Domain.Interfaces.Repositories;
 using Intelibill.Application.Common.Errors;
 namespace Intelibill.Application.Features.Auth.Services;
 
-public sealed class EmailOwnershipService(IEmailOwnershipRepository repository, IUserRepository users,
-    IIdentityMailOutbox mail, IPasswordHasher hasher,
-    IAuthSessionService sessions, ReauthenticationProofs reauthentication, TimeProvider clock) : IEmailOwnershipService
+public sealed class EmailOwnershipService(
+    IEmailOwnershipRepository repository,
+    IUserRepository users,
+    IIdentityMailOutbox mail,
+    IPasswordHasher hasher,
+    IAuthSessionService sessions,
+    ReauthenticationProofs reauthentication,
+    TimeProvider clock,
+    IIdentityAuditRecorder? identityAudit = null) : IEmailOwnershipService
 {
     private static readonly Error Invalid = Error.Validation("Auth.InvalidChallenge", "The proof is invalid, expired, superseded, or already used.");
     private static readonly Error Conflict = Error.Conflict("Auth.EmailUnavailable", "This email is unavailable. Request a new verification or sign in to your existing account.");
@@ -94,6 +101,17 @@ public sealed class EmailOwnershipService(IEmailOwnershipRepository repository, 
         await repository.InvalidateCredentialsAsync(user.Id, ct);
         if (previousEmail is not null) mail.QueueSecurityNotice(previousEmail);
         mail.QueueSecurityNotice(challenge.Destination);
+        identityAudit?.Stage(new StagedIdentityAuditEvent(
+            user.Id,
+            AuditActions.UserCredentialChanged,
+            AuditCategory.Access,
+            new AuditEntityRef("User", user.Id.ToString("D")),
+            Summary: new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["kind"] = "email-changed",
+                ["sessionsRevoked"] = "true",
+            },
+            ActorOverride: new AuditActor(AuditActorKind.User, user.Id, null, null)));
         return await repository.CommitAsync(ct) ? true : Conflict;
     }
     private async Task<User?> ActorAsync(Guid id, long version, CancellationToken ct)
