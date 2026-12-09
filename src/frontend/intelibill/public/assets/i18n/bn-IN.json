@@ -301,10 +301,25 @@
     "billingAccounts": "বিলিং অ্যাকাউন্ট",
     "shopStatus": "দোকানের অ্যাক্সেসের অবস্থা",
     "navGroups": {
-      "counter": "কাউন্টার",
-      "stockSupply": "স্টক ও সাপ্লাই",
-      "moneyAccounts": "অর্থ ও হিসাব",
-      "store": "দোকান"
+      "sales": "বিক্রয়",
+      "inventory": "স্টক",
+      "purchasing": "ক্রয়",
+      "finance": "অর্থ ও হিসাব",
+      "shopSettings": "দোকানের সেটিংস"
+    },
+    "navLabels": {
+      "salesHistory": "বিক্রয় ইতিহাস",
+      "creditNotes": "ক্রেডিট নোট",
+      "offlineSalesReview": "অফলাইন বিক্রয় পর্যালোচনা",
+      "receiveStock": "স্টক গ্রহণ করুন",
+      "stockBatches": "স্টক ব্যাচ",
+      "stockAdjustments": "স্টক সমন্বয়",
+      "purchaseOrders": "ক্রয় আদেশ",
+      "suppliers": "সরবরাহকারী",
+      "supplierReturns": "সরবরাহকারীকে ফেরত",
+      "bankAccounts": "ব্যাংক অ্যাকাউন্ট",
+      "profitLoss": "লাভ ও ক্ষতি",
+      "discountRules": "ছাড়ের নিয়ম"
     },
     "supplierReturns": "সাপ্লায়ার রিটার্ন",
     "more": "আরও",

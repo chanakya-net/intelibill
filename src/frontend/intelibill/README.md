@@ -8,7 +8,7 @@ only to the [merchant API](../../backend/intelibill/README.md). Shared UI and AP
 The Suppliers directory searches GSTIN prefixes. Supplier add and edit collect GST registration details,
 and customer add and edit offer a registration type when the identifier is entered.
 
-Open Supplier Bills from Stock & Supply or from a supplier's details. Choose receipt lots from the
+Open Supplier bills from Purchasing or from a supplier's details. Choose receipt lots from the
 supplier, purchase order, or receiving confirmation, or enter a standalone bill. Enter the supplier's
 purchase GST amounts and printed bill total to see the calculated totals before recording. The owner can
 void a recorded bill from its detail page. Reverse-charge bills accept an external self-invoice reference.
@@ -47,6 +47,12 @@ On invoice, credit-note and purchase-order print previews, **Close** returns to 
 or closes the separate print tab.
 
 Bun `1.3.11` only, never `npm` or `yarn`. The single lockfile is the root `bun.lock`.
+
+## Navigation
+
+The sidebar groups pages under Sales, Inventory, Purchasing, Finance, and Shop settings. Select the panel icon
+beside the Intelibill logo to collapse the desktop sidebar. Select an icon in the collapsed rail to open that
+group. On a phone, open the same groups from **More**. The active page stripe follows the current color palette.
 
 ## Commands
 
@@ -135,7 +141,7 @@ voucher names and ledger mappings in the Settings tab. Item invoices include sto
 and batch details. Follow the [local Tally testing guide](tests/tally-export-manual.md)
 to check the browser flow and import the files into TallyPrime.
 
-Shop owners can open **Audit log** (`/audit`) from the Store navigation group to filter recent
+Shop owners can open **Audit log** (`/audit`) from the Shop settings navigation group to filter recent
 shop activity within the 7-day search window, inspect field diffs (with personal fields marked as
 redacted changes), and start background `AuditSearch` exports for archived ranges up to 366 days.
 Type in the Person, Action or Record type filter to find a choice, then select it and use **Search**.

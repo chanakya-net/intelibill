@@ -301,10 +301,25 @@
     "billingAccounts": "બિલિંગ ખાતાં",
     "shopStatus": "દુકાન ઍક્સેસ સ્થિતિ",
     "navGroups": {
-      "counter": "કાઉન્ટર",
-      "stockSupply": "સ્ટોક અને સપ્લાય",
-      "moneyAccounts": "નાણાં અને ખાતા",
-      "store": "દુકાન"
+      "sales": "વેચાણ",
+      "inventory": "સ્ટોક",
+      "purchasing": "ખરીદી",
+      "finance": "નાણાં અને ખાતાં",
+      "shopSettings": "દુકાનની સેટિંગ્સ"
+    },
+    "navLabels": {
+      "salesHistory": "વેચાણનો ઇતિહાસ",
+      "creditNotes": "ક્રેડિટ નોટ્સ",
+      "offlineSalesReview": "ઑફલાઇન વેચાણની સમીક્ષા",
+      "receiveStock": "સ્ટોક મેળવો",
+      "stockBatches": "સ્ટોક બૅચ",
+      "stockAdjustments": "સ્ટોક સમાયોજન",
+      "purchaseOrders": "ખરીદી ઓર્ડર",
+      "suppliers": "સપ્લાયરો",
+      "supplierReturns": "સપ્લાયરને પરત",
+      "bankAccounts": "બૅન્ક ખાતાં",
+      "profitLoss": "નફો અને નુકસાન",
+      "discountRules": "છૂટના નિયમો"
     },
     "supplierReturns": "સપ્લાયર રિટર્ન",
     "more": "વધુ",

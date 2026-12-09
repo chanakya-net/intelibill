@@ -301,10 +301,25 @@
     "billingAccounts": "ಬಿಲ್ಲಿಂಗ್ ಖಾತೆಗಳು",
     "shopStatus": "ಅಂಗಡಿ ಪ್ರವೇಶ ಸ್ಥಿತಿ",
     "navGroups": {
-      "counter": "ಕೌಂಟರ್",
-      "stockSupply": "ಸ್ಟಾಕ್ ಮತ್ತು ಪೂರೈಕೆ",
-      "moneyAccounts": "ಹಣ ಮತ್ತು ಖಾತೆಗಳು",
-      "store": "ಅಂಗಡಿ"
+      "sales": "ಮಾರಾಟ",
+      "inventory": "ದಾಸ್ತಾನು",
+      "purchasing": "ಖರೀದಿ",
+      "finance": "ಹಣಕಾಸು",
+      "shopSettings": "ಅಂಗಡಿ ಸೆಟ್ಟಿಂಗ್‌ಗಳು"
+    },
+    "navLabels": {
+      "salesHistory": "ಮಾರಾಟ ಇತಿಹಾಸ",
+      "creditNotes": "ಕ್ರೆಡಿಟ್ ನೋಟ್‌ಗಳು",
+      "offlineSalesReview": "ಆಫ್‌ಲೈನ್ ಮಾರಾಟ ಪರಿಶೀಲನೆ",
+      "receiveStock": "ದಾಸ್ತಾನು ಸ್ವೀಕರಿಸಿ",
+      "stockBatches": "ದಾಸ್ತಾನು ಬ್ಯಾಚ್‌ಗಳು",
+      "stockAdjustments": "ದಾಸ್ತಾನು ಹೊಂದಾಣಿಕೆಗಳು",
+      "purchaseOrders": "ಖರೀದಿ ಆದೇಶಗಳು",
+      "suppliers": "ಪೂರೈಕೆದಾರರು",
+      "supplierReturns": "ಪೂರೈಕೆದಾರರಿಗೆ ವಾಪಸಾತಿ",
+      "bankAccounts": "ಬ್ಯಾಂಕ್ ಖಾತೆಗಳು",
+      "profitLoss": "ಲಾಭ ಮತ್ತು ನಷ್ಟ",
+      "discountRules": "ರಿಯಾಯಿತಿ ನಿಯಮಗಳು"
     },
     "supplierReturns": "ಪೂರೈಕೆದಾರರ ವಾಪಸಾತಿ",
     "more": "ಇನ್ನಷ್ಟು",

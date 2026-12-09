@@ -141,8 +141,10 @@ desktop and opens the inspector in the shared dialog on narrower screens.
   five-swatch `BrnToggleGroup` palette bar in the topbar, sidebar profile menu, phone drawer, auth pages and
   invitation page. Open dashboard Chart.js canvases recolour immediately on palette or resolved mode changes (with
   active tooltip refresh and harmonized expense series) while preserving original `ib-default` chart colours.
-- **Intentional exceptions.** The active sidebar link stripe (`--ib-nav-active-indicator`) stays terracotta across
-  palettes; avatar identity palettes and `@media print` / standalone document printouts keep fixed light-paper ink.
+- **Sidebar.** Desktop and the phone drawer share the permission-filtered groups from `ShellMenuService`.
+  Route changes open the active group. The desktop sidebar collapses to group icons that reopen the corresponding
+  section, and both the active row and the collapsed group use the current palette's primary accent.
+- **Fixed colors.** Avatar identity palettes and `@media print` / standalone document printouts keep fixed light-paper ink.
 
 ## Integrations
 

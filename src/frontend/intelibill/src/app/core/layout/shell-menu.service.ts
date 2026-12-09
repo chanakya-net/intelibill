@@ -100,45 +100,14 @@ export class ShellMenuService {
 
   readonly navGroups = computed<readonly ShellNavGroup[]>(() => {
     this.currentLanguage();
-    const groups: ShellNavGroup[] = [];
-
-    const counterItems = this.buildCounterItems();
-    if (counterItems.length > 0) {
-      groups.push({
-        id: 'counter',
-        label: this.t('shell.navGroups.counter'),
-        items: counterItems,
-      });
-    }
-
-    const stockItems = this.buildStockSupplyItems();
-    if (stockItems.length > 0) {
-      groups.push({
-        id: 'stock-supply',
-        label: this.t('shell.navGroups.stockSupply'),
-        items: stockItems,
-      });
-    }
-
-    const moneyItems = this.buildMoneyItems();
-    if (moneyItems.length > 0) {
-      groups.push({
-        id: 'money-accounts',
-        label: this.t('shell.navGroups.moneyAccounts'),
-        items: moneyItems,
-      });
-    }
-
-    const storeItems = this.buildStoreItems();
-    if (storeItems.length > 0) {
-      groups.push({
-        id: 'store',
-        label: this.t('shell.navGroups.store'),
-        items: storeItems,
-      });
-    }
-
-    return groups;
+    const groups: ShellNavGroup[] = [
+      { id: 'sales', label: this.t('shell.navGroups.sales'), items: this.buildSalesItems() },
+      { id: 'inventory', label: this.t('shell.navGroups.inventory'), items: this.buildInventoryItems() },
+      { id: 'purchasing', label: this.t('shell.navGroups.purchasing'), items: this.buildPurchasingItems() },
+      { id: 'finance', label: this.t('shell.navGroups.finance'), items: this.buildFinanceItems() },
+      { id: 'shop-settings', label: this.t('shell.navGroups.shopSettings'), items: this.buildShopSettingsItems() },
+    ];
+    return groups.filter((group) => group.items.length > 0);
   });
 
   readonly mainMenuItems = computed<ShellMenuItem[]>(() => {
@@ -279,7 +248,7 @@ export class ShellMenuService {
     return mapped;
   }
 
-  private buildCounterItems(): ShellNavItem[] {
+  private buildSalesItems(): ShellNavItem[] {
     const items: ShellNavItem[] = [
       {
         id: 'dashboard',
@@ -290,11 +259,12 @@ export class ShellMenuService {
         shortcut: ['Alt', 'Shift', 'D'],
       },
     ];
-    if (this.permissions.canManageSales()) {
+    const canManageSales = this.permissions.canManageSales();
+    if (canManageSales) {
       items.push(
         {
           id: 'sales-history',
-          label: this.t('shell.salesHistory'),
+          label: this.t('shell.navLabels.salesHistory'),
           route: '/sales',
           icon: LucideReceiptIndianRupee.icon,
           exact: true,
@@ -302,22 +272,33 @@ export class ShellMenuService {
         },
         {
           id: 'credit-notes',
-          label: this.t('shell.creditNotes'),
+          label: this.t('shell.navLabels.creditNotes'),
           route: '/sales/credit-notes',
           icon: LucideFileText.icon,
         },
-        {
-          id: 'offline-reconciliation',
-          label: this.t('shell.offlineReconciliation'),
-          route: '/sales/offline-reconciliation',
-          icon: LucideRefreshCw.icon,
-        },
       );
+    }
+    if (this.permissions.canManageCustomers()) {
+      items.push({
+        id: 'customers',
+        label: this.t('shell.manageCustomers'),
+        route: '/customers',
+        icon: LucideUsers.icon,
+        shortcut: ['Alt', 'Shift', 'C'],
+      });
+    }
+    if (canManageSales) {
+      items.push({
+        id: 'offline-reconciliation',
+        label: this.t('shell.navLabels.offlineSalesReview'),
+        route: '/sales/offline-reconciliation',
+        icon: LucideRefreshCw.icon,
+      });
     }
     return items;
   }
 
-  private buildStockSupplyItems(): ShellNavItem[] {
+  private buildInventoryItems(): ShellNavItem[] {
     const items: ShellNavItem[] = [];
     if (this.permissions.canViewInventory()) {
       if (this.permissions.isOwnerOrManagerOfActiveShop()) {
@@ -338,13 +319,13 @@ export class ShellMenuService {
           },
           {
             id: 'batch-inbound',
-            label: this.t('shell.batchInventoryInbound'),
+            label: this.t('shell.navLabels.receiveStock'),
             route: '/inventory/batch',
             icon: LucidePackagePlus.icon,
           },
           {
             id: 'batches',
-            label: this.t('shell.inventoryBatchesOverview'),
+            label: this.t('shell.navLabels.stockBatches'),
             route: '/inventory/batches',
             icon: LucideLayers.icon,
           },
@@ -353,18 +334,25 @@ export class ShellMenuService {
       items.push(
         {
           id: 'adjustments',
-          label: this.t('shell.inventoryAdjustments'),
+          label: this.t('shell.navLabels.stockAdjustments'),
           route: '/inventory/adjustments',
           icon: LucideClock.icon,
         },
-        {
-          id: 'purchase-orders',
-          label: this.t('shell.purchaseOrders'),
-          route: '/inventory/purchase-orders',
-          icon: LucideClipboardList.icon,
-          shortcut: ['Alt', 'Shift', 'P'],
-        },
       );
+    }
+    return items;
+  }
+
+  private buildPurchasingItems(): ShellNavItem[] {
+    const items: ShellNavItem[] = [];
+    if (this.permissions.canViewInventory()) {
+      items.push({
+        id: 'purchase-orders',
+        label: this.t('shell.navLabels.purchaseOrders'),
+        route: '/inventory/purchase-orders',
+        icon: LucideClipboardList.icon,
+        shortcut: ['Alt', 'Shift', 'P'],
+      });
     }
     if (this.permissions.isOwnerOrManagerOfActiveShop()) {
       items.push({
@@ -378,13 +366,13 @@ export class ShellMenuService {
       items.push(
         {
           id: 'suppliers',
-          label: this.t('suppliers.supplierDirectory'),
+          label: this.t('shell.navLabels.suppliers'),
           route: '/suppliers',
           icon: LucideTruck.icon,
         },
         {
           id: 'supplier-returns',
-          label: this.t('shell.supplierReturns'),
+          label: this.t('shell.navLabels.supplierReturns'),
           route: '/supplier-returns',
           icon: LucideRotateCcw.icon,
         },
@@ -393,7 +381,7 @@ export class ShellMenuService {
     return items;
   }
 
-  private buildMoneyItems(): ShellNavItem[] {
+  private buildFinanceItems(): ShellNavItem[] {
     const items: ShellNavItem[] = [
       {
         id: 'tills',
@@ -412,19 +400,18 @@ export class ShellMenuService {
         shortcut: ['Alt', 'Shift', 'E'],
       });
     }
-    if (this.permissions.canManageCustomers()) {
+    if (this.permissions.isOwnerOfActiveShop()) {
       items.push({
-        id: 'customers',
-        label: this.t('shell.manageCustomers'),
-        route: '/customers',
-        icon: LucideUsers.icon,
-        shortcut: ['Alt', 'Shift', 'C'],
+        id: 'bank-accounts',
+        label: this.t('shell.navLabels.bankAccounts'),
+        route: '/bank-accounts',
+        icon: LucideLandmark.icon,
       });
     }
     if (this.permissions.canManageSales() && this.permissions.isOwnerOrManagerOfActiveShop()) {
       items.push({
         id: 'profit-loss',
-        label: this.t('shell.profitLossReport'),
+        label: this.t('shell.navLabels.profitLoss'),
         route: '/sales/profit-loss',
         icon: LucideTrendingUp.icon,
       });
@@ -448,31 +435,23 @@ export class ShellMenuService {
     return items;
   }
 
-  private buildStoreItems(): ShellNavItem[] {
+  private buildShopSettingsItems(): ShellNavItem[] {
     const items: ShellNavItem[] = [];
     if (this.permissions.canManageDiscounts()) {
       items.push({
         id: 'discounts',
-        label: this.t('shell.manageDiscounts'),
+        label: this.t('shell.navLabels.discountRules'),
         route: '/discounts',
         icon: LucidePercent.icon,
       });
     }
     if (this.permissions.isOwnerOfActiveShop()) {
-      items.push(
-        {
-          id: 'bank-accounts',
-          label: this.t('shell.manageBankAccounts'),
-          route: '/bank-accounts',
-          icon: LucideLandmark.icon,
-        },
-        {
-          id: 'audit-log',
-          label: this.t('shell.auditLog'),
-          route: '/audit',
-          icon: LucideHistory.icon,
-        },
-      );
+      items.push({
+        id: 'audit-log',
+        label: this.t('shell.auditLog'),
+        route: '/audit',
+        icon: LucideHistory.icon,
+      });
     }
     items.push({
       id: 'subscription',

@@ -301,10 +301,25 @@
     "billingAccounts": "பில்லிங் கணக்குகள்",
     "shopStatus": "கடை அணுகல் நிலை",
     "navGroups": {
-      "counter": "கவுண்டர்",
-      "stockSupply": "சரக்கு மற்றும் விநியோகம்",
-      "moneyAccounts": "பணம் மற்றும் கணக்குகள்",
-      "store": "கடை"
+      "sales": "விற்பனை",
+      "inventory": "சரக்கு",
+      "purchasing": "கொள்முதல்",
+      "finance": "நிதி",
+      "shopSettings": "கடை அமைப்புகள்"
+    },
+    "navLabels": {
+      "salesHistory": "விற்பனை வரலாறு",
+      "creditNotes": "கிரெடிட் குறிப்புகள்",
+      "offlineSalesReview": "ஆஃப்லைன் விற்பனை மதிப்பாய்வு",
+      "receiveStock": "சரக்கைப் பெறுங்கள்",
+      "stockBatches": "சரக்குத் தொகுதிகள்",
+      "stockAdjustments": "சரக்கு சரிசெய்தல்கள்",
+      "purchaseOrders": "கொள்முதல் ஆர்டர்கள்",
+      "suppliers": "விநியோகஸ்தர்கள்",
+      "supplierReturns": "விநியோகஸ்தருக்குத் திருப்புதல்",
+      "bankAccounts": "வங்கிக் கணக்குகள்",
+      "profitLoss": "லாபம் மற்றும் நட்டம்",
+      "discountRules": "தள்ளுபடி விதிகள்"
     },
     "supplierReturns": "விநியோகஸ்தர் திருப்பி அனுப்பல்",
     "more": "மேலும்",

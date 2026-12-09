@@ -208,9 +208,9 @@ async function openSubscriptionByKeyboard(page: Page, dict: Dictionary, narrow: 
   }
 
   const nav = page.locator(narrow ? '.mobile-nav-drawer app-sidebar-nav' : '.shell-sidebar app-sidebar-nav');
-  const storeToggle = nav.locator('[data-nav-group="store"]');
-  if ((await storeToggle.getAttribute('aria-expanded')) !== 'true') {
-    await press(page, storeToggle);
+  const shopSettingsToggle = nav.locator('[data-nav-group="shop-settings"]');
+  if ((await shopSettingsToggle.getAttribute('aria-expanded')) !== 'true') {
+    await press(page, shopSettingsToggle);
     await page.keyboard.press('Enter');
   }
   await press(page, nav.getByRole('link', { name: label }));

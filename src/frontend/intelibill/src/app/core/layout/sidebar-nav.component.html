@@ -7,30 +7,34 @@
     @if (groupIcons.get(group.id); as groupIcon) {
       <section
         brnCollapsible
-        class="ib-nav-group is-collapsible"
-        [class.ib-panel]="!collapsed()"
+        class="ib-nav-group"
         [class.is-expanded]="isGroupExpanded(group.id)"
         [expanded]="isGroupExpanded(group.id)"
         (expandedChange)="setGroupExpanded(group.id, $event)"
-        [attr.aria-labelledby]="collapsed() ? null : idPrefix() + '-group-' + group.id"
+        [attr.aria-labelledby]="idPrefix() + '-group-' + group.id"
       >
-        @if (!collapsed()) {
-          <button
-            ibButton
-            variant="ghost"
-            brnCollapsibleTrigger
-            type="button"
-            class="ib-nav-group__toggle"
-            [id]="idPrefix() + '-group-' + group.id"
-            [attr.data-nav-group]="group.id"
-          >
-            <span class="ib-nav-group__icon" aria-hidden="true">
-              <svg [lucideIcon]="groupIcon" [size]="17" />
-            </span>
-            <span class="ib-panel__title ib-nav-group__title">{{ group.label }}</span>
+        <button
+          ibButton
+          variant="ghost"
+          brnCollapsibleTrigger
+          type="button"
+          class="ib-nav-group__toggle"
+          [class.is-active]="activeGroupId() === group.id"
+          [id]="idPrefix() + '-group-' + group.id"
+          [attr.data-nav-group]="group.id"
+          [attr.aria-label]="collapsed() ? group.label : null"
+          [attr.title]="collapsed() ? group.label : null"
+        >
+          <svg [lucideIcon]="groupIcon" [size]="18" class="ib-nav-group__icon" />
+          @if (collapsed()) {
+            @if (hasGroupBadge(group)) {
+              <span class="ib-nav-link__dot ib-nav-link__dot--collapsed" aria-hidden="true"></span>
+            }
+          } @else {
+            <span class="ib-nav-group__title">{{ group.label }}</span>
             <svg lucideChevronDown [size]="14" class="ib-nav-group__chevron" aria-hidden="true" />
-          </button>
-        }
+          }
+        </button>
 
         <ul
           brnCollapsibleContent
@@ -47,61 +51,14 @@
                 routerLinkActive="is-active"
                 ariaCurrentWhenActive="page"
                 [routerLinkActiveOptions]="{ exact: !!item.exact }"
-                [attr.title]="collapsed() ? item.label : null"
-                [attr.aria-label]="collapsed() ? item.label : null"
               >
                 <svg [lucideIcon]="item.icon" [size]="18" class="ib-nav-link__icon" />
-                @if (!collapsed()) {
-                  <span class="ib-nav-link__label">{{ item.label }}</span>
-                  @if (item.badgeDot) {
-                    <span class="ib-nav-link__dot" aria-hidden="true"></span>
-                  }
-                  @if (item.shortcut?.length) {
-                    <ib-kbd [keys]="item.shortcut!" class="ib-nav-link__kbd" />
-                  }
-                } @else if (item.badgeDot) {
-                  <span class="ib-nav-link__dot ib-nav-link__dot--collapsed" aria-hidden="true"></span>
+                <span class="ib-nav-link__label">{{ item.label }}</span>
+                @if (item.badgeDot) {
+                  <span class="ib-nav-link__dot" aria-hidden="true"></span>
                 }
-              </a>
-            </li>
-          }
-        </ul>
-      </section>
-    } @else {
-      <section
-        class="ib-nav-group is-expanded"
-        [attr.aria-labelledby]="collapsed() ? null : idPrefix() + '-group-' + group.id"
-      >
-        @if (!collapsed()) {
-          <h2 class="ib-nav-group__label ib-nav-group__heading" [id]="idPrefix() + '-group-' + group.id">
-            {{ group.label }}
-          </h2>
-        }
-
-        <ul class="ib-nav-list" [id]="idPrefix() + '-list-' + group.id">
-          @for (item of group.items; track item.id) {
-            <li>
-              <a
-                class="ib-nav-link"
-                [routerLink]="item.route"
-                (click)="linkActivated.emit()"
-                routerLinkActive="is-active"
-                ariaCurrentWhenActive="page"
-                [routerLinkActiveOptions]="{ exact: !!item.exact }"
-                [attr.title]="collapsed() ? item.label : null"
-                [attr.aria-label]="collapsed() ? item.label : null"
-              >
-                <svg [lucideIcon]="item.icon" [size]="18" class="ib-nav-link__icon" />
-                @if (!collapsed()) {
-                  <span class="ib-nav-link__label">{{ item.label }}</span>
-                  @if (item.badgeDot) {
-                    <span class="ib-nav-link__dot" aria-hidden="true"></span>
-                  }
-                  @if (item.shortcut?.length) {
-                    <ib-kbd [keys]="item.shortcut!" class="ib-nav-link__kbd" />
-                  }
-                } @else if (item.badgeDot) {
-                  <span class="ib-nav-link__dot ib-nav-link__dot--collapsed" aria-hidden="true"></span>
+                @if (item.shortcut?.length) {
+                  <ib-kbd [keys]="item.shortcut!" class="ib-nav-link__kbd" />
                 }
               </a>
             </li>

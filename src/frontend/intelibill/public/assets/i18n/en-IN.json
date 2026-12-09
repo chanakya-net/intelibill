@@ -301,10 +301,25 @@
     "billingAccounts": "Billing accounts",
     "shopStatus": "Shop access status",
     "navGroups": {
-      "counter": "Counter",
-      "stockSupply": "Stock & Supply",
-      "moneyAccounts": "Money & Accounts",
-      "store": "Store"
+      "sales": "Sales",
+      "inventory": "Inventory",
+      "purchasing": "Purchasing",
+      "finance": "Finance",
+      "shopSettings": "Shop settings"
+    },
+    "navLabels": {
+      "salesHistory": "Sales history",
+      "creditNotes": "Credit notes",
+      "offlineSalesReview": "Offline sales review",
+      "receiveStock": "Receive stock",
+      "stockBatches": "Stock batches",
+      "stockAdjustments": "Stock adjustments",
+      "purchaseOrders": "Purchase orders",
+      "suppliers": "Suppliers",
+      "supplierReturns": "Supplier returns",
+      "bankAccounts": "Bank accounts",
+      "profitLoss": "Profit & loss",
+      "discountRules": "Discount rules"
     },
     "supplierReturns": "Supplier Returns",
     "more": "More",
