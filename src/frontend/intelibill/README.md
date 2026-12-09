@@ -29,8 +29,9 @@ Design, state, storage and offline rules: [architecture_doc/architecture.md](arc
 How code is written: [architecture_doc/patterns.md](architecture_doc/patterns.md).
 
 Long tables fill the available page space and scroll inside the page or dialog. Sales History keeps the
-results and cancellation totals in the pagination footer. In Tills & day close, select a session to page through its
-transactions or source records. The right pane fits as many rows as its height allows before paging.
+results and cancellation totals in the pagination footer. Tills & day close shows one empty panel for a shop with no
+sessions. When sessions exist, select one to page through its transactions or source records. The right pane fits as
+many rows as its height allows before paging.
 Open **Session details** for cash totals, counts and review actions. Use the
 [table layout pattern](architecture_doc/patterns.md#tables-and-record-lists) for new records screens.
 

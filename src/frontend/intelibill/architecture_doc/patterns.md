@@ -84,6 +84,8 @@ the view keeps showing what it has until the new answer arrives.
 - In details, editors and forms with multiple record collections, use a bounded `ib-table-viewport` per
   collection. Table-led dialogs can place their actions in the shared dialog footer. Let shorter windows
   scroll the surrounding content as needed to reach every control.
+- Tills & day close uses the server's session count to show a single panel when no sessions exist. An empty status
+  filter keeps the session history controls available. The fixed-size history pager appears when another page is reachable.
 - The till inspector pages transactions and source records independently of session history. Its pager follows the
   active collection's total and sizes pages to the available height using rendered rows. Inventory editors group fields above
   full-width policy or stock summaries so an expanded section can use the entire dialog width.

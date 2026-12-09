@@ -137,6 +137,29 @@ describe('TillSessionPageComponent lifecycle boundary', () => {
     finishRefresh();
     await pending;
   });
+  it('replaces the session workbench with a single empty state when history is empty', async () => {
+    const { page, fixture } = await setup();
+    const element = fixture.nativeElement as HTMLElement;
+    vi.spyOn(api, 'sessions').mockReturnValue(of({ items: [], totalCount: 0 }));
+    await page.reload();
+    fixture.detectChanges();
+
+    expect(element.querySelector('ib-empty-state')).not.toBeNull();
+    expect(element.querySelector('app-till-session-history')).toBeNull();
+    expect(element.querySelector('.tills-inspector')).toBeNull();
+    expect(element.querySelector('.tills-refresh')).not.toBeNull();
+  });
+
+  it.each([[20, false], [21, true]])('shows history pagination for %i sessions only when needed', async (total, visible) => {
+    const { page, fixture } = await setup();
+    const element = fixture.nativeElement as HTMLElement;
+    vi.spyOn(api, 'sessions').mockReturnValue(of({ items: [drawer()], totalCount: total }));
+    await page.reload();
+    fixture.detectChanges();
+
+    expect(!!element.querySelector('app-till-session-history ib-pagination')).toBe(visible);
+  });
+
   it('replaces ledger rows, ranges and links using the selected collection and the actual server page', async () => {
     const { page, fixture } = await setup();
     await page.inspect('d');

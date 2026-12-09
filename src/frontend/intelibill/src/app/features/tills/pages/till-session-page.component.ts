@@ -11,6 +11,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   IbButtonDirective,
+  IbEmptyStateComponent,
   IbErrorBannerComponent,
   IbKbdComponent,
   IbShortcutRegistryService,
@@ -30,6 +31,7 @@ import {
   LucidePrinter,
   LucideRefreshCw,
   LucideUnlock,
+  LucideWallet,
 } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 
@@ -60,6 +62,7 @@ import { TillService } from '../services/till.service';
     DefinitionAccessNoticeComponent,
     FormsModule,
     IbButtonDirective,
+    IbEmptyStateComponent,
     IbErrorBannerComponent,
     IbKbdComponent,
     IbTagComponent,
@@ -91,6 +94,7 @@ import { TillService } from '../services/till.service';
 export class TillSessionPageComponent {
   readonly ledger = inject(TillSessionLedger);
   readonly showDetails = signal(false);
+  readonly emptyIcon = LucideWallet.icon;
   readonly evidenceLabel = tillEvidenceLabel;
   readonly context = inject(TillContextService);
   readonly access = inject(OperatingAccessHintService);
@@ -122,7 +126,7 @@ export class TillSessionPageComponent {
   readonly initialLoading = signal(true);
   readonly pending = signal(0);
   readonly page = signal(1);
-  readonly total = signal(0);
+  readonly total = signal<number | null>(null);
   readonly setupPanel = signal<'open' | 'create' | null>(null);
 
   readonly openSessionCount = computed(
@@ -179,6 +183,9 @@ export class TillSessionPageComponent {
       this.tills.set(tills);
       this.history.set(sessions.items);
       this.total.set(sessions.totalCount);
+      if (sessions.totalCount === 0) {
+        this.page.set(1);
+      }
       this.pending.set(actions.filter((x) => x.pending).length);
       this.cashierId ||= owner.userId;
       if (!sessions.items.some(session => session.id === this.ledger.selectedId())) {
