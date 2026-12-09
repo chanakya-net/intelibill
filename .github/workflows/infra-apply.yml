@@ -20,6 +20,7 @@ env:
   TF_VAR_secret_officer_object_ids: ${{ vars.TOFU_SECRET_OFFICER_OBJECT_IDS }}
   TF_VAR_hsn_ai_endpoint: ${{ vars.TOFU_DEV_HSN_AI_ENDPOINT }}
   TF_VAR_hsn_ai_model: ${{ vars.TOFU_DEV_HSN_AI_MODEL }}
+  TF_VAR_gst_lookup_provider: ${{ vars.TOFU_DEV_GST_LOOKUP_PROVIDER || 'IndiaCos' }}
   STATE_ACCOUNT: ${{ vars.AZURE_STATE_STORAGE_ACCOUNT_NAME }}
 
 jobs:

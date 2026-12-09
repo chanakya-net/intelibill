@@ -59,6 +59,7 @@ Both deployment actions do nothing until `RELEASE_DEPLOYMENTS_ENABLED` is `true`
 | Repository | `AZURE_SUBSCRIPTION_ID`, `AZURE_TENANT_ID`, `AZURE_RESOURCE_GROUP`, `AZURE_STATE_STORAGE_ACCOUNT_NAME`, `AZURE_CLIENT_ID_PLAN` |
 | Repository | `TOFU_DEV_POSTGRES_SERVER_NAME`, `TOFU_DEV_KEY_VAULT_NAME`, `TOFU_ADMIN_OBJECT_ID`, `TOFU_ADMIN_PRINCIPAL_NAME`, `TOFU_SECRET_OFFICER_OBJECT_IDS` |
 | Repository, optional | `TOFU_DEV_HSN_AI_ENDPOINT`, `TOFU_DEV_HSN_AI_MODEL`: passed to the HSN finder as plain settings instead of vault secrets. |
+| Repository, optional | `TOFU_DEV_GST_LOOKUP_PROVIDER` selects `IndiaCos` (default) or `GstinApi` for GST registration lookups. |
 | Repository, switches | `RELEASE_DEPLOYMENTS_ENABLED`, `GHCR_PUBLIC` |
 | Environment `dev-infra` | `AZURE_CLIENT_ID_INFRA` |
 | Environment `dev` | `AZURE_CLIENT_ID_DEPLOY` |
@@ -126,6 +127,8 @@ For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off
        az keyvault secret set --vault-name "$kv" --name hsn-ai-api-key --file /dev/stdin -o none; unset key
      ```
 
+   - `hsn-gst-indiacos-api-key` and `hsn-gst-gstinapi-api-key` hold the GST lookup provider credentials.
+
    And in the Licensing Console vault, two independently generated base64 32-byte keys: `console-mfa-v1` and
    `console-session-signing`. Then remove both tfvars overrides and apply.
 7. **Database roles.** As the Entra administrator, run
@@ -147,6 +150,11 @@ For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off
    ([signed channels](../docs/licensing-rollout.md#signed-channels)).
 
 ## Operations
+
+- **GST registration lookup.** Populate both GST provider secrets in the Dev vault before applying the Finder
+  configuration. Run `apply-dev-infrastructure` before deploying the GST Info Finder image.
+  To switch to GSTIN API, set `TOFU_DEV_GST_LOOKUP_PROVIDER` to `GstinApi` and apply the infrastructure again.
+  The Finder uses the chosen provider for lookups and reads its credential from Key Vault.
 
 - **Licence enforcement switch.** `envs/dev/peer-signing.tf` sets `Licensing__EnforcementEnabled = "true"` on the Dev
   Merchant API. Setting it to `"false"` and applying pauses activation of further shops without unlocking already-enforced
