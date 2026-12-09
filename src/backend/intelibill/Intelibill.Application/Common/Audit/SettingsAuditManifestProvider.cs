@@ -133,6 +133,12 @@ public sealed class SettingsAuditManifestProvider : IAuditManifestProvider
                 new(nameof(DiscountRule.ReplacedByRuleId)),
             ]);
 
+        builder.NotAudited<ShopGstLookupSnapshot>(
+            "Provider registration evidence can contain personal information and stays in its tenant-isolated record.");
+
+        builder.NotAudited<PartyGstLookupSnapshot>(
+            "Provider registration evidence can contain personal information and stays in its tenant-isolated record.");
+
         builder.ExplicitOrDomainEvent<ShopGstFilingProfileRevision>(
             "GstFilingProfile",
             "Append-only filing profile revision audited via ShopGstFilingProfileRevisedDomainEvent.");

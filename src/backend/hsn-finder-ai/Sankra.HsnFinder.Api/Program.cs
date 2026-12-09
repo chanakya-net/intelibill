@@ -3,6 +3,7 @@ using HsnFinder.Api.Middleware;
 using HsnFinder.Api.Services;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using Polly;
 using Polly.Retry;
 using Scalar.AspNetCore;
@@ -18,28 +19,37 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
     options.SuppressModelStateInvalidFilter = true;
 });
-builder.Services.AddOpenApi();
+const string serviceTitle = "intelliBill GST Info Finder";
+builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
+{
+    document.Info.Title = serviceTitle;
+    return Task.CompletedTask;
+}));
 builder.Services.AddMemoryCache();
 
 builder.Services.AddAiChatClient(builder.Configuration);
+builder.Services.AddGstLookup(builder.Configuration);
 builder.Services.Configure<ApiKeySettings>(builder.Configuration.GetSection("ApiKey"));
 builder.Services.Configure<CacheSettings>(builder.Configuration.GetSection("Cache"));
 builder.Services.Configure<RateLimitSettings>(builder.Configuration.GetSection("RateLimit"));
 
-var rateLimitSettings = builder.Configuration.GetSection("RateLimit").Get<RateLimitSettings>()
-    ?? new RateLimitSettings { PermitLimit = 10, WindowSeconds = 60 };
-var permitLimit = rateLimitSettings.PermitLimit > 0 ? rateLimitSettings.PermitLimit : 10;
-var windowSeconds = rateLimitSettings.WindowSeconds > 0 ? rateLimitSettings.WindowSeconds : 60;
-
-builder.Services.AddRateLimiter(options =>
+builder.Services.AddRateLimiter();
+builder.Services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitSettings>>((options, settings) =>
 {
+    var limits = settings.Value;
+    var permitLimit = limits.PermitLimit > 0 ? limits.PermitLimit : 10;
+    var windowSeconds = limits.WindowSeconds > 0 ? limits.WindowSeconds : 60;
+
     options.OnRejected = async (context, token) =>
     {
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
         await context.HttpContext.Response.WriteAsync("Rate limit exceeded. Try again later.", token);
     };
 
-    options.AddPolicy("api-key-policy", context =>
+    options.AddPolicy("api-key-policy", LookupRateLimit);
+    options.AddPolicy("gst-lookup-policy", LookupRateLimit);
+
+    RateLimitPartition<string> LookupRateLimit(HttpContext context)
     {
         var apiKey = context.Request.Headers["X-Api-Key"].ToString();
 
@@ -52,7 +62,7 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 QueueProcessingOrder = QueueProcessingOrder.OldestFirst
             });
-    });
+    }
 });
 
 builder.Services.AddSingleton(sp =>
@@ -80,7 +90,7 @@ builder.Services.AddTransient<ApiKeyMiddleware>();
 var app = builder.Build();
 
 app.MapOpenApi();
-app.MapScalarApiReference();
+app.MapScalarApiReference(options => options.WithTitle(serviceTitle));
 
 app.UseHttpsRedirection();
 app.UseApiKeyAuthentication();

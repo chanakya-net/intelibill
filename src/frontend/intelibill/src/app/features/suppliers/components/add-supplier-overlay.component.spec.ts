@@ -36,6 +36,8 @@ describe('AddSupplierOverlayComponent', () => {
 
     const fixture = TestBed.createComponent(AddSupplierOverlayComponent);
     fixture.detectChanges();
+    fixture.componentInstance.startDetails({ kind: 'manual' });
+    fixture.detectChanges();
     return fixture.componentInstance;
   }
 
@@ -135,6 +137,69 @@ describe('AddSupplierOverlayComponent', () => {
       isActive: true,
       isPreferred: true,
     });
+  });
+
+  it('requires a customer contact phone for both records and sends the matching GST lookup ID', () => {
+    const component = setup();
+    component.startDetails({
+      kind: 'lookup',
+      registration: {
+        lookupId: 'lookup-supplier',
+        gstin: '29ABCDE1234F1ZW',
+        legalName: 'Fresh Foods LLP',
+        tradeName: null,
+        status: 'Active',
+        taxpayerType: 'SEZ Unit',
+        address: {
+          full: '42 MG Road', city: 'Bengaluru', district: null,
+          state: 'Karnataka', stateCode: '29', pincode: '560001',
+        },
+        eInvoiceEnabled: null,
+      },
+    });
+    expect(component.form.getRawValue()).toMatchObject({
+      name: 'Fresh Foods LLP',
+      address: '42 MG Road',
+      city: 'Bengaluru',
+      pin: '560001',
+      gst: { gstin: '29ABCDE1234F1ZW', stateCode: '29', registrationType: 'Sez', pan: 'ABCDE1234F' },
+    });
+    component.form.controls.alsoAddAsCustomer.setValue(true);
+
+    component.onSubmit();
+
+    expect(component.form.hasError('customerPhoneRequired')).toBe(true);
+    expect(suppliersFacade.addSupplier).not.toHaveBeenCalled();
+
+    component.form.controls.contactPersonPhone.setValue('+919999999999');
+    component.onSubmit();
+    expect(suppliersFacade.addSupplier).toHaveBeenCalledWith(
+      expect.objectContaining({ alsoAddAsCustomer: true, contactPersonPhone: '+919999999999', gstLookupId: 'lookup-supplier' }),
+    );
+
+    component.keepManualDetails();
+    component.onSubmit();
+    expect(suppliersFacade.addSupplier.mock.calls[1][0]).not.toHaveProperty('gstLookupId');
+
+    component.startDetails({ kind: 'unregistered' });
+    expect(component.form.getRawValue()).toMatchObject({
+      name: 'Fresh Foods LLP',
+      gst: { gstin: '', stateCode: '29', registrationType: 'Unregistered', pan: '', legalName: '' },
+    });
+  });
+
+  it('does not request a customer counterpart for an overseas supplier', () => {
+    const component = setup();
+    component.form.patchValue({
+      name: 'Fresh Foods', address: '42 Market Road', city: 'Toronto', pin: 'AB1 2C3',
+      gst: { registrationType: 'Overseas' }, alsoAddAsCustomer: true,
+    });
+
+    component.onSubmit();
+
+    expect(component.canAddCustomer()).toBe(false);
+    expect(suppliersFacade.addSupplier).toHaveBeenCalledOnce();
+    expect(suppliersFacade.addSupplier.mock.calls[0][0]).not.toHaveProperty('alsoAddAsCustomer');
   });
 
   it('retains valid draft values when access changes before submit', () => {

@@ -395,7 +395,7 @@ services:
         condition: service_healthy
     restart: on-failure
 
-  # ---- HSN Finder (AI lookup of GST HSN codes; no database) ----------------
+  # ---- intelliBill GST Info Finder (HSN and GST registration lookups) ------
   #
   # Independent of both branches above: it needs no database and nothing waits
   # on it, so its failure never holds the merchant or licensing services back.
@@ -424,6 +424,9 @@ services:
       - Ai__Endpoint=${INTELIBILL_HSN_AI_ENDPOINT:-https://api.openai.com/v1}
       - Ai__ApiKey=${INTELIBILL_HSN_AI_API_KEY:-not-configured}
       - Ai__Model=${INTELIBILL_HSN_AI_MODEL:-gpt-6-luna}
+      - GstLookup__Provider=${INTELIBILL_GST_LOOKUP_PROVIDER:-IndiaCos}
+      - GstLookup__IndiaCos__ApiKey=${INTELIBILL_GST_LOOKUP_INDIACOS_API_KEY:-}
+      - GstLookup__GstinApi__ApiKey=${INTELIBILL_GST_LOOKUP_GSTINAPI_API_KEY:-}
       # The shared key callers send in X-Api-Key; the merchant API sends the
       # same value (HsnService__ApiKey above).
       - ApiKey__Key=${INTELIBILL_HSN_SERVICE_KEY:-dev-hsn-key-change-in-production}

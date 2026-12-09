@@ -126,6 +126,8 @@ async function openForm(page: Page, viewport: typeof DESKTOP) {
   await expect(addSupplier(page)).toBeEnabled();
   await addSupplier(page).click();
   const form = page.getByRole('dialog');
+  await form.getByTestId('create-gst-unregistered').check();
+  await form.getByTestId('create-gst-continue').click();
   for (const [key, value] of Object.entries(draft)) {
     if (key === 'stateCode') await field(form, key).selectOption(value);
     else await field(form, key).fill(value);

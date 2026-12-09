@@ -2,6 +2,7 @@
   [open]="true"
   size="lg"
   [flushBody]="true"
+  [showFooter]="editingDetails()"
   panelClass="add-supplier-dialog"
   [eyebrow]="'suppliers.title' | transloco"
   [title]="'suppliers.addSupplier' | transloco"
@@ -11,107 +12,146 @@
   [dismissible]="!isSubmitting()"
   (closed)="onClose()"
 >
-  <form
-    id="add-supplier-form"
-    class="ib-dialog-split ib-dialog-split--even"
-    [formGroup]="form"
-    (ngSubmit)="onSubmit()"
-  >
-    <div class="ib-dialog-split__banner">
-      <app-definition-access-notice />
-      @if (serverError()) {
-        <ib-error-banner [message]="serverError() | transloco" />
-      }
-    </div>
-
-    <div class="ib-dialog-split__main">
-      <p class="ib-section-label">{{ 'suppliers.information' | transloco }}</p>
-
-      <div class="ib-form-grid">
-        <label class="ib-field ib-form-grid__wide">
-          <span class="ib-label">{{ 'suppliers.name' | transloco }}</span>
-          <input type="text" class="ib-input" formControlName="name" />
-        </label>
-
-        <label class="ib-field">
-          <span class="ib-label">{{ 'suppliers.contactPerson' | transloco }}</span>
-          <input type="text" class="ib-input" formControlName="contactPersonName" />
-        </label>
-
-        <label class="ib-field">
-          <span class="ib-label">{{ 'suppliers.contactPhone' | transloco }}</span>
-          <input type="text" class="ib-input ib-num" formControlName="contactPersonPhone" />
-        </label>
-
-        <label class="ib-field ib-form-grid__wide">
-          <span class="ib-label">{{ 'suppliers.address' | transloco }}</span>
-          <input type="text" class="ib-input" formControlName="address" />
-        </label>
-
-        <label class="ib-field">
-          <span class="ib-label">{{ 'suppliers.city' | transloco }}</span>
-          <input type="text" class="ib-input" formControlName="city" />
-        </label>
-
-        <label class="ib-field">
-          <span class="ib-label">{{ 'suppliers.pin' | transloco }}</span>
-          <input type="text" class="ib-input ib-num" formControlName="pin" />
-        </label>
+  @if (!editingDetails()) {
+    <app-gst-registration-start
+      [party]="true"
+      [canCancel]="true"
+      [initialGstin]="lookupStartGstin()"
+      [lookupRegistration]="lookupRegistration"
+      (cancelled)="onClose()"
+      (completed)="startDetails($event)"
+    />
+  } @else {
+    <form
+      id="add-supplier-form"
+      class="ib-dialog-split ib-dialog-split--even"
+      [formGroup]="form"
+      (ngSubmit)="onSubmit()"
+    >
+      <div class="ib-dialog-split__banner">
+        <app-definition-access-notice />
+        @if (serverError()) {
+          <ib-error-banner [message]="serverError() | transloco" />
+        }
+        @if (matchingLookup()) {
+          <p class="ib-field__hint" role="status">
+            <strong>{{ 'shops.createGst.fetched' | transloco }}</strong>
+            {{ 'shops.createGst.review' | transloco }}
+          </p>
+        }
+        <button type="button" ibButton variant="ghost" [disabled]="isSubmitting()" (click)="retryGstLookup()">
+          {{ (matchingLookup() ? 'shops.createGst.retry' : 'parties.createGst.find') | transloco }}
+        </button>
+        @if (serverError() === 'shops.createGst.expired') {
+          <button type="button" ibButton variant="ghost" (click)="keepManualDetails()">
+            {{ 'shops.createGst.useManualDetails' | transloco }}
+          </button>
+        }
       </div>
-    </div>
 
-    <div class="ib-dialog-split__rail">
-      <p class="ib-section-label">{{ 'shops.taxProfile.title' | transloco }}</p>
+      <div class="ib-dialog-split__main">
+        <p class="ib-section-label">{{ 'suppliers.information' | transloco }}</p>
 
-      <app-supplier-gst-fields [form]="form.controls.gst" />
-
-      <div class="ib-dialog-split__rail-footer">
-        <div class="supplier-form__toggles">
-          <label class="ib-switch-field supplier-form__toggle-card" for="isActive">
-            <span>{{ 'suppliers.isActive' | transloco }}</span>
-            <input
-              id="isActive"
-              type="checkbox"
-              role="switch"
-              class="ib-switch"
-              formControlName="isActive"
-            />
+        <div class="ib-form-grid">
+          <label class="ib-field ib-form-grid__wide">
+            <span class="ib-label">{{ 'suppliers.name' | transloco }}</span>
+            <input type="text" class="ib-input" formControlName="name" />
           </label>
 
-          <label class="ib-switch-field supplier-form__toggle-card" for="isPreferred">
-            <span>{{ 'suppliers.isPreferred' | transloco }}</span>
-            <input
-              id="isPreferred"
-              type="checkbox"
-              role="switch"
-              class="ib-switch"
-              formControlName="isPreferred"
-            />
+          <label class="ib-field">
+            <span class="ib-label">{{ 'suppliers.contactPerson' | transloco }}</span>
+            <input type="text" class="ib-input" formControlName="contactPersonName" />
+          </label>
+
+          <label class="ib-field">
+            <span class="ib-label">{{ 'suppliers.contactPhone' | transloco }}</span>
+            <input type="tel" class="ib-input ib-num" formControlName="contactPersonPhone" [attr.aria-required]="alsoAddsCustomer()" />
+            @if (form.controls.contactPersonPhone.invalid && form.controls.contactPersonPhone.touched) {
+              <small class="ib-field__error">{{ 'errors.suppliers.invalidContactPhone' | transloco }}</small>
+            }
+            @if (form.controls.contactPersonPhone.touched && form.hasError('customerPhoneRequired')) {
+              <small class="ib-field__error">{{ 'parties.createGst.phoneRequired' | transloco }}</small>
+            }
+          </label>
+
+          <label class="ib-field ib-form-grid__wide">
+            <span class="ib-label">{{ 'suppliers.address' | transloco }}</span>
+            <input type="text" class="ib-input" formControlName="address" />
+          </label>
+
+          <label class="ib-field">
+            <span class="ib-label">{{ 'suppliers.city' | transloco }}</span>
+            <input type="text" class="ib-input" formControlName="city" />
+          </label>
+
+          <label class="ib-field">
+            <span class="ib-label">{{ 'suppliers.pin' | transloco }}</span>
+            <input type="text" class="ib-input ib-num" formControlName="pin" />
           </label>
         </div>
       </div>
-    </div>
-  </form>
+
+      <div class="ib-dialog-split__rail">
+        <p class="ib-section-label">{{ 'shops.taxProfile.title' | transloco }}</p>
+
+        <app-supplier-gst-fields [form]="form.controls.gst" />
+
+        <div class="ib-dialog-split__rail-footer">
+          <div class="supplier-form__toggles">
+            @if (canAddCustomer()) {
+              <label class="ib-checkbox-field">
+                <input type="checkbox" class="ib-checkbox" formControlName="alsoAddAsCustomer" />
+                <span>{{ 'parties.createGst.alsoCustomer' | transloco }}</span>
+              </label>
+            }
+            <label class="ib-switch-field supplier-form__toggle-card" for="isActive">
+              <span>{{ 'suppliers.isActive' | transloco }}</span>
+              <input
+                id="isActive"
+                type="checkbox"
+                role="switch"
+                class="ib-switch"
+                formControlName="isActive"
+              />
+            </label>
+
+            <label class="ib-switch-field supplier-form__toggle-card" for="isPreferred">
+              <span>{{ 'suppliers.isPreferred' | transloco }}</span>
+              <input
+                id="isPreferred"
+                type="checkbox"
+                role="switch"
+                class="ib-switch"
+                formControlName="isPreferred"
+              />
+            </label>
+          </div>
+        </div>
+      </div>
+    </form>
+  }
 
   <ng-container ibDialogFooter>
-    <button
-      ibButton
-      variant="outline"
-      type="button"
-      [disabled]="isSubmitting()"
-      (click)="onClose()"
-    >
-      {{ 'common.cancel' | transloco }}
-    </button>
-    <button
-      ibButton
-      variant="primary"
-      type="submit"
-      form="add-supplier-form"
-      [disabled]="isSubmitting() || !!definitionAccess.blockingMessage()"
-      [loading]="isSubmitting()"
-    >
-      {{ 'suppliers.addSupplier' | transloco }}
-    </button>
+    @if (editingDetails()) {
+      <button
+        ibButton
+        variant="outline"
+        type="button"
+        [disabled]="isSubmitting()"
+        (click)="onClose()"
+      >
+        {{ 'common.cancel' | transloco }}
+      </button>
+      <button
+        ibButton
+        variant="primary"
+        type="submit"
+        form="add-supplier-form"
+        [disabled]="isSubmitting() || !!definitionAccess.blockingMessage()"
+        [loading]="isSubmitting()"
+      >
+        {{ 'suppliers.addSupplier' | transloco }}
+      </button>
+    }
   </ng-container>
 </ib-dialog>

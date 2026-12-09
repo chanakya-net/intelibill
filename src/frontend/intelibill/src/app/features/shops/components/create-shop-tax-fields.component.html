@@ -1,0 +1,181 @@
+<section class="grid gap-4" [formGroup]="form()">
+  <div class="pb-3 border-b border-[var(--ib-border)]">
+    <h3 class="ib-panel__title">{{ 'shops.taxProfile.title' | transloco }}</h3>
+    <p class="ib-field__hint">{{ 'shops.taxProfile.description' | transloco }}</p>
+  </div>
+
+  <div class="ib-field">
+    <span class="ib-label" id="create-shop-regime-label">{{ 'shops.taxProfile.taxRegime' | transloco }}</span>
+    <div
+      class="grid grid-cols-1 gap-2 sm:grid-cols-3"
+      role="radiogroup"
+      aria-labelledby="create-shop-regime-label"
+    >
+      @for (option of regimeOptions(); track option.value) {
+        <button
+          type="button"
+          role="radio"
+          class="create-regime-card"
+          [class.create-regime-card--active]="form().controls.taxRegime.value === option.value"
+          [attr.aria-checked]="form().controls.taxRegime.value === option.value"
+          [attr.data-regime]="option.value"
+          (click)="regimeSelected.emit(option.value)"
+        >
+          <span class="create-regime-card__title">{{ option.label }}</span>
+          <span class="create-regime-card__desc">{{ option.descriptionKey | transloco }}</span>
+        </button>
+      }
+    </div>
+    @if (form().controls.taxRegime.hasError('required') && form().controls.taxRegime.touched) {
+      <p class="ib-field__error">{{ 'shops.taxProfile.validation.regimeRequired' | transloco }}</p>
+    }
+  </div>
+
+  <div class="ib-form-grid">
+    <div class="ib-field">
+      <label for="create-shop-state-code">{{ 'shops.taxProfile.stateCode' | transloco }}</label>
+      <select id="create-shop-state-code" class="ib-select" formControlName="stateCode">
+        <option value="">{{ 'shops.taxProfile.statePlaceholder' | transloco }}</option>
+        @for (option of stateOptions; track option.value) {
+          <option [value]="option.value">{{ option.name }}</option>
+        }
+      </select>
+      @if (form().controls.stateCode.hasError('required') && form().controls.stateCode.touched) {
+        <p class="ib-field__error">{{ 'shops.taxProfile.validation.stateRequired' | transloco }}</p>
+      }
+    </div>
+
+    <div class="ib-field">
+      <label for="create-shop-legal-name">{{ 'shops.taxProfile.legalNameOptional' | transloco }}</label>
+      <input
+        id="create-shop-legal-name"
+        type="text"
+        class="ib-input"
+        formControlName="legalName"
+        [placeholder]="'shops.taxProfile.legalNamePlaceholder' | transloco"
+      />
+      @if (form().controls.legalName.hasError('maxlength') && form().controls.legalName.touched) {
+        <p class="ib-field__error">{{ 'shops.taxProfile.validation.legalNameMaxLength' | transloco }}</p>
+      }
+    </div>
+  </div>
+
+  @if (showGstinField()) {
+    <div class="create-registered-box grid gap-3.5" [class.ib-form-grid]="isRegularRegime()">
+      <div class="ib-field">
+        <label for="shop-gst">{{ 'shops.taxProfile.gstin' | transloco }}</label>
+        <input
+          id="shop-gst"
+          type="text"
+          class="ib-input ib-num uppercase"
+          formControlName="gstNumber"
+          [placeholder]="'shops.placeholders.gst' | transloco"
+          [attr.aria-invalid]="form().controls.gstNumber.invalid && form().controls.gstNumber.touched"
+        />
+        @if (form().controls.gstNumber.touched) {
+          @if (
+            form().controls.gstNumber.hasError('pattern') ||
+            form().controls.gstNumber.hasError('gstinChecksum')
+          ) {
+            <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinInvalid' | transloco }}</p>
+          }
+          @if (form().hasError('gstinRequired')) {
+            <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinRequired' | transloco }}</p>
+          }
+          @if (form().hasError('gstinStateMismatch')) {
+            <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinStateMismatch' | transloco }}</p>
+          }
+          @if (form().hasError('gstinNotAllowed')) {
+            <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinNotAllowed' | transloco }}</p>
+          }
+        }
+      </div>
+
+      @if (isRegularRegime()) {
+        @let lookupIndicator = eInvoiceIndicator();
+        <div id="create-shop-einvoice" class="ib-field">
+          <label for="create-shop-einvoice-input">{{ 'shops.taxProfile.eInvoiceStatus' | transloco }}</label>
+          <select
+            id="create-shop-einvoice-input"
+            class="ib-select"
+            formControlName="eInvoiceStatus"
+            [attr.aria-describedby]="lookupIndicator != null ? 'create-shop-einvoice-source' : null"
+          >
+            <option value="">{{ 'shops.taxProfile.eInvoicePlaceholder' | transloco }}</option>
+            @for (option of eInvoiceOptions(); track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
+          @if (form().hasError('eInvoiceStatusRequired') && form().controls.eInvoiceStatus.touched) {
+            <p class="ib-field__error">{{ 'shops.taxProfile.validation.eInvoiceRequired' | transloco }}</p>
+          }
+        </div>
+        @if (lookupIndicator != null) {
+          <div id="create-shop-einvoice-source" class="create-gst-einvoice-source">
+            <strong>
+              {{ (lookupIndicator ? 'shops.createGst.eInvoiceEnabled' : 'shops.createGst.eInvoiceDisabled') | transloco }}
+            </strong>
+            <p>{{ 'shops.createGst.eInvoiceConfirm' | transloco }}</p>
+          </div>
+        }
+      }
+    </div>
+
+    @if (isRegularRegime() && form().controls.eInvoiceStatus.value === 'Required') {
+      <p class="create-einvoice-warning">{{ 'shops.taxProfile.eInvoiceRequiredWarning' | transloco }}</p>
+    }
+  } @else if (isUnregisteredRegime()) {
+    <p class="create-unregistered-hint">{{ 'shops.taxProfile.unregisteredHint' | transloco }}</p>
+  }
+
+  <details class="create-advanced-details" [attr.open]="isSeriesExpanded() ? '' : null">
+    <summary class="create-advanced-summary">{{ 'shops.taxProfile.advancedNumbering' | transloco }}</summary>
+    <div class="ib-form-grid mt-3">
+      <div class="ib-field">
+        <label for="create-shop-series">{{ 'shops.taxProfile.seriesCodeOptional' | transloco }}</label>
+        <input
+          id="create-shop-series"
+          type="text"
+          class="ib-input ib-num uppercase"
+          formControlName="invoiceSeriesCode"
+          maxlength="4"
+        />
+        <p class="ib-field__hint">{{ 'shops.taxProfile.seriesCodeHint' | transloco }}</p>
+        @if (form().controls.invoiceSeriesCode.invalid && form().controls.invoiceSeriesCode.touched) {
+          <p class="ib-field__error">{{ 'shops.taxProfile.validation.seriesCodeInvalid' | transloco }}</p>
+        }
+      </div>
+
+      <div class="ib-field">
+        <label for="create-shop-credit-note-series">{{
+          'shops.taxProfile.creditNoteSeriesCode' | transloco
+        }}</label>
+        <input
+          id="create-shop-credit-note-series"
+          type="text"
+          class="ib-input ib-num uppercase"
+          formControlName="creditNoteSeriesCode"
+          maxlength="4"
+        />
+        <p class="ib-field__hint">{{ 'shops.taxProfile.creditNoteSeriesCodeHint' | transloco }}</p>
+        @if (
+          form().controls.creditNoteSeriesCode.invalid &&
+          form().controls.creditNoteSeriesCode.touched
+        ) {
+          <p class="ib-field__error">
+            {{ 'shops.taxProfile.validation.creditNoteSeriesCodeInvalid' | transloco }}
+          </p>
+        }
+      </div>
+    </div>
+    @if (
+      form().hasError('seriesCodesMustDiffer') &&
+      (form().controls.invoiceSeriesCode.touched ||
+        form().controls.creditNoteSeriesCode.touched)
+    ) {
+      <p class="ib-field__error mt-2">
+        {{ 'shops.taxProfile.validation.seriesCodesMustDiffer' | transloco }}
+      </p>
+    }
+  </details>
+</section>

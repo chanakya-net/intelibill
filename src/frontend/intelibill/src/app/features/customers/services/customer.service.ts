@@ -51,6 +51,10 @@ export interface AddCustomerRequest {
   /** Required: the API refuses a create without one. */
   creditPolicyMode: CreditPolicyMode;
   creditTermsDays?: number | null;
+  gstLookupId?: string;
+  alsoAddAsSupplier?: boolean;
+  supplierCity?: string;
+  supplierPin?: string;
 }
 
 export interface EditCustomerRequest {

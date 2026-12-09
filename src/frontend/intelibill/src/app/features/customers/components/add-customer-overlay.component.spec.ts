@@ -62,6 +62,8 @@ describe('AddCustomerOverlayComponent', () => {
 
     const fixture = TestBed.createComponent(AddCustomerOverlayComponent);
     fixture.detectChanges();
+    fixture.componentInstance.startDetails({ kind: 'manual' });
+    fixture.detectChanges();
 
     return { fixture, component: fixture.componentInstance, facade };
   }
@@ -245,6 +247,88 @@ describe('AddCustomerOverlayComponent', () => {
 
     expect(component.form.hasError('gstinStateMismatch')).toBe(true);
     expect(facade.addCustomer).not.toHaveBeenCalled();
+  });
+
+  it('includes the matching lookup ID and reviewed supplier fields in a dual create request', () => {
+    const { component, facade } = setup();
+    component.startDetails({
+      kind: 'lookup',
+      registration: {
+        lookupId: 'lookup-customer',
+        gstin: '29ABCDE1234F1ZW',
+        legalName: 'Fresh Foods LLP',
+        tradeName: 'Fresh Foods',
+        status: 'Active',
+        taxpayerType: 'Composition',
+        address: {
+          full: '42 MG Road', city: 'Bengaluru', district: null,
+          state: 'Karnataka', stateCode: '29', pincode: '560001',
+        },
+        eInvoiceEnabled: null,
+      },
+    });
+    expect(component.form.getRawValue()).toMatchObject({
+      name: 'Fresh Foods',
+      gstin: '29ABCDE1234F1ZW',
+      address: '42 MG Road',
+      registrationType: 'Composition',
+      stateCode: '29',
+      supplierCity: 'Bengaluru',
+      supplierPin: '560001',
+    });
+    component.form.patchValue({ name: 'Fresh Foods Reviewed', phoneNumber: '+919811111111', alsoAddAsSupplier: true });
+
+    component.onSubmit();
+
+    expect(facade.addCustomer).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Fresh Foods Reviewed',
+      gstLookupId: 'lookup-customer',
+      alsoAddAsSupplier: true,
+      supplierCity: 'Bengaluru',
+      supplierPin: '560001',
+    }));
+
+    component.form.controls.gstin.setValue('29ABCDE1234F2ZV');
+    component.onSubmit();
+    expect(facade.addCustomer).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(facade.addCustomer).mock.calls[1][0]).not.toHaveProperty('gstLookupId');
+
+    component.startDetails({ kind: 'unregistered' });
+    expect(component.form.getRawValue()).toMatchObject({
+      name: 'Fresh Foods Reviewed', gstin: '', registrationType: 'Unregistered',
+    });
+    component.onSubmit();
+    expect(vi.mocked(facade.addCustomer).mock.calls[2][0]).toMatchObject({
+      gstin: null, registrationType: 'Unregistered', stateCode: '29',
+    });
+  });
+
+  it('requires a supplier address, state, city and PIN when the owner chooses both roles', () => {
+    const { component, facade } = setup();
+    component.form.patchValue({ name: 'Fresh Foods', phoneNumber: '+919811111111', alsoAddAsSupplier: true });
+
+    component.onSubmit();
+
+    expect(component.form.errors).toMatchObject({
+      supplierAddressRequired: true, supplierStateRequired: true, supplierCityRequired: true, supplierPinRequired: true,
+    });
+    expect(facade.addCustomer).not.toHaveBeenCalled();
+  });
+
+  it('offers supplier creation to owners only', () => {
+    overlayRole = 'Manager';
+    try {
+      const { component, facade } = setup();
+      expect(component.canAddSupplier()).toBe(false);
+      component.form.patchValue({ name: 'Fresh Foods', phoneNumber: '+919811111111', alsoAddAsSupplier: true });
+
+      component.onSubmit();
+
+      expect(facade.addCustomer).toHaveBeenCalledOnce();
+      expect(vi.mocked(facade.addCustomer).mock.calls[0][0]).not.toHaveProperty('alsoAddAsSupplier');
+    } finally {
+      overlayRole = 'Owner';
+    }
   });
 
   it('rejects negative creditLimit', () => {

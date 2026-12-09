@@ -390,6 +390,8 @@ public static class DependencyInjection
             return handler;
         });
         services.AddScoped<IExternalHsnLookupService, Services.Hsn.ExternalHsnLookupService>();
+
+        Services.GstLookup.ShopGstLookupRegistration.AddShopGstLookup(services);
     }
 
     private static void AddPurchaseOrderNumbering(IServiceCollection services)

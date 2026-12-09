@@ -170,6 +170,10 @@ positive charge after credit. Licensing owns the credit calculation and the deci
   Customers may declare a registration type. A missing declaration derives Regular or Unregistered from GSTIN
   presence. UIN validation checks the format and state prefix. The profile stores UIN separately from GSTIN
   so invoice and offline snapshot inputs keep their existing GSTIN semantics.
+- **Party GST lookup evidence**: a successful reviewed lookup commits once under its lookup ID in
+  `party_gst_lookup_snapshots` with the newly created customer or supplier. The GSTIN, provider, retrieval time
+  and full Finder response are separate from the reviewed fields. A composite foreign key ties the evidence to
+  its primary party in the same shop. The response stays out of directory reads and audit payloads.
 - **GST outward ledger** (`gst_outward_lines`): tenant-isolated, append-only relational projection written by the
   aggregates (`Sale.AttachInvoiceDocument` → `GstOutwardProjection.ForInvoice`; `SaleReturn.AttachCreditNote` →
   `GstOutwardProjection.ForCreditNote`; `SaleReturn.Void` → `GstOutwardProjection.ForCreditNoteCancellation`) in the
@@ -289,9 +293,22 @@ the fact that an offline invoice has already been handed to a customer:
 | Peer | Direction | Rule |
 |---|---|---|
 | Licensing | Both ways | Contracts are the `V1` types in `Intelibill.Shared.Contracts`. Calls on a user's behalf carry a single-use signed delegation; service calls carry signed assertions over path and body. Entitlement snapshots and change hints only grant what licensing decided. |
-| HSN finder | Outbound | Answers are validated before use; only non-empty answers are cached. |
+| intelliBill GST Info Finder | Outbound | HSN suggestions and GST registration lookup use the same internal service credential. |
 | Barcode master API | Outbound | Product lookup by barcode. |
 | SMTP, SMS | Outbound | Through encrypted outboxes. |
+
+### First-shop GST registration lookup
+
+The merchant API checks the live session and first-shop eligibility and validates the GSTIN before calling the
+Finder. The pre-shop route has an account rate limit. Only the prefill fields, e-invoicing indicator and a
+lookup ID reach the browser. The full Finder response stays in bounded process memory for up to 20 minutes,
+bound to the account, device session and GSTIN. The merchant API runs one replica. A restart or expired entry
+requires a fresh lookup or the manual path.
+
+On Create Shop the command checks that the draft belongs to the session and matches the reviewed GSTIN.
+The shop aggregate adds the JSONB snapshot to `shop_gst_lookup_snapshots` under the new shop's transaction-local
+tenant scope. The response, GSTIN, provider and retrieval time commit with the shop and the owner's reviewed
+details. The original response has no browser read endpoint and is excluded from audit capture.
 
 ## Realtime
 

@@ -157,7 +157,11 @@ public sealed class ShopsController : AuthenticatedControllerBase
                 request.ContactPerson,
                 request.MobileNumber,
                 request.GstNumber,
-                request.TaxProfile?.ToInput()) { Session = SessionClaims.TryRead(User) },
+                request.TaxProfile?.ToInput())
+            {
+                Session = SessionClaims.TryRead(User),
+                GstLookupId = request.GstLookupId
+            },
             cancellationToken);
 
         return result.ToActionResult(Ok);

@@ -4,7 +4,9 @@ using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Features.Auth.DTOs;
 using Intelibill.Application.Features.Shops.Commands.DeclareShopTaxProfile;
+using Intelibill.Application.Features.Shops.GstLookup;
 using Intelibill.Application.Features.Shops.Setup;
+using Gstin = Intelibill.Domain.Common.Gstin;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces;
@@ -15,14 +17,13 @@ namespace Intelibill.Application.Features.Shops.Commands.CreateShop;
 public sealed class CreateShopCommandHandler(
     IUserRepository userRepository,
     IShopRepository shopRepository,
-    ISupplierRepository supplierRepository,
     IAuthSessionService sessions,
     ITenantWriteScope tenantWriteScope,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
-    IExpiryPolicyRepository expiryPolicies,
-    IShopSetupPreferencesRepository setupPreferences,
-    ShopSetupAccess access)
+    NewShopDefaults defaults,
+    ShopSetupAccess access,
+    IShopGstLookupDrafts gstLookups)
 {
     [LicenceAction(LicenceAction.OperationalCapacity)]
     public async Task<ErrorOr<AccessScopeResult>> HandleAsync(CreateShopCommand command, CancellationToken ct)
@@ -32,6 +33,9 @@ public sealed class CreateShopCommandHandler(
 
         var created = await CreateAsync(command, ct);
         if (created.IsError) return created.Errors;
+
+        if (command.GstLookupId is { } lookupId)
+            gstLookups.Remove(lookupId);
 
         // The shop remains switchable if the requesting device loses its session after commit.
         return await sessions.RescopeAsync(command.UserId, command.SessionId, created.Value, ct);
@@ -54,6 +58,15 @@ public sealed class CreateShopCommandHandler(
             {
                 var declared = DeclareShopTaxProfileCommandHandler.Declare(shop, profile, command.GstNumber, user.Id, now);
                 if (declared.IsError) return declared.Errors;
+            }
+
+            if (command.GstLookupId is { } lookupId)
+            {
+                var lookup = gstLookups.Find(lookupId, user.Id, command.SessionId);
+                if (!first || lookup is null || lookup.PartyScope is not null || lookup.Gstin != Gstin.Normalize(shop.GstNumber))
+                    return Errors.Shop.GstLookupExpired;
+
+                shop.RecordGstLookup(lookup.Gstin, lookup.Provider, lookup.RetrievedAt, lookup.ResponseJson);
             }
 
             using var actorScope = access.UseOwnerActor(user.Id);
@@ -122,8 +135,6 @@ public sealed class CreateShopCommandHandler(
         shop.AddMembership(membership);
         user.AddShopMembership(membership);
         await shopRepository.AddAsync(shop, ct);
-        await supplierRepository.AddAsync(Supplier.CreateUnknownSystemSupplier(shop.Id), ct);
-        await expiryPolicies.InitializeAsync(shop.Id, user.Id, now, ct);
-        setupPreferences.Add(ShopSetupPreferences.Create(shop.Id, showOnStartup: true));
+        await defaults.InitializeAsync(shop.Id, user.Id, now, ct);
     }
 }

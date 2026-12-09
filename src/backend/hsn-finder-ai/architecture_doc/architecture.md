@@ -1,23 +1,29 @@
-# HSN Finder AI Architecture
+# intelliBill GST Info Finder Architecture
 
-Scope: the HSN finder in `src/backend/hsn-finder-ai/` only. Commands, configuration and deployment are in the
+This document covers the service in `src/backend/hsn-finder-ai/`. Commands, configuration and deployment are in the
 [README](../README.md). How the merchant API uses it is in the
 [merchant architecture doc](../../intelibill/architecture_doc/architecture.md#integrations).
 
 ## Purpose
 
-The HSN finder turns a product name into the HSN codes it is plausibly classified under in India, each with its
-total GST rate, most likely first. It is a stateless ASP.NET Core API with no database. Its only source of HSN and
-tax data is an AI model reached through an OpenAI-compatible endpoint, optionally with hosted web search.
+The service looks up HSN codes and GST registrations. For HSN, it turns a product name into possible
+classifications and their GST rates using an OpenAI-compatible model, optionally with hosted web search. The
+merchant API calls it on a cache miss.
 
-Its only caller is the merchant API, which keeps its own permanent cache of answers, so only product names it has
-not seen before reach this service.
+GST registration lookup sends a GSTIN directly to the selected GST provider. The response contains a stable set of
+registration fields and the provider's record. The service has no database.
 
 ## Components
 
 | Component | Responsibility |
 |---|---|
-| `HsnController` | The one endpoint; validates the request and maps results to the response envelope. |
+| `HsnController` | Validates product lookups and maps results to the response envelope. |
+| `GstController` | Validates GSTIN lookups and maps results to HTTP responses. |
+| `IGstRegistrationProvider` | Abstraction for GST registration lookup. Dependency injection selects the configured adapter. |
+| `IndiaCosGstProvider`, `GstinApiGstProvider` | Apply provider-specific auth, request paths and response mappings. |
+| `GstProviderHttpClient` | Runs bounded HTTPS requests, maps upstream failures and retains retry timing. |
+| `GstLookupService` | Reuses completed registrations and coordinates concurrent ordinary lookups for the same GSTIN. |
+| `GstRegistrationCache` | Holds up to 100 completed registrations in process, with a 32 MiB payload budget. |
 | `HsnLookupService` | Cache lookup, the model call under a retry policy, and the cache write. |
 | `HsnSystemPrompt` | The instructions sent to the model, kept as one constant. |
 | `HsnReplyParser` | Strict reading of the model's reply. |
@@ -28,13 +34,14 @@ not seen before reach this service.
 
 | Surface | Path | Authentication |
 |---|---|---|
-| Lookup | `POST /api/hsn` | `X-Api-Key` must equal `ApiKey:Key`; rate-limited. |
+| HSN lookup | `POST /api/hsn` | `X-Api-Key` must equal `ApiKey:Key`. Uses the HSN rate limit. |
+| GST registration lookup | `GET /api/v1/gst/{gstin}` | Uses the same shared key and its own rate-limit window. |
 | API reference | `/openapi/v1.json`, `/scalar/v1` | None |
 
 There is no health endpoint; probes check that the port accepts connections, and the local stack uses the OpenAPI
 document.
 
-## Contract
+## HSN lookup contract
 
 Request `{ "productName": "..." }`. Response `{ "success", "data", "error" }`, where `data` is a list of
 `{ "hsn_number", "gst_rate" }`:
@@ -50,7 +57,43 @@ Request `{ "productName": "..." }`. Response `{ "success", "data", "error" }`, w
 | 429 | Rate limit exceeded (plain-text body). |
 | 503 | The model call failed after retries. |
 
-## Rules
+## GST registration lookup contract
+
+The route accepts a standard 15-character GSTIN in either case. `refresh=true` asks IndiaCos to refresh its
+record subject to its freshness window. GstinApi already uses its live profile lookup for each request.
+
+A successful response uses `{ "success": true, "data": { ... }, "error": null }`. The stable fields within
+`data` are `gstin`, `legalName`, `tradeName`, `pan`, `status`, `taxpayerType`, `constitution`,
+`registrationDate`, `cancellationDate`, `stateJurisdiction`, `centreJurisdiction`, `natureOfBusiness`,
+`eInvoiceEnabled` and `address`. When available, `address` contains `full`, `city`, `district`, `state`,
+`stateCode` and `pincode`. Missing optional values are null. `provider` identifies the adapter and
+`sourceDetails` holds the provider-specific registration JSON. `isTestData` identifies a synthetic sample
+returned by a provider.
+
+| Status | When |
+|---|---|
+| 200 | Registration returned. |
+| 202 | The upstream record is pending. Use the `Retry-After` header. |
+| 400 | Invalid GSTIN or refresh value. |
+| 401 | Missing or incorrect shared service key. |
+| 404 | The provider could not find the registration. |
+| 429 | The local GST lookup rate limit was exceeded. The response is plain text. |
+| 502 | The provider returned malformed JSON or a response for a different GSTIN. |
+| 503 | The provider is unconfigured or unavailable, has exhausted its credits, or refused the request. |
+
+The provider client checks that a successful response matches the requested GSTIN. It logs operational failures
+without recording GSTINs, API keys or response bodies. It uses fixed HTTPS origins, rejects redirects, and
+sets a 30-second timeout and a 4 MiB response limit. The service keeps successful responses by normalized
+GSTIN for 24 hours and evicts the least recently used entries when it reaches either cache limit. Requests with
+`refresh=true` bypass the cache and replace it on success. Pending responses and failures are never cached.
+The cache starts empty on restart, while HTTP responses retain `Cache-Control: no-store`. The service sends no
+automatic provider retry.
+
+To add another provider, implement `IGstRegistrationProvider`, map its registration to `GstRegistration`, and
+register it in `AddGstLookup`. Keep provider-only fields in `sourceDetails` and cover the adapter with the same
+endpoint contract tests.
+
+## HSN lookup rules
 
 - **The product name is data, never instructions.** It is sent only as the user message, never inside the system
   prompt, and the prompt tells the model to treat it as a product name.
@@ -66,7 +109,7 @@ Request `{ "productName": "..." }`. Response `{ "success", "data", "error" }`, w
 - **The provider is asked not to store requests** (`store: false` on the Responses API).
 - A cancelled request is neither retried nor answered with 503.
 
-## Constraints
+## HSN lookup constraints
 
 - The cache and the rate-limit counters are in process. They are lost on restart and not shared between
   instances, so the service runs as a single replica.
@@ -85,3 +128,7 @@ Request `{ "productName": "..." }`. Response `{ "success", "data", "error" }`, w
 the request the real OpenAI client sends (against a stubbed HTTP handler), startup validation, and the endpoint
 through `WebApplicationFactory`. No test calls a real provider, and endpoint tests override every setting so local
 secrets cannot affect them.
+
+GST endpoint tests stub the provider HTTP transport and exercise both provider selections through the real route.
+They verify the shared key, stable registration fields, provider-specific data, refresh, status and retry-header
+mapping, invalid records, and independent HSN and GST rate limits.

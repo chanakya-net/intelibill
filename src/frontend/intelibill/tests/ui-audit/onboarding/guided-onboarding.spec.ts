@@ -3,6 +3,7 @@ import { test, expect, type Page } from './onboarding-fixture';
 
 const password = 'Fixture-merchant-42!';
 const product = 'Onboarding Rice';
+const issuedInvoiceVersion = 3;
 
 async function openSetup(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Switch active shop' }).click();
@@ -95,6 +96,9 @@ test('verified owner previews a nonfiscal receipt and issues the first real cash
     await page.locator('#chosen-password').fill(password);
     await page.locator('#confirm-password').fill(password);
     await page.getByRole('button', { name: 'Complete account setup' }).click();
+    await expect(page.getByRole('heading', { name: 'Does your shop have a GST number?' })).toBeVisible();
+    await page.getByTestId('create-gst-unregistered').check();
+    await page.getByTestId('create-gst-continue').click();
     await expect(page.locator('#shop-name')).toBeVisible();
   });
 
@@ -166,7 +170,7 @@ test('verified owner previews a nonfiscal receipt and issues the first real cash
       () => page.getByRole('button', { name: /Record Sale$/ }).click(),
     );
     expect(sale.invoiceNumber).toMatch(/^R\/\d{4}\/000001$/);
-    expect(sale.document.version).toBe(2);
+    expect(sale.document.version).toBe(issuedInvoiceVersion);
     const confirmation = page.getByRole('dialog');
     await expect(confirmation).toContainText(sale.invoiceNumber);
     const printed = page.waitForEvent('popup');
@@ -183,7 +187,7 @@ test('verified owner previews a nonfiscal receipt and issues the first real cash
     expect(after.sales).toBe(1);
     expect(after.saleItems).toBe(1);
     expect(after.saleDocuments?.[0].number).toBe(sale.invoiceNumber);
-    expect(after.saleDocuments?.[0].document.version).toBe(2);
+    expect(after.saleDocuments?.[0].document.version).toBe(issuedInvoiceVersion);
     expect(after.sequences?.[0].next_number).toBe(2);
     expect(after.batches?.[0][1]).toBe(1.5);
     expect(after.aggregate?.[0][1]).toBe(1.5);
@@ -204,8 +208,9 @@ test('verified owner previews a nonfiscal receipt and issues the first real cash
     expect((await service).ok()).toBeTruthy();
     await openSetup(page);
     await expect(page.getByRole('heading', { name: 'Ready to start billing' })).toBeVisible();
-    await expect(page.locator('[data-step="stock"]')).toContainText('Not applicable');
-    await expect(page.getByRole('link', { name: 'Receive stock' })).toHaveCount(0);
+    const stockStep = page.locator('[data-step="stock"]');
+    await expect(stockStep).toContainText('Not applicable');
+    await expect(stockStep.getByRole('link', { name: 'Receive stock' })).toHaveCount(0);
     await page.getByRole('link', { name: 'Preview sample receipt' }).click();
     await expect(page.getByRole('article')).toContainText('Basic repair');
     await expect(page.getByRole('article')).not.toContainText(product);

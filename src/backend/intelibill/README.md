@@ -141,6 +141,30 @@ locking, transactions, dependency registration or persistence must pass the whol
 or change a classified entry point, update the enforcement inventory that `LicenceActionClassificationTests`
 checks (`tests/backend/intelibill/integration/Intelibill.Integration.Tests/p04-enforcement-inventory.tsv`).
 
+## First-shop GST lookup
+
+A signed-in account creating its first shop can call `POST /api/shops/gst-lookup` with a GSTIN before it has an
+active shop. The endpoint returns the prefill fields and a short-lived lookup ID. A 202 response carries
+`Retry-After` when the provider is still preparing the registration.
+
+`POST /api/shops` accepts the optional `gstLookupId` with the reviewed shop form. Shop creation stores the
+complete Finder JSON, GSTIN, provider and lookup time together with the shop in the same transaction. The
+original lookup is kept separately from the reviewed shop fields. Manual creation omits the lookup ID.
+
+For Docker, set the Finder's provider key in the gitignored root `.env`. The merchant backend uses the
+existing `HsnService` internal connection. [Finder configuration](../hsn-finder-ai/README.md#local-docker-stack)
+
+## Supplier and customer GST lookup
+
+`POST /api/parties/gst-lookup` accepts a GSTIN and a `partyType` of `customer` or `supplier` in an active shop
+session. Supplier lookup requires the owner role. The endpoint returns the same preview and pending response
+as first-shop lookup. The lookup ID is scoped to the user, session, shop, party type and GSTIN.
+
+When a create request includes a lookup ID, the reviewed record and the complete Finder JSON are saved in the
+same transaction. The snapshot belongs to the record created through the form. An owner can also create a
+counterpart record in that transaction. Customer-to-supplier creation requires a supplier address, state, city
+and PIN. Supplier-to-customer creation requires a phone number and creates the customer without credit.
+
 ## Local configuration
 
 `appsettings.json` holds defaults with blank secrets. Put local values in
@@ -155,7 +179,7 @@ checks (`tests/backend/intelibill/integration/Intelibill.Integration.Tests/p04-e
 | `Email` | SMTP for identity mail. `LocalCapture=true` (Mailpit) only in Development/Testing. |
 | `RateLimiting` | `BucketKey`: base64 32-byte HMAC key shared by all replicas. `RelaxEndpointPolicies` only in Development/Testing. |
 | `App:BaseUrl`, `Cors` | Web origin used in links, and allowed browser origins. |
-| `HsnService` | `BaseUrl` and `ApiKey` of the [HSN finder](../hsn-finder-ai/README.md). |
+| `HsnService` | `BaseUrl` and `ApiKey` of the [intelliBill GST Info Finder](../hsn-finder-ai/README.md). |
 | `ProductLookup` | Barcode master API base URL and key. |
 | `EntitlementDelivery`, `MerchantBillingDelegation`, `ShopAffiliationDelivery`, `ShopTrialDelivery` | Licensing peer origin and the signing and verification keys for each signed channel. `EntitlementDelivery:ReconciliationSeconds` sets how often a shop asks for a fresh snapshot. |
 | `Licensing` | `EnforcementEnabled` (default `false`, omitted from `appsettings*.json`): enables licence enforcement for all shops and one-way `enforcement_activated_at` persistence on projections and sweep. Turning it off pauses new activations without releasing already-enforced shops. |

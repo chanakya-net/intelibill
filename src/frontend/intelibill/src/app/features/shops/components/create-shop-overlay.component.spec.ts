@@ -2,9 +2,11 @@ import { signal, Signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslocoTestingModule } from '@jsverse/transloco';
+import { Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { CreateShopOverlayComponent } from './create-shop-overlay.component';
+import { ShopService } from '../services/shop.service';
 import { ShopsActions } from '../state/shops.actions';
 import {
   selectShopsErrorMessage,
@@ -13,6 +15,24 @@ import {
 
 describe('CreateShopOverlayComponent', () => {
   const dispatch = vi.fn();
+  const lookupGstRegistration = vi.fn();
+  const gstLookup = {
+    lookupId: 'ec6b62b1-75a0-44c6-99ca-a3e2a905cd96',
+    gstin: '29ABCDE1234F1ZW',
+    legalName: 'Stationery India LLP',
+    tradeName: 'Basavanagudi Stationery',
+    status: 'Active',
+    taxpayerType: 'Regular',
+    address: {
+      full: '24, 2nd Main Road, Basavanagudi',
+      city: 'Bengaluru',
+      district: 'Bengaluru Urban',
+      state: 'Karnataka',
+      stateCode: '29',
+      pincode: '560004',
+    },
+    eInvoiceEnabled: false,
+  };
   const isSubmittingSignal = signal(false);
   const errorSignal = signal('');
   const store = {
@@ -30,7 +50,7 @@ describe('CreateShopOverlayComponent', () => {
     }),
   };
 
-  function setup(): {
+  function setup(startAtGst = false): {
     component: CreateShopOverlayComponent;
     fixture: ReturnType<typeof TestBed.createComponent<CreateShopOverlayComponent>>;
   } {
@@ -41,16 +61,22 @@ describe('CreateShopOverlayComponent', () => {
       ],
       providers: [
         { provide: Store, useValue: store },
+        { provide: ShopService, useValue: { lookupGstRegistration } },
       ],
     });
 
     const fixture = TestBed.createComponent(CreateShopOverlayComponent);
     fixture.detectChanges();
+    if (!startAtGst) {
+      fixture.componentInstance.activeStep.set(1);
+      fixture.detectChanges();
+    }
     return { component: fixture.componentInstance, fixture };
   }
 
   beforeEach(() => {
     dispatch.mockReset();
+    lookupGstRegistration.mockReset();
     store.selectSignal.mockClear();
     isSubmittingSignal.set(false);
     errorSignal.set('');
@@ -58,6 +84,146 @@ describe('CreateShopOverlayComponent', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule();
+  });
+
+  function click(fixture: ReturnType<typeof TestBed.createComponent<CreateShopOverlayComponent>>, testId: string): void {
+    const control = document.querySelector<HTMLElement>(`[role="dialog"] [data-testid="${testId}"]`);
+    expect(control).not.toBeNull();
+    control?.click();
+    fixture.detectChanges();
+  }
+
+  function enterGstin(fixture: ReturnType<typeof TestBed.createComponent<CreateShopOverlayComponent>>, value: string): void {
+    const input = document.querySelector<HTMLInputElement>('[role="dialog"] #create-shop-lookup-gstin');
+    expect(input).not.toBeNull();
+    if (!input) {
+      return;
+    }
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  function openGstinEntry(fixture: ReturnType<typeof TestBed.createComponent<CreateShopOverlayComponent>>): void {
+    click(fixture, 'create-gst-registered');
+    click(fixture, 'create-gst-continue');
+  }
+
+  it('starts first-shop creation with the GST choice and skips lookup for an unregistered shop', () => {
+    const { component, fixture } = setup(true);
+
+    expect(component.activeStep()).toBe(0);
+    click(fixture, 'create-gst-unregistered');
+    click(fixture, 'create-gst-continue');
+
+    expect(component.activeStep()).toBe(1);
+    expect(component.shopForm.controls.name.value).toBe('');
+    expect(component.shopForm.controls.taxRegime.value).toBe('Unregistered');
+    expect(lookupGstRegistration).not.toHaveBeenCalled();
+  });
+
+  it('prefills reviewed fields and sends the lookup ID with a matching GSTIN only after confirmation', () => {
+    lookupGstRegistration.mockReturnValue(of(gstLookup));
+    const { component, fixture } = setup(true);
+
+    openGstinEntry(fixture);
+    enterGstin(fixture, '29abcde1234f1zw');
+    click(fixture, 'create-gst-find');
+
+    expect(lookupGstRegistration).toHaveBeenCalledWith(gstLookup.gstin);
+    expect(component.activeStep()).toBe(1);
+    expect(component.shopForm.getRawValue()).toMatchObject({
+      name: gstLookup.tradeName,
+      address: gstLookup.address.full,
+      city: gstLookup.address.city,
+      state: gstLookup.address.state,
+      pincode: gstLookup.address.pincode,
+      stateCode: gstLookup.address.stateCode,
+    });
+    expect(component.shopForm.controls.legalName.value).toBe(gstLookup.legalName);
+    expect(component.shopForm.controls.gstNumber.value).toBe(gstLookup.gstin);
+    expect(component.shopForm.controls.eInvoiceStatus.value).toBe('');
+
+    component.continueToTax();
+    fixture.detectChanges();
+    expect(document.querySelector('#create-shop-einvoice-source')).not.toBeNull();
+    component.submit();
+    expect(createDispatched()).toBe(false);
+
+    component.shopForm.controls.name.setValue('Reviewed Trading Name');
+    component.shopForm.controls.eInvoiceStatus.setValue('BelowThreshold');
+    component.submit();
+
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: ShopsActions.createShopRequested.type,
+      payload: expect.objectContaining({ gstLookupId: gstLookup.lookupId, name: 'Reviewed Trading Name' }),
+    }));
+  });
+
+  it('replaces reviewed provider fields when the owner looks up a different registration', () => {
+    const anotherRegistration = {
+      ...gstLookup,
+      lookupId: '316cc1c6-f620-43e3-b069-530ebbd0d763',
+      gstin: '27AAPFU0939F1ZV',
+      tradeName: 'Pune Stationery',
+      address: { ...gstLookup.address, city: 'Pune', state: 'Maharashtra', stateCode: '27' },
+    };
+    lookupGstRegistration.mockReturnValueOnce(of(gstLookup)).mockReturnValueOnce(of(anotherRegistration));
+    const { component, fixture } = setup(true);
+
+    openGstinEntry(fixture);
+    enterGstin(fixture, gstLookup.gstin);
+    click(fixture, 'create-gst-find');
+    component.shopForm.controls.name.setValue('Reviewed Bengaluru shop');
+    component.shopForm.controls.name.markAsDirty();
+    component.shopForm.controls.eInvoiceStatus.setValue('Exempt');
+    click(fixture, 'create-step-gst');
+    openGstinEntry(fixture);
+    enterGstin(fixture, anotherRegistration.gstin);
+    click(fixture, 'create-gst-find');
+
+    expect(component.shopForm.controls.name.value).toBe(anotherRegistration.tradeName);
+    expect(component.shopForm.controls.city.value).toBe(anotherRegistration.address.city);
+    expect(component.shopForm.controls.stateCode.value).toBe(anotherRegistration.address.stateCode);
+    expect(component.shopForm.controls.eInvoiceStatus.value).toBe('');
+    expect(component.matchingLookup()?.lookupId).toBe(anotherRegistration.lookupId);
+  });
+
+  it('requires the owner to reconfirm e-invoicing when an assisted GSTIN changes', () => {
+    lookupGstRegistration.mockReturnValue(of(gstLookup));
+    const { component, fixture } = setup(true);
+    openGstinEntry(fixture);
+    enterGstin(fixture, gstLookup.gstin);
+    click(fixture, 'create-gst-find');
+    component.continueToTax();
+    fixture.detectChanges();
+
+    const controls = component.shopForm.controls;
+    controls.eInvoiceStatus.setValue('Exempt');
+    controls.gstNumber.setValue(gstLookup.gstin.toLowerCase());
+    expect(controls.eInvoiceStatus.value).toBe('Exempt');
+    controls.gstNumber.setValue('27AAPFU0939F1ZV');
+    fixture.detectChanges();
+
+    expect(controls.eInvoiceStatus.value).toBe('');
+    expect(component.matchingLookup()).toBeNull();
+    expect(document.querySelector('#create-shop-einvoice-source')).toBeNull();
+  });
+
+  it('lets a registered owner choose manual entry while a lookup is in flight', () => {
+    const reply = new Subject<typeof gstLookup>();
+    lookupGstRegistration.mockReturnValue(reply);
+    const { component, fixture } = setup(true);
+
+    openGstinEntry(fixture);
+    enterGstin(fixture, gstLookup.gstin);
+    click(fixture, 'create-gst-find');
+    click(fixture, 'create-gst-manual');
+    reply.next(gstLookup);
+
+    expect(component.activeStep()).toBe(1);
+    expect(component.shopForm.controls.name.value).toBe('');
+    expect(reply.observed).toBe(false);
   });
 
   it('does not submit when required fields are missing', () => {
@@ -284,13 +450,15 @@ describe('CreateShopOverlayComponent', () => {
   });
 
   it('hides GSTIN when unregistered is selected via choice card and clears previous GSTIN', () => {
-    const { component } = setup();
+    const { component, fixture } = setup();
     component.selectRegime('Regular');
     component.shopForm.controls.gstNumber.setValue('27AAPFU0939F1ZV');
-    expect(component.showGstinField()).toBe(true);
+    fixture.detectChanges();
+    expect(document.querySelector('#shop-gst')).not.toBeNull();
 
     component.selectRegime('Unregistered');
+    fixture.detectChanges();
     expect(component.shopForm.controls.gstNumber.value).toBe('');
-    expect(component.showGstinField()).toBe(false);
+    expect(document.querySelector('#shop-gst')).toBeNull();
   });
 });

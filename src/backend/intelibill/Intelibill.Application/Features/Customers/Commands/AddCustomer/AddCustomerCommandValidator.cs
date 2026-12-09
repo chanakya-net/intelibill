@@ -29,6 +29,13 @@ public sealed class AddCustomerCommandValidator : AbstractValidator<AddCustomerC
             .MaximumLength(320)
             .When(x => x.Address is not null);
 
+        When(x => x.AlsoAddAsSupplier, () =>
+        {
+            RuleFor(x => x.Address).NotEmpty().WithErrorCode(Errors.Supplier.AddressRequired.Code);
+            RuleFor(x => x.SupplierCity).NotEmpty().WithErrorCode(Errors.Supplier.CityRequired.Code).MaximumLength(120);
+            RuleFor(x => x.SupplierPin).NotEmpty().WithErrorCode(Errors.Supplier.PinRequired.Code).MaximumLength(16);
+        });
+
         RuleFor(x => x.CreditLimit)
             .GreaterThanOrEqualTo(0m)
             .WithErrorCode(Errors.Customer.CreditLimitInvalid.Code)

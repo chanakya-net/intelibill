@@ -6,6 +6,8 @@ import { DEFAULT_DIRECTORY_QUERY } from '../../../shared/models/party-directory.
 import { takeUntil, mergeMap as directoryMergeMap } from 'rxjs';
 import {
   ApiErrorMessageService,
+  PARTY_CREATION_ERROR_KEYS,
+  SUPPLIER_GST_ERROR_KEYS,
   type LocalizedError,
 } from '../../../core/i18n/api-error-message.service';
 import { inject, Injectable } from '@angular/core';
@@ -138,6 +140,9 @@ export class CustomersEffects {
         Name: 'name',
         PhoneNumber: 'phoneNumber',
         Gstin: 'gstin',
+        Address: 'address',
+        SupplierCity: 'supplierCity',
+        SupplierPin: 'supplierPin',
         RegistrationType: 'registrationType',
         StateCode: 'stateCode',
         CreditLimit: 'creditLimit',
@@ -156,6 +161,9 @@ export class CustomersEffects {
 
 // GST details are refused for the rule they break; each refusal says what to correct.
 const CUSTOMER_ERROR_KEYS: Readonly<Record<string, string>> = {
+  ...PARTY_CREATION_ERROR_KEYS,
+  ...SUPPLIER_GST_ERROR_KEYS,
+  'Supplier.UserIsNotOwner': 'errors.suppliers.onlyOwnerCanManageSuppliers',
   'Customer.GstinNotAllowed': 'errors.customers.gstinNotAllowed',
   'Customer.RegistrationTypeInvalid': 'errors.customers.registrationTypeInvalid',
   'Customer.RegistrationTypeNeedsGstin': 'errors.customers.registrationTypeNeedsGstin',

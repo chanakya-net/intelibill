@@ -1,0 +1,80 @@
+:host,
+form {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.gst-start-body {
+  display: grid;
+  flex: 1 1 auto;
+  align-content: start;
+  gap: 1rem;
+  padding: 1.25rem 1.35rem;
+}
+
+.gst-start-body header {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--ib-border);
+}
+
+.gst-choices {
+  display: grid;
+  min-width: 0;
+  gap: 0.55rem;
+}
+
+.gst-option {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--ib-border-strong);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  cursor: pointer;
+
+  &:hover,
+  &:has(input:checked) {
+    border-color: var(--ib-primary);
+    background: var(--ib-primary-soft);
+  }
+
+  input {
+    width: 1.05rem;
+    height: 1.05rem;
+    accent-color: var(--ib-primary);
+  }
+
+  small {
+    display: block;
+  }
+}
+
+.gst-option-icon {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 1px solid var(--ib-primary-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-primary-soft);
+  color: var(--ib-primary-ink);
+}
+
+.gst-manual {
+  justify-self: start;
+  color: var(--ib-primary-ink);
+}
+
+.gst-start-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--ib-border);
+}

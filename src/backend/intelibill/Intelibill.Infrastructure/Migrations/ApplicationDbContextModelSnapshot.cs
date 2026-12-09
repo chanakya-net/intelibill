@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208140000_AuditOutbox";
+    public override string LastMigrationId => "20261209144416_AddPartyGstLookupSnapshots";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -777,6 +777,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_customers");
+
+                b.HasAlternateKey("Id", "ShopId")
+                    .HasName("ak_customers_id_shop_id");
 
                 b.HasIndex("ShopId")
                     .HasDatabaseName("ix_customers_shop_id");
@@ -4730,6 +4733,67 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("operation_receipts");
             });
 
+        modelBuilder.Entity("Intelibill.Domain.Entities.PartyGstLookupSnapshot", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid?>("CustomerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("customer_id");
+
+                b.Property<string>("Gstin")
+                    .IsRequired()
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("gstin");
+
+                b.Property<string>("Provider")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("provider");
+
+                b.Property<string>("ResponseJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("response_json");
+
+                b.Property<DateTimeOffset>("RetrievedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("retrieved_at");
+
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<Guid?>("SupplierId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("supplier_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_party_gst_lookup_snapshots");
+
+                b.HasIndex("ShopId")
+                    .HasDatabaseName("ix_party_gst_lookup_snapshots_shop_id");
+
+                b.HasIndex("CustomerId", "ShopId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_party_gst_lookup_snapshots_customer_id_shop_id");
+
+                b.HasIndex("SupplierId", "ShopId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_party_gst_lookup_snapshots_supplier_id_shop_id");
+
+                b.ToTable("party_gst_lookup_snapshots", t =>
+                    {
+                        t.HasCheckConstraint("ck_party_gst_lookup_snapshots_one_party", "(customer_id IS NULL) <> (supplier_id IS NULL)");
+
+                        t.HasCheckConstraint("ck_party_gst_lookup_snapshots_response_object", "jsonb_typeof(response_json) = 'object'");
+                    });
+            });
+
         modelBuilder.Entity("Intelibill.Domain.Entities.PasswordResetToken", b =>
             {
                 b.Property<Guid>("Id")
@@ -7892,6 +7956,42 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_shop_gst_filing_profile_revisions_reason", "length(btrim(reason)) BETWEEN 1 AND 500");
 
                         t.HasCheckConstraint("ck_shop_gst_filing_profile_revisions_revision", "revision > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.ShopGstLookupSnapshot", b =>
+            {
+                b.Property<Guid>("ShopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shop_id");
+
+                b.Property<string>("Gstin")
+                    .IsRequired()
+                    .HasMaxLength(15)
+                    .HasColumnType("character varying(15)")
+                    .HasColumnName("gstin");
+
+                b.Property<string>("Provider")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("provider");
+
+                b.Property<string>("ResponseJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("response_json");
+
+                b.Property<DateTimeOffset>("RetrievedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("retrieved_at");
+
+                b.HasKey("ShopId")
+                    .HasName("pk_shop_gst_lookup_snapshots");
+
+                b.ToTable("shop_gst_lookup_snapshots", t =>
+                    {
+                        t.HasCheckConstraint("ck_shop_gst_lookup_snapshots_response_object", "jsonb_typeof(response_json) = 'object'");
                     });
             });
 
@@ -11528,6 +11628,23 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_offline_submissions_offline_license_permits_licence_permit_");
             });
 
+        modelBuilder.Entity("Intelibill.Domain.Entities.PartyGstLookupSnapshot", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Customer", null)
+                    .WithOne()
+                    .HasForeignKey("Intelibill.Domain.Entities.PartyGstLookupSnapshot", "CustomerId", "ShopId")
+                    .HasPrincipalKey("Intelibill.Domain.Entities.Customer", "Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_party_gst_lookup_snapshots_customers");
+
+                b.HasOne("Intelibill.Domain.Entities.Supplier", null)
+                    .WithOne()
+                    .HasForeignKey("Intelibill.Domain.Entities.PartyGstLookupSnapshot", "SupplierId", "ShopId")
+                    .HasPrincipalKey("Intelibill.Domain.Entities.Supplier", "Id", "ShopId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_party_gst_lookup_snapshots_suppliers");
+            });
+
         modelBuilder.Entity("Intelibill.Domain.Entities.PasswordResetToken", b =>
             {
                 b.HasOne("Intelibill.Domain.Entities.User", "User")
@@ -12181,6 +12298,16 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_shop_gst_filing_profile_revisions_shop_memberships_shop_id_");
+            });
+
+        modelBuilder.Entity("Intelibill.Domain.Entities.ShopGstLookupSnapshot", b =>
+            {
+                b.HasOne("Intelibill.Domain.Entities.Shop", null)
+                    .WithOne("GstLookupSnapshot")
+                    .HasForeignKey("Intelibill.Domain.Entities.ShopGstLookupSnapshot", "ShopId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_shop_gst_lookup_snapshots_shops_shop_id");
             });
 
         modelBuilder.Entity("Intelibill.Domain.Entities.ShopInvitation", b =>
@@ -12899,6 +13026,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Intelibill.Domain.Entities.Shop", b =>
             {
+                b.Navigation("GstLookupSnapshot");
+
                 b.Navigation("Memberships");
             });
 

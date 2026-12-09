@@ -3,6 +3,8 @@ using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Common.Security;
 using Intelibill.Application.Features.Customers.Commands.AddCustomer;
+using Intelibill.Application.Features.Parties;
+using Intelibill.Application.Features.Shops.GstLookup;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
@@ -147,5 +149,9 @@ public class AddCustomerCommandHandlerTests
     }
 
     private AddCustomerCommandHandler CreateHandler() =>
-        new(_customerRepository, new(_unitOfWork, _authority, _fence), _userRepository);
+        new(_customerRepository,
+            new(new(_unitOfWork, _authority, _fence), _unitOfWork,
+                Substitute.For<IShopGstLookupDrafts>(), Substitute.For<IPartyGstLookupSnapshotRepository>()),
+            _userRepository,
+            new(_customerRepository, Substitute.For<ISupplierRepository>()));
 }

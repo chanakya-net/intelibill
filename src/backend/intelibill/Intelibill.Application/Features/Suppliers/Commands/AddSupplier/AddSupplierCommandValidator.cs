@@ -22,6 +22,10 @@ internal sealed class AddSupplierCommandValidator : AbstractValidator<AddSupplie
             .When(x => !string.IsNullOrWhiteSpace(x.ContactPersonPhone))
             .WithErrorCode(Errors.Supplier.ContactPersonPhoneInvalid.Code);
 
+        RuleFor(x => x.ContactPersonPhone)
+            .NotEmpty().WithErrorCode(Errors.Customer.PhoneNumberRequired.Code)
+            .When(x => x.AlsoAddAsCustomer);
+
         RuleFor(x => x.Address)
             .NotEmpty().WithErrorCode(Errors.Supplier.AddressRequired.Code)
             .MaximumLength(320);

@@ -58,6 +58,18 @@ Rules:
 - A payment reversal has no operation lookup route. Recover an unknown outcome by resending the same request with
   the same key.
 
+## GST lookup during creation
+
+First-shop creation offers GST lookup, manual registered entry, and creation without a GSTIN. Lookup fills
+available fields for the owner to review. The owner confirms e-invoicing applicability separately from the
+provider's enablement indicator. Create Shop saves the reviewed fields and, when lookup was used, the original
+GST response for that GSTIN in the same transaction.
+
+Add Customer and Add Supplier offer the same lookup and manual entry choices. An owner can create both records
+from either form. The reviewed fields carry across, and the supplier needs its address, state, city and PIN and
+the customer needs a phone number. A customer created from a supplier starts without credit. Both records and
+the original lookup for the form's primary record are saved atomically. Each record has its own subsequent edits.
+
 ## Expiry-aware selling and quarantine
 
 There is no deployment switch. Each shop has a policy that only an Owner changes, with a reason; an item can

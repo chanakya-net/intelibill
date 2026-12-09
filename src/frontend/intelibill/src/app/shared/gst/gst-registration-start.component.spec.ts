@@ -1,0 +1,107 @@
+import { TestBed } from '@angular/core/testing';
+import { TranslocoTestingModule } from '@jsverse/transloco';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
+
+import { GstRegistrationStartComponent } from './gst-registration-start.component';
+
+describe('GstRegistrationStartComponent', () => {
+  const lookupGstRegistration = vi.fn();
+
+  function setup() {
+    TestBed.configureTestingModule({
+      imports: [
+        GstRegistrationStartComponent,
+        TranslocoTestingModule.forRoot({
+          langs: { en: { shops: { createGst: { pending: 'Try again in {{ seconds }} seconds.' } } } },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+          preloadLangs: true,
+        }),
+      ],
+    });
+
+    const fixture = TestBed.createComponent(GstRegistrationStartComponent);
+    fixture.componentRef.setInput('lookupRegistration', lookupGstRegistration);
+    fixture.componentRef.setInput('initialGstin', '29ABCDE1234F1ZW');
+    fixture.detectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    return {
+      fixture,
+      component: fixture.componentInstance,
+      find: host.querySelector<HTMLButtonElement>('[data-testid="create-gst-find"]')!,
+      countdown: () => host.querySelector('[role="timer"]')?.textContent?.trim(),
+      announcement: () => host.querySelector('[role="status"]')?.textContent?.trim(),
+    };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    lookupGstRegistration.mockReset().mockReturnValue(of({ retryAfterSeconds: 3 }));
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.useRealTimers();
+  });
+
+  it('shows the remaining seconds and enables a manual retry at zero', () => {
+    const { fixture, component, find, countdown, announcement } = setup();
+
+    expect(announcement()).toBe('');
+    find.click();
+    fixture.detectChanges();
+    expect(component.retryAfter()).toBe(3);
+    expect(announcement()).toBe('Try again in 3 seconds.');
+    expect(find.disabled).toBe(true);
+
+    vi.advanceTimersByTime(1_000);
+    fixture.detectChanges();
+    expect(component.retryAfter()).toBe(2);
+    expect(countdown()).toBe('Try again in 2 seconds.');
+    expect(announcement()).toBe('Try again in 3 seconds.');
+    component.find();
+    expect(lookupGstRegistration).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(2_000);
+    fixture.detectChanges();
+    expect(countdown()).toBeUndefined();
+    expect(announcement()).toBe('');
+    expect(find.disabled).toBe(false);
+    expect(lookupGstRegistration).toHaveBeenCalledTimes(1);
+
+    find.click();
+    expect(lookupGstRegistration).toHaveBeenCalledTimes(2);
+  });
+
+  it('recalculates remaining time after a delayed tick', () => {
+    const { fixture, component, find } = setup();
+
+    find.click();
+    vi.setSystemTime(Date.now() + 5_000);
+    vi.advanceTimersByTime(1_000);
+    fixture.detectChanges();
+
+    expect(component.retryAfter()).toBeNull();
+    expect(find.disabled).toBe(false);
+    expect(lookupGstRegistration).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels the original countdown when the GSTIN changes', () => {
+    const { fixture, component, find, announcement } = setup();
+
+    find.click();
+    vi.advanceTimersByTime(1_000);
+    component.gstin.setValue('27AAPFU0939F1ZV');
+    fixture.detectChanges();
+    expect(find.disabled).toBe(false);
+    expect(announcement()).toBe('');
+
+    find.click();
+    vi.advanceTimersByTime(2_000);
+    fixture.detectChanges();
+
+    expect(component.retryAfter()).toBe(1);
+    expect(find.disabled).toBe(true);
+    expect(lookupGstRegistration).toHaveBeenCalledTimes(2);
+  });
+});

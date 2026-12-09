@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
+  Injector,
   OnInit,
   Output,
   computed,
@@ -9,14 +10,18 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideCheck } from '@lucide/angular';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
-import { InputValidators } from '../../../shared/forms/input-validation';
+import { PartyGstLookupService } from '../../../core/services/party-gst-lookup.service';
+import { gstinStateCode, InputValidators } from '../../../shared/forms/input-validation';
+import type { GstLookupResult, GstSetupChoice } from '../../../shared/gst/gst-registration-lookup.models';
+import { GstRegistrationStartComponent } from '../../../shared/gst/gst-registration-start.component';
+import { partyGstPrefill } from '../../../shared/gst/party-gst-prefill';
 import { GST_STATE_OPTIONS } from '../../../shared/gst/gst-state-codes';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
@@ -34,6 +39,7 @@ import {
   selector: 'app-add-customer-overlay',
   standalone: true,
   imports: [
+    GstRegistrationStartComponent,
     DefinitionAccessNoticeComponent,
     IbButtonDirective,
     IbDialogComponent,
@@ -48,8 +54,15 @@ import {
 })
 export class AddCustomerOverlayComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
+  private readonly injector = inject(Injector);
   private readonly customersFacade = inject(CustomersFacade);
   private readonly authService = inject(AuthService);
+
+  private readonly gstLookup = signal<GstLookupResult | null>(null);
+  readonly editingDetails = signal(false);
+  readonly lookupStartGstin = signal('');
+  readonly lookupRegistration = (gstin: string) =>
+    this.injector.get(PartyGstLookupService).lookupRegistration(gstin, 'customer');
 
   readonly definitionAccess = inject(OperatingAccessHintService);
   readonly isSubmitting = this.customersFacade.submitting;
@@ -68,6 +81,11 @@ export class AddCustomerOverlayComponent implements OnInit {
     })),
   );
 
+  private readonly activeRole = computed(() => {
+    const session = this.authService.session();
+    return session?.shops?.find((shop) => shop.shopId === session.activeShopId)?.role;
+  });
+
   readonly form = this.formBuilder.nonNullable.group(
     {
       name: ['', InputValidators.requiredText(180)],
@@ -76,6 +94,9 @@ export class AddCustomerOverlayComponent implements OnInit {
       gstin: [''],
       registrationType: ['' as CustomerRegistrationType | ''],
       stateCode: [''],
+      alsoAddAsSupplier: [false],
+      supplierCity: ['', InputValidators.optionalText(120)],
+      supplierPin: ['', InputValidators.optionalText(16)],
       isActive: [true],
       creditLimit: [
         0,
@@ -94,6 +115,7 @@ export class AddCustomerOverlayComponent implements OnInit {
     {
       validators: [
         customerGstIdentifier,
+        (form) => this.validateSupplierFields(form),
         InputValidators.gstinMatchesState('gstin', 'stateCode'),
         enforcedPolicyNeedsLimit('creditPolicyMode', 'creditLimit'),
       ],
@@ -104,12 +126,18 @@ export class AddCustomerOverlayComponent implements OnInit {
   private readonly registrationType = toSignal(this.form.controls.registrationType.valueChanges, { initialValue: '' });
   readonly hasGstIdentifier = computed(() => this.gstIdentifier().trim().length > 0);
   readonly usesUin = computed(() => this.registrationType() === 'Uin');
+  readonly canAddSupplier = computed(() => this.activeRole() === 'Owner' && !this.usesUin());
+  readonly alsoAddsSupplier = computed(() => this.canAddSupplier() && this.supplierSelected());
+  readonly matchingLookup = computed(() => {
+    const lookup = this.gstLookup();
+    return !this.usesUin() && lookup?.gstin === this.gstIdentifier().trim().toUpperCase() ? lookup : null;
+  });
+  private readonly supplierSelected = toSignal(this.form.controls.alsoAddAsSupplier.valueChanges, { initialValue: false });
 
   readonly maxTermsDays = MAX_CREDIT_TERMS_DAYS;
   /** Credit limit, policy and terms are an owner's or manager's decision; the server refuses staff too. */
   readonly canEditCredit = computed(() => {
-    const session = this.authService.session();
-    const role = session?.shops?.find((shop) => shop.shopId === session.activeShopId)?.role;
+    const role = this.activeRole();
     return role === 'Owner' || role === 'Manager';
   });
   private readonly selectedPolicy = toSignal(this.form.controls.creditPolicyMode.valueChanges, {
@@ -122,6 +150,30 @@ export class AddCustomerOverlayComponent implements OnInit {
 
   fieldError(field: string) {
     return this.localizedError()?.fieldErrors.find((error) => error.field === field);
+  }
+
+  startDetails(choice: GstSetupChoice): void {
+    const lookup = choice.kind === 'lookup' ? choice.registration : null;
+    const previous = this.gstLookup();
+    this.gstLookup.set(lookup);
+    if (choice.kind === 'unregistered') {
+      this.form.patchValue({ gstin: '', registrationType: 'Unregistered' });
+    } else if (lookup && lookup.gstin !== previous?.gstin) {
+      const { city, pin, name, address, gstin, stateCode, registrationType } = partyGstPrefill(lookup);
+      this.form.patchValue({ name, address, gstin, stateCode, registrationType, supplierCity: city, supplierPin: pin });
+    }
+    this.editingDetails.set(true);
+  }
+
+  retryGstLookup(): void {
+    this.lookupStartGstin.set(this.form.controls.gstin.value.trim().toUpperCase());
+    this.customersFacade.clearError();
+    this.editingDetails.set(false);
+  }
+
+  keepManualDetails(): void {
+    this.gstLookup.set(null);
+    this.customersFacade.clearError();
   }
 
   ngOnInit(): void {
@@ -142,7 +194,7 @@ export class AddCustomerOverlayComponent implements OnInit {
   }
 
   onSubmit(): void {
-    if (this.isSubmitting() || this.definitionAccess.blockingMessage()) {
+    if (!this.editingDetails() || this.isSubmitting() || this.definitionAccess.blockingMessage()) {
       return;
     }
     if (this.form.invalid) {
@@ -152,6 +204,7 @@ export class AddCustomerOverlayComponent implements OnInit {
     this.customersFacade.clearError();
     this.customersFacade.clearMutationStatus();
     const raw = this.form.getRawValue();
+    const lookup = this.matchingLookup();
     this.customersFacade.addCustomer({
       name: raw.name.trim(),
       phoneNumber: raw.phoneNumber.trim(),
@@ -166,7 +219,35 @@ export class AddCustomerOverlayComponent implements OnInit {
         ? { registrationType: raw.registrationType }
         : {}),
       stateCode: raw.stateCode || null,
+      ...this.supplierDetails(),
+      ...(lookup ? { gstLookupId: lookup.lookupId } : {}),
     });
+  }
+
+  private supplierDetails() {
+    const raw = this.form.getRawValue();
+    return this.alsoAddsSupplier() ? {
+      alsoAddAsSupplier: true,
+      supplierCity: raw.supplierCity.trim(),
+      supplierPin: raw.supplierPin.trim(),
+    } : {};
+  }
+
+  private validateSupplierFields(form: AbstractControl) {
+    if (form.get('alsoAddAsSupplier')?.value !== true
+      || form.get('registrationType')?.value === 'Uin'
+      || this.activeRole() !== 'Owner') {
+      return null;
+    }
+    const getText = (name: string) => String(form.get(name)?.value ?? '').trim();
+    const state = getText('stateCode') || gstinStateCode(getText('gstin'));
+    const errors = {
+      supplierAddressRequired: !getText('address'),
+      supplierStateRequired: !state,
+      supplierCityRequired: !getText('supplierCity'),
+      supplierPinRequired: !getText('supplierPin'),
+    };
+    return Object.values(errors).some(Boolean) ? errors : null;
   }
 
   private nullableTrimmed(value: string | null): string | null {

@@ -292,6 +292,7 @@ function getBankDetailsErrorMessage(error: ApiErrorPayload | undefined): string 
 
 // A tax profile is refused for the first rule it breaks; each refusal says what to correct.
 const TAX_PROFILE_ERROR_KEYS: Readonly<Record<string, string>> = {
+  'Shop.GstLookupExpired': 'shops.createGst.expired',
   'Shop.TaxRegimeRequired': 'errors.shops.taxRegimeRequired',
   'Shop.StateCodeInvalid': 'errors.shops.stateCodeInvalid',
   'Shop.GstinRequiredForRegime': 'errors.shops.gstinRequiredForRegime',

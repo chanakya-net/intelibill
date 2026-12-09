@@ -1,5 +1,6 @@
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Features.Shops.Commands.CreateShop;
+using Intelibill.Application.Features.Shops.GstLookup;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Interfaces;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -20,13 +21,16 @@ public class CreateShopCommandHandlerTests
     private CreateShopCommandHandler Handler() => new(
         _userRepository,
         _shopRepository,
-        _supplierRepository,
         _sessions,
         _tenantWriteScope,
         _unitOfWork,
         TimeProvider.System,
-        Substitute.For<IExpiryPolicyRepository>(),
-        Substitute.For<IShopSetupPreferencesRepository>(), _setup.Access);
+        new NewShopDefaults(
+            _supplierRepository,
+            Substitute.For<IExpiryPolicyRepository>(),
+            Substitute.For<IShopSetupPreferencesRepository>()),
+        _setup.Access,
+        Substitute.For<IShopGstLookupDrafts>());
 
     [Fact]
     public async Task HandleAsync_FirstShop_AssignsDefaultAndMovesTheRequestingSessionIntoIt()

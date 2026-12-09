@@ -98,6 +98,7 @@ handler	Intelibill.Application.Features.OfflineReconciliation.Commands.ResolveRe
 handler	Intelibill.Application.Features.OfflineReconciliation.Commands.SubmitRecoveryBundle.SubmitRecoveryBundleCommandHandler.HandleAsync	Recovery	M12	-
 handler	Intelibill.Application.Features.OfflineReconciliation.Queries.GetReconciliationCase.GetReconciliationCaseQueryHandler.HandleAsync	Recovery	M12	-
 handler	Intelibill.Application.Features.OfflineReconciliation.Queries.GetReconciliationCases.GetReconciliationCasesQueryHandler.HandleAsync	Recovery	M12	-
+handler	Intelibill.Application.Features.Parties.PreparePartyGstLookupHandler.HandleAsync	OperationalCapacity	M04	-
 handler	Intelibill.Application.Features.Payments.Commands.AllocatePayment.AllocatePaymentCommandHandler.HandleAsync	ExistingPayment	M08	-
 handler	Intelibill.Application.Features.Payments.Commands.ReversePayment.ReversePaymentCommandHandler.HandleAsync	ExistingPayment	M08	-
 handler	Intelibill.Application.Features.Payments.Queries.GetPartyBalances.GetPartyBalancesQueryHandler.HandleAsync	History	M05	-
@@ -142,6 +143,7 @@ handler	Intelibill.Application.Features.Shops.Commands.UpdateShop.UpdateShopComm
 handler	Intelibill.Application.Features.Shops.Commands.UpdateShopBankDetails.UpdateShopBankDetailsCommandHandler.HandleAsync	OperationalCapacity	M04	-
 handler	Intelibill.Application.Features.Shops.GstFilingProfile.DeclareGstFilingProfileCommandHandler.HandleAsync	BasicShopSetup	M02	-
 handler	Intelibill.Application.Features.Shops.GstFilingProfile.GetGstFilingProfileQueryHandler.HandleAsync	History	M05	-
+handler	Intelibill.Application.Features.Shops.GstLookup.PrepareShopGstLookupHandler.HandleAsync	OperationalCapacity	M04	-
 handler	Intelibill.Application.Features.Shops.PurchaseBasis.GetShopPurchaseBasisQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Shops.PurchaseBasis.SwitchShopPurchaseBasisCommandHandler.HandleAsync	OperationalCapacity	M04	-
 handler	Intelibill.Application.Features.Shops.Queries.GetMyShops.GetMyShopsQueryHandler.HandleAsync	Authentication	M01	-
@@ -460,6 +462,7 @@ route	POST api/licensing/shops/{shopId:guid}/reopening-requests/{closure:guid}	H
 route	POST api/licensing/shops/{shopId:guid}/trial	Billing	M01/M13	protected/request
 route	POST api/offline-reconciliation/recovery-submissions	Recovery	M12	protected/request
 route	POST api/offline-reconciliation/{caseId:guid}/resolve	Recovery	M12	protected/request
+route	POST api/parties/gst-lookup	OperationalCapacity	M04	protected/request
 route	POST api/payments/{receiptId:guid}/allocations	ExistingPayment	M08	protected/request
 route	POST api/payments/{receiptId:guid}/reversal	ExistingPayment	M08	protected/request
 route	POST api/posting-periods/{period}/close	SourceCorrection	M09	protected/request
@@ -485,6 +488,7 @@ route	POST api/services/{serviceId:guid}/activate	OperationalCapacity	M04	protec
 route	POST api/services/{serviceId:guid}/deactivate	OperationalCapacity	M04	protected/request
 route	POST api/shops	OperationalCapacity	M04	protected/source
 route	POST api/shops/default	Authentication	M01	protected/request
+route	POST api/shops/gst-lookup	OperationalCapacity	M04	protected/source
 route	POST api/shops/switch	Authentication	M01	protected/request
 route	POST api/shops/{shopId:guid}/invitations	OperationalCapacity	M04	protected/request
 route	POST api/supplier-bills	NewTrading	M03	protected/recover-then-source

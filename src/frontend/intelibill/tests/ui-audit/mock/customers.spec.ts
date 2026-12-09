@@ -115,6 +115,8 @@ test.describe('customers', () => {
       await page.getByRole('button', { name: /add customer/i }).click();
       const addOverlay = page.locator('.cdk-overlay-pane.add-customer-dialog [role="dialog"]');
       await expect(addOverlay).toBeVisible();
+      await addOverlay.getByTestId('create-gst-unregistered').check();
+      await addOverlay.getByTestId('create-gst-continue').click();
       await addOverlay.getByRole('button', { name: /add customer/i }).click();
       await expect(addOverlay.locator('input[formcontrolname="name"]')).toHaveClass(/ng-invalid/);
       await expect(addOverlay.locator('input[formcontrolname="phoneNumber"]')).toHaveClass(
@@ -142,10 +144,11 @@ test.describe('customers', () => {
       await expect(editOverlay.locator('input[formcontrolname="name"]')).toHaveValue('John Doe');
       await editOverlay.locator('input[formcontrolname="name"]').fill('Updated Audit Customer');
       await editOverlay.locator('input[formcontrolname="phoneNumber"]').fill('+919876543210');
+      await editOverlay.getByRole('combobox', { name: 'Credit policy' }).selectOption('NoCredit');
       await editOverlay.getByRole('button', { name: /edit customer/i }).click();
+      await expect(editOverlay).toBeHidden();
       expect(mutationRequests).toBe(2);
       expect(editPayload).toMatchObject({ name: 'Updated Audit Customer' });
-      await expect(editOverlay).toBeHidden();
       assertNoUnexpectedBrowserFailures(collector.failures);
     } finally {
       collector.dispose();
@@ -321,7 +324,7 @@ async function fillCustomerForm(
   await overlay.locator('input[formcontrolname="name"]').fill(values.name);
   await overlay.locator('input[formcontrolname="phoneNumber"]').fill(values.phoneNumber);
   await overlay.locator('input[formcontrolname="address"]').fill(values.address);
-  await overlay.getByRole('spinbutton', { name: 'Credit Limit ₹' }).fill(values.creditLimit);
+  await overlay.getByRole('spinbutton', { name: 'Credit Limit', exact: true }).fill(values.creditLimit);
 }
 
 async function openCustomerAccount(page: Page, customerName = 'John Doe'): Promise<Locator> {

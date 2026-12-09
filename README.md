@@ -14,7 +14,7 @@ Each project keeps its `README.md` (commands, local setup, required checks) and 
 | Licensing service | `src/backend/licensing` | [README](src/backend/licensing/README.md), [architecture](src/backend/licensing/architecture_doc/architecture.md) |
 | Shared backend libraries | `src/backend/shared` | [README](src/backend/shared/README.md), [architecture](src/backend/shared/architecture_doc/architecture.md) |
 | Barcode master API | `src/backend/barcode-master-api` | [README](src/backend/barcode-master-api/README.md), [architecture](src/backend/barcode-master-api/architecture_doc/architecture.md) |
-| HSN finder AI | `src/backend/hsn-finder-ai` | [README](src/backend/hsn-finder-ai/README.md), [architecture](src/backend/hsn-finder-ai/architecture_doc/architecture.md) |
+| intelliBill GST Info Finder | `src/backend/hsn-finder-ai` | [README](src/backend/hsn-finder-ai/README.md), [architecture](src/backend/hsn-finder-ai/architecture_doc/architecture.md) |
 | Merchant web | `src/frontend/intelibill` | [README](src/frontend/intelibill/README.md), [architecture](src/frontend/intelibill/architecture_doc/architecture.md), [patterns](src/frontend/intelibill/architecture_doc/patterns.md) |
 | Admin web | `src/frontend/licensing` | [README](src/frontend/licensing/README.md), [architecture](src/frontend/licensing/architecture_doc/architecture.md) |
 | Shared web packages (`@intelibill/ui`, `@intelibill/api`) | `src/frontend/shared` | [README](src/frontend/shared/README.md), [architecture](src/frontend/shared/architecture_doc/architecture.md) |
@@ -63,7 +63,7 @@ The script wires all signed channels bidirectionally — including licensing-to-
 | Merchant web | `http://127.0.0.1:4000` |
 | Licensing API | `http://127.0.0.1:5278` |
 | Admin web | `http://127.0.0.1:4001` |
-| HSN finder | `http://127.0.0.1:5279` |
+| intelliBill GST Info Finder | `http://127.0.0.1:5279` |
 | Mail capture (Mailpit) | `http://127.0.0.1:8025` |
 | Azurite Blob emulator | `http://127.0.0.1:10000` |
 | PostgreSQL | `localhost:5432` |
