@@ -14,8 +14,10 @@ Design, identities and invariants: [architecture_doc/architecture.md](architectu
 
 Real tfvars, state and saved plans never go in Git.
 
-Dev references the `new-relic-api-key` Key Vault secret by default. Enter its value out of band before
-deploying; set `new_relic_api_key_secret_name = null` only for initial placeholder provisioning.
+Dev sets the Merchant API's New Relic service name to `Intelibill.Api.Dev` and its minimum log level to
+`Information` so the Dev dashboard receives successful request logs. Dev references the `new-relic-api-key`
+Key Vault secret by default. Enter its value out of band before deploying. Set
+`new_relic_api_key_secret_name = null` only for initial placeholder provisioning.
 
 ## Local checks
 

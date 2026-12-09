@@ -98,7 +98,11 @@ output "resolved_contract" {
           startswith(setting.name, "HsnService__") ||
           startswith(setting.name, "FileStorage__") ||
           startswith(setting.name, "Audit__") ||
-          setting.name == "Observability__NewRelic__ApiKey"
+          contains([
+            "Observability__NewRelic__ApiKey",
+            "Observability__NewRelic__ServiceName",
+            "Observability__Logging__MinimumLevel",
+          ], setting.name)
         )
       ]
       secret_references = nonsensitive([

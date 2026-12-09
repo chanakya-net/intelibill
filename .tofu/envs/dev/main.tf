@@ -64,8 +64,10 @@ module "environment_infrastructure" {
     max_pool_size = 12
   }
   new_relic_otlp_endpoint       = "https://otlp.eu01.nr-data.net:4318"
-  mail_delivery                 = local.merchant_mail_delivery
+  new_relic_service_name        = "Intelibill.Api.Dev"
   new_relic_api_key_secret_name = var.new_relic_api_key_secret_name
+  api_log_minimum_level         = "Information"
+  mail_delivery                 = local.merchant_mail_delivery
   hsn_service                   = local.merchant_hsn_service
   file_storage = {
     service_uri    = local.tenant_files_blob_uri

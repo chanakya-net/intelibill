@@ -865,7 +865,7 @@ run "owns_foundation_and_wires_dev_workloads" {
   }
 }
 
-run "new_relic_is_enabled_by_default" {
+run "new_relic_dev_settings_are_applied_by_default" {
   command = plan
   variables {
     subscription_id = "00000000-0000-0000-0000-000000000001"
@@ -877,6 +877,18 @@ run "new_relic_is_enabled_by_default" {
       if setting.name == "Observability__NewRelic__ApiKey"
     ], "new-relic-api-key")
     error_message = "Dev must attach the New Relic Key Vault secret by default."
+  }
+
+  assert {
+    condition = {
+      for setting in module.environment_infrastructure.resolved_contract.api.env :
+      setting.name => setting.value
+      if contains(["Observability__NewRelic__ServiceName", "Observability__Logging__MinimumLevel"], setting.name)
+      } == {
+      Observability__NewRelic__ServiceName = "Intelibill.Api.Dev"
+      Observability__Logging__MinimumLevel = "Information"
+    }
+    error_message = "Dev must use the New Relic dashboard service name and emit successful request logs."
   }
 }
 
