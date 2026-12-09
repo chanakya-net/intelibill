@@ -86,6 +86,8 @@ the view keeps showing what it has until the new answer arrives.
   scroll the surrounding content as needed to reach every control.
 - Tills & day close uses the server's session count to show a single panel when no sessions exist. An empty status
   filter keeps the session history controls available. The fixed-size history pager appears when another page is reachable.
+- Discount Rules shows a compact empty state below the filters when there are no matches. It keeps a selected rule's
+  details after disabling it and shows its fixed-size pager when another page is reachable.
 - The till inspector pages transactions and source records independently of session history. Its pager follows the
   active collection's total and sizes pages to the available height using rendered rows. Inventory editors group fields above
   full-width policy or stock summaries so an expanded section can use the entire dialog width.

@@ -30,6 +30,10 @@
   gap: 0.65rem;
 }
 
+.discounts-card--compact {
+  flex: none;
+}
+
 .discounts-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(18rem, 0.75fr);

@@ -1,3 +1,6 @@
+@let hasRows = listItems().length > 0;
+@let hasSelection = selectedRuleId() !== null;
+@let hasWorkspace = hasRows || hasSelection;
 <section class="discounts-page ib-table-page">
   <ib-page-header
     [eyebrow]="'shell.manageDiscounts' | transloco"
@@ -5,15 +8,19 @@
     [subtitle]="'discounts.subtitle' | transloco"
   >
     <div ibHeaderMeta class="discounts-meta">
-      <ib-tag tone="primary">
-        {{ 'discounts.showingCount' | transloco: { visible: listItems().length, total: totalCount() } }}
-      </ib-tag>
+      @if (hasRows) {
+        <ib-tag tone="primary">
+          {{ 'discounts.showingCount' | transloco: { visible: listItems().length, total: totalCount() } }}
+        </ib-tag>
+      }
       @if (selectedRule()) {
         <ib-tag>{{ selectedRuleTitle() }}</ib-tag>
       }
-      <ib-tag>
-        {{ 'discounts.pagination.pageInfo' | transloco: { page: pageNumber(), total: totalCount() } }}
-      </ib-tag>
+      @if (hasRows) {
+        <ib-tag>
+          {{ 'discounts.pagination.pageInfo' | transloco: { page: pageNumber(), total: totalCount() } }}
+        </ib-tag>
+      }
     </div>
 
     <div ibHeaderActions class="discounts-header-actions">
@@ -36,7 +43,9 @@
     </div>
   </ib-page-header>
 
-  <ib-kpi-strip [items]="kpiItems()" [ariaLabel]="'discounts.summary.ariaLabel' | transloco" />
+  @if (hasRows) {
+    <ib-kpi-strip [items]="kpiItems()" [ariaLabel]="'discounts.summary.ariaLabel' | transloco" />
+  }
 
   @if (listError()) {
     <div class="error">
@@ -54,7 +63,7 @@
       </div>
     </ib-card>
   } @else {
-    <ib-card class="ib-table-fill">
+    <ib-card class="ib-table-fill" [class.discounts-card--compact]="!hasWorkspace">
       <app-discounts-filter-bar
         [searchValue]="searchValue()"
         [statusFilter]="statusFilter()"
@@ -66,10 +75,11 @@
         (sortValueChange)="onSortChange($event)"
       />
 
-      <div class="discounts-workspace ib-table-fill">
-        <div class="discounts-list-surface ib-table-fill">
+      @if (!listError()) {
+      <div [class.discounts-workspace]="hasWorkspace" [class.ib-table-fill]="hasWorkspace">
+        <div class="discounts-list-surface" [class.ib-table-fill]="hasWorkspace">
           <app-discounts-table
-            class="ib-table-fill"
+            [class.ib-table-fill]="hasWorkspace"
             [listItems]="listItems()"
             [listLoading]="listLoading()"
             [selectedRuleId]="selectedRuleId()"
@@ -84,6 +94,7 @@
           />
         </div>
 
+        @if (hasSelection) {
         <aside class="detail-panel">
           <header class="detail-panel__header">
             <div class="min-w-0">
@@ -248,7 +259,9 @@
             />
           }
         </aside>
+        }
       </div>
+      }
     </ib-card>
   }
 

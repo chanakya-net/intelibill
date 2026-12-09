@@ -36,19 +36,6 @@
   background: var(--ib-primary-soft);
 }
 
-.discounts-empty {
-  padding: 2rem 1rem;
-  border: 1px solid var(--ib-border);
-  border-radius: var(--ib-radius-lg);
-  background: var(--ib-surface);
-  color: var(--ib-muted);
-  text-align: center;
-
-  p {
-    margin: 0;
-  }
-}
-
 .discounts-pagination {
   display: flex;
   align-items: center;

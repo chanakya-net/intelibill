@@ -34,6 +34,7 @@ sessions. When sessions exist, select one to page through its transactions or so
 many rows as its height allows before paging.
 Open **Session details** for cash totals, counts and review actions. Use the
 [table layout pattern](architecture_doc/patterns.md#tables-and-record-lists) for new records screens.
+Discount Rules keeps search, filters and **Create rule** available when there are no matching rules.
 
 When changing an active paid plan or its billing period, checkout shows the full new price, the credit for unused
 paid time and the balance due. A full month or year starts when the switch takes effect. If the credit covers

@@ -2,9 +2,11 @@
   <app-page-skeleton variant="table" [rows]="5" [label]="'common.loading' | transloco" />
 } @else {
   @if (listItems.length === 0) {
-    <div class="discounts-empty" data-testid="discounts-empty">
-      <p>{{ 'discounts.list.empty' | transloco }}</p>
-    </div>
+    <ib-empty-state
+      data-testid="discounts-empty"
+      [icon]="emptyIcon"
+      [description]="'discounts.list.empty' | transloco"
+    />
   } @else {
     <div class="table-scroll ib-table-fill">
       <div
@@ -53,6 +55,7 @@
     </div>
   }
 
+  @if (showPagination) {
   <div class="discounts-pagination">
     <button
       ibButton
@@ -83,4 +86,5 @@
       <svg lucideChevronRight [size]="15" />
     </button>
   </div>
+  }
 }
