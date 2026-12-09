@@ -187,6 +187,23 @@ public sealed class ShopGstLookupTests : IAsyncLifetime, IDisposable
         Assert.Equal(45, (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("retryAfterSeconds").GetInt32());
     }
 
+    [Fact]
+    public async Task Lookup_WithExcessiveRetryAfter_CapsDelayToFiveMinutes()
+    {
+        _upstream.Responder = _ => new HttpResponseMessage(HttpStatusCode.Accepted)
+        {
+            Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromHours(12)) }
+        };
+        using var client = CreateClient(_factory);
+        var token = await RegisterAsync(client);
+
+        using var response = await client.SendAsync(AuthedPost(LookupRoute, token, new { gstin = Gstin }));
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.Equal(TimeSpan.FromSeconds(300), response.Headers.RetryAfter?.Delta);
+        Assert.Equal(300, (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("retryAfterSeconds").GetInt32());
+    }
+
     private static async Task<Guid> LookupIdAsync(HttpClient client, string token)
     {
         using var response = await client.SendAsync(AuthedPost(LookupRoute, token, new { gstin = Gstin }));

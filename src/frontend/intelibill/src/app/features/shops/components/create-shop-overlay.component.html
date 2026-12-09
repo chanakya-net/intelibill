@@ -172,6 +172,11 @@
                 <div class="create-gst-prefill" role="status" data-testid="create-gst-prefill">
                   <strong>{{ 'shops.createGst.fetched' | transloco }}</strong>
                   <p>{{ 'shops.createGst.review' | transloco }}</p>
+                  @if (inactiveLookupStatus(); as status) {
+                    <p class="ib-field__error" role="alert" data-testid="gst-inactive-status">
+                      {{ 'shops.createGst.inactiveStatus' | transloco: { status } }}
+                    </p>
+                  }
                 </div>
               }
 
@@ -208,6 +213,9 @@
                 @if (shopForm.controls.address.hasError('required') && shopForm.controls.address.touched) {
                   <p class="ib-field__error">{{ 'shops.validation.addressRequired' | transloco }}</p>
                 }
+                @if (shopForm.controls.address.hasError('maxlength') && shopForm.controls.address.touched) {
+                  <p class="ib-field__error">{{ 'shops.validation.addressMaxLength' | transloco }}</p>
+                }
               </div>
 
               <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-12">
@@ -225,6 +233,9 @@
                   @if (shopForm.controls.city.hasError('required') && shopForm.controls.city.touched) {
                     <p class="ib-field__error">{{ 'shops.validation.cityRequired' | transloco }}</p>
                   }
+                  @if (shopForm.controls.city.hasError('maxlength') && shopForm.controls.city.touched) {
+                    <p class="ib-field__error">{{ 'shops.validation.cityMaxLength' | transloco }}</p>
+                  }
                 </div>
 
                 <div class="ib-field sm:col-span-4">
@@ -241,6 +252,9 @@
                   @if (shopForm.controls.state.hasError('required') && shopForm.controls.state.touched) {
                     <p class="ib-field__error">{{ 'shops.validation.stateRequired' | transloco }}</p>
                   }
+                  @if (shopForm.controls.state.hasError('maxlength') && shopForm.controls.state.touched) {
+                    <p class="ib-field__error">{{ 'shops.validation.stateMaxLength' | transloco }}</p>
+                  }
                 </div>
 
                 <div class="ib-field sm:col-span-3">
@@ -256,6 +270,9 @@
                   />
                   @if (shopForm.controls.pincode.hasError('required') && shopForm.controls.pincode.touched) {
                     <p class="ib-field__error">{{ 'shops.validation.pincodeRequired' | transloco }}</p>
+                  }
+                  @if (shopForm.controls.pincode.hasError('maxlength') && shopForm.controls.pincode.touched) {
+                    <p class="ib-field__error">{{ 'shops.validation.pincodeMaxLength' | transloco }}</p>
                   }
                 </div>
               </div>

@@ -363,4 +363,46 @@ describe('AddCustomerOverlayComponent', () => {
     expect(component.form.controls.name.hasError('required')).toBe(true);
     expect(component.form.controls.phoneNumber.hasError('required')).toBe(true);
   });
+
+  it('re-applies GSTIN when re-looking up the same registration and warns on inactive status', () => {
+    const { component, fixture, facade } = setup();
+    const base = {
+      lookupId: 'lookup-1',
+      gstin: '29ABCDE1234F1ZW',
+      legalName: 'Fresh Foods LLP',
+      tradeName: 'Fresh Foods',
+      status: 'Cancelled',
+      taxpayerType: 'Composition Scheme',
+      address: {
+        full: '42 MG Road', city: 'Bengaluru', district: null,
+        state: 'Karnataka', stateCode: '29', pincode: '560001',
+      },
+      eInvoiceEnabled: null,
+    };
+    component.startDetails({ kind: 'lookup', registration: base });
+    fixture.detectChanges();
+
+    expect(component.form.controls.registrationType.value).toBe('Composition');
+    expect(component.inactiveLookupStatus()).toBe('Cancelled');
+    expect(document.querySelector('[data-testid="gst-inactive-status"]')).not.toBeNull();
+
+    component.form.controls.gstin.setValue('29ABCDE1234F2ZV');
+    component.form.controls.phoneNumber.setValue('+919811111111');
+    component.startDetails({ kind: 'lookup', registration: { ...base, lookupId: 'lookup-2' } });
+    component.onSubmit();
+
+    expect(component.form.controls.gstin.value).toBe('29ABCDE1234F1ZW');
+    expect(facade.addCustomer).toHaveBeenCalledWith(expect.objectContaining({ gstLookupId: 'lookup-2' }));
+  });
+
+  it('blocks resubmission while GST lookup expired error is active', () => {
+    const { component, facade } = setup();
+    (facade.errorMessage as unknown as { set(value: string): void }).set('shops.createGst.expired');
+    component.form.patchValue({ name: 'Alice', phoneNumber: '+919812345678' });
+
+    expect(component.gstLookupExpired()).toBe(true);
+    expect(component.submitDisabled()).toBe(true);
+    component.onSubmit();
+    expect(facade.addCustomer).not.toHaveBeenCalled();
+  });
 });

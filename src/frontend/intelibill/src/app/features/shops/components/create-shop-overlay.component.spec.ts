@@ -461,4 +461,33 @@ describe('CreateShopOverlayComponent', () => {
     expect(component.shopForm.controls.gstNumber.value).toBe('');
     expect(document.querySelector('#shop-gst')).toBeNull();
   });
+
+  it('falls back to district for city, bounds long address, and maps Composition Taxpayer', () => {
+    const { component } = setup(true);
+    component.startBasics({
+      kind: 'lookup',
+      registration: {
+        lookupId: 'lookup-comp',
+        gstin: '29ABCDE1234F1ZW',
+        legalName: 'District Traders LLP',
+        tradeName: 'District Traders',
+        status: 'Active',
+        taxpayerType: 'Composition Taxpayer',
+        address: {
+          full: 'A'.repeat(350),
+          city: null,
+          district: 'Bengaluru Urban',
+          state: 'Karnataka',
+          stateCode: '29',
+          pincode: '560004',
+        },
+        eInvoiceEnabled: null,
+      },
+    });
+
+    expect(component.shopForm.controls.city.value).toBe('Bengaluru Urban');
+    expect(component.shopForm.controls.address.value.length).toBe(320);
+    expect(component.shopForm.controls.address.valid).toBe(true);
+    expect(component.shopForm.controls.taxRegime.value).toBe('Composition');
+  });
 });

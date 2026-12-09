@@ -107,14 +107,16 @@ The service is released with the merchant stack, before the merchant API, as the
 `intelibill-dev-hsn-finder`. OpenTofu points the merchant API's `HsnService:BaseUrl` at its internal origin. An
 operator sets the secrets in the Dev Key Vault; the repository holds only their names.
 
-The Key Vault mappings below configure HSN lookup. To enable GST lookup in a hosted environment, supply the
-selected provider's key as a secret-backed `GstLookup__IndiaCos__ApiKey` or `GstLookup__GstinApi__ApiKey`
-environment variable. Set `GstLookup__Provider=GstinApi` when selecting GstinApi.
+The Key Vault mappings below configure both HSN and GST lookups in Azure Dev. OpenTofu wires both GST provider
+secrets via secret-scoped Key Vault references and selects the active provider with `GstLookup__Provider`
+(controlled by `TOFU_DEV_GST_LOOKUP_PROVIDER`, default `IndiaCos`).
 
 | Key Vault secret | GST Info Finder setting | Merchant API setting |
 |---|---|---|
 | `hsn-ai-api-key` | `Ai:ApiKey` | |
 | `hsn-service-api-key` | `ApiKey:Key` | `HsnService:ApiKey` |
+| `hsn-gst-indiacos-api-key` | `GstLookup:IndiaCos:ApiKey` | |
+| `hsn-gst-gstinapi-api-key` | `GstLookup:GstinApi:ApiKey` | |
 | `hsn-ai-endpoint` | `Ai:Endpoint`, unless the `TOFU_DEV_HSN_AI_ENDPOINT` GitHub variable is set | |
 | `hsn-ai-model` | `Ai:Model` (`gpt-6-luna`), unless the `TOFU_DEV_HSN_AI_MODEL` GitHub variable is set | |
 

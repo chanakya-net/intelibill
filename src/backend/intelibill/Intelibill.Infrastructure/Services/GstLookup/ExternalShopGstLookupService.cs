@@ -49,10 +49,12 @@ internal sealed class ExternalShopGstLookupService(IHttpClientFactory httpClient
         }
     }
 
+    private const int MaxRetryAfterSeconds = 300;
+
     private int RetryAfterSeconds(RetryConditionHeaderValue? retryAfter)
     {
         var delay = retryAfter?.Delta ?? (retryAfter?.Date - timeProvider.GetUtcNow());
-        return (int)Math.Clamp(Math.Ceiling(delay?.TotalSeconds ?? 60), 1, int.MaxValue);
+        return (int)Math.Clamp(Math.Ceiling(delay?.TotalSeconds ?? 60), 1, MaxRetryAfterSeconds);
     }
 
     private static async Task<ErrorOr<ExternalShopGstLookup>> ReadRegistrationAsync(

@@ -217,4 +217,34 @@ describe('AddSupplierOverlayComponent', () => {
     expect(component.form.controls.name.value).toBe('Fresh Foods');
     expect(suppliersFacade.addSupplier).not.toHaveBeenCalled();
   });
+
+  it('re-applies GSTIN on same-registration re-lookup and blocks resubmit on expired lookup', () => {
+    const component = setup();
+    const base = {
+      lookupId: 'lookup-1',
+      gstin: '29ABCDE1234F1ZW',
+      legalName: 'Fresh Foods LLP',
+      tradeName: 'Fresh Foods',
+      status: 'Active',
+      taxpayerType: 'Composition Scheme',
+      address: {
+        full: '42 MG Road', city: 'Bengaluru', district: null,
+        state: 'Karnataka', stateCode: '29', pincode: '560001',
+      },
+      eInvoiceEnabled: null,
+    };
+    component.startDetails({ kind: 'lookup', registration: base });
+    component.form.controls.gst.controls.gstin.setValue('29ABCDE1234F2ZV');
+    component.startDetails({ kind: 'lookup', registration: { ...base, lookupId: 'lookup-2' } });
+    component.onSubmit();
+
+    expect(component.form.controls.gst.controls.gstin.value).toBe('29ABCDE1234F1ZW');
+    expect(suppliersFacade.addSupplier).toHaveBeenCalledWith(expect.objectContaining({ gstLookupId: 'lookup-2' }));
+
+    suppliersFacade.addSupplier.mockReset();
+    errorSignal.set('shops.createGst.expired');
+    component.onSubmit();
+    expect(component.submitDisabled()).toBe(true);
+    expect(suppliersFacade.addSupplier).not.toHaveBeenCalled();
+  });
 });

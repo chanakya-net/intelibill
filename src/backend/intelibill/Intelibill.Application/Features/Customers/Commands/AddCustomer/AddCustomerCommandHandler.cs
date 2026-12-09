@@ -35,6 +35,8 @@ public sealed class AddCustomerCommandHandler(
             || command.CreditPolicyMode != CreditPolicyMode.NoCredit;
         if (!mayChangeCredit.Value && grantsCredit)
             return Errors.CustomerCredit.SettingsChangeNotPermitted;
+        if (command.AlsoAddAsSupplier && command.Session.ActiveShopRole != nameof(ShopRole.Owner))
+            return Errors.Supplier.UserIsNotOwner;
 
         try
         {
@@ -59,8 +61,6 @@ public sealed class AddCustomerCommandHandler(
     {
         if (lease.Decision.EnforcedDenial() is { } denial)
             return denial;
-        if (command.AlsoAddAsSupplier && command.Session.ActiveShopRole != nameof(ShopRole.Owner))
-            return Errors.Supplier.UserIsNotOwner;
 
         var customer = Customer.Create(
             command.ShopId,
@@ -84,7 +84,8 @@ public sealed class AddCustomerCommandHandler(
 
         if (command.AlsoAddAsSupplier)
         {
-            var added = await counterpart.StageSupplierAsync(customer, command.SupplierCity, command.SupplierPin, cancellationToken);
+            var added = await counterpart.StageSupplierAsync(
+                customer, command.SupplierCity, command.SupplierPin, cancellationToken, lookup.Value?.LegalName);
             if (added.IsError)
                 return added.Errors;
         }

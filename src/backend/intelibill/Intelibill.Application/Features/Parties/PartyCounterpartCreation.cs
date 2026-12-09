@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
+using Gstin = Intelibill.Domain.Common.Gstin;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -9,7 +10,12 @@ namespace Intelibill.Application.Features.Parties;
 
 public sealed class PartyCounterpartCreation(ICustomerRepository customers, ISupplierRepository suppliers)
 {
-    public async Task<ErrorOr<Success>> StageSupplierAsync(Customer customer, string? city, string? pin, CancellationToken ct)
+    public async Task<ErrorOr<Success>> StageSupplierAsync(
+        Customer customer,
+        string? city,
+        string? pin,
+        CancellationToken ct,
+        string? legalName = null)
     {
         var registrationType = customer.EffectiveRegistrationType switch
         {
@@ -22,7 +28,12 @@ public sealed class PartyCounterpartCreation(ICustomerRepository customers, ISup
         if (registrationType is null)
             return Errors.Party.CounterpartRegistrationUnsupported;
 
-        var profile = SupplierGstProfile.Create(registrationType.Value, customer.Gstin, customer.StateCode, null, null);
+        var pan = customer.Gstin is { Length: Gstin.Length } gstin ? gstin[2..12] : null;
+        var boundedLegalName = legalName?.Trim() is { Length: > 0 } trimmed
+            ? trimmed[..Math.Min(trimmed.Length, SupplierGstProfile.LegalNameMaxLength)]
+            : null;
+        var profile = SupplierGstProfile.Create(
+            registrationType.Value, customer.Gstin, customer.StateCode, pan, boundedLegalName);
         if (profile.IsError)
             return profile.Errors;
         if (await SupplierGstinExistsAsync(customer.ShopId, profile.Value.Gstin, ct))

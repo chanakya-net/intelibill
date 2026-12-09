@@ -1311,7 +1311,11 @@
       "stateRequired": "State is required.",
       "pincodeRequired": "Pincode is required.",
       "gstInvalid": "Enter a valid Indian GSTIN.",
-      "ifscInvalid": "Enter a valid Indian IFSC code (e.g. SBIN0001234)."
+      "ifscInvalid": "Enter a valid Indian IFSC code (e.g. SBIN0001234).",
+      "addressMaxLength": "Address must be 320 characters or fewer.",
+      "cityMaxLength": "City must be 120 characters or fewer.",
+      "stateMaxLength": "State must be 120 characters or fewer.",
+      "pincodeMaxLength": "Pincode must be 16 characters or fewer."
     },
     "defaultStore": {
       "close": "Close default store selection",
@@ -1410,7 +1414,9 @@
       "eInvoiceConfirm": "Confirm whether e-invoicing applies to this shop.",
       "expired": "The GST lookup has expired. Look up the GSTIN again or keep the reviewed details as a manual entry.",
       "retry": "Look up GSTIN again",
-      "useManualDetails": "Keep details as manual entry"
+      "useManualDetails": "Keep details as manual entry",
+      "inactiveStatus": "GST lookup reports registration status as {{ status }}. Review carefully before saving.",
+      "forbidden": "GST lookup is not permitted for this shop right now."
     },
     "createFlow": {
       "stepBasics": "Basics & Address",

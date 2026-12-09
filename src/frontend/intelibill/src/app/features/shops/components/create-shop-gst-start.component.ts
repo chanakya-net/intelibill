@@ -15,7 +15,7 @@ import { ShopService } from '../services/shop.service';
       (completed)="completed.emit($event)"
     />
   `,
-  styleUrl: './create-shop-gst-start.component.scss',
+  host: { class: 'flex flex-1 min-w-0 flex-col' },
 })
 export class CreateShopGstStartComponent {
   private readonly shopService = inject(ShopService);

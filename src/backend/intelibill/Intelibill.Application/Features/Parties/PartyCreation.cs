@@ -17,17 +17,17 @@ public sealed class PartyCreation(
             drafts.Remove(id);
     }
 
-    public ErrorOr<Success> StageLookup(Customer customer, SessionClaims session, Guid? lookupId) =>
+    public ErrorOr<ShopGstLookupDraft?> StageLookup(Customer customer, SessionClaims session, Guid? lookupId) =>
         StageLookup(session, lookupId, customer.Id, customer.Gstin, GstLookupPartyType.Customer);
 
-    public ErrorOr<Success> StageLookup(Supplier supplier, SessionClaims session, Guid? lookupId) =>
+    public ErrorOr<ShopGstLookupDraft?> StageLookup(Supplier supplier, SessionClaims session, Guid? lookupId) =>
         StageLookup(session, lookupId, supplier.Id, supplier.Gstin, GstLookupPartyType.Supplier);
 
-    private ErrorOr<Success> StageLookup(
+    private ErrorOr<ShopGstLookupDraft?> StageLookup(
         SessionClaims session, Guid? lookupId, Guid partyId, string? gstin, GstLookupPartyType partyType)
     {
         if (lookupId is not { } id)
-            return Result.Success;
+            return (ShopGstLookupDraft?)null;
 
         var lookup = drafts.Find(id, session.UserId, session.SessionId);
         if (lookup?.PartyScope is not { } scope || scope.ShopId != session.ActiveShopId ||
@@ -40,6 +40,6 @@ public sealed class PartyCreation(
             : PartyGstLookupSnapshot.ForSupplier(id, scope.ShopId, partyId, lookup.Gstin, lookup.Provider,
                 lookup.RetrievedAt, lookup.ResponseJson);
         snapshots.Add(snapshot);
-        return Result.Success;
+        return lookup;
     }
 }

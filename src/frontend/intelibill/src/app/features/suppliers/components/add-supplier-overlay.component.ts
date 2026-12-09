@@ -17,7 +17,7 @@ import { PartyGstLookupService } from '../../../core/services/party-gst-lookup.s
 import { InputValidators } from '../../../shared/forms/input-validation';
 import type { GstLookupResult, GstSetupChoice } from '../../../shared/gst/gst-registration-lookup.models';
 import { GstRegistrationStartComponent } from '../../../shared/gst/gst-registration-start.component';
-import { partyGstPrefill } from '../../../shared/gst/party-gst-prefill';
+import { inactiveGstStatusLabel, partyGstPrefill } from '../../../shared/gst/party-gst-prefill';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { SupplierGstFieldsComponent } from './supplier-gst-fields.component';
@@ -89,6 +89,14 @@ export class AddSupplierOverlayComponent implements OnInit {
     const registered = supplierNeedsGstin(this.registrationType());
     return registered && lookup?.gstin === this.gstin().trim().toUpperCase() ? lookup : null;
   });
+  readonly inactiveLookupStatus = computed(() => inactiveGstStatusLabel(this.matchingLookup()));
+  readonly gstLookupExpired = computed(() => this.serverError() === 'shops.createGst.expired');
+  readonly lookupActionLabelKey = computed(() =>
+    this.matchingLookup() ? 'shops.createGst.retry' : 'parties.createGst.find',
+  );
+  readonly submitDisabled = computed(() =>
+    this.isSubmitting() || !!this.definitionAccess.blockingMessage() || this.gstLookupExpired(),
+  );
   private readonly customerSelected = toSignal(this.form.controls.alsoAddAsCustomer.valueChanges, { initialValue: false });
 
   startDetails(choice: GstSetupChoice): void {
@@ -97,12 +105,16 @@ export class AddSupplierOverlayComponent implements OnInit {
     this.gstLookup.set(lookup);
     if (choice.kind === 'unregistered') {
       this.form.controls.gst.patchValue({ gstin: '', registrationType: 'Unregistered', pan: '', legalName: '' });
-    } else if (lookup && lookup.gstin !== previous?.gstin) {
+    } else if (lookup) {
       const { name, address, city, pin, registrationType, gstin, stateCode, legalName } = partyGstPrefill(lookup);
-      this.form.patchValue({
-        name, address, city, pin,
-        gst: { registrationType, gstin, stateCode, legalName, pan: gstin.slice(2, 12) },
-      });
+      if (lookup.gstin !== previous?.gstin) {
+        this.form.patchValue({
+          name, address, city, pin,
+          gst: { registrationType, gstin, stateCode, legalName, pan: gstin.slice(2, 12) },
+        });
+      } else {
+        this.form.controls.gst.patchValue({ gstin, stateCode, pan: gstin.slice(2, 12) });
+      }
     }
     this.editingDetails.set(true);
   }
@@ -131,7 +143,7 @@ export class AddSupplierOverlayComponent implements OnInit {
   }
 
   onSubmit(): void {
-    if (!this.editingDetails() || this.isSubmitting() || this.definitionAccess.blockingMessage()) {
+    if (!this.editingDetails() || this.submitDisabled()) {
       return;
     }
     if (this.form.invalid) {

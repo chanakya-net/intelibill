@@ -33,6 +33,7 @@ import { distinctUntilChanged, map, skip, startWith } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { RootState } from '../../../core/state/app.state';
+import { inactiveGstStatusLabel } from '../../../shared/gst/party-gst-prefill';
 import {
   type ShopSetupAccess,
   setupLicenceError,
@@ -106,6 +107,7 @@ export class CreateShopOverlayComponent implements OnInit {
     const lookup = this.lookup();
     return lookup?.gstin === toOptionalGstin(this.gstNumber()) ? lookup : null;
   });
+  readonly inactiveLookupStatus = computed(() => inactiveGstStatusLabel(this.matchingLookup()));
   readonly gstLookupExpired = computed(() => this.serverError() === 'shops.createGst.expired');
 
   constructor() {

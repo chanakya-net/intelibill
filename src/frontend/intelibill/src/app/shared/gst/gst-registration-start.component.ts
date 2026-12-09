@@ -36,6 +36,7 @@ export class GstRegistrationStartComponent implements OnInit {
   readonly completed = output<GstSetupChoice>();
   readonly copy = computed(() => this.party() ? PARTY_GST_COPY : SHOP_GST_COPY);
   readonly canCancel = input(false);
+  readonly blocked = input(false);
   readonly cancelled = output<void>();
   readonly hasGstin = new FormControl<'registered' | 'unregistered' | ''>('', { nonNullable: true });
   readonly gstin = new FormControl('', {
@@ -52,7 +53,7 @@ export class GstRegistrationStartComponent implements OnInit {
   readonly lookupErrorId = computed(() => `${this.idPrefix()}-lookup-error`);
   readonly titleId = computed(() => `${this.idPrefix()}-gst-title`);
   readonly lookupDescribedBy = computed(() => (this.lookupError() ? this.lookupErrorId() : null));
-  readonly findDisabled = computed(() => this.loading() || this.retryAfter() !== null);
+  readonly findDisabled = computed(() => this.loading() || this.retryAfter() !== null || this.blocked());
   readonly findLabelKey = computed(() => (this.loading() ? this.copy().finding : this.copy().find));
 
   constructor() {
@@ -101,7 +102,7 @@ export class GstRegistrationStartComponent implements OnInit {
   }
 
   find(): void {
-    if (this.loading() || this.retryAfter() !== null) {
+    if (this.findDisabled()) {
       return;
     }
 
@@ -172,8 +173,21 @@ function lookupErrorKey(error: { error?: unknown; status?: number }): string {
       return 'shops.createGst.invalid';
     case 'Shop.GstLookupNotFound':
       return 'shops.createGst.notFound';
+    case 'Supplier.UserIsNotOwner':
+      return 'errors.suppliers.onlyOwnerCanManageSuppliers';
+    case 'Auth.SessionInvalidated':
+      return 'errors.auth.sessionVerificationFailed';
     default:
-      return error.status === 429 ? 'shops.createGst.throttled' : 'shops.createGst.unavailable';
+      if (error.status === 429) {
+        return 'shops.createGst.throttled';
+      }
+      if (error.status === 401) {
+        return 'errors.auth.sessionVerificationFailed';
+      }
+      if (error.status === 403) {
+        return 'shops.createGst.forbidden';
+      }
+      return 'shops.createGst.unavailable';
   }
 }
 

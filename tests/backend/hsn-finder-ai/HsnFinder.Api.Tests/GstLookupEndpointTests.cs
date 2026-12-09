@@ -249,6 +249,22 @@ public sealed class GstLookupEndpointTests
     }
 
     [Fact]
+    public async Task Get_WithEmptyIndiaCosAddressObject_ReturnsNullAddress()
+    {
+        const string json = """{"gstin":"27AAOCM9194L2ZF","legal_name":"Example Ltd","address":{}}""";
+        var upstream = new StubGstProvider(HttpStatusCode.OK, json);
+        await using var factory = CreateFactory(upstream, "IndiaCos");
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", "shared-key");
+
+        using var response = await client.GetAsync(Route + Gstin);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("data").GetProperty("address").ValueKind);
+    }
+
+    [Fact]
     public async Task Get_ExhaustsGstRateLimitWithoutBlockingHsn()
     {
         var upstream = new StubGstProvider(HttpStatusCode.OK, IndiaCosJson);

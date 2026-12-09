@@ -2,6 +2,7 @@ import { FormBuilder } from '@angular/forms';
 
 import { gstinStateCode, InputValidators } from '../../../shared/forms/input-validation';
 import { gstStateName } from '../../../shared/gst/gst-state-codes';
+import { boundedText, isCompositionTaxpayer } from '../../../shared/gst/party-gst-prefill';
 import type { ShopGstLookupResult } from '../services/shop-gst-lookup.models';
 import type { CreateShopRequest } from '../services/shop.service';
 import {
@@ -86,12 +87,12 @@ export function prefillShopFromGst(
   const stateCode = gstinStateCode(gstin) ?? '';
   const stateName = gstStateName(stateCode);
   const prefill = {
-    name: tradeName?.trim() || legalName?.trim() || '',
-    address: address?.full?.trim() ?? '',
-    city: address?.city?.trim() ?? '',
-    state: address?.state?.trim() || stateName || '',
-    pincode: address?.pincode?.trim() ?? '',
-    legalName: legalName?.trim() ?? '',
+    name: boundedText(tradeName, 120) || boundedText(legalName, 120),
+    address: boundedText(address?.full, 320),
+    city: boundedText(address?.city, 120) || boundedText(address?.district, 120),
+    state: boundedText(address?.state, 120) || boundedText(stateName, 120),
+    pincode: boundedText(address?.pincode, 16),
+    legalName: boundedText(legalName, 180),
   };
   for (const field of Object.keys(prefill) as (keyof typeof prefill)[]) {
     if (!refreshesSameRegistration || !controls[field].dirty) {
@@ -121,13 +122,9 @@ function gstTaxRegime(registration: ShopGstLookupResult): TaxRegimeSelection {
     return '';
   }
 
-  switch (registration.taxpayerType?.trim().toLowerCase()) {
-    case 'regular':
-      return 'Regular';
-    case 'composition':
-    case 'composition scheme':
-      return 'Composition';
-    default:
-      return '';
+  if (isCompositionTaxpayer(registration.taxpayerType)) {
+    return 'Composition';
   }
+
+  return registration.taxpayerType?.trim().toLowerCase() === 'regular' ? 'Regular' : '';
 }

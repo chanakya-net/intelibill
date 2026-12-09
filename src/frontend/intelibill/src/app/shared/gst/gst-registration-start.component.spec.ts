@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { GstRegistrationStartComponent } from './gst-registration-start.component';
@@ -103,5 +103,31 @@ describe('GstRegistrationStartComponent', () => {
     expect(component.retryAfter()).toBe(1);
     expect(find.disabled).toBe(true);
     expect(lookupGstRegistration).toHaveBeenCalledTimes(2);
+  });
+
+  it('blocks lookup when shop access is blocked and maps permission/session failures explicitly', () => {
+    const { fixture, component, find } = setup();
+    fixture.componentRef.setInput('blocked', true);
+    fixture.detectChanges();
+
+    expect(find.disabled).toBe(true);
+    component.find();
+    expect(lookupGstRegistration).not.toHaveBeenCalled();
+
+    fixture.componentRef.setInput('blocked', false);
+    fixture.detectChanges();
+    lookupGstRegistration.mockReturnValueOnce(
+      throwError(() => ({ status: 403, error: { code: 'Supplier.UserIsNotOwner' } })),
+    );
+    component.find();
+    expect(component.lookupError()).toBe('errors.suppliers.onlyOwnerCanManageSuppliers');
+
+    lookupGstRegistration.mockReturnValueOnce(throwError(() => ({ status: 403, error: {} })));
+    component.find();
+    expect(component.lookupError()).toBe('shops.createGst.forbidden');
+
+    lookupGstRegistration.mockReturnValueOnce(throwError(() => ({ status: 401, error: {} })));
+    component.find();
+    expect(component.lookupError()).toBe('errors.auth.sessionVerificationFailed');
   });
 });

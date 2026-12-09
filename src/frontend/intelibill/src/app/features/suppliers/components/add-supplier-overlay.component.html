@@ -13,10 +13,16 @@
   (closed)="onClose()"
 >
   @if (!editingDetails()) {
+    @if (definitionAccess.blockingMessage()) {
+      <div class="px-5 pt-4">
+        <app-definition-access-notice />
+      </div>
+    }
     <app-gst-registration-start
       idPrefix="add-supplier"
       [party]="true"
       [canCancel]="true"
+      [blocked]="!!definitionAccess.blockingMessage()"
       [initialGstin]="lookupStartGstin()"
       [lookupRegistration]="lookupRegistration"
       (cancelled)="onClose()"
@@ -39,13 +45,18 @@
             <div class="ib-field__hint grid gap-0.5" role="status">
               <strong>{{ 'shops.createGst.fetched' | transloco }}</strong>
               <span>{{ 'shops.createGst.review' | transloco }}</span>
+              @if (inactiveLookupStatus(); as status) {
+                <small class="ib-field__error" role="alert" data-testid="gst-inactive-status">
+                  {{ 'shops.createGst.inactiveStatus' | transloco: { status } }}
+                </small>
+              }
             </div>
           }
           <div class="ib-actions">
             <button type="button" ibButton size="sm" variant="secondary" [disabled]="isSubmitting()" (click)="retryGstLookup()">
-              {{ (matchingLookup() ? 'shops.createGst.retry' : 'parties.createGst.find') | transloco }}
+              {{ lookupActionLabelKey() | transloco }}
             </button>
-            @if (serverError() === 'shops.createGst.expired') {
+            @if (gstLookupExpired()) {
               <button type="button" ibButton size="sm" variant="ghost" (click)="keepManualDetails()">
                 {{ 'shops.createGst.useManualDetails' | transloco }}
               </button>
@@ -157,7 +168,7 @@
         variant="primary"
         type="submit"
         form="add-supplier-form"
-        [disabled]="isSubmitting() || !!definitionAccess.blockingMessage()"
+        [disabled]="submitDisabled()"
         [loading]="isSubmitting()"
       >
         {{ 'suppliers.addSupplier' | transloco }}

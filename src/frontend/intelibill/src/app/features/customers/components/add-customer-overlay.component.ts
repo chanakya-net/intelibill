@@ -20,7 +20,7 @@ import { PartyGstLookupService } from '../../../core/services/party-gst-lookup.s
 import { gstinStateCode, InputValidators } from '../../../shared/forms/input-validation';
 import type { GstLookupResult, GstSetupChoice } from '../../../shared/gst/gst-registration-lookup.models';
 import { GstRegistrationStartComponent } from '../../../shared/gst/gst-registration-start.component';
-import { partyGstPrefill } from '../../../shared/gst/party-gst-prefill';
+import { inactiveGstStatusLabel, partyGstPrefill } from '../../../shared/gst/party-gst-prefill';
 import { GST_STATE_OPTIONS } from '../../../shared/gst/gst-state-codes';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
@@ -131,6 +131,14 @@ export class AddCustomerOverlayComponent implements OnInit {
     const lookup = this.gstLookup();
     return !this.usesUin() && lookup?.gstin === this.gstIdentifier().trim().toUpperCase() ? lookup : null;
   });
+  readonly inactiveLookupStatus = computed(() => inactiveGstStatusLabel(this.matchingLookup()));
+  readonly gstLookupExpired = computed(() => this.serverError() === 'shops.createGst.expired');
+  readonly lookupActionLabelKey = computed(() =>
+    this.matchingLookup() ? 'shops.createGst.retry' : 'parties.createGst.find',
+  );
+  readonly submitDisabled = computed(() =>
+    this.isSubmitting() || !!this.definitionAccess.blockingMessage() || this.gstLookupExpired(),
+  );
   private readonly supplierSelected = toSignal(this.form.controls.alsoAddAsSupplier.valueChanges, { initialValue: false });
 
   readonly maxTermsDays = MAX_CREDIT_TERMS_DAYS;
@@ -157,9 +165,13 @@ export class AddCustomerOverlayComponent implements OnInit {
     this.gstLookup.set(lookup);
     if (choice.kind === 'unregistered') {
       this.form.patchValue({ gstin: '', registrationType: 'Unregistered' });
-    } else if (lookup && lookup.gstin !== previous?.gstin) {
+    } else if (lookup) {
       const { city, pin, name, address, gstin, stateCode, registrationType } = partyGstPrefill(lookup);
-      this.form.patchValue({ name, address, gstin, stateCode, registrationType, supplierCity: city, supplierPin: pin });
+      if (lookup.gstin !== previous?.gstin) {
+        this.form.patchValue({ name, address, gstin, stateCode, registrationType, supplierCity: city, supplierPin: pin });
+      } else {
+        this.form.patchValue({ gstin, stateCode });
+      }
     }
     this.editingDetails.set(true);
   }
@@ -193,7 +205,7 @@ export class AddCustomerOverlayComponent implements OnInit {
   }
 
   onSubmit(): void {
-    if (!this.editingDetails() || this.isSubmitting() || this.definitionAccess.blockingMessage()) {
+    if (!this.editingDetails() || this.submitDisabled()) {
       return;
     }
     if (this.form.invalid) {

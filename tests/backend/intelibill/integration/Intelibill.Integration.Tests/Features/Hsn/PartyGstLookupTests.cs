@@ -67,6 +67,8 @@ public sealed class PartyGstLookupTests : IAsyncLifetime, IDisposable
         Assert.Equal("Mysuru", supplier.GetProperty("city").GetString());
         Assert.Equal("570001", supplier.GetProperty("pin").GetString());
         Assert.Equal("Composition", supplier.GetProperty("registrationType").GetString());
+        Assert.Equal("ABCDE1234F", supplier.GetProperty("pan").GetString());
+        Assert.Equal("Example Stationery Private Limited", supplier.GetProperty("legalName").GetString());
         await AssertOriginalSnapshotAsync(shopId, lookupId, customer.GetProperty("customerId").GetGuid(), null);
         Assert.Equal(1, _upstream.CallCount);
     }

@@ -42,13 +42,27 @@ public sealed class IndiaCosGstProvider(GstProviderHttpClient client, IOptions<G
                 JsonValueKind.False => false,
                 _ => null
             },
-            Address = address.ValueKind == JsonValueKind.Object ? new GstAddress(
-                address.Text("full"),
-                address.Text("city"),
-                address.Text("district"),
-                address.Text("state"),
-                gstin[..2],
-                address.Text("pincode")) : null
+            Address = ReadAddress(address, gstin)
         };
+    }
+
+    private static GstAddress? ReadAddress(JsonElement address, string gstin)
+    {
+        if (address.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var full = address.Text("full");
+        var city = address.Text("city");
+        var district = address.Text("district");
+        var state = address.Text("state");
+        var pincode = address.Text("pincode");
+        if (full is null && city is null && district is null && state is null && pincode is null)
+        {
+            return null;
+        }
+
+        return new GstAddress(full, city, district, state, gstin[..2], pincode);
     }
 }
