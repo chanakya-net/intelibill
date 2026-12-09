@@ -1,41 +1,195 @@
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+:host {
+  display: block;
+  min-height: 100vh;
+  background: var(--ib-bg);
+}
+
 .debit-note {
-  max-width: 70rem;
+  max-width: 210mm;
+  box-sizing: content-box;
   margin-inline: auto;
   padding: var(--ib-density-card-pad, 1.25rem);
 }
 
-.debit-note__header,
-.debit-note__actions,
-.debit-note__parties {
+.debit-note__actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--ib-density-stack-gap, 1rem);
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
 }
 
-.debit-note__parties dd {
+.debit-note__sheet {
+  color-scheme: light;
+  --ib-surface: Canvas;
+  --ib-ink: CanvasText;
+  --ib-surface-2: color-mix(in srgb, var(--ib-ink) 4%, var(--ib-surface));
+  --ib-border: color-mix(in srgb, var(--ib-ink) 14%, var(--ib-surface));
+  --ib-muted: color-mix(in srgb, var(--ib-ink) 65%, var(--ib-surface));
+  --ib-muted-on-surface-2: var(--ib-muted);
+
+  display: grid;
+  align-content: start;
+  gap: var(--ib-density-stack-gap, 1rem);
+  min-width: 0;
+  min-height: 297mm;
+  padding: 14mm;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-sm);
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  box-shadow: var(--ib-shadow-md);
+  overflow-wrap: anywhere;
+}
+
+.debit-note__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--ib-border);
+
+  h1 {
+    font: 700 1.5rem / 1.2 var(--ib-font-display);
+  }
+}
+
+.debit-note__number {
+  margin-top: 0.35rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.debit-note__header time,
+.debit-note__notice,
+.debit-note__original-date {
+  color: var(--ib-muted);
+  font-size: 0.85rem;
+}
+
+.debit-note__parties {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+
+  > div {
+    padding: 0.75rem;
+    border: 1px solid var(--ib-border);
+    border-radius: var(--ib-radius-sm);
+    background: var(--ib-surface-2);
+  }
+}
+
+.debit-note__sheet dt {
+  margin-bottom: 0.25rem;
+  color: var(--ib-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.debit-note__sheet dd {
   margin-inline-start: 0;
 }
 
+.debit-note__lines .ib-table {
+  min-width: 38rem;
+  font-size: 0.8rem;
+  overflow-wrap: normal;
+
+  th,
+  td {
+    padding: 0.45rem 0.35rem;
+    vertical-align: top;
+  }
+
+  td:first-child,
+  td:nth-child(3) {
+    overflow-wrap: anywhere;
+  }
+}
+
+.debit-note__original-date {
+  display: block;
+  font-size: inherit;
+}
+
+.debit-note__total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  justify-self: end;
+  gap: 0.5rem 2rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-sm);
+  background: var(--ib-surface-2);
+}
+
+@media screen and (max-width: 700px) {
+  .debit-note {
+    padding: 0.75rem;
+  }
+
+  .debit-note__sheet {
+    min-height: auto;
+    padding: 1rem;
+  }
+
+  .debit-note__parties {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media print {
+  :host,
+  .debit-note__sheet {
+    min-height: 0;
+  }
+
   .debit-note__actions {
     display: none;
   }
 
-  .debit-note {
+  .debit-note,
+  .debit-note__sheet {
     max-width: none;
     padding: 0;
   }
 
-  .ib-table-viewport {
+  .debit-note__sheet {
+    display: block;
+    border: 0;
+    box-shadow: none;
+
+    > * + * {
+      margin-top: 0.75rem;
+    }
+  }
+
+  .debit-note__lines {
     overflow: visible;
+
+    .ib-table {
+      min-width: 0;
+      font-size: 8pt;
+    }
+
+    th {
+      position: static;
+      font-size: 8pt;
+    }
   }
 
-  .ib-table {
-    min-width: 0;
-    font-size: 8pt;
-  }
-
+  .debit-note__header,
+  .debit-note__parties,
+  .debit-note__total,
   tr {
     break-inside: avoid;
   }

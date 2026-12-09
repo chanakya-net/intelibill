@@ -3,6 +3,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { IbButtonDirective, IbErrorBannerComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { LucidePrinter, LucideX } from '@lucide/angular';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 
 import { ShopContextService } from '../../../core/context/shop-context.service';
@@ -14,7 +15,16 @@ import { SupplierReturnService } from '../services/supplier-return.service';
 
 @Component({
   selector: 'app-supplier-return-debit-note-print',
-  imports: [IbButtonDirective, IbErrorBannerComponent, LocaleBusinessDatePipe, LocaleMoneyPipe, TranslocoPipe, UiKitStylesComponent],
+  imports: [
+    IbButtonDirective,
+    IbErrorBannerComponent,
+    LocaleBusinessDatePipe,
+    LocaleMoneyPipe,
+    LucidePrinter,
+    LucideX,
+    TranslocoPipe,
+    UiKitStylesComponent,
+  ],
   templateUrl: './supplier-return-debit-note-print.component.html',
   styleUrl: './supplier-return-debit-note-print.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

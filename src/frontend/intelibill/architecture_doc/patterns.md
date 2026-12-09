@@ -13,6 +13,8 @@ How code in the merchant web app is written. Repository-wide rules, the Angular 
   app-wide UI state only.
 
 Print preview pages use `closePrintView` with their list route as the fallback when the browser cannot go back or close the tab.
+The purchase return debit note uses the A4 preview layout. Its line table scrolls within the sheet on narrow screens
+and prints at the full page width.
 
 ## Calling the API
 
