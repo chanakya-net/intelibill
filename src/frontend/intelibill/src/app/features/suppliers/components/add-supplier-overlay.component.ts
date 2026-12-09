@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
-  Injector,
   OnInit,
   Output,
   computed,
@@ -44,14 +43,14 @@ import { SuppliersFacade } from '../state/suppliers.facade';
 })
 export class AddSupplierOverlayComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
-  private readonly injector = inject(Injector);
+  private readonly partyGstLookup = inject(PartyGstLookupService);
   private readonly suppliersFacade = inject(SuppliersFacade);
 
   private readonly gstLookup = signal<GstLookupResult | null>(null);
   readonly editingDetails = signal(false);
   readonly lookupStartGstin = signal('');
   readonly lookupRegistration = (gstin: string) =>
-    this.injector.get(PartyGstLookupService).lookupRegistration(gstin, 'supplier');
+    this.partyGstLookup.lookupRegistration(gstin, 'supplier');
 
   readonly definitionAccess = inject(OperatingAccessHintService);
   readonly isSubmitting = this.suppliersFacade.isSubmitting;

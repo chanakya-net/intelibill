@@ -4,14 +4,19 @@ using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Features.Customers.DTOs;
 using Intelibill.Application.Features.Customers.Services;
 using Intelibill.Application.Features.Parties;
+using PartyGstLookupConstraints = Intelibill.Domain.Common.PartyGstLookupConstraints;
+using SupplierConstraints = Intelibill.Domain.Common.SupplierConstraints;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
+using Intelibill.Domain.Interfaces;
 using Intelibill.Domain.Interfaces.Repositories;
 
 namespace Intelibill.Application.Features.Customers.Commands.AddCustomer;
 
 public sealed class AddCustomerCommandHandler(
     ICustomerRepository customerRepository,
+    DefinitionCreationTransaction transaction,
+    IUnitOfWork unitOfWork,
     PartyCreation creation,
     IUserRepository userRepository,
     PartyCounterpartCreation counterpart)
@@ -31,8 +36,22 @@ public sealed class AddCustomerCommandHandler(
         if (!mayChangeCredit.Value && grantsCredit)
             return Errors.CustomerCredit.SettingsChangeNotPermitted;
 
-        return await creation.RunAsync<CustomerDto>(command.Session, command.GstLookupId,
-            (lease, ct) => CreateAsync(command, lease, ct), cancellationToken);
+        try
+        {
+            var result = await transaction.RunAsync<CustomerDto>(command.Session,
+                (lease, ct) => CreateAsync(command, lease, ct), cancellationToken);
+            if (!result.IsError)
+                creation.ClearDraft(command.GstLookupId);
+            return result;
+        }
+        catch (Exception ex) when (unitOfWork.IsUniqueViolation(ex, SupplierConstraints.GstinUnique))
+        {
+            return Errors.Supplier.GstinAlreadyUsed;
+        }
+        catch (Exception ex) when (unitOfWork.IsUniqueViolation(ex, PartyGstLookupConstraints.PrimaryKey))
+        {
+            return Errors.Shop.GstLookupExpired;
+        }
     }
 
     private async Task<ErrorOr<CustomerDto>> CreateAsync(

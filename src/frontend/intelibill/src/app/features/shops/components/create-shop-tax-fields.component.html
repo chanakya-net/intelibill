@@ -16,8 +16,8 @@
           type="button"
           role="radio"
           class="create-regime-card"
-          [class.create-regime-card--active]="form().controls.taxRegime.value === option.value"
-          [attr.aria-checked]="form().controls.taxRegime.value === option.value"
+          [class.create-regime-card--active]="selectedRegime() === option.value"
+          [attr.aria-checked]="selectedRegime() === option.value"
           [attr.data-regime]="option.value"
           (click)="regimeSelected.emit(option.value)"
         >
@@ -26,7 +26,7 @@
         </button>
       }
     </div>
-    @if (form().controls.taxRegime.hasError('required') && form().controls.taxRegime.touched) {
+    @if (regimeRequiredError()) {
       <p class="ib-field__error">{{ 'shops.taxProfile.validation.regimeRequired' | transloco }}</p>
     }
   </div>
@@ -40,7 +40,7 @@
           <option [value]="option.value">{{ option.name }}</option>
         }
       </select>
-      @if (form().controls.stateCode.hasError('required') && form().controls.stateCode.touched) {
+      @if (stateRequiredError()) {
         <p class="ib-field__error">{{ 'shops.taxProfile.validation.stateRequired' | transloco }}</p>
       }
     </div>
@@ -54,7 +54,7 @@
         formControlName="legalName"
         [placeholder]="'shops.taxProfile.legalNamePlaceholder' | transloco"
       />
-      @if (form().controls.legalName.hasError('maxlength') && form().controls.legalName.touched) {
+      @if (legalNameMaxLengthError()) {
         <p class="ib-field__error">{{ 'shops.taxProfile.validation.legalNameMaxLength' | transloco }}</p>
       }
     </div>
@@ -70,58 +70,50 @@
           class="ib-input ib-num uppercase"
           formControlName="gstNumber"
           [placeholder]="'shops.placeholders.gst' | transloco"
-          [attr.aria-invalid]="form().controls.gstNumber.invalid && form().controls.gstNumber.touched"
+          [attr.aria-invalid]="gstinInvalid()"
         />
-        @if (form().controls.gstNumber.touched) {
-          @if (
-            form().controls.gstNumber.hasError('pattern') ||
-            form().controls.gstNumber.hasError('gstinChecksum')
-          ) {
-            <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinInvalid' | transloco }}</p>
-          }
-          @if (form().hasError('gstinRequired')) {
-            <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinRequired' | transloco }}</p>
-          }
-          @if (form().hasError('gstinStateMismatch')) {
-            <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinStateMismatch' | transloco }}</p>
-          }
-          @if (form().hasError('gstinNotAllowed')) {
-            <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinNotAllowed' | transloco }}</p>
-          }
+        @if (gstinFormatError()) {
+          <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinInvalid' | transloco }}</p>
+        }
+        @if (gstinRequiredError()) {
+          <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinRequired' | transloco }}</p>
+        }
+        @if (gstinStateMismatchError()) {
+          <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinStateMismatch' | transloco }}</p>
+        }
+        @if (gstinNotAllowedError()) {
+          <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinNotAllowed' | transloco }}</p>
         }
       </div>
 
       @if (isRegularRegime()) {
-        @let lookupIndicator = eInvoiceIndicator();
         <div id="create-shop-einvoice" class="ib-field">
           <label for="create-shop-einvoice-input">{{ 'shops.taxProfile.eInvoiceStatus' | transloco }}</label>
           <select
             id="create-shop-einvoice-input"
             class="ib-select"
             formControlName="eInvoiceStatus"
-            [attr.aria-describedby]="lookupIndicator != null ? 'create-shop-einvoice-source' : null"
+            [attr.aria-describedby]="eInvoiceDescribedBy()"
           >
             <option value="">{{ 'shops.taxProfile.eInvoicePlaceholder' | transloco }}</option>
             @for (option of eInvoiceOptions(); track option.value) {
               <option [value]="option.value">{{ option.label }}</option>
             }
           </select>
-          @if (form().hasError('eInvoiceStatusRequired') && form().controls.eInvoiceStatus.touched) {
+          @if (eInvoiceRequiredError()) {
             <p class="ib-field__error">{{ 'shops.taxProfile.validation.eInvoiceRequired' | transloco }}</p>
           }
         </div>
-        @if (lookupIndicator != null) {
+        @if (eInvoiceIndicator() !== null) {
           <div id="create-shop-einvoice-source" class="create-gst-einvoice-source">
-            <strong>
-              {{ (lookupIndicator ? 'shops.createGst.eInvoiceEnabled' : 'shops.createGst.eInvoiceDisabled') | transloco }}
-            </strong>
+            <strong>{{ eInvoiceSourceKey() | transloco }}</strong>
             <p>{{ 'shops.createGst.eInvoiceConfirm' | transloco }}</p>
           </div>
         }
       }
     </div>
 
-    @if (isRegularRegime() && form().controls.eInvoiceStatus.value === 'Required') {
+    @if (showEInvoiceWarning()) {
       <p class="create-einvoice-warning">{{ 'shops.taxProfile.eInvoiceRequiredWarning' | transloco }}</p>
     }
   } @else if (isUnregisteredRegime()) {
@@ -141,7 +133,7 @@
           maxlength="4"
         />
         <p class="ib-field__hint">{{ 'shops.taxProfile.seriesCodeHint' | transloco }}</p>
-        @if (form().controls.invoiceSeriesCode.invalid && form().controls.invoiceSeriesCode.touched) {
+        @if (seriesCodeError()) {
           <p class="ib-field__error">{{ 'shops.taxProfile.validation.seriesCodeInvalid' | transloco }}</p>
         }
       </div>
@@ -158,21 +150,14 @@
           maxlength="4"
         />
         <p class="ib-field__hint">{{ 'shops.taxProfile.creditNoteSeriesCodeHint' | transloco }}</p>
-        @if (
-          form().controls.creditNoteSeriesCode.invalid &&
-          form().controls.creditNoteSeriesCode.touched
-        ) {
+        @if (creditNoteSeriesCodeError()) {
           <p class="ib-field__error">
             {{ 'shops.taxProfile.validation.creditNoteSeriesCodeInvalid' | transloco }}
           </p>
         }
       </div>
     </div>
-    @if (
-      form().hasError('seriesCodesMustDiffer') &&
-      (form().controls.invoiceSeriesCode.touched ||
-        form().controls.creditNoteSeriesCode.touched)
-    ) {
+    @if (seriesCodesDifferError()) {
       <p class="ib-field__error mt-2">
         {{ 'shops.taxProfile.validation.seriesCodesMustDiffer' | transloco }}
       </p>

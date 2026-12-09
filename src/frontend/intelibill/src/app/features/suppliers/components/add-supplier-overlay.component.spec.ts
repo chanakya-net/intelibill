@@ -5,6 +5,7 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AddSupplierOverlayComponent } from './add-supplier-overlay.component';
+import { PartyGstLookupService } from '../../../core/services/party-gst-lookup.service';
 import { SuppliersFacade } from '../state/suppliers.facade';
 
 describe('AddSupplierOverlayComponent', () => {
@@ -30,6 +31,7 @@ describe('AddSupplierOverlayComponent', () => {
       ],
       providers: [
         { provide: SuppliersFacade, useValue: suppliersFacade },
+        { provide: PartyGstLookupService, useValue: { lookupRegistration: vi.fn() } },
         { provide: OperatingAccessHintService, useValue: access },
       ],
     });

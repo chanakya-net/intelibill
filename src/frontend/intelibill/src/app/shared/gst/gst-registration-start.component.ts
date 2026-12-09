@@ -30,6 +30,7 @@ export class GstRegistrationStartComponent implements OnInit {
   private readonly requests = new Subject<string | null>();
 
   readonly initialGstin = input('');
+  readonly idPrefix = input('create-shop');
   readonly party = input(false);
   readonly lookupRegistration = input.required<(gstin: string) => Observable<GstLookupReply>>();
   readonly completed = output<GstSetupChoice>();
@@ -47,6 +48,13 @@ export class GstRegistrationStartComponent implements OnInit {
   readonly retryAfter = signal<number | null>(null);
   readonly announcedRetryAfter = signal<number | null>(null);
 
+  readonly lookupInputId = computed(() => `${this.idPrefix()}-lookup-gstin`);
+  readonly lookupErrorId = computed(() => `${this.idPrefix()}-lookup-error`);
+  readonly titleId = computed(() => `${this.idPrefix()}-gst-title`);
+  readonly lookupDescribedBy = computed(() => (this.lookupError() ? this.lookupErrorId() : null));
+  readonly findDisabled = computed(() => this.loading() || this.retryAfter() !== null);
+  readonly findLabelKey = computed(() => (this.loading() ? this.copy().finding : this.copy().find));
+
   constructor() {
     this.gstin.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.cancelLookup());
     this.requests.pipe(
@@ -61,6 +69,16 @@ export class GstRegistrationStartComponent implements OnInit {
       this.gstin.setValue(this.initialGstin());
       this.showingLookup.set(true);
     }
+  }
+
+  onLookupSubmit(event: Event): void {
+    event.preventDefault();
+    this.find();
+  }
+
+  onChoiceSubmit(event: Event): void {
+    event.preventDefault();
+    this.continue();
   }
 
   continue(): void {

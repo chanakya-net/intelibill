@@ -2,9 +2,12 @@ using ErrorOr;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Features.Parties;
 using Intelibill.Application.Features.Suppliers.DTOs;
+using PartyGstLookupConstraints = Intelibill.Domain.Common.PartyGstLookupConstraints;
+using SupplierConstraints = Intelibill.Domain.Common.SupplierConstraints;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Application.Common.Licensing;
+using Intelibill.Domain.Interfaces;
 using Intelibill.Domain.Interfaces.Repositories;
 using Intelibill.Domain.ValueObjects;
 
@@ -13,6 +16,8 @@ namespace Intelibill.Application.Features.Suppliers.Commands.AddSupplier;
 public sealed class AddSupplierCommandHandler(
     IUserRepository userRepository,
     ISupplierRepository supplierRepository,
+    DefinitionCreationTransaction transaction,
+    IUnitOfWork unitOfWork,
     PartyCreation creation,
     PartyCounterpartCreation counterpart)
 {
@@ -30,8 +35,22 @@ public sealed class AddSupplierCommandHandler(
         if (actorMembership.Role != ShopRole.Owner)
             return Errors.Supplier.UserIsNotOwner;
 
-        return await creation.RunAsync<SupplierDto>(command.Session, command.GstLookupId,
-            (lease, ct) => CreateAsync(command, lease, ct), cancellationToken);
+        try
+        {
+            var result = await transaction.RunAsync<SupplierDto>(command.Session,
+                (lease, ct) => CreateAsync(command, lease, ct), cancellationToken);
+            if (!result.IsError)
+                creation.ClearDraft(command.GstLookupId);
+            return result;
+        }
+        catch (Exception ex) when (unitOfWork.IsUniqueViolation(ex, SupplierConstraints.GstinUnique))
+        {
+            return Errors.Supplier.GstinAlreadyUsed;
+        }
+        catch (Exception ex) when (unitOfWork.IsUniqueViolation(ex, PartyGstLookupConstraints.PrimaryKey))
+        {
+            return Errors.Shop.GstLookupExpired;
+        }
     }
 
     private async Task<ErrorOr<SupplierDto>> CreateAsync(AddSupplierCommand command, ShopLicenceLease lease, CancellationToken ct)

@@ -14,6 +14,7 @@
 >
   @if (!editingDetails()) {
     <app-gst-registration-start
+      idPrefix="add-supplier"
       [party]="true"
       [canCancel]="true"
       [initialGstin]="lookupStartGstin()"

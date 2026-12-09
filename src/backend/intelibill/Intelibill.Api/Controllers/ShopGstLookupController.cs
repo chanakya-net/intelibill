@@ -48,7 +48,6 @@ public sealed class ShopGstLookupController(IMessageBus bus) : AuthenticatedCont
 
     private IActionResult ToLookupActionResult(ErrorOr<ShopGstLookupResult> result)
     {
-
         if (result.IsError && result.FirstError == Errors.Shop.GstLookupUnavailable)
             return result.FirstError.ToUnavailableResult();
 

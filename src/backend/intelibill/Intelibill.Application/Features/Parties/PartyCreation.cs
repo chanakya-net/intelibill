@@ -1,40 +1,20 @@
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
-using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Common.Security;
 using Intelibill.Application.Features.Shops.GstLookup;
-using PartyGstLookupConstraints = Intelibill.Domain.Common.PartyGstLookupConstraints;
-using SupplierConstraints = Intelibill.Domain.Common.SupplierConstraints;
 using Intelibill.Domain.Entities;
-using Intelibill.Domain.Interfaces;
 using Intelibill.Domain.Interfaces.Repositories;
 
 namespace Intelibill.Application.Features.Parties;
 
 public sealed class PartyCreation(
-    DefinitionCreationTransaction transaction,
-    IUnitOfWork unitOfWork,
     IShopGstLookupDrafts drafts,
     IPartyGstLookupSnapshotRepository snapshots)
 {
-    public async Task<ErrorOr<T>> RunAsync<T>(SessionClaims session, Guid? lookupId,
-        Func<ShopLicenceLease, CancellationToken, Task<ErrorOr<T>>> create, CancellationToken ct)
+    public void ClearDraft(Guid? lookupId)
     {
-        try
-        {
-            var result = await transaction.RunAsync(session, create, ct);
-            if (!result.IsError && lookupId is { } id)
-                drafts.Remove(id);
-            return result;
-        }
-        catch (Exception ex) when (unitOfWork.IsUniqueViolation(ex, SupplierConstraints.GstinUnique))
-        {
-            return Errors.Supplier.GstinAlreadyUsed;
-        }
-        catch (Exception ex) when (unitOfWork.IsUniqueViolation(ex, PartyGstLookupConstraints.PrimaryKey))
-        {
-            return Errors.Shop.GstLookupExpired;
-        }
+        if (lookupId is { } id)
+            drafts.Remove(id);
     }
 
     public ErrorOr<Success> StageLookup(Customer customer, SessionClaims session, Guid? lookupId) =>

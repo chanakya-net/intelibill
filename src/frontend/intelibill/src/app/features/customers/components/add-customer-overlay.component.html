@@ -13,6 +13,7 @@
 >
   @if (!editingDetails()) {
     <app-gst-registration-start
+      idPrefix="add-customer"
       [party]="true"
       [canCancel]="true"
       [initialGstin]="lookupStartGstin()"

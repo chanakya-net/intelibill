@@ -27,7 +27,6 @@ using Intelibill.Infrastructure.Services.Barcodes;
 using Intelibill.Application.Features.Exports.Sales;
 using Intelibill.Application.Features.GstLedger;
 using Intelibill.Infrastructure.Services.GstLedger;
-using Intelibill.Infrastructure.Services.ProductLookup;
 using Intelibill.Infrastructure.Services.PurchaseOrders;
 using Intelibill.Infrastructure.Services.Operations;
 using Intelibill.Infrastructure.Services.Payments;
@@ -62,7 +61,7 @@ public static class DependencyInjection
         services.AddAuditTrailReads();
         AddSharedCaches(services, configuration);
         AddRateLimiting(services, configuration);
-        AddExternalLookupServices(services);
+        Services.ExternalLookupRegistration.AddExternalLookupServices(services);
         AddPurchaseOrderNumbering(services);
         return services;
     }
@@ -364,34 +363,6 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddSingleton<IAtomicRateLimitStore, PostgresRateLimitStore>();
         services.AddHostedService<RateLimitBucketCleanupWorker>();
-    }
-
-    private static void AddExternalLookupServices(IServiceCollection services)
-    {
-        services.AddHttpClient(ExternalProductLookupService.HttpClientName, (sp, client) =>
-        {
-            var lookupOptions = sp.GetRequiredService<IOptions<ProductLookupOptions>>().Value;
-            client.BaseAddress = new Uri(lookupOptions.BaseUrl);
-        });
-        services.AddScoped<IExternalProductLookupService, ExternalProductLookupService>();
-
-        services.AddHttpClient("HsnService", (sp, client) =>
-        {
-            var hsnOptions = sp.GetRequiredService<IOptions<HsnServiceOptions>>().Value;
-            client.BaseAddress = new Uri(hsnOptions.BaseUrl);
-            client.DefaultRequestHeaders.TryAddWithoutValidation("X-Api-Key", hsnOptions.ApiKey);
-        })
-        .ConfigurePrimaryHttpMessageHandler(sp =>
-        {
-            var env = sp.GetRequiredService<IHostEnvironment>();
-            var handler = new HttpClientHandler();
-            if (env.IsDevelopment())
-                handler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
-            return handler;
-        });
-        services.AddScoped<IExternalHsnLookupService, Services.Hsn.ExternalHsnLookupService>();
-
-        Services.GstLookup.ShopGstLookupRegistration.AddShopGstLookup(services);
     }
 
     private static void AddPurchaseOrderNumbering(IServiceCollection services)

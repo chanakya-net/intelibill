@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { AddCustomerOverlayComponent } from './add-customer-overlay.component';
 import { AuthService } from '../../../core/auth/auth.service';
+import { PartyGstLookupService } from '../../../core/services/party-gst-lookup.service';
 import { CustomersFacade } from '../state/customers.facade';
 
 let overlayRole = 'Owner';
@@ -45,6 +46,7 @@ describe('AddCustomerOverlayComponent', () => {
       ],
       providers: [
         { provide: CustomersFacade, useValue: facade },
+        { provide: PartyGstLookupService, useValue: { lookupRegistration: vi.fn() } },
         { provide: OperatingAccessHintService, useValue: {
           blockingMessage: signal(blockingMessage), scope: signal(null), checking: signal(false),
         } },

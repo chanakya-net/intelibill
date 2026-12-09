@@ -150,8 +150,9 @@ public class AddCustomerCommandHandlerTests
 
     private AddCustomerCommandHandler CreateHandler() =>
         new(_customerRepository,
-            new(new(_unitOfWork, _authority, _fence), _unitOfWork,
-                Substitute.For<IShopGstLookupDrafts>(), Substitute.For<IPartyGstLookupSnapshotRepository>()),
+            new(_unitOfWork, _authority, _fence),
+            _unitOfWork,
+            new(Substitute.For<IShopGstLookupDrafts>(), Substitute.For<IPartyGstLookupSnapshotRepository>()),
             _userRepository,
             new(_customerRepository, Substitute.For<ISupplierRepository>()));
 }

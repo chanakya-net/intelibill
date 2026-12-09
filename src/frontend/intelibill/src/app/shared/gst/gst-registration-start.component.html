@@ -4,22 +4,22 @@
   }
 </p>
 @if (showingLookup()) {
-  <form (submit)="$event.preventDefault(); find()">
+  <form (submit)="onLookupSubmit($event)">
     <div class="gst-start-body">
       <header>
         <h3 class="ib-panel__title">{{ copy().lookupTitle | transloco }}</h3>
         <p class="ib-field__hint">{{ copy().lookupHint | transloco }}</p>
       </header>
       <div class="ib-field">
-        <label for="create-shop-lookup-gstin">{{ 'shops.taxProfile.gstin' | transloco }}</label>
+        <label [for]="lookupInputId()">{{ 'shops.taxProfile.gstin' | transloco }}</label>
         <input
-          id="create-shop-lookup-gstin"
+          [id]="lookupInputId()"
           type="text"
           class="ib-input ib-num uppercase"
           [formControl]="gstin"
           [placeholder]="'shops.placeholders.gst' | transloco"
           [attr.aria-invalid]="gstin.invalid && gstin.touched"
-          [attr.aria-describedby]="lookupError() ? 'create-shop-lookup-error' : null"
+          [attr.aria-describedby]="lookupDescribedBy()"
           autocomplete="off"
           autocapitalize="characters"
           spellcheck="false"
@@ -27,7 +27,7 @@
         />
       </div>
       @if (lookupError(); as error) {
-        <p id="create-shop-lookup-error" class="ib-field__error" role="alert">{{ error | transloco }}</p>
+        <p [id]="lookupErrorId()" class="ib-field__error" role="alert">{{ error | transloco }}</p>
       }
       @if (retryAfter(); as seconds) {
         <p class="ib-field__hint" role="timer">{{ 'shops.createGst.pending' | transloco: { seconds } }}</p>
@@ -48,21 +48,21 @@
         type="submit"
         data-testid="create-gst-find"
         [loading]="loading()"
-        [disabled]="loading() || retryAfter() !== null"
+        [disabled]="findDisabled()"
       >
-        <span>{{ (loading() ? copy().finding : copy().find) | transloco }}</span>
+        <span>{{ findLabelKey() | transloco }}</span>
         <svg lucideArrowRight [size]="15" aria-hidden="true" />
       </button>
     </footer>
   </form>
 } @else {
-  <form (submit)="$event.preventDefault(); continue()">
+  <form (submit)="onChoiceSubmit($event)">
     <div class="gst-start-body">
       <header>
-        <h3 id="create-shop-gst-title" class="ib-panel__title">{{ copy().title | transloco }}</h3>
+        <h3 [id]="titleId()" class="ib-panel__title">{{ copy().title | transloco }}</h3>
         <p class="ib-field__hint">{{ copy().hint | transloco }}</p>
       </header>
-      <fieldset class="gst-choices" aria-labelledby="create-shop-gst-title">
+      <fieldset class="gst-choices" [attr.aria-labelledby]="titleId()">
         <label class="gst-option">
           <input data-testid="create-gst-registered" type="radio" name="gst-registration" value="registered" [formControl]="hasGstin" />
           <span class="gst-option-icon"><svg lucideFileText [size]="16" aria-hidden="true" /></span>

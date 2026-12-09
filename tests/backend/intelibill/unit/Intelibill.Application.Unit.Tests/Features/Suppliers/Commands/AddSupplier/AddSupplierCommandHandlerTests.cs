@@ -89,8 +89,10 @@ public class AddSupplierCommandHandlerTests
         await _unitOfWork.Received(1).SaveChangesAndCommitAsync(Arg.Any<CancellationToken>());
     }
     private AddSupplierCommandHandler CreateHandler() =>
-        new(_userRepository, _supplierRepository,
-            new(new(_unitOfWork, _authority, _fence), _unitOfWork,
-                Substitute.For<IShopGstLookupDrafts>(), Substitute.For<IPartyGstLookupSnapshotRepository>()),
+        new(_userRepository,
+            _supplierRepository,
+            new DefinitionCreationTransaction(_unitOfWork, _authority, _fence),
+            _unitOfWork,
+            new(Substitute.For<IShopGstLookupDrafts>(), Substitute.For<IPartyGstLookupSnapshotRepository>()),
             new(Substitute.For<ICustomerRepository>(), _supplierRepository));
 }
