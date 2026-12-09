@@ -33,20 +33,24 @@
         @if (serverError()) {
           <ib-error-banner [message]="serverError() | transloco" />
         }
-        @if (matchingLookup()) {
-          <p class="ib-field__hint" role="status">
-            <strong>{{ 'shops.createGst.fetched' | transloco }}</strong>
-            {{ 'shops.createGst.review' | transloco }}
-          </p>
-        }
-        <button type="button" ibButton variant="ghost" [disabled]="isSubmitting()" (click)="retryGstLookup()">
-          {{ (matchingLookup() ? 'shops.createGst.retry' : 'parties.createGst.find') | transloco }}
-        </button>
-        @if (serverError() === 'shops.createGst.expired') {
-          <button type="button" ibButton variant="ghost" (click)="keepManualDetails()">
-            {{ 'shops.createGst.useManualDetails' | transloco }}
-          </button>
-        }
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-2">
+          @if (matchingLookup()) {
+            <div class="ib-field__hint grid gap-0.5" role="status">
+              <strong>{{ 'shops.createGst.fetched' | transloco }}</strong>
+              <span>{{ 'shops.createGst.review' | transloco }}</span>
+            </div>
+          }
+          <div class="ib-actions">
+            <button type="button" ibButton size="sm" variant="secondary" [disabled]="isSubmitting()" (click)="retryGstLookup()">
+              {{ (matchingLookup() ? 'shops.createGst.retry' : 'parties.createGst.find') | transloco }}
+            </button>
+            @if (serverError() === 'shops.createGst.expired') {
+              <button type="button" ibButton size="sm" variant="ghost" (click)="keepManualDetails()">
+                {{ 'shops.createGst.useManualDetails' | transloco }}
+              </button>
+            }
+          </div>
+        </div>
       </div>
 
       <div class="ib-dialog-split__main">
@@ -97,13 +101,18 @@
         <app-supplier-gst-fields [form]="form.controls.gst" />
 
         <div class="ib-dialog-split__rail-footer">
+          @if (canAddCustomer()) {
+            <div class="ib-field ib-checkbox-field items-center pt-0">
+              <input
+                id="add-supplier-also-customer"
+                type="checkbox"
+                class="ib-checkbox"
+                formControlName="alsoAddAsCustomer"
+              />
+              <label for="add-supplier-also-customer">{{ 'parties.createGst.alsoCustomer' | transloco }}</label>
+            </div>
+          }
           <div class="supplier-form__toggles">
-            @if (canAddCustomer()) {
-              <label class="ib-checkbox-field">
-                <input type="checkbox" class="ib-checkbox" formControlName="alsoAddAsCustomer" />
-                <span>{{ 'parties.createGst.alsoCustomer' | transloco }}</span>
-              </label>
-            }
             <label class="ib-switch-field supplier-form__toggle-card" for="isActive">
               <span>{{ 'suppliers.isActive' | transloco }}</span>
               <input

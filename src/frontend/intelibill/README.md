@@ -12,9 +12,10 @@ registration is pending, the form counts down until the owner can retry the look
 
 The Suppliers directory searches GSTIN prefixes. Supplier add and edit collect GST registration details,
 and customer add and edit offer a registration type when the identifier is entered. Add Supplier and Add
-Customer start with GST lookup or manual entry, then show editable details. A pending lookup displays a
-countdown before another attempt is available. A shop owner can create both records together by selecting
-the other role and supplying the required contact or address details.
+Customer start with GST lookup or manual entry, then show editable details with a compact action to look up
+the GSTIN again. A pending lookup displays a countdown before another attempt is available. A shop owner
+can create both records together by selecting the other role and supplying the required contact or address
+details.
 
 Open Supplier bills from Purchasing or from a supplier's details. Choose receipt lots from the
 supplier, purchase order, or receiving confirmation, or enter a standalone bill. Enter the supplier's

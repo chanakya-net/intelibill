@@ -42,20 +42,24 @@
             {{ error.messageKey | transloco: error.params }}
           </small>
         }
-        @if (matchingLookup()) {
-          <p class="ib-field__hint" role="status">
-            <strong>{{ 'shops.createGst.fetched' | transloco }}</strong>
-            {{ 'shops.createGst.review' | transloco }}
-          </p>
-        }
-        <button type="button" ibButton variant="ghost" [disabled]="isSubmitting()" (click)="retryGstLookup()">
-          {{ (matchingLookup() ? 'shops.createGst.retry' : 'parties.createGst.find') | transloco }}
-        </button>
-        @if (serverError() === 'shops.createGst.expired') {
-          <button type="button" ibButton variant="ghost" (click)="keepManualDetails()">
-            {{ 'shops.createGst.useManualDetails' | transloco }}
-          </button>
-        }
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-2">
+          @if (matchingLookup()) {
+            <div class="ib-field__hint grid gap-0.5" role="status">
+              <strong>{{ 'shops.createGst.fetched' | transloco }}</strong>
+              <span>{{ 'shops.createGst.review' | transloco }}</span>
+            </div>
+          }
+          <div class="ib-actions">
+            <button type="button" ibButton size="sm" variant="secondary" [disabled]="isSubmitting()" (click)="retryGstLookup()">
+              {{ (matchingLookup() ? 'shops.createGst.retry' : 'parties.createGst.find') | transloco }}
+            </button>
+            @if (serverError() === 'shops.createGst.expired') {
+              <button type="button" ibButton size="sm" variant="ghost" (click)="keepManualDetails()">
+                {{ 'shops.createGst.useManualDetails' | transloco }}
+              </button>
+            }
+          </div>
+        </div>
       </div>
 
       <div class="ib-dialog-split__main">
@@ -190,13 +194,13 @@
         <div class="ib-form-grid">
           <label class="ib-field ib-form-grid__wide">
             <span class="ib-label">{{ 'customers.creditLimit' | transloco }}</span>
-            <div class="relative flex items-center">
-              <span class="absolute left-3 font-semibold text-[var(--ib-muted)] pointer-events-none" aria-hidden="true">
+            <div class="ib-currency-field">
+              <span class="ib-currency-prefix" aria-hidden="true">
                 {{ 'common.currencySymbol' | transloco }}
               </span>
               <input
                 type="number"
-                class="ib-input ib-num pl-7"
+                class="ib-input ib-num"
                 formControlName="creditLimit"
                 min="0"
                 max="99999999.99"
@@ -261,10 +265,15 @@
 
         <div class="ib-dialog-split__rail-footer">
           @if (canAddSupplier()) {
-            <label class="ib-checkbox-field">
-              <input type="checkbox" class="ib-checkbox" formControlName="alsoAddAsSupplier" />
-              <span>{{ 'parties.createGst.alsoSupplier' | transloco }}</span>
-            </label>
+            <div class="ib-field ib-checkbox-field items-center pt-0">
+              <input
+                id="add-customer-also-supplier"
+                type="checkbox"
+                class="ib-checkbox"
+                formControlName="alsoAddAsSupplier"
+              />
+              <label for="add-customer-also-supplier">{{ 'parties.createGst.alsoSupplier' | transloco }}</label>
+            </div>
           }
           <label class="ib-switch-field" for="add-customer-active">
             <span>{{ 'customers.isActive' | transloco }}</span>

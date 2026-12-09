@@ -44,6 +44,7 @@ import {
     IbButtonDirective,
     IbDialogComponent,
     IbErrorBannerComponent,
+    IbErrorBannerComponent,
     LucideCheck,
     ReactiveFormsModule,
     TranslocoPipe,

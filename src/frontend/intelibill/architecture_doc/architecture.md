@@ -95,7 +95,8 @@ snapshot when it creates the shop.
 
 Both create overlays use the shared GST registration start and countdown. The party lookup request is
 scoped to the current shop and only pre-fills the editable create form. The final write includes the lookup
-ID while the GSTIN still matches. An expired lookup can be refreshed or removed from the draft. The same
+ID while the GSTIN still matches. The split dialog banner pairs the prefill status with compact lookup
+actions that wrap at narrow widths. An expired lookup can be refreshed or removed from the draft. The same
 write can also request the other party role, using the reviewed details and any additional fields required
 for that role. Only an owner can add a supplier, including through Add Customer.
 
