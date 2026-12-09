@@ -92,8 +92,10 @@ locals {
     Proxy__ForwardLimit                   = "2"
     Proxy__TrustAnyProxy                  = "true"
     Observability__NewRelic__OtlpEndpoint = var.new_relic_otlp_endpoint
-    Observability__NewRelic__ServiceName  = "Intelibill.Api"
+    Observability__NewRelic__ServiceName  = var.new_relic_service_name
     Observability__NewRelic__Environment  = var.env
+    }, var.api_log_minimum_level == null ? {} : {
+    Observability__Logging__MinimumLevel = var.api_log_minimum_level
     }, var.mail_delivery.enabled ? {
     Email__Port        = tostring(var.mail_delivery.port)
     Email__UseStartTls = tostring(var.mail_delivery.use_start_tls)

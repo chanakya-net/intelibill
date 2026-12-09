@@ -96,6 +96,31 @@ variable "new_relic_otlp_endpoint" {
   }
 }
 
+variable "new_relic_service_name" {
+  description = "Service name attached to Merchant API telemetry in New Relic"
+  type        = string
+  default     = "Intelibill.Api"
+  nullable    = false
+
+  validation {
+    condition     = trimspace(var.new_relic_service_name) != ""
+    error_message = "new_relic_service_name must contain a service name."
+  }
+}
+
+variable "api_log_minimum_level" {
+  description = "Merchant API minimum Serilog level. Null uses the API configuration."
+  type        = string
+  default     = null
+
+  validation {
+    condition = var.api_log_minimum_level == null ? true : contains(
+      ["Verbose", "Debug", "Information", "Warning", "Error", "Fatal"], var.api_log_minimum_level
+    )
+    error_message = "api_log_minimum_level must be null or a Serilog event level."
+  }
+}
+
 variable "new_relic_api_key_secret_name" {
   description = "Optional single Key Vault secret-name segment containing the New Relic API key"
   type        = string
