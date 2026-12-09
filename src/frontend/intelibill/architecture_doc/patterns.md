@@ -61,6 +61,8 @@ the view keeps showing what it has until the new answer arrives.
   Portaled overlays are styled in the global `ib-kit` layer with `--ib-*` tokens.
 - Loading pages and panels use `PageSkeletonComponent`.
 - The dashboard date and chart selectors use `ib-seg-filter` with `aria-pressed` for palette-aware selection.
+- The New Sale batch picker skips blocked rows during arrow navigation and sends Enter through the same quantity
+  validation and cart action as Add to Cart.
 - New text goes into all nine files in `public/assets/i18n/` in the same change. A feature checks its own keys in
   every locale with an `i18n-coverage.spec.ts`.
 

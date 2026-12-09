@@ -83,6 +83,54 @@ test.describe('new-sale-pos', () => {
     }
   });
 
+  test('selects batches with arrow keys and adds the quantity with Enter', async ({ page }) => {
+    await installPosScenario(page);
+    await openPos(page);
+    await openBatchPicker(page);
+
+    const picker = page.getByRole('dialog', { name: 'Select a Batch' });
+    const batches = picker.locator('.batch-option');
+    const first = batches.first();
+    const second = batches.nth(1);
+    const batchNumber = await second.locator('.batch-option-id').innerText();
+    await expect(first).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(second).toBeFocused();
+    await expect(second).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('ArrowUp');
+    await expect(first).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Tab');
+
+    const quantity = picker.getByRole('textbox', { name: /quantity/i });
+    await expect(quantity).toBeFocused();
+    await quantity.fill('26');
+    await quantity.press('Enter');
+    await expect(quantity).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('.empty-cart')).toBeVisible();
+
+    await quantity.fill('3');
+    await quantity.press('Enter');
+    await expect(picker).toBeHidden();
+    await expect(page.locator('.cart-table')).toContainText(batchNumber);
+    await expect(page.locator('.qty-controls app-quantity-field input')).toHaveValue('3');
+  });
+
+  test('adds the selected batch with Enter from the batch list', async ({ page }) => {
+    await installPosScenario(page);
+    await openPos(page);
+    await openBatchPicker(page);
+
+    const picker = page.getByRole('dialog', { name: 'Select a Batch' });
+    const first = picker.locator('.batch-option').first();
+    const batchNumber = await first.locator('.batch-option-id').innerText();
+    await expect(first).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(picker).toBeHidden();
+    await expect(page.locator('.cart-table')).toContainText(batchNumber);
+    await expect(page.locator('.qty-controls app-quantity-field input')).toHaveValue('1');
+  });
+
   test('keeps long products, picker choices, cart controls, and checkout reachable', async ({
     page,
   }) => {

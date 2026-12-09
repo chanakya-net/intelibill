@@ -2,10 +2,13 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   EventEmitter,
   Input,
+  OnChanges,
   Output,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { IbButtonDirective, IbDialogComponent, IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -45,7 +48,7 @@ let batchPickerSequence = 0;
   templateUrl: './batch-picker-dialog.component.html',
   styleUrl: './batch-picker-dialog.component.scss',
 })
-export class BatchPickerDialogComponent {
+export class BatchPickerDialogComponent implements OnChanges {
   readonly quantityInputId = `batch-picker-quantity-${++batchPickerSequence}`;
   readonly expiryStatusKey = expiryStatusKey;
 
@@ -60,7 +63,14 @@ export class BatchPickerDialogComponent {
 
   selectedBatch: SellableDto | null = null;
 
+  private readonly batchOptions = viewChildren<ElementRef<HTMLElement>>('batchOption');
   private readonly quantityField = viewChild(QuantityFieldComponent);
+
+  ngOnChanges(): void {
+    if (!this.visible || (this.selectedBatch && !this.batches.includes(this.selectedBatch))) {
+      this.selectedBatch = null;
+    }
+  }
 
   isGoods(sellable: SellableDto): sellable is SellableGoodsDto {
     return sellable.kind === 'Goods';
@@ -96,8 +106,29 @@ export class BatchPickerDialogComponent {
     });
   }
 
+  protected get tabbableBatch(): SellableDto | undefined {
+    return this.selectedBatch ?? this.orderedBatches.find((batch) => this.canAdd(batch));
+  }
+
+  protected moveBatchFocus(event: Event, offset: -1 | 1): void {
+    event.preventDefault();
+    const rows = this.batchOptions()
+      .map((option) => option.nativeElement)
+      .filter((option) => option.getAttribute('aria-disabled') !== 'true');
+    const current = rows.findIndex((option) => option === event.currentTarget);
+    if (current >= 0) {
+      rows[current + offset]?.focus();
+    }
+  }
+
   onSelectBatch(batch: SellableDto): void {
     this.selectedBatch = this.canAdd(batch) ? batch : null;
+  }
+
+  protected submitSelection(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.onAddToCart();
   }
 
   onAddToCart(): void {
