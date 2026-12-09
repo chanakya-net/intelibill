@@ -52,16 +52,6 @@
   flex-wrap: wrap;
 }
 
-.dashboard-header__controls .ib-segmented {
-  width: auto;
-  flex: 0 0 auto;
-}
-
-.dashboard-header__controls .ib-segmented__item {
-  white-space: nowrap;
-  padding-inline: 0.85rem;
-}
-
 .dashboard-header__refresh {
   flex: 0 0 auto;
 }
@@ -217,9 +207,16 @@
     justify-content: flex-start;
   }
 
-  .dashboard-header__controls .ib-segmented {
-    width: 100%;
+  .dashboard-header__periods {
     flex: 1 1 100%;
+  }
+
+  .dashboard-header__periods .ib-seg-filter__item {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: var(--ib-touch-min);
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .dashboard-custom-range {

@@ -1,0 +1,14 @@
+.audit-combobox__panel {
+  width: var(--brn-combobox-width);
+}
+
+.ib-autocomplete__item[data-hidden],
+.audit-combobox__panel:not([data-empty]) .audit-combobox__empty {
+  display: none;
+}
+
+.audit-combobox__empty {
+  padding: 0.4rem 0.65rem;
+  color: var(--ib-muted);
+  font-size: 0.85rem;
+}

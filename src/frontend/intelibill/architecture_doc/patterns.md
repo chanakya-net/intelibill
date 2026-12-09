@@ -60,6 +60,7 @@ the view keeps showing what it has until the new answer arrives.
 - Styles shared by several components belong in the kit as `ib-` classes; a component keeps only its own rules.
   Portaled overlays are styled in the global `ib-kit` layer with `--ib-*` tokens.
 - Loading pages and panels use `PageSkeletonComponent`.
+- The dashboard date and chart selectors use `ib-seg-filter` with `aria-pressed` for palette-aware selection.
 - New text goes into all nine files in `public/assets/i18n/` in the same change. A feature checks its own keys in
   every locale with an `i18n-coverage.spec.ts`.
 

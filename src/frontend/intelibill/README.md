@@ -36,6 +36,7 @@ Open **Session details** for cash totals, counts and review actions. Use the
 [table layout pattern](architecture_doc/patterns.md#tables-and-record-lists) for new records screens.
 Discount Rules keeps search, filters and **Create rule** available when there are no matching rules.
 The purchase return debit note opens in an A4 preview with the issuer, supplier, original invoices and tax amounts.
+The dashboard date range and chart selectors both highlight the active choice with the current palette accent.
 
 When changing an active paid plan or its billing period, checkout shows the full new price, the credit for unused
 paid time and the balance due. A full month or year starts when the switch takes effect. If the credit covers
@@ -136,3 +137,4 @@ to check the browser flow and import the files into TallyPrime.
 Shop owners can open **Audit log** (`/audit`) from the Store navigation group to filter recent
 shop activity within the 7-day search window, inspect field diffs (with personal fields marked as
 redacted changes), and start background `AuditSearch` exports for archived ranges up to 366 days.
+Type in the Person, Action or Record type filter to find a choice, then select it and use **Search**.

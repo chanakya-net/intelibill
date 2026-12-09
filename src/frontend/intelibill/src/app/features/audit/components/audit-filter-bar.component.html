@@ -21,50 +21,41 @@
     />
   </label>
 
-  <label class="audit-filter audit-filter--actor">
-    <span class="audit-filter__label">{{ 'audit.filters.actor' | transloco }}</span>
-    <select
-      class="ib-select"
-      name="auditActor"
-      [ngModel]="filters().actorUserId"
-      (ngModelChange)="patchFilter({ actorUserId: $event })"
-    >
-      <option value="">{{ 'audit.filters.allActors' | transloco }}</option>
-      @for (actor of actors(); track actor.userId) {
-        <option [value]="actor.userId">{{ actor.displayName }}</option>
-      }
-    </select>
-  </label>
+  <div class="audit-filter audit-filter--actor">
+    <label class="audit-filter__label" for="auditActor">{{ 'audit.filters.actor' | transloco }}</label>
+    <app-audit-filter-combobox
+      controlId="auditActor"
+      [label]="'audit.filters.actor' | transloco"
+      [allLabel]="'audit.filters.allActors' | transloco"
+      [options]="actorOptions()"
+      [value]="filters().actorUserId"
+      (valueChange)="patchFilter({ actorUserId: $event })"
+    />
+  </div>
 
-  <label class="audit-filter">
-    <span class="audit-filter__label">{{ 'audit.filters.action' | transloco }}</span>
-    <select
-      class="ib-select"
-      name="auditAction"
-      [ngModel]="filters().action"
-      (ngModelChange)="patchFilter({ action: $event })"
-    >
-      <option value="">{{ 'audit.filters.allActions' | transloco }}</option>
-      @for (option of actionOptions; track option.value) {
-        <option [value]="option.value">{{ option.labelKey | transloco }}</option>
-      }
-    </select>
-  </label>
+  <div class="audit-filter">
+    <label class="audit-filter__label" for="auditAction">{{ 'audit.filters.action' | transloco }}</label>
+    <app-audit-filter-combobox
+      controlId="auditAction"
+      [label]="'audit.filters.action' | transloco"
+      [allLabel]="'audit.filters.allActions' | transloco"
+      [options]="actionOptions()"
+      [value]="filters().action"
+      (valueChange)="patchFilter({ action: $event })"
+    />
+  </div>
 
-  <label class="audit-filter">
-    <span class="audit-filter__label">{{ 'audit.filters.entityType' | transloco }}</span>
-    <select
-      class="ib-select"
-      name="auditEntityType"
-      [ngModel]="filters().entityType"
-      (ngModelChange)="patchFilter({ entityType: $event })"
-    >
-      <option value="">{{ 'audit.filters.allEntityTypes' | transloco }}</option>
-      @for (option of entityTypeOptions; track option.value) {
-        <option [value]="option.value">{{ option.labelKey | transloco }}</option>
-      }
-    </select>
-  </label>
+  <div class="audit-filter">
+    <label class="audit-filter__label" for="auditEntityType">{{ 'audit.filters.entityType' | transloco }}</label>
+    <app-audit-filter-combobox
+      controlId="auditEntityType"
+      [label]="'audit.filters.entityType' | transloco"
+      [allLabel]="'audit.filters.allEntityTypes' | transloco"
+      [options]="entityTypeOptions()"
+      [value]="filters().entityType"
+      (valueChange)="patchFilter({ entityType: $event })"
+    />
+  </div>
 
   <label class="audit-filter">
     <span class="audit-filter__label">{{ 'audit.filters.entityId' | transloco }}</span>

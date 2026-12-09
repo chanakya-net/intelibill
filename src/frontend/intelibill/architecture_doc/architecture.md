@@ -235,3 +235,4 @@ search window (or an `Audit.WindowExceeded` refusal) guide the owner directly to
 dialog, which enqueues `POST /api/exports/jobs` with `kind: 'AuditSearch'` through `ExportJobsNotificationSource`
 (capped at 366 days, handling `Audit.SearchRangeTooLarge`) and surfaces completed downloads both inline and in the
 topbar notification center via `ExportJobCompleted`.
+The Person, Action and Record type comboboxes match display labels locally. Search submits the selected IDs and codes.

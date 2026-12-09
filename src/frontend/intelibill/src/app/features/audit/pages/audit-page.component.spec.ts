@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import type { AuditEventDto, ExportJobDto } from '@intelibill/api';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, throwError } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
@@ -140,9 +140,18 @@ function createSut(options: {
 }
 
 describe('AuditPageComponent', () => {
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    });
+  });
+
   afterEach(() => {
     TestBed.resetTestingModule();
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('loads actors and events on init and renders translated action, role, entity type and actor name', () => {
@@ -160,6 +169,14 @@ describe('AuditPageComponent', () => {
 
     const actionCell = fixture.nativeElement.querySelector('.audit-table__action') as HTMLElement | null;
     expect(actionCell?.getAttribute('title')).toBe('Item.Updated');
+  });
+
+  it('provides editable comboboxes for the person, action and record type filters', () => {
+    const { fixture } = createSut();
+    const host = fixture.nativeElement as HTMLElement;
+    const inputs = Array.from(host.querySelectorAll('app-audit-filter-bar input[role="combobox"]'));
+    expect(inputs.map(input => input.id)).toEqual(['auditActor', 'auditAction', 'auditEntityType']);
+    expect(inputs.every(input => input.getAttribute('aria-autocomplete') === 'list')).toBe(true);
   });
 
   it('keeps Details placeholder and right-aligned Actions column aligned on rows without summary or changes', () => {
@@ -285,30 +302,18 @@ describe('AuditPageComponent', () => {
     expect(exportJobs.downloadJob).toHaveBeenCalledWith(completedJob);
   });
 
-  it('uses translated select controls for Action and Record type without leaking raw wire codes', () => {
-    const { fixture } = createSut();
+  it('displays translated labels for selected actions and record types', () => {
+    const { fixture, facade } = createSut();
+    facade.filters.set({
+      ...EMPTY_AUDIT_FILTERS,
+      action: 'Sale.Recorded',
+      entityType: 'BankAccount',
+    });
+    fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('datalist')).toBeNull();
-
-    const actionSelect = fixture.nativeElement.querySelector(
-      'select[name="auditAction"]',
-    ) as HTMLSelectElement | null;
-    const entitySelect = fixture.nativeElement.querySelector(
-      'select[name="auditEntityType"]',
-    ) as HTMLSelectElement | null;
-
-    expect(actionSelect).not.toBeNull();
-    expect(entitySelect).not.toBeNull();
-
-    const saleRecordedOption = Array.from(actionSelect?.options ?? []).find(
-      (option) => option.value === 'Sale.Recorded',
-    );
-    expect(saleRecordedOption?.textContent?.trim()).toBe('audit.eventActions.Sale_Recorded');
-
-    const bankAccountOption = Array.from(entitySelect?.options ?? []).find(
-      (option) => option.value === 'BankAccount',
-    );
-    expect(bankAccountOption?.textContent?.trim()).toBe('audit.entityTypes.BankAccount');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector<HTMLInputElement>('#auditAction')?.value).toBe('audit.eventActions.Sale_Recorded');
+    expect(host.querySelector<HTMLInputElement>('#auditEntityType')?.value).toBe('audit.entityTypes.BankAccount');
   });
 
   it('translates summary preview values and skips raw UUIDs when readable summary values exist', () => {
