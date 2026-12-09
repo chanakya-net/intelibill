@@ -86,4 +86,13 @@ describe('DiscountsTableComponent', () => {
     expect(emptyState.textContent).toContain('discounts.list.empty');
     expect(emptyState.textContent).not.toContain('discounts.detail.emptySubtitle');
   });
+
+  it.each([[0, false], [20, false], [21, true]])('renders the pager for %i matching rules only when needed', (total, visible) => {
+    component.listItems = total ? mockRules : [];
+    component.totalCount = total;
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.discounts-pagination') !== null).toBe(visible);
+  });
 });

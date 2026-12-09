@@ -1,8 +1,11 @@
+@let sessionCount = total();
 <section class="tills-page ib-table-page">
   <header class="tills-command-bar">
     <div class="tills-command-bar__lead">
       <h1 class="tills-command-bar__title">{{ 'tills.title' | transloco }}</h1>
-      <ib-tag tone="primary" class="ib-num">{{ total() }}</ib-tag>
+      @if (sessionCount) {
+        <ib-tag tone="primary" class="ib-num">{{ sessionCount }}</ib-tag>
+      }
 
       @if (context.capability() && !context.enabled()) {
         <span class="tills-status-pill">
@@ -169,7 +172,11 @@
 
   @if (initialLoading()) {
     <app-page-skeleton variant="table" [rows]="6" [label]="'common.loading' | transloco" />
-  } @else {
+  } @else if (sessionCount === 0) {
+    <div class="ib-panel">
+      <ib-empty-state [icon]="emptyIcon" [description]="'tills.empty' | transloco" />
+    </div>
+  } @else if (sessionCount) {
   <div class="tills-workbench">
     <app-till-session-history
       [history]="history()"
@@ -178,7 +185,7 @@
       [businessDate]="context.capability()?.businessDate"
       [selectedId]="ledger.selectedId()"
       [page]="page()"
-      [total]="total()"
+      [total]="sessionCount"
       [busy]="busy()"
       (selectSession)="inspect($event)"
       (changePage)="onHistoryPageChange($event)"

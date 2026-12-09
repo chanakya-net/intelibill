@@ -301,10 +301,25 @@
     "billingAccounts": "बिलिंग खाते",
     "shopStatus": "दुकान पहुँच स्थिति",
     "navGroups": {
-      "counter": "काउंटर",
-      "stockSupply": "स्टॉक और सप्लाई",
-      "moneyAccounts": "पैसे और खाते",
-      "store": "दुकान"
+      "sales": "बिक्री",
+      "inventory": "स्टॉक",
+      "purchasing": "खरीद",
+      "finance": "वित्त",
+      "shopSettings": "दुकान की सेटिंग्स"
+    },
+    "navLabels": {
+      "salesHistory": "बिक्री इतिहास",
+      "creditNotes": "क्रेडिट नोट",
+      "offlineSalesReview": "ऑफ़लाइन बिक्री की समीक्षा",
+      "receiveStock": "स्टॉक प्राप्त करें",
+      "stockBatches": "स्टॉक बैच",
+      "stockAdjustments": "स्टॉक समायोजन",
+      "purchaseOrders": "खरीद आदेश",
+      "suppliers": "आपूर्तिकर्ता",
+      "supplierReturns": "आपूर्तिकर्ता को वापसी",
+      "bankAccounts": "बैंक खाते",
+      "profitLoss": "लाभ और हानि",
+      "discountRules": "छूट के नियम"
     },
     "supplierReturns": "सप्लायर वापसी",
     "more": "अधिक",

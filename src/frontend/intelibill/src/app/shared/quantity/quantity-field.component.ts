@@ -41,6 +41,8 @@ export class QuantityFieldComponent {
   /** Translated accessible name of the field. */
   readonly ariaLabel = input.required<string>();
   readonly disabled = input(false);
+  /** Let the enclosing form handle Enter when its submit action commits this quantity. */
+  readonly commitOnEnter = input(true);
   readonly descriptionId = input<string | null>(null);
   protected readonly describedBy = computed(() => [this.descriptionId(), this.error() ? this.errorId() : null].filter(Boolean).join(' ') || null);
 
@@ -74,8 +76,10 @@ export class QuantityFieldComponent {
   }
 
   protected onEnter(event: Event): void {
-    event.preventDefault();
-    this.commit();
+    if (this.commitOnEnter()) {
+      event.preventDefault();
+      this.commit();
+    }
   }
 
   /**

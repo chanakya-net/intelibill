@@ -1,0 +1,49 @@
+<div
+  brnCombobox
+  brnPopover
+  align="start"
+  [sideOffset]="4"
+  [role]="null"
+  [autoFocus]="false"
+  [restoreFocus]="false"
+  [autoHighlight]="true"
+  [isSingleValuePresent]="hasChoice"
+  [value]="value()"
+  [itemToString]="displayLabel"
+  (valueChange)="valueChange.emit($event ?? '')"
+>
+  <div brnComboboxAnchor class="ib-autocomplete ib-autocomplete--with-toggle">
+    <input
+      #inputField
+      brnComboboxInput
+      brnComboboxPopoverTrigger
+      [closeOnTriggerClick]="false"
+      [id]="controlId()"
+      [placeholder]="allLabel()"
+      class="ib-input"
+    />
+    <button
+      brnComboboxPopoverTrigger
+      class="ib-autocomplete__toggle"
+      type="button"
+      tabindex="-1"
+      aria-hidden="true"
+      (mousedown)="$event.preventDefault()"
+      (click)="inputField.focus()"
+    >
+      <svg lucideChevronDown [size]="15" aria-hidden="true" />
+    </button>
+  </div>
+  <ng-template brnPopoverContent class="ib-popover-pane">
+    <div brnComboboxContent class="ib-autocomplete__panel audit-combobox__panel">
+      <div brnComboboxList [aria-label]="label()">
+        @for (option of choices(); track option.id) {
+          <button brnComboboxItem [value]="option.id" class="ib-autocomplete__item" type="button" tabindex="-1">
+            {{ option.label }}
+          </button>
+        }
+      </div>
+      <p brnComboboxEmpty class="audit-combobox__empty">{{ 'common.noResults' | transloco }}</p>
+    </div>
+  </ng-template>
+</div>

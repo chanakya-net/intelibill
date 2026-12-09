@@ -301,10 +301,25 @@
     "billingAccounts": "ബില്ലിംഗ് അക്കൗണ്ടുകൾ",
     "shopStatus": "ഷോപ്പ് ആക്‌സസ് നില",
     "navGroups": {
-      "counter": "കൗണ്ടർ",
-      "stockSupply": "സ്റ്റോക്കും വിതരണവും",
-      "moneyAccounts": "പണവും കണക്കുകളും",
-      "store": "കട"
+      "sales": "വിൽപ്പന",
+      "inventory": "സ്റ്റോക്ക്",
+      "purchasing": "വാങ്ങൽ",
+      "finance": "ധനകാര്യം",
+      "shopSettings": "കടയുടെ ക്രമീകരണങ്ങൾ"
+    },
+    "navLabels": {
+      "salesHistory": "വിൽപ്പന ചരിത്രം",
+      "creditNotes": "ക്രെഡിറ്റ് നോട്ടുകൾ",
+      "offlineSalesReview": "ഓഫ്‌ലൈൻ വിൽപ്പന അവലോകനം",
+      "receiveStock": "സ്റ്റോക്ക് സ്വീകരിക്കുക",
+      "stockBatches": "സ്റ്റോക്ക് ബാച്ചുകൾ",
+      "stockAdjustments": "സ്റ്റോക്ക് ക്രമീകരണങ്ങൾ",
+      "purchaseOrders": "വാങ്ങൽ ഓർഡറുകൾ",
+      "suppliers": "വിതരണക്കാർ",
+      "supplierReturns": "വിതരണക്കാരിലേക്കുള്ള മടക്കങ്ങൾ",
+      "bankAccounts": "ബാങ്ക് അക്കൗണ്ടുകൾ",
+      "profitLoss": "ലാഭവും നഷ്ടവും",
+      "discountRules": "ഡിസ്കൗണ്ട് നിയമങ്ങൾ"
     },
     "supplierReturns": "സപ്ലയർ റിട്ടേൺ",
     "more": "കൂടുതൽ",

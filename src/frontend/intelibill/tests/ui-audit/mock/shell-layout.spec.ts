@@ -13,7 +13,6 @@ import {
 } from '../fixtures/shell.fixture';
 import {
   APPROVED_PALETTES,
-  STATUS_HEX,
   assertRenderedPalette,
   expectAxeColorContrastClean,
   expectContrastAtLeast,
@@ -305,7 +304,7 @@ test.describe('Merchant palette', () => {
     await assertFreshContextStartsDefault(browser, scenario);
   });
 
-  test('updates open navigation, portaled controls, bottom rail, and preserves terracotta stripe live @palette-live', async ({
+  test('updates open navigation, portaled controls, bottom rail, and recolors the active stripe live @palette-live', async ({
     browser,
     page,
   }, testInfo) => {
@@ -357,7 +356,7 @@ async function assertDesktopOpenProfileLivePalette(page: Page): Promise<void> {
     const stripeColor = await page
       .locator('.shell-sidebar a.ib-nav-link.is-active')
       .evaluate((el) => getComputedStyle(el, '::before').backgroundColor);
-    expect(stripeColor).toBe(hexToCssRgb(STATUS_HEX.dark.activeStripe));
+    expect(stripeColor).toBe(hexToCssRgb(next.dark.primary));
     await expectContrastAtLeast(profileMenu.locator('.ib-theme-field__value'), 4.5, 'desktop profile active palette label');
 
     await page.keyboard.press('Escape');
@@ -413,7 +412,7 @@ async function assertPhoneOpenDrawerLivePalette(
     const stripeColor = await drawer
       .locator('a.ib-nav-link.is-active')
       .evaluate((el) => getComputedStyle(el, '::before').backgroundColor);
-    expect(stripeColor).toBe(hexToCssRgb(STATUS_HEX.light.activeStripe));
+    expect(stripeColor).toBe(hexToCssRgb(next.light.primary));
     await expectAxeColorContrastClean(page, '.mobile-nav-drawer');
 
     await page.keyboard.press('Escape');

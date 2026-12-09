@@ -77,7 +77,7 @@ export class ShellShortcutsService {
         commands.push({
           id: 'cmd-new-sale',
           label: this.t('shell.newSale'),
-          group: this.t('shell.navGroups.counter'),
+          group: this.t('shell.navGroups.sales'),
           icon: LucidePlus.icon,
           shortcut: ['F2'],
           keywords: ['pos', 'bill', 'invoice', 'sale', 'checkout'],

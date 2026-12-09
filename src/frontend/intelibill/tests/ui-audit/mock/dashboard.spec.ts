@@ -16,6 +16,7 @@ import {
   installDashboardFixture,
   type DashboardScenario,
 } from '../fixtures/dashboard.fixture';
+import { hexToCssRgb, PALETTE_MODE_MATRIX, switchPaletteViaSiblingTab } from '../fixtures/palette-audit.helper';
 import {
   assertNoUnexpectedBrowserFailures,
   collectBrowserFailures,
@@ -120,10 +121,9 @@ test.describe('dashboard', () => {
       await expect(page.locator('ib-page-header h1')).toBeVisible();
       await expect(page.locator('ib-page-header .ib-subtitle')).toBeVisible();
       await expect(page.locator('.dashboard-header__meta ib-tag')).toBeVisible();
-      await expect(page.locator('.dashboard-header__controls .ib-segmented__item')).toHaveCount(3);
-      await expect(
-        page.locator('.dashboard-header__controls .ib-segmented__item[aria-pressed="true"]'),
-      ).toHaveCount(1);
+      const range = page.getByRole('group', { name: 'Dashboard date range' });
+      await expect(range.getByRole('button')).toHaveCount(3);
+      await expect(range.getByRole('button', { pressed: true })).toHaveText('Last 7 days');
       await expect(page.locator('.kpi-cards article')).toHaveCount(8);
       await expect(page.getByTestId('sales-revenue-card')).toBeVisible();
       await expect(page.getByTestId('expenses-kpi-value')).toBeVisible();
@@ -140,6 +140,41 @@ test.describe('dashboard', () => {
       );
     } finally {
       collector.dispose();
+    }
+  });
+
+  test('highlights the dashboard date and chart selections across palettes', async ({ page }) => {
+    test.setTimeout(90_000);
+    await openDashboard(page, createDashboardScenario());
+    const ranges = page.getByRole('group', { name: 'Dashboard date range' });
+    const charts = page.getByRole('group', { name: 'Dashboard charts' });
+    const root = page.locator('html');
+
+    for (const { spec, mode } of PALETTE_MODE_MATRIX) {
+      await switchPaletteViaSiblingTab(page, spec.id);
+      await page.emulateMedia({ colorScheme: mode });
+      await expect(root).toHaveAttribute('data-palette', spec.id);
+      await expect(root).toHaveAttribute('data-theme', mode);
+
+      const background = hexToCssRgb(spec[mode].primary);
+      const foreground = hexToCssRgb(spec[mode].primaryFg);
+      for (const option of ['Last 7 days', 'Last 30 days', 'Custom']) {
+        await ranges.getByRole('button', { name: option, exact: true }).click();
+        const selected = ranges.getByRole('button', { pressed: true });
+        await expect(selected).toHaveText(option);
+        await expect(selected).toHaveCSS('background-color', background);
+        await expect(selected).toHaveCSS('color', foreground);
+      }
+      await expect(page.getByLabel('From', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('To', { exact: true })).toBeVisible();
+      for (const option of ['Revenue vs Expenses', 'Sales Trend']) {
+        await charts.getByRole('button', { name: option, exact: true }).click();
+        const selected = charts.getByRole('button', { pressed: true });
+        await expect(selected).toHaveText(option);
+        await expect(selected).toHaveCSS('background-color', background);
+        await expect(selected).toHaveCSS('color', foreground);
+      }
+      await assertDashboardBounds(page, page.viewportSize()!.width);
     }
   });
 

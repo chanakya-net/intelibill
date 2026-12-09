@@ -59,8 +59,8 @@ export function alternatePaletteFor(id: ApprovedPaletteSpec['id']): ApprovedPale
 }
 
 export const STATUS_HEX = {
-  light: { success: '#047857', warn: '#B45309', danger: '#BE123C', info: '#1D4ED8', activeStripe: '#C2410C' },
-  dark: { success: '#10B981', warn: '#F59E0B', danger: '#F43F5E', info: '#60A5FA', activeStripe: '#E57A54' },
+  light: { success: '#047857', warn: '#B45309', danger: '#BE123C', info: '#1D4ED8' },
+  dark: { success: '#10B981', warn: '#F59E0B', danger: '#F43F5E', info: '#60A5FA' },
 } as const;
 
 const LEGACY_DEFAULT_DERIVED = {
@@ -355,7 +355,7 @@ export async function assertRenderedPalette(
   expect(snapshot.surface).toBe(hexToCssRgb(colors.surface));
   expect(snapshot.primaryBg).toBe(hexToCssRgb(colors.primary));
   expect(snapshot.primaryFg).toBe(hexToCssRgb(colors.primaryFg));
-  expect(snapshot.activeStripe).toBe(hexToCssRgb(status.activeStripe));
+  expect(snapshot.activeStripe).toBe(hexToCssRgb(colors.primary));
   expect(snapshot.success).toBe(hexToCssRgb(status.success));
   expect(snapshot.warn).toBe(hexToCssRgb(status.warn));
   expect(snapshot.danger).toBe(hexToCssRgb(status.danger));

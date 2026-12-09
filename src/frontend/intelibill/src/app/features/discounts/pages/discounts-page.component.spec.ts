@@ -362,6 +362,13 @@ describe('DiscountsPageComponent', () => {
 
     expect(fixture.componentInstance.selectedRuleId()).toBeNull();
     expect(fixture.componentInstance.selectedRule()).toBeNull();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="discounts-empty"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="discounts-search"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="discounts-create-rule"]')).not.toBeNull();
+    expect(host.querySelector('ib-kpi-strip')).toBeNull();
+    expect(host.querySelector('.discounts-meta ib-tag')).toBeNull();
+    expect(host.querySelector('.detail-panel')).toBeNull();
   });
 
   it('ignores a stale list response after a newer filter request completes', () => {
@@ -412,6 +419,9 @@ describe('DiscountsPageComponent', () => {
       of(makeRuleDto({ isActive: false, disabledAt: '2026-02-01T00:00:00Z' })),
     );
     discountService.getDiscountRules.mockClear();
+    discountService.getDiscountRules.mockReturnValue(
+      of({ items: [], totalCount: 0, pageNumber: 1, pageSize: 20 }),
+    );
 
     const component = fixture.componentInstance;
     component.onOpenDisableDialog();
@@ -419,10 +429,13 @@ describe('DiscountsPageComponent', () => {
 
     component.disableReason.set('No longer needed');
     component.onConfirmDisable();
+    fixture.detectChanges();
 
     expect(discountService.disableDiscountRule).toHaveBeenCalledWith('rule-1', 'No longer needed');
     expect(discountService.getDiscountRules).toHaveBeenCalled();
     expect(component.selectedRule()?.isActive).toBe(false);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.detail-panel h3')?.textContent?.trim()).toBe('10% off batch');
   });
 
   it('reconciles selection after a failed post-disable refresh', () => {

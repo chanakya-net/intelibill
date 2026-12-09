@@ -112,6 +112,18 @@ describe('ShellMenuService', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/inventory/purchase-orders']);
   });
 
+  it('places every owner destination in its compact group', () => {
+    const service = createService();
+    const groups = Object.fromEntries(service.navGroups().map((group) => [group.id, group.items.map((item) => item.route)]));
+    expect(groups).toEqual({
+      sales: ['/dashboard', '/sales', '/sales/credit-notes', '/customers', '/sales/offline-reconciliation'],
+      inventory: ['/inventory', '/services', '/inventory/batch', '/inventory/batches', '/inventory/adjustments'],
+      purchasing: ['/inventory/purchase-orders', '/supplier-bills', '/suppliers', '/supplier-returns'],
+      finance: ['/tills', '/expenses', '/bank-accounts', '/sales/profit-loss', '/reports/gst', '/reports/tally'],
+      'shop-settings': ['/discounts', '/audit', '/billing'],
+    });
+  });
+
   it('hides owner-only sections for staff while keeping adjustments', () => {
     const service = createService();
     roleSignal.set('Staff');
@@ -230,18 +242,18 @@ describe('ShellMenuService', () => {
     expect(profileLabels(service)).toEqual(labels);
   });
 
-  it.each(['Owner', 'Manager', 'Staff'])('exposes one unified Subscription entry under Store for %s', (role) => {
+  it.each(['Owner', 'Manager', 'Staff'])('exposes one unified Subscription entry under Shop settings for %s', (role) => {
     const service = createService();
     roleSignal.set(role);
 
-    const storeGroup = service.navGroups().find((group) => group.id === 'store');
+    const storeGroup = service.navGroups().find((group) => group.id === 'shop-settings');
     const subItem = storeGroup?.items.find((item) => item.id === 'subscription');
     expect(subItem?.label).toBe('i18n:shell.subscription');
     expect(subItem?.route).toBe('/billing');
     expect(subItem?.badgeDot).toBe(false);
 
     needsAttention.set(true);
-    const updatedSub = service.navGroups().find((group) => group.id === 'store')?.items.find((item) => item.id === 'subscription');
+    const updatedSub = service.navGroups().find((group) => group.id === 'shop-settings')?.items.find((item) => item.id === 'subscription');
     expect(updatedSub?.badgeDot).toBe(true);
 
     const legacySub = service.mainMenuItems().find((item) => item.label === 'i18n:shell.subscription');
@@ -252,11 +264,11 @@ describe('ShellMenuService', () => {
     expect(profileLabels(service)).not.toContain('i18n:shell.billingAccounts');
   });
 
-  it('keeps the unified Store Subscription destination reachable even without an active shop', () => {
+  it('keeps the unified Shop settings Subscription destination reachable even without an active shop', () => {
     const service = createService();
     activeShopId.set(null);
 
-    const storeGroup = service.navGroups().find((group) => group.id === 'store');
+    const storeGroup = service.navGroups().find((group) => group.id === 'shop-settings');
     expect(storeGroup?.items.some((item) => item.id === 'subscription' && item.route === '/billing')).toBe(true);
     expect(hasLabel(service.mainMenuItems(), 'i18n:shell.subscription')).toBe(true);
   });
@@ -266,7 +278,7 @@ describe('ShellMenuService', () => {
 
     for (const role of ['Owner', 'Manager']) {
       roleSignal.set(role);
-      const moneyGroup = service.navGroups().find((group) => group.id === 'money-accounts');
+      const moneyGroup = service.navGroups().find((group) => group.id === 'finance');
       const gstNav = moneyGroup?.items.find((item) => item.id === 'gst-returns');
       expect(gstNav?.label).toBe('i18n:nav.gstReturns');
       expect(gstNav?.route).toBe('/reports/gst');
@@ -274,7 +286,7 @@ describe('ShellMenuService', () => {
     }
 
     roleSignal.set('Staff');
-    const moneyGroup = service.navGroups().find((group) => group.id === 'money-accounts');
+    const moneyGroup = service.navGroups().find((group) => group.id === 'finance');
     expect(moneyGroup?.items.some((item) => item.id === 'gst-returns')).toBe(false);
     expect(hasLabel(service.mainMenuItems(), 'i18n:nav.gstReturns')).toBe(false);
   });
@@ -283,7 +295,7 @@ describe('ShellMenuService', () => {
     const service = createService();
 
     roleSignal.set('Owner');
-    const ownerStoreGroup = service.navGroups().find((group) => group.id === 'store');
+    const ownerStoreGroup = service.navGroups().find((group) => group.id === 'shop-settings');
     const auditNav = ownerStoreGroup?.items.find((item) => item.id === 'audit-log');
     expect(auditNav?.label).toBe('i18n:shell.auditLog');
     expect(auditNav?.route).toBe('/audit');
@@ -291,7 +303,7 @@ describe('ShellMenuService', () => {
 
     for (const role of ['Manager', 'Staff']) {
       roleSignal.set(role);
-      const storeGroup = service.navGroups().find((group) => group.id === 'store');
+      const storeGroup = service.navGroups().find((group) => group.id === 'shop-settings');
       expect(storeGroup?.items.some((item) => item.id === 'audit-log')).toBe(false);
       expect(hasLabel(service.mainMenuItems(), 'i18n:shell.auditLog')).toBe(false);
     }

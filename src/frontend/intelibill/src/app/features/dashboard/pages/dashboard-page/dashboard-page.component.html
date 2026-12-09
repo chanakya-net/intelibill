@@ -14,13 +14,13 @@
 
     <div ibHeaderActions class="dashboard-header__controls">
       <div
-        class="ib-segmented"
+        class="ib-seg-filter dashboard-header__periods"
         role="group"
         [attr.aria-label]="'dashboard.ranges.ariaLabel' | transloco"
       >
         <button
           type="button"
-          class="ib-segmented__item"
+          class="ib-seg-filter__item"
           [attr.aria-pressed]="selectedPeriod() === 'last7'"
           (click)="setPeriod('last7')"
         >
@@ -28,7 +28,7 @@
         </button>
         <button
           type="button"
-          class="ib-segmented__item"
+          class="ib-seg-filter__item"
           [attr.aria-pressed]="selectedPeriod() === 'last30'"
           (click)="setPeriod('last30')"
         >
@@ -36,7 +36,7 @@
         </button>
         <button
           type="button"
-          class="ib-segmented__item"
+          class="ib-seg-filter__item"
           [attr.aria-pressed]="selectedPeriod() === 'custom'"
           (click)="setPeriod('custom')"
         >

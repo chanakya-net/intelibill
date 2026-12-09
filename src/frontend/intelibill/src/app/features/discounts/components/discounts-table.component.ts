@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
-import { IbButtonDirective, IbTagComponent, type IbTagTone } from '@intelibill/ui';
+import { IbButtonDirective, IbEmptyStateComponent, IbTagComponent, type IbTagTone } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { LucideChevronLeft, LucideChevronRight } from '@lucide/angular';
+import { LucideChevronLeft, LucideChevronRight, LucideTag } from '@lucide/angular';
 
 import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { DiscountRuleListItemDto } from '../services/discount.service';
@@ -9,7 +9,15 @@ import { DiscountRuleListItemDto } from '../services/discount.service';
 @Component({
   selector: 'app-discounts-table',
   standalone: true,
-  imports: [IbButtonDirective, IbTagComponent, LucideChevronLeft, LucideChevronRight, PageSkeletonComponent, TranslocoPipe],
+  imports: [
+    IbButtonDirective,
+    IbEmptyStateComponent,
+    IbTagComponent,
+    LucideChevronLeft,
+    LucideChevronRight,
+    PageSkeletonComponent,
+    TranslocoPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './discounts-table.component.html',
   styleUrl: './discounts-table.component.scss',
@@ -29,6 +37,12 @@ export class DiscountsTableComponent {
 
   @Output() selectRule = new EventEmitter<string>();
   @Output() pageChange = new EventEmitter<number>();
+
+  readonly emptyIcon = LucideTag.icon;
+
+  get showPagination(): boolean {
+    return this.pageNumber > 1 || this.totalCount > this.pageSize;
+  }
 
   statusTone(item: DiscountRuleListItemDto): IbTagTone {
     const severity = this.statusSeverity(item);

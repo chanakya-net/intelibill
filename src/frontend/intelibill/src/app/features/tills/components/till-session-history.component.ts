@@ -35,6 +35,8 @@ export class TillSessionHistoryComponent {
   readonly selectSession = output<string>();
   readonly changePage = output<number>();
   readonly emptyIcon = LucideWallet.icon;
+  readonly pageSize = 20;
+  readonly showPagination = computed(() => this.page() > 1 || this.total() > this.pageSize);
   readonly mobileFilters = signal(false);
   readonly statusFilter = signal<'all' | 'open' | 'review' | 'closed'>('all');
   readonly counterFilter = signal('');

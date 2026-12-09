@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { LucideLayers, LucideLayoutDashboard } from '@lucide/angular';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ShellNavGroup } from './shell-menu.service';
 import { SidebarNavComponent } from './sidebar-nav.component';
@@ -10,8 +10,8 @@ import { SidebarNavComponent } from './sidebar-nav.component';
 describe('SidebarNavComponent', () => {
   const navGroups: ShellNavGroup[] = [
     {
-      id: 'counter',
-      label: 'Counter',
+      id: 'sales',
+      label: 'Sales',
       items: [
         {
           id: 'dashboard',
@@ -23,8 +23,8 @@ describe('SidebarNavComponent', () => {
       ],
     },
     {
-      id: 'stock-supply',
-      label: 'Stock & Supply',
+      id: 'inventory',
+      label: 'Inventory',
       items: [
         {
           id: 'batches',
@@ -37,7 +37,11 @@ describe('SidebarNavComponent', () => {
   ];
 
   beforeEach(() => {
-    globalThis.localStorage?.removeItem('intelibill.sidebar.openGroups.v1');
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    });
     TestBed.configureTestingModule({
       imports: [
         SidebarNavComponent,
@@ -46,6 +50,8 @@ describe('SidebarNavComponent', () => {
       providers: [provideRouter([{ path: 'inventory/batches', children: [] }])],
     });
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   it('renders semantic navigation groups and links with keyboard hints', () => {
     const fixture = TestBed.createComponent(SidebarNavComponent);
@@ -65,8 +71,8 @@ describe('SidebarNavComponent', () => {
     fixture.componentRef.setInput('navGroups', navGroups);
     fixture.detectChanges();
 
-    const trigger = fixture.nativeElement.querySelector('[data-nav-group="stock-supply"]') as HTMLButtonElement;
-    const content = fixture.nativeElement.querySelector('ul[brnCollapsibleContent]') as HTMLUListElement;
+    const trigger = fixture.nativeElement.querySelector('[data-nav-group="inventory"]') as HTMLButtonElement;
+    const content = fixture.nativeElement.querySelector('#ib-nav-list-inventory') as HTMLUListElement;
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(content.hidden).toBe(false);
 
@@ -79,16 +85,41 @@ describe('SidebarNavComponent', () => {
     fixture.detectChanges();
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(content.hidden).toBe(false);
+
+    trigger.click();
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/inventory/batches?page=2');
+    fixture.detectChanges();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('hides group labels and sets aria-label on icon links when collapsed', () => {
+  it('reopens the selected group from the icon rail', () => {
     const fixture = TestBed.createComponent(SidebarNavComponent);
     fixture.componentRef.setInput('navGroups', navGroups);
     fixture.componentRef.setInput('collapsed', true);
+    let expandCount = 0;
+    fixture.componentInstance.expandRequested.subscribe(() => {
+      expandCount += 1;
+      fixture.componentRef.setInput('collapsed', false);
+    });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('.ib-nav-group__label').length).toBe(0);
-    const firstLink = fixture.nativeElement.querySelector('a.ib-nav-link') as HTMLAnchorElement;
-    expect(firstLink.getAttribute('aria-label')).toBe('Dashboard');
+    const trigger = fixture.nativeElement.querySelector('[data-nav-group="inventory"]') as HTMLButtonElement;
+    expect(trigger.getAttribute('aria-label')).toBe('Inventory');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    trigger.click();
+    fixture.detectChanges();
+    expect(expandCount).toBe(1);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('keeps the inventory section open when Stock & Supply was expanded before the update', () => {
+    localStorage.setItem('intelibill.sidebar.openGroups.v1', JSON.stringify(['stock-supply']));
+    const fixture = TestBed.createComponent(SidebarNavComponent);
+    fixture.componentRef.setInput('navGroups', navGroups);
+    fixture.detectChanges();
+
+    const trigger = fixture.nativeElement.querySelector('[data-nav-group="inventory"]') as HTMLButtonElement;
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
   });
 });

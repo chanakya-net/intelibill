@@ -53,6 +53,7 @@
         <app-sidebar-nav
           [navGroups]="menuService.navGroups()"
           [collapsed]="sidebarCollapsed()"
+          (expandRequested)="onExpandSidebar()"
         ></app-sidebar-nav>
 
         <app-sidebar-profile-menu

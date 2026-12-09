@@ -301,10 +301,25 @@
     "billingAccounts": "బిల్లింగ్ ఖాతాలు",
     "shopStatus": "దుకాణ యాక్సెస్ స్థితి",
     "navGroups": {
-      "counter": "కౌంటర్",
-      "stockSupply": "స్టాక్ మరియు సరఫరా",
-      "moneyAccounts": "డబ్బు మరియు ఖాతాలు",
-      "store": "దుకాణం"
+      "sales": "అమ్మకాలు",
+      "inventory": "స్టాక్",
+      "purchasing": "కొనుగోళ్లు",
+      "finance": "ఆర్థికం",
+      "shopSettings": "దుకాణ సెట్టింగ్‌లు"
+    },
+    "navLabels": {
+      "salesHistory": "అమ్మకాల చరిత్ర",
+      "creditNotes": "క్రెడిట్ నోట్లు",
+      "offlineSalesReview": "ఆఫ్‌లైన్ అమ్మకాల సమీక్ష",
+      "receiveStock": "స్టాక్ స్వీకరించండి",
+      "stockBatches": "స్టాక్ బ్యాచ్‌లు",
+      "stockAdjustments": "స్టాక్ సర్దుబాట్లు",
+      "purchaseOrders": "కొనుగోలు ఆర్డర్‌లు",
+      "suppliers": "సరఫరాదారులు",
+      "supplierReturns": "సరఫరాదారులకు తిరిగి పంపడం",
+      "bankAccounts": "బ్యాంకు ఖాతాలు",
+      "profitLoss": "లాభం మరియు నష్టం",
+      "discountRules": "డిస్కౌంట్ నియమాలు"
     },
     "supplierReturns": "సరఫరాదారు రిటర్న్స్",
     "more": "మరిన్ని",

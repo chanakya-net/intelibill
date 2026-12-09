@@ -1,48 +1,60 @@
 <app-ui-kit-styles />
 <main class="debit-note">
   <div class="debit-note__actions">
-    <button ibButton variant="secondary" type="button" (click)="close()">{{ 'common.close' | transloco }}</button>
     <button ibButton variant="primary" type="button" [disabled]="!state().note" (click)="print()">
+      <svg lucidePrinter [size]="15" aria-hidden="true" />
       {{ 'supplierReturns.print' | transloco }}
+    </button>
+    <button ibButton variant="secondary" type="button" (click)="close()">
+      <svg lucideX [size]="15" aria-hidden="true" />
+      {{ 'common.close' | transloco }}
     </button>
   </div>
   @if (state().note; as note) {
-    <article>
+    <article class="debit-note__sheet">
       <header class="debit-note__header">
         <div>
           <h1>{{ 'supplierReturnGst.debitNote' | transloco }}</h1>
-          <p>{{ note.number }}</p>
+          <p class="debit-note__number">{{ note.number }}</p>
         </div>
-        <p>{{ note.businessDate | localeBusinessDate }}</p>
+        <time [attr.datetime]="note.businessDate">{{ note.businessDate | localeBusinessDate }}</time>
       </header>
-      <p>{{ 'supplierReturnGst.debitNoteNotice' | transloco }}</p>
+      <p class="debit-note__notice">{{ 'supplierReturnGst.debitNoteNotice' | transloco }}</p>
       <dl class="debit-note__parties">
         <div>
           <dt>{{ 'supplierReturnGst.issuedBy' | transloco }}</dt>
-          <dd>{{ note.shopName }}</dd>
+          <dd><strong>{{ note.shopName }}</strong></dd>
           @if (note.shopGstin) { <dd>{{ note.shopGstin }}</dd> }
         </div>
         <div>
           <dt>{{ 'supplierBills.fields.supplier' | transloco }}</dt>
-          <dd>{{ note.supplierName }}</dd>
+          <dd><strong>{{ note.supplierName }}</strong></dd>
           @if (note.supplierGstin) { <dd>{{ note.supplierGstin }}</dd> }
         </div>
       </dl>
-      <p>{{ 'supplierReturns.reason' | transloco }} · {{ note.reason }}</p>
-      <div class="ib-table-viewport" tabindex="0" [attr.aria-label]="'supplierBills.entry.lines' | transloco">
+      <dl class="debit-note__reason">
+        <dt>{{ 'supplierReturns.reason' | transloco }}</dt>
+        <dd>{{ note.reason }}</dd>
+      </dl>
+      <div
+        class="ib-table-wrap debit-note__lines"
+        role="region"
+        tabindex="0"
+        [attr.aria-label]="'supplierBills.entry.lines' | transloco"
+      >
         <table class="ib-table">
           <thead>
             <tr>
               <th scope="col">{{ 'supplierBills.fields.description' | transloco }}</th>
               <th scope="col">{{ 'supplierBills.fields.hsn' | transloco }}</th>
               <th scope="col">{{ 'supplierBills.fields.originalBill' | transloco }}</th>
-              <th scope="col" class="text-right">{{ 'supplierBills.fields.quantity' | transloco }}</th>
-              <th scope="col" class="text-right">{{ 'supplierBills.fields.taxableValue' | transloco }}</th>
-              <th scope="col" class="text-right">{{ 'supplierBills.fields.igst' | transloco }}</th>
-              <th scope="col" class="text-right">{{ 'supplierBills.fields.cgst' | transloco }}</th>
-              <th scope="col" class="text-right">{{ 'supplierBills.fields.sgstUtgst' | transloco }}</th>
-              <th scope="col" class="text-right">{{ 'supplierBills.fields.cess' | transloco }}</th>
-              <th scope="col" class="text-right">{{ 'supplierBills.fields.documentTotal' | transloco }}</th>
+              <th scope="col" class="ib-table__num">{{ 'supplierBills.fields.quantity' | transloco }}</th>
+              <th scope="col" class="ib-table__num">{{ 'supplierBills.fields.taxableValue' | transloco }}</th>
+              <th scope="col" class="ib-table__num">{{ 'supplierBills.fields.igst' | transloco }}</th>
+              <th scope="col" class="ib-table__num">{{ 'supplierBills.fields.cgst' | transloco }}</th>
+              <th scope="col" class="ib-table__num">{{ 'supplierBills.fields.sgstUtgst' | transloco }}</th>
+              <th scope="col" class="ib-table__num">{{ 'supplierBills.fields.cess' | transloco }}</th>
+              <th scope="col" class="ib-table__num">{{ 'supplierBills.fields.documentTotal' | transloco }}</th>
             </tr>
           </thead>
           <tbody>
@@ -50,23 +62,31 @@
               <tr>
                 <td>{{ line.description }}</td>
                 <td>{{ line.hsnSac }}</td>
-                <td>{{ line.originalDocumentNumber }} {{ line.originalDocumentDate | localeBusinessDate }}</td>
-                <td class="text-right">{{ line.quantity }} {{ line.uqc }}</td>
-                <td class="text-right">{{ line.taxableValue | localeMoney }}</td>
-                <td class="text-right">{{ line.igst | localeMoney }}</td>
-                <td class="text-right">{{ line.cgst | localeMoney }}</td>
-                <td class="text-right">{{ line.sgstUtgst | localeMoney }}</td>
-                <td class="text-right">{{ line.cess | localeMoney }}</td>
-                <td class="text-right">{{ line.total | localeMoney }}</td>
+                <td>
+                  {{ line.originalDocumentNumber }}
+                  <time class="debit-note__original-date" [attr.datetime]="line.originalDocumentDate">
+                    {{ line.originalDocumentDate | localeBusinessDate }}
+                  </time>
+                </td>
+                <td class="ib-table__num">{{ line.quantity }} {{ line.uqc }}</td>
+                <td class="ib-table__num">{{ line.taxableValue | localeMoney }}</td>
+                <td class="ib-table__num">{{ line.igst | localeMoney }}</td>
+                <td class="ib-table__num">{{ line.cgst | localeMoney }}</td>
+                <td class="ib-table__num">{{ line.sgstUtgst | localeMoney }}</td>
+                <td class="ib-table__num">{{ line.cess | localeMoney }}</td>
+                <td class="ib-table__num">{{ line.total | localeMoney }}</td>
               </tr>
             }
           </tbody>
         </table>
       </div>
-      <p class="text-right font-semibold">{{ 'supplierBills.fields.documentTotal' | transloco }} · {{ note.total | localeMoney }}</p>
+      <div class="debit-note__total">
+        <span>{{ 'supplierBills.fields.documentTotal' | transloco }}</span>
+        <strong class="ib-num">{{ note.total | localeMoney }}</strong>
+      </div>
     </article>
   } @else if (state().loading) {
-    <p role="status">{{ 'common.loading' | transloco }}</p>
+    <p class="ib-panel" role="status">{{ 'common.loading' | transloco }}</p>
   } @else {
     <ib-error-banner [message]="'supplierReturnGst.debitNoteUnavailable' | transloco" />
   }

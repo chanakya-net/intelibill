@@ -18,23 +18,25 @@
     <div class="batch-picker ib-dialog-split">
       <div class="ib-dialog-split__main">
         <div class="batch-picker-options">
+          @let tabStop = tabbableBatch;
           @for (
             sellable of orderedBatches;
             track isGoods(sellable) ? sellable.inventoryBatchId : sellable.serviceId
           ) {
             <div
+              #batchOption
               class="batch-option"
-              [class.selected]="
-                !!selectedBatch && getDisplayId(selectedBatch) === getDisplayId(sellable)
-              "
+              [class.selected]="selectedBatch === sellable"
               [class.disabled]="!canAdd(sellable)"
               role="button"
-              tabindex="0"
+              [attr.tabindex]="tabStop === sellable ? 0 : -1"
               [attr.aria-disabled]="!canAdd(sellable)"
-              [attr.data-dialog-initial-focus]="canAdd(sellable) ? '' : null"
-              (keydown.enter)="
-                $event.preventDefault(); $event.stopPropagation(); onSelectBatch(sellable)
-              "
+              [attr.aria-pressed]="selectedBatch === sellable"
+              [attr.data-dialog-initial-focus]="tabStop === sellable ? '' : null"
+              (focus)="onSelectBatch(sellable)"
+              (keydown.arrowdown)="moveBatchFocus($event, 1)"
+              (keydown.arrowup)="moveBatchFocus($event, -1)"
+              (keydown.enter)="submitSelection($event)"
               (keydown.space)="$event.preventDefault(); onSelectBatch(sellable)"
               (click)="onSelectBatch(sellable)"
             >
@@ -74,7 +76,7 @@
 
       <div class="ib-dialog-split__rail">
         @if (selectedBatch; as selected) {
-          <div class="batch-picker-selection">
+          <form class="batch-picker-selection" (submit)="submitSelection($event)">
             <div class="batch-picker-selected-summary">
               <span class="batch-option-id">{{ getDisplayId(selected) }}</span>
               <span class="batch-option-name">{{ getDisplayName(selected) }}</span>
@@ -92,6 +94,7 @@
                 [scale]="quantityScaleOf(selected)"
                 [max]="isGoods(selected) ? available(selected) : null"
                 [unitLabel]="unitLabelOf(selected)"
+                [commitOnEnter]="false"
                 [ariaLabel]="
                   'sales.newSale.quantityOf' | transloco: { item: getDisplayName(selected) }
                 "
@@ -100,17 +103,16 @@
             </div>
 
             <button
-              type="button"
+              type="submit"
               ibButton
               variant="primary"
               class="w-full"
               [disabled]="!canAdd(selected)"
-              (click)="onAddToCart()"
             >
               <svg lucideShoppingCart [size]="16" aria-hidden="true" />
               <span>{{ 'sales.newSale.addToCart' | transloco }}</span>
             </button>
-          </div>
+          </form>
         }
       </div>
     </div>
