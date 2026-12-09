@@ -1007,9 +1007,13 @@ run "hsn_finder_is_a_small_internal_app_with_its_own_secrets" {
       azurerm_container_app.hsn_finder.template[0].container[0].cpu == 0.25 &&
       azurerm_container_app.hsn_finder.template[0].container[0].memory == "0.5Gi" &&
       azurerm_container_app.hsn_finder.template[0].container[0].image == var.bootstrap_image &&
-      azurerm_container_app.hsn_finder.identity[0].identity_ids == toset([azurerm_user_assigned_identity.hsn_finder.id])
+      azurerm_container_app.hsn_finder.identity[0].identity_ids == toset([azurerm_user_assigned_identity.hsn_finder.id]) &&
+      one([
+        for setting in azurerm_container_app.hsn_finder.template[0].container[0].env :
+        setting.value if setting.name == "GstLookup__Provider"
+      ]) == "IndiaCos"
     )
-    error_message = "The HSN finder must be one always-on internal 0.25 vCPU / 0.5 GiB replica on its own identity."
+    error_message = "The HSN finder must be one always-on internal 0.25 vCPU / 0.5 GiB replica on its own identity and default to IndiaCos."
   }
 
   assert {
@@ -1018,10 +1022,12 @@ run "hsn_finder_is_a_small_internal_app_with_its_own_secrets" {
         for setting in azurerm_container_app.hsn_finder.template[0].container[0].env :
         setting.name => setting.secret_name if setting.secret_name != null
         } == {
-        Ai__Endpoint = "hsn-ai-endpoint"
-        Ai__ApiKey   = "hsn-ai-api-key"
-        Ai__Model    = "hsn-ai-model"
-        ApiKey__Key  = "hsn-service-api-key"
+        Ai__Endpoint                = "hsn-ai-endpoint"
+        Ai__ApiKey                  = "hsn-ai-api-key"
+        Ai__Model                   = "hsn-ai-model"
+        ApiKey__Key                 = "hsn-service-api-key"
+        GstLookup__IndiaCos__ApiKey = "gst-indiacos-key"
+        GstLookup__GstinApi__ApiKey = "gst-gstinapi-key"
       } &&
       {
         for secret in azurerm_container_app.hsn_finder.secret : secret.name => secret.key_vault_secret_id
@@ -1029,6 +1035,8 @@ run "hsn_finder_is_a_small_internal_app_with_its_own_secrets" {
         hsn-ai-endpoint     = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-ai-endpoint"
         hsn-ai-api-key      = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-ai-api-key"
         hsn-ai-model        = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-ai-model"
+        gst-indiacos-key    = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-gst-indiacos-api-key"
+        gst-gstinapi-key    = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-gst-gstinapi-api-key"
         hsn-service-api-key = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-service-api-key"
       } &&
       length([
@@ -1037,7 +1045,7 @@ run "hsn_finder_is_a_small_internal_app_with_its_own_secrets" {
       ]) == 0 &&
       alltrue([
         for secret in azurerm_container_app.hsn_finder.secret :
-        secret.identity == azurerm_user_assigned_identity.hsn_finder.id && secret.value == null
+        secret.identity == azurerm_user_assigned_identity.hsn_finder.id && secret.value == null && length(secret.name) <= 20
       ])
     )
     error_message = "The HSN finder must read its endpoint, model and keys from the Dev vault with its own identity."
@@ -1049,6 +1057,8 @@ run "hsn_finder_is_a_small_internal_app_with_its_own_secrets" {
         "${module.key_vault.id}/secrets/hsn-ai-endpoint",
         "${module.key_vault.id}/secrets/hsn-ai-api-key",
         "${module.key_vault.id}/secrets/hsn-ai-model",
+        "${module.key_vault.id}/secrets/hsn-gst-indiacos-api-key",
+        "${module.key_vault.id}/secrets/hsn-gst-gstinapi-api-key",
         "${module.key_vault.id}/secrets/hsn-service-api-key",
       ]) &&
       alltrue([
@@ -1059,7 +1069,7 @@ run "hsn_finder_is_a_small_internal_app_with_its_own_secrets" {
       azurerm_role_assignment.hsn_finder_deploy.scope == azurerm_container_app.hsn_finder.id &&
       azurerm_role_assignment.hsn_finder_deploy.principal_id == data.azurerm_user_assigned_identity.deploy.principal_id
     )
-    error_message = "The HSN identity may read only its four secrets, and the deploy identity may release only this app."
+    error_message = "The HSN identity may read only its named secrets, and the deploy identity may release only this app."
   }
 
   assert {
@@ -1096,9 +1106,10 @@ run "hsn_finder_direct_endpoint_and_model_drop_non_secret_vault_refs" {
   command = plan
 
   variables {
-    subscription_id = "00000000-0000-0000-0000-000000000001"
-    hsn_ai_endpoint = "https://api.openai.com/v1"
-    hsn_ai_model    = "gpt-5-mini"
+    subscription_id     = "00000000-0000-0000-0000-000000000001"
+    hsn_ai_endpoint     = "https://api.openai.com/v1"
+    hsn_ai_model        = "gpt-5-mini"
+    gst_lookup_provider = "GstinApi"
   }
 
   assert {
@@ -1110,18 +1121,26 @@ run "hsn_finder_direct_endpoint_and_model_drop_non_secret_vault_refs" {
         Ai__Endpoint = "https://api.openai.com/v1"
         Ai__Model    = "gpt-5-mini"
       } &&
+      one([
+        for setting in azurerm_container_app.hsn_finder.template[0].container[0].env :
+        setting.value if setting.name == "GstLookup__Provider"
+      ]) == "GstinApi" &&
       {
         for secret in azurerm_container_app.hsn_finder.secret : secret.name => secret.key_vault_secret_id
         } == {
         hsn-ai-api-key      = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-ai-api-key"
+        gst-indiacos-key    = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-gst-indiacos-api-key"
+        gst-gstinapi-key    = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-gst-gstinapi-api-key"
         hsn-service-api-key = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-service-api-key"
       } &&
       toset([for assignment in azurerm_role_assignment.hsn_finder_secret : assignment.scope]) == toset([
         "${module.key_vault.id}/secrets/hsn-ai-api-key",
+        "${module.key_vault.id}/secrets/hsn-gst-indiacos-api-key",
+        "${module.key_vault.id}/secrets/hsn-gst-gstinapi-api-key",
         "${module.key_vault.id}/secrets/hsn-service-api-key",
       ])
     )
-    error_message = "When hsn_ai_endpoint and hsn_ai_model are supplied directly, only the two API keys must remain Key Vault secret references."
+    error_message = "The Finder must select GstinApi and keep its API keys backed by Key Vault with direct AI settings."
   }
 }
 

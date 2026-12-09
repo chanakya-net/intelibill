@@ -27,6 +27,7 @@ export const AUTH_ENDPOINTS = {
 export const SHOP_ENDPOINTS = {
   me: `${API_BASE_URL}/shops/me`,
   create: `${API_BASE_URL}/shops`,
+  gstLookup: `${API_BASE_URL}/shops/gst-lookup`,
   // Moves this device into another of the caller's shops. Distinct from `setDefault`, which only
   // stores a preference and moves no device.
   switch: `${API_BASE_URL}/shops/switch`,

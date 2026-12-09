@@ -99,6 +99,8 @@ HTTPS. The public apps do not route Razorpay webhooks.
   receive the public halves and their versions through their settings.
 - Runtime identities read secrets and never write them. The Licensing API reads only the secrets it names; the
   Merchant API reads the Dev vault.
+- The GST Info Finder references both GST provider secrets using its managed identity, with a read grant at each
+  secret's scope. `GstLookup__Provider` selects one provider. Infra plan and apply use the same selection.
 
 ## Database
 

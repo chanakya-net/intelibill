@@ -94,7 +94,11 @@ public sealed class CustomersController : AuthenticatedControllerBase
                 request.StateCode,
                 request.CreditTermsDays,
                 request.RegistrationType,
-                request.Uin),
+                request.Uin,
+                request.GstLookupId,
+                request.AlsoAddAsSupplier,
+                request.SupplierCity,
+                request.SupplierPin),
             cancellationToken);
 
         return result.ToActionResult(customer => CreatedAtAction(nameof(GetCustomers), customer));
@@ -208,7 +212,11 @@ public sealed record AddCustomerRequest(
     string? StateCode = null,
     int? CreditTermsDays = null,
     CustomerRegistrationType? RegistrationType = null,
-    string? Uin = null);
+    string? Uin = null,
+    Guid? GstLookupId = null,
+    bool AlsoAddAsSupplier = false,
+    string? SupplierCity = null,
+    string? SupplierPin = null);
 
 /// <summary>Replaces the customer's details: an absent GSTIN, state or terms records none.</summary>
 /// <param name="CreditPolicyMode">Required; a request without one is refused as invalid.</param>

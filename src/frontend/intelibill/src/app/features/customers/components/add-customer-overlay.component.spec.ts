@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { AddCustomerOverlayComponent } from './add-customer-overlay.component';
 import { AuthService } from '../../../core/auth/auth.service';
+import { PartyGstLookupService } from '../../../core/services/party-gst-lookup.service';
 import { CustomersFacade } from '../state/customers.facade';
 
 let overlayRole = 'Owner';
@@ -45,6 +46,7 @@ describe('AddCustomerOverlayComponent', () => {
       ],
       providers: [
         { provide: CustomersFacade, useValue: facade },
+        { provide: PartyGstLookupService, useValue: { lookupRegistration: vi.fn() } },
         { provide: OperatingAccessHintService, useValue: {
           blockingMessage: signal(blockingMessage), scope: signal(null), checking: signal(false),
         } },
@@ -61,6 +63,8 @@ describe('AddCustomerOverlayComponent', () => {
     });
 
     const fixture = TestBed.createComponent(AddCustomerOverlayComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.startDetails({ kind: 'manual' });
     fixture.detectChanges();
 
     return { fixture, component: fixture.componentInstance, facade };
@@ -247,6 +251,88 @@ describe('AddCustomerOverlayComponent', () => {
     expect(facade.addCustomer).not.toHaveBeenCalled();
   });
 
+  it('includes the matching lookup ID and reviewed supplier fields in a dual create request', () => {
+    const { component, facade } = setup();
+    component.startDetails({
+      kind: 'lookup',
+      registration: {
+        lookupId: 'lookup-customer',
+        gstin: '29ABCDE1234F1ZW',
+        legalName: 'Fresh Foods LLP',
+        tradeName: 'Fresh Foods',
+        status: 'Active',
+        taxpayerType: 'Composition',
+        address: {
+          full: '42 MG Road', city: 'Bengaluru', district: null,
+          state: 'Karnataka', stateCode: '29', pincode: '560001',
+        },
+        eInvoiceEnabled: null,
+      },
+    });
+    expect(component.form.getRawValue()).toMatchObject({
+      name: 'Fresh Foods',
+      gstin: '29ABCDE1234F1ZW',
+      address: '42 MG Road',
+      registrationType: 'Composition',
+      stateCode: '29',
+      supplierCity: 'Bengaluru',
+      supplierPin: '560001',
+    });
+    component.form.patchValue({ name: 'Fresh Foods Reviewed', phoneNumber: '+919811111111', alsoAddAsSupplier: true });
+
+    component.onSubmit();
+
+    expect(facade.addCustomer).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Fresh Foods Reviewed',
+      gstLookupId: 'lookup-customer',
+      alsoAddAsSupplier: true,
+      supplierCity: 'Bengaluru',
+      supplierPin: '560001',
+    }));
+
+    component.form.controls.gstin.setValue('29ABCDE1234F2ZV');
+    component.onSubmit();
+    expect(facade.addCustomer).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(facade.addCustomer).mock.calls[1][0]).not.toHaveProperty('gstLookupId');
+
+    component.startDetails({ kind: 'unregistered' });
+    expect(component.form.getRawValue()).toMatchObject({
+      name: 'Fresh Foods Reviewed', gstin: '', registrationType: 'Unregistered',
+    });
+    component.onSubmit();
+    expect(vi.mocked(facade.addCustomer).mock.calls[2][0]).toMatchObject({
+      gstin: null, registrationType: 'Unregistered', stateCode: '29',
+    });
+  });
+
+  it('requires a supplier address, state, city and PIN when the owner chooses both roles', () => {
+    const { component, facade } = setup();
+    component.form.patchValue({ name: 'Fresh Foods', phoneNumber: '+919811111111', alsoAddAsSupplier: true });
+
+    component.onSubmit();
+
+    expect(component.form.errors).toMatchObject({
+      supplierAddressRequired: true, supplierStateRequired: true, supplierCityRequired: true, supplierPinRequired: true,
+    });
+    expect(facade.addCustomer).not.toHaveBeenCalled();
+  });
+
+  it('offers supplier creation to owners only', () => {
+    overlayRole = 'Manager';
+    try {
+      const { component, facade } = setup();
+      expect(component.canAddSupplier()).toBe(false);
+      component.form.patchValue({ name: 'Fresh Foods', phoneNumber: '+919811111111', alsoAddAsSupplier: true });
+
+      component.onSubmit();
+
+      expect(facade.addCustomer).toHaveBeenCalledOnce();
+      expect(vi.mocked(facade.addCustomer).mock.calls[0][0]).not.toHaveProperty('alsoAddAsSupplier');
+    } finally {
+      overlayRole = 'Owner';
+    }
+  });
+
   it('rejects negative creditLimit', () => {
     const { component, facade } = setup();
     component.form.patchValue({
@@ -276,5 +362,47 @@ describe('AddCustomerOverlayComponent', () => {
 
     expect(component.form.controls.name.hasError('required')).toBe(true);
     expect(component.form.controls.phoneNumber.hasError('required')).toBe(true);
+  });
+
+  it('re-applies GSTIN when re-looking up the same registration and warns on inactive status', () => {
+    const { component, fixture, facade } = setup();
+    const base = {
+      lookupId: 'lookup-1',
+      gstin: '29ABCDE1234F1ZW',
+      legalName: 'Fresh Foods LLP',
+      tradeName: 'Fresh Foods',
+      status: 'Cancelled',
+      taxpayerType: 'Composition Scheme',
+      address: {
+        full: '42 MG Road', city: 'Bengaluru', district: null,
+        state: 'Karnataka', stateCode: '29', pincode: '560001',
+      },
+      eInvoiceEnabled: null,
+    };
+    component.startDetails({ kind: 'lookup', registration: base });
+    fixture.detectChanges();
+
+    expect(component.form.controls.registrationType.value).toBe('Composition');
+    expect(component.inactiveLookupStatus()).toBe('Cancelled');
+    expect(document.querySelector('[data-testid="gst-inactive-status"]')).not.toBeNull();
+
+    component.form.controls.gstin.setValue('29ABCDE1234F2ZV');
+    component.form.controls.phoneNumber.setValue('+919811111111');
+    component.startDetails({ kind: 'lookup', registration: { ...base, lookupId: 'lookup-2' } });
+    component.onSubmit();
+
+    expect(component.form.controls.gstin.value).toBe('29ABCDE1234F1ZW');
+    expect(facade.addCustomer).toHaveBeenCalledWith(expect.objectContaining({ gstLookupId: 'lookup-2' }));
+  });
+
+  it('blocks resubmission while GST lookup expired error is active', () => {
+    const { component, facade } = setup();
+    (facade.errorMessage as unknown as { set(value: string): void }).set('shops.createGst.expired');
+    component.form.patchValue({ name: 'Alice', phoneNumber: '+919812345678' });
+
+    expect(component.gstLookupExpired()).toBe(true);
+    expect(component.submitDisabled()).toBe(true);
+    component.onSubmit();
+    expect(facade.addCustomer).not.toHaveBeenCalled();
   });
 });

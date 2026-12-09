@@ -1,4 +1,4 @@
-# HSN finder: the AI lookup of GST HSN codes that the Merchant API calls. It has
+# GST Info Finder: the HSN code and GST registration service the Merchant API calls. It has
 # no database, so it needs no PostgreSQL identity or firewall rule. The API keys
 # are entered in the Dev vault out of band; the internal service URL is wired
 # directly from local.hsn_finder_origin, and Ai__Endpoint / Ai__Model can be
@@ -10,18 +10,31 @@ locals {
   hsn_ai_endpoint_direct = var.hsn_ai_endpoint != null && trimspace(var.hsn_ai_endpoint) != "" ? trimspace(var.hsn_ai_endpoint) : null
   hsn_ai_model_direct    = var.hsn_ai_model != null && trimspace(var.hsn_ai_model) != "" ? trimspace(var.hsn_ai_model) : null
 
-  # Environment variable => Key Vault secret name (also the Container App secret alias).
+  # Environment variable => Container App secret alias.
   hsn_finder_secret_environment = var.enable_hsn_finder_secrets ? merge(
     local.hsn_ai_endpoint_direct == null ? { Ai__Endpoint = "hsn-ai-endpoint" } : {},
     { Ai__ApiKey = "hsn-ai-api-key" },
     local.hsn_ai_model_direct == null ? { Ai__Model = "hsn-ai-model" } : {},
-    { ApiKey__Key = "hsn-service-api-key" },
+    {
+      ApiKey__Key                 = "hsn-service-api-key"
+      GstLookup__IndiaCos__ApiKey = "gst-indiacos-key"
+      GstLookup__GstinApi__ApiKey = "gst-gstinapi-key"
+    },
   ) : {}
+
+  # Container Apps secret aliases must fit in 20 characters.
+  hsn_finder_vault_secret_names = {
+    for alias in values(local.hsn_finder_secret_environment) : alias => lookup({
+      gst-indiacos-key = "hsn-gst-indiacos-api-key"
+      gst-gstinapi-key = "hsn-gst-gstinapi-api-key"
+    }, alias, alias)
+  }
 
   hsn_finder_environment = merge(
     {
       ASPNETCORE_ENVIRONMENT = "Production"
       ASPNETCORE_HTTP_PORTS  = "8080"
+      GstLookup__Provider    = var.gst_lookup_provider
     },
     var.enable_hsn_finder_secrets && local.hsn_ai_endpoint_direct != null ? { Ai__Endpoint = local.hsn_ai_endpoint_direct } : {},
     var.enable_hsn_finder_secrets && local.hsn_ai_model_direct != null ? { Ai__Model = local.hsn_ai_model_direct } : {},
@@ -42,7 +55,7 @@ resource "azurerm_user_assigned_identity" "hsn_finder" {
 
 # Read access to exactly its own secrets.
 resource "azurerm_role_assignment" "hsn_finder_secret" {
-  for_each = toset(values(local.hsn_finder_secret_environment))
+  for_each = toset(values(local.hsn_finder_vault_secret_names))
 
   scope                = "${module.key_vault.id}/secrets/${each.key}"
   role_definition_name = "Key Vault Secrets User"
@@ -62,12 +75,12 @@ resource "azurerm_container_app" "hsn_finder" {
   }
 
   dynamic "secret" {
-    for_each = toset(values(local.hsn_finder_secret_environment))
+    for_each = local.hsn_finder_vault_secret_names
 
     content {
       name                = secret.key
       identity            = azurerm_user_assigned_identity.hsn_finder.id
-      key_vault_secret_id = "${module.key_vault.vault_uri}secrets/${secret.key}"
+      key_vault_secret_id = "${module.key_vault.vault_uri}secrets/${secret.value}"
     }
   }
 

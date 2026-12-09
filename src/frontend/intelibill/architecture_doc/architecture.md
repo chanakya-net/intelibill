@@ -79,6 +79,27 @@ Boundaries:
   [merchant architecture](../../../backend/intelibill/architecture_doc/architecture.md#offline-selling).
 - **One language at a time, every language complete.** Every user-visible text exists in all shipped locales.
 
+### First-shop GST setup
+
+The first-shop overlay starts with GST registration. A registered owner can look up the GSTIN through the
+merchant API or enter details manually. The lookup returns form fields and an opaque lookup ID. The form stays
+editable, and only passes the ID to Create Shop while the GSTIN matches. The provider's e-invoicing indicator
+is informational and the owner confirms applicability. The browser holds the lookup in dialog memory, so
+leaving the lookup screen or dialog cancels its pending request. A pending registration response starts a
+countdown based on the server's retry delay. The form announces that delay once to assistive technology,
+calculates the remaining time from the deadline and re-enables lookup when it passes. The owner starts the
+next request. The merchant API stores the source
+snapshot when it creates the shop.
+
+### Customer and supplier GST setup
+
+Both create overlays use the shared GST registration start and countdown. The party lookup request is
+scoped to the current shop and only pre-fills the editable create form. The final write includes the lookup
+ID while the GSTIN still matches. The split dialog banner pairs the prefill status with compact lookup
+actions that wrap at narrow widths. An expired lookup can be refreshed or removed from the draft. The same
+write can also request the other party role, using the reviewed details and any additional fields required
+for that role. Only an owner can add a supplier, including through Add Customer.
+
 ### Subscription checkout
 
 An active paid term can be selected for renewal or a change of plan or billing period. The merchant API determines

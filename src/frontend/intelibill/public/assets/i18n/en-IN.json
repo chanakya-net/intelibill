@@ -1311,7 +1311,11 @@
       "stateRequired": "State is required.",
       "pincodeRequired": "Pincode is required.",
       "gstInvalid": "Enter a valid Indian GSTIN.",
-      "ifscInvalid": "Enter a valid Indian IFSC code (e.g. SBIN0001234)."
+      "ifscInvalid": "Enter a valid Indian IFSC code (e.g. SBIN0001234).",
+      "addressMaxLength": "Address must be 320 characters or fewer.",
+      "cityMaxLength": "City must be 120 characters or fewer.",
+      "stateMaxLength": "State must be 120 characters or fewer.",
+      "pincodeMaxLength": "Pincode must be 16 characters or fewer."
     },
     "defaultStore": {
       "close": "Close default store selection",
@@ -1382,6 +1386,37 @@
       },
       "creditNoteSeriesCode": "Credit note series code (optional)",
       "creditNoteSeriesCodeHint": "1 to 4 letters or digits, different from the invoice series. Leave it as CN unless you need another series."
+    },
+    "createGst": {
+      "step": "GST registration",
+      "stepHint": "Look up your GSTIN or enter details",
+      "title": "Does your shop have a GST number?",
+      "hint": "Choose how to start setting up your shop.",
+      "registered": "I have a GST number",
+      "registeredHint": "Look up your registration and prefill your shop details.",
+      "unregistered": "I do not have a GST number",
+      "unregisteredHint": "Enter your shop details and set up non-GST billing.",
+      "continue": "Continue",
+      "lookupTitle": "Enter your GST number",
+      "lookupHint": "We’ll look up your registered name and address. You can review and edit them on the next screen.",
+      "find": "Find shop details",
+      "finding": "Finding shop details…",
+      "manual": "I’ll enter the details manually",
+      "invalid": "Enter a valid 15-character GSTIN.",
+      "notFound": "We couldn’t find this registration. Check the GSTIN or enter the details manually.",
+      "unavailable": "GST lookup is unavailable. Try again or enter the details manually.",
+      "throttled": "Too many GST lookups. Try again later or enter the details manually.",
+      "pending": "The GST registration is still being retrieved. Try again in {{ seconds }} seconds.",
+      "fetched": "Details filled from GST registration",
+      "review": "Review them and make any changes before continuing.",
+      "eInvoiceEnabled": "GST lookup reports e-invoicing is enabled.",
+      "eInvoiceDisabled": "GST lookup reports e-invoicing is disabled.",
+      "eInvoiceConfirm": "Confirm whether e-invoicing applies to this shop.",
+      "expired": "The GST lookup has expired. Look up the GSTIN again or keep the reviewed details as a manual entry.",
+      "retry": "Look up GSTIN again",
+      "useManualDetails": "Keep details as manual entry",
+      "inactiveStatus": "GST lookup reports registration status as {{ status }}. Review carefully before saving.",
+      "forbidden": "GST lookup is not permitted for this shop right now."
     },
     "createFlow": {
       "stepBasics": "Basics & Address",
@@ -6646,6 +6681,27 @@
       "Xlsx": "Excel (XLSX)",
       "boolFalse": "No",
       "boolTrue": "Yes"
+    }
+  },
+  "parties": {
+    "createGst": {
+      "title": "Do you have their GST number?",
+      "hint": "Look up their registration or enter the details yourself.",
+      "registered": "I have their GST number",
+      "registeredHint": "Look up their registered name and address.",
+      "unregistered": "I don’t have their GST number",
+      "unregisteredHint": "Enter the details manually.",
+      "lookupTitle": "Enter their GST number",
+      "lookupHint": "You can review and edit the registered name and address before saving.",
+      "find": "Find GST details",
+      "finding": "Finding GST details…",
+      "alsoSupplier": "Also add as a supplier",
+      "alsoCustomer": "Also add as a customer",
+      "addressRequired": "Enter an address to also add a supplier.",
+      "cityRequired": "Enter the supplier’s city.",
+      "pinRequired": "Enter the supplier’s PIN code.",
+      "phoneRequired": "Enter a contact phone number to also add a customer.",
+      "counterpartUnsupported": "This GST registration type cannot be used for both records."
     }
   }
 }

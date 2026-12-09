@@ -17,7 +17,9 @@ public sealed record AddSupplierCommand(
     SupplierRegistrationType RegistrationType = SupplierRegistrationType.Unregistered,
     string? Gstin = null,
     string? Pan = null,
-    string? LegalName = null)
+    string? LegalName = null,
+    Guid? GstLookupId = null,
+    bool AlsoAddAsCustomer = false)
 {
     public Guid ActorUserId => Session.UserId;
     public Guid ActiveShopId => Session.ActiveShopId.GetValueOrDefault();

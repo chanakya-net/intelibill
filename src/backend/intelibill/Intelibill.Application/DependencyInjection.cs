@@ -61,6 +61,10 @@ public static class DependencyInjection
         services.AddScoped<Features.Tills.ITillPostingService, Features.Tills.Services.TillPostingService>();
         services.AddScoped<Features.Tills.Services.TillDtoBuilder>();
         services.AddScoped<Features.Shops.TillSettings.ShopTillSettingsService>();
+        services.AddScoped<Features.Shops.Commands.CreateShop.NewShopDefaults>();
+        services.AddScoped<Features.Shops.GstLookup.GstLookupPreparation>();
+        services.AddScoped<Features.Parties.PartyCreation>();
+        services.AddScoped<Features.Parties.PartyCounterpartCreation>();
         services.AddScoped<Features.GstReturns.Periods.Services.GstReturnTransitionRunner>();
         services.AddOptions<Features.GstReturns.Gstr3b.Gstr3bOptions>()
             .BindConfiguration("GstReturns:Gstr3b")

@@ -21,9 +21,10 @@ secret_officer_object_ids = ["00000000-0000-0000-0000-000000000000"]
 // Remove this override after the SMTP and outbox secrets and grants are ready.
 // enable_mail_delivery = false
 
-// Same, for the HSN finder: remove after hsn-ai-endpoint, hsn-ai-api-key,
-// hsn-ai-model, hsn-service-api-key and hsn-service-base-url are set in the Dev vault.
+// Remove the placeholder override when the Finder secrets are available in the Dev vault.
+// See the Secrets step in .tofu/README.md for the required names.
 // enable_hsn_finder_secrets = false
+// gst_lookup_provider = "IndiaCos" # Use "GstinApi" to switch GST registration providers.
 
 // Merchant audit trail storage (separate account from tenant-files).
 // Keep audit_retention_days = 1 (unlocked) in Dev so the environment stays rebuildable;

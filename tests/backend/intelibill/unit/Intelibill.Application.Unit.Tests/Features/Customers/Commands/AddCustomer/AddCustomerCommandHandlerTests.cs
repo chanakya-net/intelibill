@@ -3,6 +3,8 @@ using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Common.Security;
 using Intelibill.Application.Features.Customers.Commands.AddCustomer;
+using Intelibill.Application.Features.Parties;
+using Intelibill.Application.Features.Shops.GstLookup;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
@@ -146,6 +148,27 @@ public class AddCustomerCommandHandlerTests
         await _unitOfWork.DidNotReceive().SaveChangesAndCommitAsync(Ct);
     }
 
+    [Fact]
+    public async Task NonOwner_AlsoAddAsSupplier_RefusedBeforeTransaction()
+    {
+        var shop = Guid.NewGuid();
+        var manager = AddMember(shop, ShopRole.Manager);
+        var command = new AddCustomerCommand(
+            manager, "A", "+911234567890", "42 MG Road", true, 0m, CreditPolicyMode.NoCredit,
+            StateCode: "29", AlsoAddAsSupplier: true, SupplierCity: "Bengaluru", SupplierPin: "560001");
+
+        var result = await CreateHandler().HandleAsync(command, Ct);
+
+        Assert.Equal(Errors.Supplier.UserIsNotOwner.Code, result.FirstError.Code);
+        await _unitOfWork.DidNotReceive().BeginTransactionAsync(Ct);
+        await _fence.DidNotReceive().EnterAsync(Arg.Any<Guid>(), Arg.Any<LicenceAction>(), Ct);
+    }
+
     private AddCustomerCommandHandler CreateHandler() =>
-        new(_customerRepository, new(_unitOfWork, _authority, _fence), _userRepository);
+        new(_customerRepository,
+            new(_unitOfWork, _authority, _fence),
+            _unitOfWork,
+            new(Substitute.For<IShopGstLookupDrafts>(), Substitute.For<IPartyGstLookupSnapshotRepository>()),
+            _userRepository,
+            new(_customerRepository, Substitute.For<ISupplierRepository>()));
 }

@@ -19,7 +19,10 @@ public sealed record CreateShopRequest(
     string? ContactPerson,
     string? MobileNumber,
     string? GstNumber,
-    ShopTaxProfileRequest? TaxProfile = null);
+    ShopTaxProfileRequest? TaxProfile = null)
+{
+    public Guid? GstLookupId { get; init; }
+}
 
 public sealed record ShopTaxProfileRequest(
     string? LegalName,

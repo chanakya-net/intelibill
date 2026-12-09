@@ -8,6 +8,7 @@ import { AccessScopeResult, ShopPreferenceResult, UserShop } from '../../../core
 import { AuthService } from '../../../core/auth/auth.service';
 import { ScopeMismatchError } from '../../../core/context/scoped-request';
 
+import type { ShopGstLookupReply } from './shop-gst-lookup.models';
 import type { ShopSetupAccess } from './shop-setup-access';
 
 export interface UpdateShopRequest {
@@ -60,6 +61,7 @@ export interface UpdateShopTaxProfileRequest extends CreateShopTaxProfileRequest
 
 export interface CreateShopRequest extends UpdateShopRequest {
   readonly taxProfile?: CreateShopTaxProfileRequest;
+  readonly gstLookupId?: string;
 }
 
 export type ShopRole = string;
@@ -125,6 +127,10 @@ export class ShopService {
 
   getShopDetails(shopId: string): Observable<ShopDetails> {
     return this.http.get<ShopDetails>(SHOP_ENDPOINTS.details(shopId));
+  }
+
+  lookupGstRegistration(gstin: string): Observable<ShopGstLookupReply> {
+    return this.http.post<ShopGstLookupReply>(SHOP_ENDPOINTS.gstLookup, { gstin });
   }
 
   createShop(payload: CreateShopRequest): Observable<void> {

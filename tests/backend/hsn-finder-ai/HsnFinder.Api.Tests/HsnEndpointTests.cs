@@ -77,7 +77,10 @@ public sealed class HsnEndpointTests
 
         Assert.Equal("3.2.0", document.RootElement.GetProperty("openapi").GetString());
         Assert.True(document.RootElement.GetProperty("paths").GetProperty("/api/Hsn").TryGetProperty("post", out _));
+        Assert.True(document.RootElement.GetProperty("paths").GetProperty("/api/v1/gst/{gstin}").TryGetProperty("get", out _));
+        Assert.Equal("intelliBill GST Info Finder", document.RootElement.GetProperty("info").GetProperty("title").GetString());
         Assert.Contains("openapi/v1.json", scalar);
+        Assert.Contains("intelliBill GST Info Finder", scalar);
     }
 
     [Fact]

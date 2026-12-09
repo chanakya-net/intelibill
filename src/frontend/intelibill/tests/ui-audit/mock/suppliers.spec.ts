@@ -125,6 +125,8 @@ test.describe('suppliers', () => {
       await page.getByRole('button', { name: /add supplier/i }).click();
       const addOverlay = page.locator('.cdk-overlay-pane.add-supplier-dialog [role="dialog"]');
       await expect(addOverlay).toBeVisible();
+      await addOverlay.getByTestId('create-gst-unregistered').check();
+      await addOverlay.getByTestId('create-gst-continue').click();
       await addOverlay.getByRole('button', { name: /add supplier/i }).click();
       await expect(addOverlay.locator('input[formcontrolname="name"]')).toHaveClass(/ng-invalid/);
       expect(mutationRequests).toBe(0);

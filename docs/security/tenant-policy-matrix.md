@@ -23,6 +23,14 @@ A tenant policy states both `USING` and `WITH CHECK` and compares against
 `NULLIF(current_setting('app.active_shop_id', true), '')::uuid`, so an absent context sees and writes nothing
 instead of raising a cast error. `FORCE` is needed because the migrator owns the tables.
 
+The GST lookup response captured during first-shop creation lives in `shop_gst_lookup_snapshots` under direct
+shop isolation. Its primary key is the shop ID. The record contains the original provider JSON, GSTIN, provider
+name and lookup timestamp. Ordinary shop reads only use the reviewed shop profile.
+
+The GST lookup response captured when adding a customer or supplier lives in `party_gst_lookup_snapshots`
+under direct shop isolation. Each record belongs to exactly one party through a foreign key that includes
+the shop ID. Directory reads use the reviewed party details.
+
 Supplier bill headers and inward GST entries use the direct shop policy. Supplier bill lines and GST expense
 details use the parent bill and expense policies. The inward journal also has database triggers that reject
 updates, deletes and truncation. Corrections append new facts.

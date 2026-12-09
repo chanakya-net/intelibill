@@ -2,6 +2,8 @@ using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Common.Security;
 using Intelibill.Application.Common.Errors;
+using Intelibill.Application.Features.Parties;
+using Intelibill.Application.Features.Shops.GstLookup;
 using Intelibill.Application.Features.Suppliers.Commands.AddSupplier;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
@@ -87,5 +89,10 @@ public class AddSupplierCommandHandlerTests
         await _unitOfWork.Received(1).SaveChangesAndCommitAsync(Arg.Any<CancellationToken>());
     }
     private AddSupplierCommandHandler CreateHandler() =>
-        new(_userRepository, _supplierRepository, new DefinitionCreationTransaction(_unitOfWork, _authority, _fence), _unitOfWork);
+        new(_userRepository,
+            _supplierRepository,
+            new DefinitionCreationTransaction(_unitOfWork, _authority, _fence),
+            _unitOfWork,
+            new(Substitute.For<IShopGstLookupDrafts>(), Substitute.For<IPartyGstLookupSnapshotRepository>()),
+            new(Substitute.For<ICustomerRepository>(), _supplierRepository));
 }

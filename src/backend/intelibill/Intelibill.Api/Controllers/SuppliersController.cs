@@ -117,7 +117,9 @@ public sealed class SuppliersController : AuthenticatedControllerBase
                 request.RegistrationType,
                 request.Gstin,
                 request.Pan,
-                request.LegalName),
+                request.LegalName,
+                request.GstLookupId,
+                request.AlsoAddAsCustomer),
             cancellationToken);
 
         return result.ToActionResult(supplier => CreatedAtAction(nameof(GetSuppliers), supplier));
@@ -214,7 +216,9 @@ public sealed record AddSupplierRequest(
     SupplierRegistrationType RegistrationType = SupplierRegistrationType.Unregistered,
     string? Gstin = null,
     string? Pan = null,
-    string? LegalName = null);
+    string? LegalName = null,
+    Guid? GstLookupId = null,
+    bool AlsoAddAsCustomer = false);
 
 public sealed record EditSupplierRequest(
     string Name,

@@ -26,6 +26,15 @@ export interface ApiErrorContext {
   readonly fieldMap?: Readonly<Record<string, string>>;
 }
 
+export const PARTY_CREATION_ERROR_KEYS: Readonly<Record<string, string>> = {
+  'Shop.GstLookupExpired': 'shops.createGst.expired',
+  'Party.CounterpartRegistrationUnsupported': 'parties.createGst.counterpartUnsupported',
+  'Supplier.AddressRequired': 'parties.createGst.addressRequired',
+  'Supplier.CityRequired': 'parties.createGst.cityRequired',
+  'Supplier.PinRequired': 'parties.createGst.pinRequired',
+  'Customer.PhoneNumberRequired': 'parties.createGst.phoneRequired',
+};
+
 export const SUPPLIER_GST_ERROR_KEYS: Readonly<Record<string, string>> = {
   'Supplier.GstinInvalid': 'errors.suppliers.gstinInvalid',
   'Supplier.GstinRequired': 'errors.suppliers.gstinRequired',

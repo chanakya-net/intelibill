@@ -1,7 +1,10 @@
-# HSN Finder AI
+# intelliBill GST Info Finder
 
-A small ASP.NET Core API that returns the HSN codes a product name is plausibly classified under in India, each
-with its GST rate. It asks an AI model through any OpenAI-compatible endpoint. The merchant API is its only caller.
+This ASP.NET Core service finds possible HSN codes and GST rates for a product using an OpenAI-compatible model.
+It also looks up GST registrations by GSTIN using a configurable data provider.
+
+The existing deployment identifiers, including the `hsn-finder` Compose service and `HsnService` merchant
+configuration, retain their current names.
 
 It shares no code with the other backends and builds with its own settings: package versions are pinned in its
 csproj, and the local `Directory.Build.props` / `Directory.Packages.props` keep the root build settings out. Never
@@ -16,11 +19,39 @@ Run from the repository root.
 ```bash
 dotnet build src/backend/hsn-finder-ai/Sankra.HsnFinder.sln
 dotnet run --project src/backend/hsn-finder-ai/Sankra.HsnFinder.Api/HsnFinder.Api.csproj   # http://localhost:5000
-dotnet test src/backend/hsn-finder-ai/Sankra.HsnFinder.sln
+dotnet test --solution src/backend/hsn-finder-ai/Sankra.HsnFinder.sln
 ```
 
-The API reference is at `/scalar/v1` (no key needed). No test calls a real AI provider.
+The API reference is at `/scalar/v1` (no key needed). Tests stub both the AI and GST registration providers.
 `.github/workflows/hsn-finder-ai-ci.yml` builds, tests and builds the image for every change to this service.
+
+## GST registration lookup
+
+Call `GET /api/v1/gst/{gstin}` with the service's shared `X-Api-Key`.
+
+```bash
+curl --include -H "X-Api-Key: ${INTELIBILL_HSN_SERVICE_KEY}" \
+  http://127.0.0.1:5279/api/v1/gst/27AAOCM9194L2ZF
+```
+
+The `data` object contains stable registration fields for names, status, taxpayer type, dates, address and more.
+`data.provider` names the source. `data.sourceDetails` contains its original registration record, including
+IndiaCos filing history, compliance and portal checks when available. Integrations that need to run with either
+provider should read the stable fields, which can be null when the provider has no value. GSTIN API sample
+records carry `data.isTestData: true`.
+
+| Provider setting | Secret setting | Upstream request |
+|---|---|---|
+| `IndiaCos` (default) | `GstLookup:IndiaCos:ApiKey` | `GET /api/v1/gst/{gstin}` with bearer auth |
+| `GstinApi` | `GstLookup:GstinApi:ApiKey` | `GET /v1/gstin/{gstin}?include=profile` with its own `X-Api-Key` |
+
+Select a provider with `GstLookup:Provider` and configure its secret, then restart the service. The public lookup
+URL, service key and stable response fields work with both providers. If the selected provider has no key, the
+GST lookup returns 503. Successful responses are reusable for 24 hours in an in-memory cache of up to 100 GSTINs
+and 32 MiB of response payloads. Cache hits avoid a provider call. A cold lookup or `refresh=true` can use one
+provider credit. For a pending result, wait for the interval in `Retry-After` before trying again.
+
+[IndiaCos API documentation](https://indiacos.com/api/docs) · [GSTIN API documentation](https://www.gstinapi.in/docs)
 
 ## Configuration
 
@@ -36,7 +67,7 @@ The API reference is at `/scalar/v1` (no key needed). No test calls a real AI pr
 | `Ai:WebSearch:Enabled`, `Country`, `ContextSize` | `true`, `IN`, `low` | Hosted web search. Turn it off for providers without it; answers then come from the model alone and can be out of date. |
 | `ApiKey:Key` | empty | Shared key callers send in `X-Api-Key`. The merchant API's `HsnService:ApiKey` must match. |
 | `Cache:TtlDays` | `30` | In-memory cache lifetime. Must be above 0. |
-| `RateLimit:PermitLimit`, `WindowSeconds` | `10`, `60` | Requests per fixed window. |
+| `RateLimit:PermitLimit`, `WindowSeconds` | `10`, `60` | Requests per fixed window, applied separately to HSN and GST registration lookups. |
 
 The host refuses to start without `Ai:ApiKey` or `Ai:Model`, with an endpoint that is not an absolute http(s) URL,
 or with an invalid `Ai:ReasoningEffort`.
@@ -47,6 +78,8 @@ For local runs, copy `Sankra.HsnFinder.Api/appsettings.secrets.json.example` to 
 ```bash
 dotnet user-secrets set "Ai:ApiKey" "<provider key>" --project src/backend/hsn-finder-ai/Sankra.HsnFinder.Api
 dotnet user-secrets set "Ai:Model" "gpt-6-luna" --project src/backend/hsn-finder-ai/Sankra.HsnFinder.Api
+dotnet user-secrets set "ApiKey:Key" "<shared service key>" --project src/backend/hsn-finder-ai/Sankra.HsnFinder.Api
+dotnet user-secrets set "GstLookup:IndiaCos:ApiKey" "<IndiaCos key>" --project src/backend/hsn-finder-ai/Sankra.HsnFinder.Api
 ```
 
 Both are loaded after environment variables and override them.
@@ -54,8 +87,8 @@ Both are loaded after environment variables and override them.
 ## Local Docker stack
 
 `docker compose --profile full up -d --build` runs it as `hsn-finder` on `http://127.0.0.1:5279`, and points the
-merchant API at it. Without a provider key the stack still starts, but lookups answer 503. Set these in the
-git-ignored root `.env`:
+merchant API at it. The stack starts before provider keys are configured. A lookup needs a valid key for its
+provider. Set these in the git-ignored root `.env`:
 
 | Variable | Sets |
 |---|---|
@@ -64,6 +97,9 @@ git-ignored root `.env`:
 | `INTELIBILL_HSN_AI_ENDPOINT` | `Ai:Endpoint` |
 | `INTELIBILL_HSN_SERVICE_KEY` | `ApiKey:Key`, shared with the merchant API |
 | `INTELIBILL_HSN_FINDER_PORT` | Host port (default `5279`) |
+| `INTELIBILL_GST_LOOKUP_PROVIDER` | `GstLookup:Provider` (default `IndiaCos`) |
+| `INTELIBILL_GST_LOOKUP_INDIACOS_API_KEY` | `GstLookup:IndiaCos:ApiKey` |
+| `INTELIBILL_GST_LOOKUP_GSTINAPI_API_KEY` | `GstLookup:GstinApi:ApiKey` |
 
 ## Azure Dev
 
@@ -71,10 +107,16 @@ The service is released with the merchant stack, before the merchant API, as the
 `intelibill-dev-hsn-finder`. OpenTofu points the merchant API's `HsnService:BaseUrl` at its internal origin. An
 operator sets the secrets in the Dev Key Vault; the repository holds only their names.
 
-| Key Vault secret | HSN finder setting | Merchant API setting |
+The Key Vault mappings below configure both HSN and GST lookups in Azure Dev. OpenTofu wires both GST provider
+secrets via secret-scoped Key Vault references and selects the active provider with `GstLookup__Provider`
+(controlled by `TOFU_DEV_GST_LOOKUP_PROVIDER`, default `IndiaCos`).
+
+| Key Vault secret | GST Info Finder setting | Merchant API setting |
 |---|---|---|
 | `hsn-ai-api-key` | `Ai:ApiKey` | |
 | `hsn-service-api-key` | `ApiKey:Key` | `HsnService:ApiKey` |
+| `hsn-gst-indiacos-api-key` | `GstLookup:IndiaCos:ApiKey` | |
+| `hsn-gst-gstinapi-api-key` | `GstLookup:GstinApi:ApiKey` | |
 | `hsn-ai-endpoint` | `Ai:Endpoint`, unless the `TOFU_DEV_HSN_AI_ENDPOINT` GitHub variable is set | |
 | `hsn-ai-model` | `Ai:Model` (`gpt-6-luna`), unless the `TOFU_DEV_HSN_AI_MODEL` GitHub variable is set | |
 

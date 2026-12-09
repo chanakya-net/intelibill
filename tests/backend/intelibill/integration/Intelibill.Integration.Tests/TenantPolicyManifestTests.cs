@@ -186,6 +186,36 @@ public sealed class TenantPolicyManifestTests(PostgreSqlTestFixture fixture) : I
         Assert.Empty(offenders);
     }
 
+    [Fact]
+    public async Task PartyGstLookupSnapshots_KeepBothPartyReferencesWithinTheShop()
+    {
+        await using var connection = new NpgsqlConnection(_factory.MigratorConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            select pg_get_constraintdef(oid)
+            from pg_constraint
+            where conrelid = to_regclass('public.party_gst_lookup_snapshots')
+                and contype = 'f'
+            order by confrelid::regclass::text
+            """,
+            connection);
+
+        await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+        var relationships = new List<string>();
+        while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+        {
+            relationships.Add(reader.GetString(0));
+        }
+
+        Assert.Equal(
+            [
+                "FOREIGN KEY (customer_id, shop_id) REFERENCES customers(id, shop_id) ON DELETE CASCADE",
+                "FOREIGN KEY (supplier_id, shop_id) REFERENCES suppliers(id, shop_id) ON DELETE CASCADE",
+            ],
+            relationships);
+    }
+
     private static async Task<(bool Enabled, bool Forced)> ReadRlsFlagsAsync(NpgsqlConnection connection, string table)
     {
         await using var command = new NpgsqlCommand(

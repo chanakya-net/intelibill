@@ -17,7 +17,11 @@ public sealed record AddCustomerCommand(
     string? StateCode = null,
     int? CreditTermsDays = null,
     CustomerRegistrationType? RegistrationType = null,
-    string? Uin = null)
+    string? Uin = null,
+    Guid? GstLookupId = null,
+    bool AlsoAddAsSupplier = false,
+    string? SupplierCity = null,
+    string? SupplierPin = null)
 {
     public Guid ShopId => Session.ActiveShopId.GetValueOrDefault();
     public Guid ActorUserId => Session.UserId;

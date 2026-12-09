@@ -71,6 +71,18 @@ variable "hsn_ai_model" {
   nullable    = true
 }
 
+variable "gst_lookup_provider" {
+  description = "GST registration provider selected by the GST Info Finder."
+  type        = string
+  default     = "IndiaCos"
+  nullable    = false
+
+  validation {
+    condition     = contains(["IndiaCos", "GstinApi"], var.gst_lookup_provider)
+    error_message = "gst_lookup_provider must be IndiaCos or GstinApi."
+  }
+}
+
 variable "postgres_server_name" {
   description = "Globally unique name for the dev PostgreSQL server"
   type        = string

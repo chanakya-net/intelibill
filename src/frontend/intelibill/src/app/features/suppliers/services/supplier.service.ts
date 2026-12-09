@@ -35,7 +35,7 @@ export interface Supplier extends SupplierGstProfile {
   readonly balanceDue: number;
 }
 
-export interface AddSupplierRequest extends SupplierGstProfile {
+export interface EditSupplierRequest extends SupplierGstProfile {
   readonly name: string;
   readonly contactPersonName: string | null;
   readonly contactPersonPhone: string | null;
@@ -46,7 +46,10 @@ export interface AddSupplierRequest extends SupplierGstProfile {
   readonly isPreferred: boolean;
 }
 
-export type EditSupplierRequest = AddSupplierRequest;
+export interface AddSupplierRequest extends EditSupplierRequest {
+  readonly gstLookupId?: string;
+  readonly alsoAddAsCustomer?: boolean;
+}
 
 @Injectable({ providedIn: 'root' })
 export class SupplierService {

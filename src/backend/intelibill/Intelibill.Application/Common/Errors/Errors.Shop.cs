@@ -24,6 +24,18 @@ public static partial class Errors
         public static Error GstNumberInvalid =>
             Error.Validation("Shop.GstNumberInvalid", "GST number must be a valid Indian GSTIN.");
 
+        public static Error GstLookupInvalidGstin =>
+            Error.Validation("Shop.GstLookupInvalidGstin", "Enter a valid Indian GSTIN.");
+
+        public static Error GstLookupNotFound =>
+            Error.NotFound("Shop.GstLookupNotFound", "No GST registration was found for this GSTIN.");
+
+        public static Error GstLookupUnavailable =>
+            Error.Failure("Shop.GstLookupUnavailable", "GST lookup is currently unavailable.");
+
+        public static Error GstLookupExpired =>
+            Error.Conflict("Shop.GstLookupExpired", "Look up this GSTIN again or continue with manual entry.");
+
         public static Error UserNotFound =>
             Error.NotFound("Shop.UserNotFound", "The user was not found.");
 

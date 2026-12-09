@@ -35,6 +35,7 @@ public class ApplicationDbContext(
     public DbSet<ShopInvitation> ShopInvitations => Set<ShopInvitation>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<PartyGstLookupSnapshot> PartyGstLookupSnapshots => Set<PartyGstLookupSnapshot>();
     public DbSet<CustomerLedgerEntry> CustomerLedgerEntries => Set<CustomerLedgerEntry>();
     public DbSet<Item> Items => Set<Item>();
     public DbSet<Inventory> Inventory => Set<Inventory>();

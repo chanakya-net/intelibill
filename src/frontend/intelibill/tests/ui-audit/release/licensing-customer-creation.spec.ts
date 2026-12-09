@@ -117,6 +117,8 @@ async function openForm(page: Page, viewport: typeof DESKTOP) {
   await expect(addCustomer(page)).toBeEnabled();
   await addCustomer(page).click();
   const form = page.getByRole('dialog');
+  await form.getByTestId('create-gst-unregistered').check();
+  await form.getByTestId('create-gst-continue').click();
   await fields(form).name.fill(draft.name);
   await fields(form).phone.fill(draft.phone);
   return form;

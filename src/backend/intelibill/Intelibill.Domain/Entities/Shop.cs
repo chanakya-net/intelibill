@@ -84,6 +84,8 @@ public sealed class Shop : BaseEntity
             ? gstin
             : $"shop:{Id:N}";
 
+    private ShopGstLookupSnapshot? GstLookupSnapshot { get; set; }
+
     private readonly List<ShopMembership> _memberships = [];
     public IReadOnlyList<ShopMembership> Memberships => _memberships.AsReadOnly();
 
@@ -114,6 +116,12 @@ public sealed class Shop : BaseEntity
             GstNumber = NormalizeOptional(gstNumber),
             BusinessTimeZoneId = BusinessTimeZones.DefaultId,
         };
+    }
+
+    /// <summary>Retains the provider evidence from shop creation separately from editable shop details.</summary>
+    public void RecordGstLookup(string gstin, string provider, DateTimeOffset retrievedAt, string responseJson)
+    {
+        GstLookupSnapshot ??= ShopGstLookupSnapshot.Create(Id, gstin, provider, retrievedAt, responseJson);
     }
 
     public void Rename(string name)
