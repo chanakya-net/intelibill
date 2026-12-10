@@ -4,8 +4,11 @@ using Microsoft.AspNetCore.Antiforgery;
 
 namespace Intelibill.Licensing.Api.AdminIdentities;
 
-/// <summary>Exact provider origin, browser authority and request token before any budget or write.</summary>
-internal sealed class InvitationRequestGate(
+/// <summary>
+/// Exact provider origin, browser authority and request token before any budget or write. Public only so a controller
+/// can take it in its constructor; every member stays internal.
+/// </summary>
+public sealed class InvitationRequestGate(
     IAntiforgery antiforgery, IBootstrapRateBudget budget, TimeProvider clock, IHostEnvironment environment)
 {
     internal async Task<IResult?> CheckAsync(HttpContext context, string providerOrigin, bool isAcceptance)

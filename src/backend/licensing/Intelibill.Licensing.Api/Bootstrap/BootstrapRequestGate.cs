@@ -3,7 +3,11 @@ using Microsoft.AspNetCore.Antiforgery;
 
 namespace Intelibill.Licensing.Api.Bootstrap;
 
-internal sealed class BootstrapRequestGate(IBootstrapStore store, IAntiforgery antiforgery,
+/// <summary>
+/// The setup origin, request token and setup budget before any proof is read. Public only so a controller can take it in
+/// its constructor; every member stays internal.
+/// </summary>
+public sealed class BootstrapRequestGate(IBootstrapStore store, IAntiforgery antiforgery,
     IBootstrapRateBudget budget, TimeProvider clock, IHostEnvironment environment)
 {
     internal async Task<IResult?> CheckAsync(HttpContext context, string origin, bool isResume)
