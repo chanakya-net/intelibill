@@ -50,11 +50,17 @@ answers exactly as before; the route inventory, bad-input and wire goldens under
 prove it and are never re-recorded for a move. Each route's registration lives in one place in every commit.
 
 - **Controllers** are sealed `ControllerBase` classes, never `[ApiController]`, with the route, policy and name of
-  the endpoint they replace. Values bind explicitly (`[FromRoute]`, `[FromQuery]`, `[FromHeader]`); a JSON body binds
-  `[FromBody]` on an action marked `[Consumes("application/json")]`. Actions return `IResult` through the existing
-  writers (`CatalogueDraftEndpoints.Problem`, `Results.Json`), so JSON responses keep the Minimal API options. Endpoint
-  metadata the Minimal API route carried moves with it: `AuditDenial` (listed by `AuditDenialRoutesTests`) becomes
-  metadata on the action. `LicensingControllerConventionsTests` enforces the controller shape.
+  the endpoint they replace. An inline policy becomes a named one with the same scheme and requirements (the customer
+  billing routes' `CustomerBillingDelegation`). Values bind explicitly (`[FromRoute]`, `[FromQuery]`, `[FromHeader]`);
+  a JSON body binds `[FromBody]` on an action marked `[Consumes("application/json")]`, while a route that reads its
+  own body (a bounded read, `ReadFromJsonAsync`, a delegation-bound body) keeps that read and binds none. Request gates
+  (origin and CSRF, the audited capability gate, proof binding, body limits) stay in the action, in their order,
+  before the dispatch. Actions return `IResult` through the existing writers (`CatalogueDraftEndpoints.Problem`,
+  `BootstrapHttp.Problem`, `CustomerBillingEndpoints.Failure`, `Results.Json`), so JSON responses keep the Minimal API
+  options. Endpoint metadata the Minimal API route carried moves with it: `AuditDenial` (listed by
+  `AuditDenialRoutesTests`) is an attribute on the action or controller. A route that only answers (the
+  `/api/admin/access` business probe) is an action that dispatches nothing. `LicensingControllerConventionsTests`
+  enforces the controller shape.
 - **Route names** (an intended difference): an MVC route template has no leading `/`, so the `Route` the safe
   diagnostic writer logs and the request span's `http.route` read `api/admin/accounts/{account:guid}/status`, as
   merchant controller routes already do. No dashboard reads them (the licensing exporter is off).
@@ -75,7 +81,10 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   `LicensingMessaging.Handlers`; conventional discovery stays off. Licensing.Application references no Wolverine
   type. Wolverine builds a handler from its constructor in a DI scope of its own (never the request's) and ignores
   service keys: a handler never takes a service that has keyed registrations, such as `TimeProvider`, but a registered
-  wrapper (`SubscriptionStatusClocks`).
+  wrapper (`SubscriptionStatusClocks`, `ApplicationClock` for the unkeyed clock, `BillingLookupClock`). It would resolve
+  a singleton once into the generated class, so a handler takes a scoped wrapper of one instead (`ReportingCursors`,
+  `InvoiceIssuanceTargets`), and it would construct a public class registered by type itself, so such a dependency is
+  registered by a factory (`AuditEvidenceFactory`).
 - **Cancellation**: the action passes the token the endpoint passed (`RequestAborted` or `CancellationToken.None`)
   and no timeout argument. A local `InvokeAsync` ignores that argument and applies no execution timeout.
 - **Failures**: a handler runs once. Its exception reaches `AdminRequestBoundary` and `ExceptionHandlingMiddleware`

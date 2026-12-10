@@ -24,7 +24,8 @@ The licensing suite starts the merchant API as well, so the integration script g
 both APIs ahead of time (cached per API under `.cache/wolverine-codegen/`) and removes them afterwards.
 A plain `dotnet test` run compiles the handlers at run time instead (set `INTEGRATION_TEST_PREGENERATED_HANDLERS=1` only
 when they were generated). One test runs only there: the API process started in `Production` without generated
-handlers, which must exit with nothing but the safe line.
+handlers, which must exit with nothing but the safe line. Build the test project before a plain `--no-build` run that
+follows the script: its output still holds the API the script compiled with generated handlers, which starts.
 In the `Production` environment the API loads only pre-generated handlers and refuses to start if one is missing.
 The `Dockerfile` generates them. To publish outside Docker, first run
 `dotnet run --project src/backend/licensing/Intelibill.Licensing.Api --no-launch-profile -c Release -- codegen write`;
