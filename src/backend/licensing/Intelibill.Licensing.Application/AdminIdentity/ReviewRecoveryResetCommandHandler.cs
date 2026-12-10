@@ -1,25 +1,28 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Audit;
 using Intelibill.Licensing.Application.Bootstrap;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.AdminIdentities;
 
-public sealed partial class AdminRecoveryHandler
+/// <summary>
+/// A platform owner with recent MFA resets another administrator's MFA on explicit, reviewed
+/// evidence. The target's sessions end at once; the returned one-use grant is handed over
+/// out of band and is useless without the target's own password.
+/// </summary>
+public sealed class ReviewRecoveryResetCommandHandler(IAdminRecoveryStore store, AdminCredentialSecrets secrets,
+    ApplicationClock clock, AuditEvidenceFactory audit)
 {
-    /// <summary>
-    /// A platform owner with recent MFA resets another administrator's MFA on explicit, reviewed
-    /// evidence. The target's sessions end at once; the returned one-use grant is handed over
-    /// out of band and is useless without the target's own password.
-    /// </summary>
-    public async Task<ErrorOr<IssuedRecoveryReset>> ReviewResetAsync(AdminSessionCaller caller, AdminRecoveryReview review,
+    public async Task<ErrorOr<IssuedRecoveryReset>> Handle(ReviewRecoveryResetCommand command,
         CancellationToken cancellationToken)
     {
+        var (caller, review) = command;
         ArgumentNullException.ThrowIfNull(caller);
         ArgumentNullException.ThrowIfNull(review);
         var evidence = AdminRecoveryRules.ParseEvidence(review);
         var email = BootstrapValidation.NormalizeEmail(review.Email);
         if (evidence is null || email is null) return AdminRecoveryRules.InvalidReview;
-        var secret = secrets.CreateRecoveryReset();
+        var secret = secrets.Secrets.CreateRecoveryReset();
         return await store.InTransactionAsync(token => ReviewLockedAsync(caller, email, evidence, secret, token),
             cancellationToken);
     }
@@ -30,7 +33,7 @@ public sealed partial class AdminRecoveryHandler
         await store.LockOwnerFenceAsync(token);
         var (reviewer, target) = await store.LockReviewAsync(caller.AdminId, email, token);
         var session = await store.LockReviewerSessionAsync(caller, token);
-        var now = clock.GetUtcNow();
+        var now = clock.Time.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now))
             return Deny(caller, now, AuditReason.ScopeUnavailable, AdminRefreshErrors.SessionEnded);
         if (!new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now))

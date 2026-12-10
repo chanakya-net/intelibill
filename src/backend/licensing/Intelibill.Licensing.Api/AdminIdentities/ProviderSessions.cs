@@ -40,7 +40,6 @@ internal static class ProviderSessions
                 "The provider session signing key must decode to 32 bytes.").ValidateOnStart();
         services.AddSingleton<AdminAccessTokens>();
         services.AddScoped<AdminSignInHttp>();
-        services.AddScoped<AdminRecoveryHandler>();
         // Registered by a factory so a dispatched handler locates it from the message's scope instead of Wolverine
         // constructing it itself.
         services.AddScoped(provider => new CataloguePublicationOperation(

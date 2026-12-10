@@ -10,6 +10,7 @@ using Intelibill.Licensing.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.AdminIdentities;
 
@@ -18,26 +19,28 @@ namespace Intelibill.Licensing.Api.AdminIdentities;
 /// owner's reviewed reset. Origin and CSRF precede the budget, the budget precedes any credential check.
 /// </summary>
 [Route("api/admin")]
-public sealed partial class AdminRecoveryController(AdminRecoveryHandler handler, AdminSignInHttp http,
-    IAdminSignInBudget budget, TimeProvider clock, ILogger<AdminRecoveryHandler> logger) : ControllerBase
+public sealed partial class AdminRecoveryController(IMessageBus bus, AdminSignInHttp http, IAdminSignInBudget budget,
+    TimeProvider clock, ILoggerFactory loggers) : ControllerBase
 {
     private const int MaxRequestBytes = 4096;
+
+    // The category the recovery events have always been written under, before the handler was split per message.
+    private readonly ILogger logger = loggers.CreateLogger("Intelibill.Licensing.Application.AdminIdentities.AdminRecoveryHandler");
 
     [HttpPost("auth/recovery/code")]
     [AllowAnonymous]
     public Task<IResult> RedeemCodeAsync() => RedeemAsync(request =>
-        handler.RedeemCodeAsync(request?.Email, request?.Password, request?.RecoveryCode,
-            request?.ContinuationKey, CancellationToken.None));
+        new RedeemRecoveryCodeCommand(request?.Email, request?.Password, request?.RecoveryCode, request?.ContinuationKey));
 
     [HttpPost("auth/recovery/reset")]
     [AllowAnonymous]
     public Task<IResult> RedeemResetAsync() => RedeemAsync(request =>
-        handler.RedeemResetAsync(request?.Email, request?.Password, request?.ResetToken, CancellationToken.None));
+        new RedeemRecoveryResetCommand(request?.Email, request?.Password, request?.ResetToken));
 
     [HttpPost("auth/recovery/continue")]
     [AllowAnonymous]
     public Task<IResult> ContinueAsync() => RedeemAsync(request =>
-        handler.ContinueEnrollmentAsync(request?.Email, request?.Password, request?.ContinuationKey, CancellationToken.None));
+        new ContinueRecoveryEnrollmentCommand(request?.Email, request?.Password, request?.ContinuationKey));
 
     [HttpPost("recovery/resets")]
     [Authorize(Policy = ProviderSessions.RecoveryPolicy)]
@@ -60,7 +63,8 @@ public sealed partial class AdminRecoveryController(AdminRecoveryHandler handler
         var request = await ReadAsync<ReviewRequest>(HttpContext);
         var review = new AdminRecoveryReview(request?.Email, request?.Reason, request?.Verification,
             request?.EvidenceReference, request?.Confirmed);
-        var result = await handler.ReviewResetAsync(caller, review, CancellationToken.None);
+        var command = new ReviewRecoveryResetCommand(caller, review);
+        var result = await bus.InvokeAsync<ErrorOr<IssuedRecoveryReset>>(command, CancellationToken.None);
         if (result.IsError) return Problem(HttpContext, result.FirstError, logger);
         LogReviewed(logger, result.Value.RecoveryId);
         return Results.Json(new
@@ -71,7 +75,7 @@ public sealed partial class AdminRecoveryController(AdminRecoveryHandler handler
         }, statusCode: StatusCodes.Status201Created);
     }
 
-    private async Task<IResult> RedeemAsync(Func<RedeemRequest?, Task<ErrorOr<EnrollmentGrant>>> redeem)
+    private async Task<IResult> RedeemAsync(Func<RedeemRequest?, object> redeem)
     {
         var origin = await http.ReadOriginAsync(HttpContext);
         if (origin is null)
@@ -86,7 +90,7 @@ public sealed partial class AdminRecoveryController(AdminRecoveryHandler handler
             return BootstrapHttp.Throttled(HttpContext, retryAt, now, "Admin.Throttled");
 
         // Once accepted, the attempt completes even if the browser disconnects: a consumed proof is never lost.
-        var result = await redeem(request);
+        var result = await bus.InvokeAsync<ErrorOr<EnrollmentGrant>>(redeem(request), CancellationToken.None);
         if (result.IsError) return Problem(HttpContext, result.FirstError, logger);
         LogRecovered(logger);
         AdminSignInHttp.ClearSession(HttpContext, origin);

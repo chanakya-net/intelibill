@@ -17,12 +17,21 @@ public sealed class IdentityMessageTextTests
         [nameof(SignInAdminCommand)] = () => new SignInAdminCommand(Secret, Secret, Secret),
         [nameof(RefreshAdminSessionCommand)] = () => new RefreshAdminSessionCommand(Secret),
         [nameof(SignOutAdminCommand)] = () => new SignOutAdminCommand(Secret, Caller),
+        [nameof(RedeemRecoveryCodeCommand)] = () => new RedeemRecoveryCodeCommand(Secret, Secret, Secret, Secret),
+        [nameof(RedeemRecoveryResetCommand)] = () => new RedeemRecoveryResetCommand(Secret, Secret, Secret),
+        [nameof(ContinueRecoveryEnrollmentCommand)] = () => new ContinueRecoveryEnrollmentCommand(Secret, Secret, Secret),
+        [nameof(ReviewRecoveryResetCommand)] = () =>
+            new ReviewRecoveryResetCommand(Caller, new AdminRecoveryReview(Secret, Secret, Secret, Secret, Confirmed: true)),
     };
 
     [Theory]
     [InlineData(nameof(SignInAdminCommand))]
     [InlineData(nameof(RefreshAdminSessionCommand))]
     [InlineData(nameof(SignOutAdminCommand))]
+    [InlineData(nameof(RedeemRecoveryCodeCommand))]
+    [InlineData(nameof(RedeemRecoveryResetCommand))]
+    [InlineData(nameof(ContinueRecoveryEnrollmentCommand))]
+    [InlineData(nameof(ReviewRecoveryResetCommand))]
     public void A_message_holding_a_secret_prints_only_its_type_name(string name)
     {
         var message = Messages[name]();

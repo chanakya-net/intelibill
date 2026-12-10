@@ -93,6 +93,10 @@ internal static class LicensingMessaging
         typeof(ListAdminDeviceSessionsQueryHandler),
         typeof(RevokeAdminDeviceSessionCommandHandler),
         typeof(SignOutAdminCommandHandler),
+        typeof(RedeemRecoveryCodeCommandHandler),
+        typeof(RedeemRecoveryResetCommandHandler),
+        typeof(ContinueRecoveryEnrollmentCommandHandler),
+        typeof(ReviewRecoveryResetCommandHandler),
     ];
 
     /// <summary>
