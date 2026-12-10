@@ -11,6 +11,7 @@ public static class DependencyInjection
     public static IServiceCollection AddLicensingApplication(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped(provider => new ApplicationClock(provider.GetRequiredService<TimeProvider>()));
         services.AddScoped<AuditEvidenceFactory>();
         services.AddScoped<ReadAdminAuditQueryHandler>();
         services.AddScoped<PrepareBootstrapAdminHandler>();

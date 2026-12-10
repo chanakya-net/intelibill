@@ -1,9 +1,11 @@
+using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Reporting;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Reporting;
 
@@ -13,7 +15,7 @@ namespace Intelibill.Licensing.Api.Reporting;
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/lookups")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerBillingLookupController(BillingLookupQuery service) : ControllerBase
+public sealed class CustomerBillingLookupController(IMessageBus bus) : ControllerBase
 {
     [HttpPost("orders")]
     public async Task<IResult> ReadOrdersAsync([FromRoute] Guid account)
@@ -26,7 +28,7 @@ public sealed class CustomerBillingLookupController(BillingLookupQuery service) 
             await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<MerchantOrderLookupV1>(
                 Request, proof, BillingLookupsV1.MaxRequestBytes, ct) is not { } body)
             return CustomerBillingEndpoints.Problem(HttpContext, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
-        var page = await service.MerchantAsync(proof, body, ct);
+        var page = await bus.InvokeAsync<ErrorOr<BillingLookupPageV1>>(new ReadMerchantOrderLookupQuery(proof, body), ct);
         return page.IsError ? CustomerBillingEndpoints.Failure(HttpContext, page.FirstError) : Results.Ok(page.Value);
     }
 }

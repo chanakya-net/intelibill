@@ -13,7 +13,7 @@ internal static class AccessReportingRegistration
     internal static void AddAccessReporting(this IServiceCollection services)
     {
         services.AddScoped<IBillingLookupReader, BillingLookupReader>();
-        services.AddScoped<BillingLookupQuery>();
+        services.AddScoped<FinanceRevisionQuery>();
         services.AddScoped(provider => new BillingLookupClock(
             provider.GetRequiredKeyedService<TimeProvider>(Intelibill.Shared.Contracts.V1.CheckoutOrdersV1.Policy)));
         services.AddScoped<IAccessReportingReader, AccessReportingReader>();

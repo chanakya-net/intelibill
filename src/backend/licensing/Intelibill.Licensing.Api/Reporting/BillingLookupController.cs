@@ -1,3 +1,4 @@
+using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Api.Payments;
@@ -5,6 +6,7 @@ using Intelibill.Licensing.Application.Reporting;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Reporting;
 
@@ -14,7 +16,7 @@ namespace Intelibill.Licensing.Api.Reporting;
 /// </summary>
 [Route("api/admin")]
 [Authorize(Policy = ProviderSessions.StatusPolicy)]
-public sealed class BillingLookupController(AdminSignInHttp http, BillingLookupQuery service) : ControllerBase
+public sealed class BillingLookupController(AdminSignInHttp http, IMessageBus bus) : ControllerBase
 {
     [HttpPost("lookups/descriptors")]
     public async Task<IResult> ReadDescriptorsAsync()
@@ -25,8 +27,11 @@ public sealed class BillingLookupController(AdminSignInHttp http, BillingLookupQ
         if (AdminManualPaymentEndpoints.Caller(HttpContext) is not { } caller)
             return AdminManualPaymentEndpoints.SessionEnded(HttpContext);
         var body = await CatalogueDraftEndpoints.ReadAsync<BillingDescriptorRequest>(HttpContext, 16384);
-        return body.Refusal ?? AdminManualPaymentEndpoints.Respond(HttpContext,
-            await service.DescriptorsAsync(caller, body.Value, HttpContext.RequestAborted));
+        if (body.Refusal is { } invalid)
+            return invalid;
+        var query = new ReadBillingDescriptorsQuery(caller, body.Value);
+        return AdminManualPaymentEndpoints.Respond(HttpContext,
+            await bus.InvokeAsync<ErrorOr<BillingDescriptorPage>>(query, HttpContext.RequestAborted));
     }
 
     [HttpPost("lookups/billing-accounts")]
@@ -46,7 +51,10 @@ public sealed class BillingLookupController(AdminSignInHttp http, BillingLookupQ
         if (AdminManualPaymentEndpoints.Caller(HttpContext) is not { } caller)
             return AdminManualPaymentEndpoints.SessionEnded(HttpContext);
         var body = await CatalogueDraftEndpoints.ReadAsync<BillingLookupRequestV1>(HttpContext, BillingLookupsV1.MaxRequestBytes);
-        return body.Refusal ?? AdminManualPaymentEndpoints.Respond(HttpContext,
-            await service.ProviderAsync(caller, kind, account, body.Value, HttpContext.RequestAborted));
+        if (body.Refusal is { } invalid)
+            return invalid;
+        var query = new ReadProviderBillingLookupQuery(caller, kind, account, body.Value);
+        return AdminManualPaymentEndpoints.Respond(HttpContext,
+            await bus.InvokeAsync<ErrorOr<BillingLookupPageV1>>(query, HttpContext.RequestAborted));
     }
 }

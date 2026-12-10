@@ -33,6 +33,9 @@ internal static class LicensingMessaging
         typeof(ReadMoneyReportQueryHandler),
         typeof(ReadFinanceAttentionQueryHandler),
         typeof(ReadAccessAttentionQueryHandler),
+        typeof(ReadBillingDescriptorsQueryHandler),
+        typeof(ReadProviderBillingLookupQueryHandler),
+        typeof(ReadMerchantOrderLookupQueryHandler),
     ];
 
     /// <summary>
