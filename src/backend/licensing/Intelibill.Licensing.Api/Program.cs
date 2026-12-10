@@ -9,7 +9,6 @@ using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Audit;
 using Intelibill.Licensing.Api.Bootstrap;
 using Intelibill.Licensing.Api.Coverage;
-using Intelibill.Licensing.Api.Grants;
 using Intelibill.Licensing.Api.Notifications;
 using Intelibill.Licensing.Api.Observability;
 using Intelibill.Licensing.Api.Messaging;
@@ -119,7 +118,6 @@ public sealed class Program
         app.MapControllers();
         app.MapFinanceUpdates();
         app.MapAdminLicenseNotices();
-        app.MapComplimentaryGrants();
         app.MapAdminCoverageReplacementExceptions();
         app.MapAdminCoverageTransfers();
         app.MapTrialExtensions();
