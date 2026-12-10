@@ -1,8 +1,10 @@
+using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Application.Payments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 using static Intelibill.Licensing.Api.Payments.AdminManualPaymentEndpoints;
 
 namespace Intelibill.Licensing.Api.Payments;
@@ -15,12 +17,13 @@ namespace Intelibill.Licensing.Api.Payments;
 /// </summary>
 [Route("api/admin/accounts/{account:guid}/orders/{order:guid}/manual-payments")]
 [Authorize(Policy = ProviderSessions.PaymentPolicy)]
-public sealed class AdminManualPaymentController(ConfirmManualPaymentHandler handler, AdminSignInHttp http) : ControllerBase
+public sealed class AdminManualPaymentController(IMessageBus bus, AdminSignInHttp http) : ControllerBase
 {
     [HttpGet]
     public async Task<IResult> ReadAsync([FromRoute] Guid account, [FromRoute] Guid order, [FromQuery] Guid? after) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await handler.ReadAsync(caller, account, order, after, HttpContext.RequestAborted))
+            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ManualPaymentView>>(
+                new ReadManualPaymentQuery(caller, account, order, after), HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 
     [HttpPost("preview")]
@@ -30,7 +33,8 @@ public sealed class AdminManualPaymentController(ConfirmManualPaymentHandler han
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
         var body = await CatalogueDraftEndpoints.ReadAsync<ConfirmManualPayment>(HttpContext, 4096);
         return body.Refusal
-            ?? Respond(HttpContext, await handler.PreviewAsync(caller, account, order, body.Value, HttpContext.RequestAborted));
+            ?? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ManualPaymentPreview>>(
+                new PreviewManualPaymentCommand(caller, account, order, body.Value), HttpContext.RequestAborted));
     }
 
     [HttpPost]
@@ -42,7 +46,8 @@ public sealed class AdminManualPaymentController(ConfirmManualPaymentHandler han
         if (body.Refusal is not null) return body.Refusal;
         // A started confirmation ran to completion behind Minimal API whatever the client did: it still ignores the
         // request token.
-        var result = await handler.ConfirmAsync(caller, account, order, body.Value, CancellationToken.None);
+        var result = await bus.InvokeAsync<ErrorOr<ManualPaymentOutcome>>(
+            new ConfirmManualPaymentCommand(caller, account, order, body.Value), CancellationToken.None);
         if (result.IsError) return CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError);
         return Respond<ManualPaymentReceipt>(HttpContext, result.Value.Receipt, result.Value.Created ? 201 : 200);
     }
@@ -50,12 +55,14 @@ public sealed class AdminManualPaymentController(ConfirmManualPaymentHandler han
     [HttpGet("operations/{operationKey:guid}")]
     public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid order, [FromRoute] Guid operationKey) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await handler.RecoverAsync(caller, account, order, operationKey, HttpContext.RequestAborted))
+            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ManualPaymentReceipt>>(
+                new RecoverManualPaymentQuery(caller, account, order, operationKey), HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 
     [HttpGet("receipts/{receipt:guid}/evidence")]
     public async Task<IResult> EvidenceAsync([FromRoute] Guid account, [FromRoute] Guid order, [FromRoute] Guid receipt) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await handler.EvidenceAsync(caller, account, order, receipt, HttpContext.RequestAborted))
+            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ManualPaymentEvidenceDetails>>(
+                new ReadManualPaymentEvidenceQuery(caller, account, order, receipt), HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 }

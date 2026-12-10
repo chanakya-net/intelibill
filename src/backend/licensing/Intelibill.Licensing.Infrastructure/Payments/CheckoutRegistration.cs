@@ -112,7 +112,6 @@ internal static class CheckoutRegistration
             provider.GetRequiredService<IManualPaymentEvidence>(),
             provider.GetRequiredService<FluentValidation.IValidator<ConfirmManualPayment>>(),
             provider.GetRequiredService<CheckoutClock>()));
-        services.AddScoped(provider => ActivatorUtilities.CreateInstance<ConfirmManualPaymentHandler>(provider, CheckoutClock(provider)));
     }
 
     private static void AddPaymentWorkers(this IServiceCollection services)
