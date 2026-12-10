@@ -7,27 +7,21 @@ using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Subscriptions;
 
-public sealed class ScheduleCancellationHandler(IBillingDelegationAccess access, IScheduledSubscriptionChangeStore store,
-    IEntitlementPublisher publisher, TimeProvider clock, SubscriptionCancellationDetails details)
+/// <summary>
+/// Schedules a term's cancellation at its paid boundary, judged with the status clock, once the owner confirms the
+/// current source and affected shops; a stored receipt replays first.
+/// </summary>
+public sealed class ScheduleSubscriptionCancellationCommandHandler(IBillingDelegationAccess access,
+    IScheduledSubscriptionChangeStore store, IEntitlementPublisher publisher, SubscriptionStatusClocks clocks,
+    SubscriptionCancellationDetails details)
 {
-    public Task<ErrorOr<SubscriptionCancellationDetailV1>> ReadAsync(VerifiedBillingDelegation proof, Guid account,
-        Guid term, Guid? after, CancellationToken ct) =>
-        access.ExecuteAsync<SubscriptionCancellationDetailV1>(proof, (_, token) =>
-            details.ReadDetailAsync(account, term, after, commercial: true, savedOnly: false, token), ct);
-
-    public Task<ErrorOr<SubscriptionCancellationOutcomeV1>> ScheduleAsync(VerifiedBillingDelegation proof, Guid account,
-        Guid term, ScheduleSubscriptionCancellationV1 request, CancellationToken ct) =>
-        access.ExecuteAsync<SubscriptionCancellationOutcomeV1>(proof, (_, token) =>
+    public Task<ErrorOr<SubscriptionCancellationOutcomeV1>> Handle(ScheduleSubscriptionCancellationCommand message,
+        CancellationToken ct)
+    {
+        var (proof, account, term, request) = message;
+        return access.ExecuteAsync<SubscriptionCancellationOutcomeV1>(proof, (_, token) =>
             AcceptAsync(proof, account, term, request, token), ct);
-
-    public Task<ErrorOr<SubscriptionCancellationOutcomeV1>> RecoverAsync(VerifiedBillingDelegation proof, Guid account,
-        Guid term, Guid key, CancellationToken ct) =>
-        access.ExecuteAsync<SubscriptionCancellationOutcomeV1>(proof, async (_, token) =>
-        {
-            var receipt = await store.FindReceiptAsync(account, key, token);
-            return receipt is { Kind: CancellationReceipt.ScheduleKind } && receipt.ActorId == proof.ActorId
-                && receipt.TermId == term ? receipt.Scheduled(account, key) : SubscriptionCancellationErrors.Missing;
-        }, ct);
+    }
 
     private async Task<ErrorOr<SubscriptionCancellationOutcomeV1>> AcceptAsync(VerifiedBillingDelegation proof, Guid account,
         Guid term, ScheduleSubscriptionCancellationV1 request, CancellationToken ct)
@@ -42,7 +36,7 @@ public sealed class ScheduleCancellationHandler(IBillingDelegationAccess access,
 
         var row = await store.ReadTermAsync(account, term, ct);
         if (row is null) return SubscriptionCancellationErrors.Missing;
-        var at = SubscriptionStatusProjection.EvaluationInstant(clock);
+        var at = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
         var source = await details.ReadSourceAsync(row, at, ct);
         var current = row.Cancellation?.Version ?? 0;
         if (source is null || request.ExpectedVersion != current || request.AcceptedEffectiveAt != row.EndsAt

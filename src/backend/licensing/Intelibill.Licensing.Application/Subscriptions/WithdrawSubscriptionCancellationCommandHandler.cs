@@ -17,22 +17,16 @@ namespace Intelibill.Licensing.Application.Subscriptions;
 /// Authorization and the account fence run first (in <see cref="IBillingDelegationAccess"/>); a stored receipt
 /// then replays before any state or clock check, so a retry after the boundary still answers the committed outcome.
 /// </summary>
-public sealed class WithdrawCancellationHandler(IBillingDelegationAccess access, IScheduledSubscriptionChangeStore store,
-    IEntitlementPublisher publisher, TimeProvider clock)
+public sealed class WithdrawSubscriptionCancellationCommandHandler(IBillingDelegationAccess access,
+    IScheduledSubscriptionChangeStore store, IEntitlementPublisher publisher, SubscriptionStatusClocks clocks)
 {
-    public Task<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>> WithdrawAsync(VerifiedBillingDelegation proof,
-        Guid account, Guid term, WithdrawSubscriptionCancellationV1 request, CancellationToken ct) =>
-        access.ExecuteAsync<SubscriptionCancellationWithdrawalOutcomeV1>(proof, (_, token) =>
+    public Task<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>> Handle(WithdrawSubscriptionCancellationCommand message,
+        CancellationToken ct)
+    {
+        var (proof, account, term, request) = message;
+        return access.ExecuteAsync<SubscriptionCancellationWithdrawalOutcomeV1>(proof, (_, token) =>
             AcceptAsync(proof, account, term, request, token), ct);
-
-    public Task<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>> RecoverAsync(VerifiedBillingDelegation proof,
-        Guid account, Guid term, Guid key, CancellationToken ct) =>
-        access.ExecuteAsync<SubscriptionCancellationWithdrawalOutcomeV1>(proof, async (_, token) =>
-        {
-            var receipt = await store.FindReceiptAsync(account, key, token);
-            return receipt is { Kind: CancellationReceipt.WithdrawKind } && receipt.ActorId == proof.ActorId
-                && receipt.TermId == term ? receipt.Withdrawn(account, key) : SubscriptionCancellationErrors.Missing;
-        }, ct);
+    }
 
     private async Task<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>> AcceptAsync(VerifiedBillingDelegation proof,
         Guid account, Guid term, WithdrawSubscriptionCancellationV1 request, CancellationToken ct)
@@ -47,7 +41,7 @@ public sealed class WithdrawCancellationHandler(IBillingDelegationAccess access,
 
         var row = await store.ReadTermAsync(account, term, ct);
         if (row is null) return SubscriptionCancellationErrors.Missing;
-        var at = SubscriptionStatusProjection.EvaluationInstant(clock);
+        var at = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
         if (row.RenewedAtEnd || Scheduled(row) is not { } saved || saved.Version != request.CurrentVersion
             || saved.ChangeId != request.ChangeId || saved.EffectiveAt != request.AcceptedEffectiveAt)
             return SubscriptionCancellationErrors.Conflict;

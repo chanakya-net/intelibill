@@ -4,6 +4,7 @@ using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Subscriptions;
 
@@ -13,9 +14,7 @@ namespace Intelibill.Licensing.Api.Subscriptions;
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/subscriptions/{term:guid}/cancellation")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerSubscriptionCancellationController(
-    ScheduleCancellationHandler cancellations,
-    WithdrawCancellationHandler withdrawals) : ControllerBase
+public sealed class CustomerSubscriptionCancellationController(IMessageBus bus) : ControllerBase
 {
     /// <summary>The first page. Its endpoint passed no cursor, so none binds from the query; the proof refuses one.</summary>
     [HttpGet]
@@ -36,7 +35,8 @@ public sealed class CustomerSubscriptionCancellationController(
                 Request, proof, SubscriptionCancellationsV1.MaximumBodyBytes, ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Answer(await cancellations.ScheduleAsync(proof, account, term, request, ct));
+        var command = new ScheduleSubscriptionCancellationCommand(proof, account, term, request);
+        return Answer(await bus.InvokeAsync<ErrorOr<SubscriptionCancellationOutcomeV1>>(command, ct));
     }
 
     [HttpGet("operations/{operation:guid}")]
@@ -46,7 +46,8 @@ public sealed class CustomerSubscriptionCancellationController(
             SubscriptionCancellationsV1.OperationPath(account, term, operation));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Answer(await cancellations.RecoverAsync(proof, account, term, operation, HttpContext.RequestAborted));
+            : Answer(await bus.InvokeAsync<ErrorOr<SubscriptionCancellationOutcomeV1>>(
+                new RecoverSubscriptionCancellationQuery(proof, account, term, operation), HttpContext.RequestAborted));
     }
 
     [HttpPost("withdrawal")]
@@ -59,7 +60,8 @@ public sealed class CustomerSubscriptionCancellationController(
                 Request, proof, SubscriptionCancellationsV1.MaximumBodyBytes, ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Answer(await withdrawals.WithdrawAsync(proof, account, term, request, ct));
+        var command = new WithdrawSubscriptionCancellationCommand(proof, account, term, request);
+        return Answer(await bus.InvokeAsync<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>>(command, ct));
     }
 
     [HttpGet("withdrawal/operations/{operation:guid}")]
@@ -69,7 +71,8 @@ public sealed class CustomerSubscriptionCancellationController(
             SubscriptionCancellationsV1.WithdrawalOperationPath(account, term, operation));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Answer(await withdrawals.RecoverAsync(proof, account, term, operation, HttpContext.RequestAborted));
+            : Answer(await bus.InvokeAsync<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>>(
+                new RecoverSubscriptionCancellationWithdrawalQuery(proof, account, term, operation), HttpContext.RequestAborted));
     }
 
     private async Task<IResult> ReadPageAsync(Guid account, Guid term, Guid? after)
@@ -78,7 +81,8 @@ public sealed class CustomerSubscriptionCancellationController(
             SubscriptionCancellationsV1.DetailPath(account, term, after));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Answer(await cancellations.ReadAsync(proof, account, term, after, HttpContext.RequestAborted));
+            : Answer(await bus.InvokeAsync<ErrorOr<SubscriptionCancellationDetailV1>>(
+                new ReadCustomerSubscriptionCancellationQuery(proof, account, term, after), HttpContext.RequestAborted));
     }
 
     private IResult Answer<T>(ErrorOr<T> result) =>
