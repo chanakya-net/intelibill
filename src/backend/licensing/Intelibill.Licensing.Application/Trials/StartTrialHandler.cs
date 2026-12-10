@@ -38,7 +38,7 @@ public sealed class StartTrialHandler(ITrialStore store, ITrialPolicyReader poli
         {
             return replay.EventId == consent.EventId && replay.Digest == proof.Digest
                 ? new ShopTrialDeliveryResultV1(replay.EventId, replay.Status, replay.Reason)
-                : Error.Conflict("Trial.PayloadMismatch", "This operation already has a different accepted payload.");
+                : ShopTrialErrors.PayloadMismatch;
         }
 
         var policy = await policies.ReadAsync(null, ct);

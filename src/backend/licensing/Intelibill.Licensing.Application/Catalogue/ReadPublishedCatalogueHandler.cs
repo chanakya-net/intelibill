@@ -32,8 +32,6 @@ public sealed class ReadPublishedCatalogueHandler(IBillingDelegationAccess acces
         }, token);
     }
 
-    private static Error VersionNotFound => Error.NotFound("Billing.PlanVersionNotFound", "The plan version was not found.");
-
     public async Task<ErrorOr<PublishedPlanVersionV1>> ReadVersionAsync(VerifiedBillingDelegation delegation, Guid versionId,
         CancellationToken token)
     {
@@ -46,6 +44,6 @@ public sealed class ReadPublishedCatalogueHandler(IBillingDelegationAccess acces
             await reader.ReadVersionAsync(delegation.ReplayId, versionId, filter, approval.PublicFixtureFilter == filter, ct),
             token);
         if (result.IsError) return result.Errors;
-        return result.Value is { } version ? version : VersionNotFound;
+        return result.Value is { } version ? version : PublishedCatalogueErrors.PlanVersionNotFound;
     }
 }
