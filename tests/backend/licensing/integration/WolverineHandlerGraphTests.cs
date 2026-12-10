@@ -1,6 +1,11 @@
+using System.Text.RegularExpressions;
+using System.Reflection;
+using JasperFx;
+using JasperFx.CodeGeneration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Wolverine.Runtime;
+using Wolverine.Runtime.Handlers;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
@@ -8,7 +13,7 @@ namespace Intelibill.Licensing.Integration.Tests;
 /// Licensing turns Wolverine's conventional discovery off: a class becomes a message handler only by being listed in
 /// the licensing messaging setup, never because its name ends in <c>Handler</c> (Licensing.Application has many).
 /// </summary>
-public sealed class WolverineHandlerGraphTests
+public sealed partial class WolverineHandlerGraphTests
 {
     /// <summary>Every handler licensing controllers dispatch to, by full name.</summary>
     private static readonly string[] Expected = ["Intelibill.Licensing.Application.Status.ReadAccountStatusQueryHandler"];
@@ -50,6 +55,64 @@ public sealed class WolverineHandlerGraphTests
             .Where(parameter => keyed.Contains(parameter.ParameterType))
             .Select(parameter => $"{parameter.Member.DeclaringType!.Name}({parameter.Name})"));
     }
+
+    /// <summary>
+    /// Wolverine decides per dependency whether to ask the container or to build it itself from its constructor (keys
+    /// ignored, a test's lambda override bypassed, a scoped service made twice in one message). The generated code must
+    /// construct only the handler and locate every dependency from the message's scope. Compiled at run time here on
+    /// every path, from production's registrations, so the source is what <c>codegen write</c> writes.
+    /// </summary>
+    [Fact]
+    public async Task Generated_handlers_locate_every_dependency_from_the_message_scope()
+    {
+        await using var api = DispatchHosts.Licensing(services => services.CritterStackDefaults(options =>
+        {
+            options.Production.GeneratedCodeMode = TypeLoadMode.Dynamic;
+            options.Production.AssertAllPreGeneratedTypesExist = false;
+        }));
+        var graph = DispatchHosts.Graph(api.Services);
+
+        Assert.NotEmpty(graph.Chains);
+        Assert.All(graph.Chains, chain =>
+        {
+            var handler = graph.HandlerFor(chain.MessageType)!.GetType();
+            var code = SourceCode(chain);
+            Assert.Contains($"class {handler.Name}", code, StringComparison.Ordinal);
+            var handlerTypes = chain.Handlers.Select(call => call.HandlerType.FullName!).ToHashSet();
+            Assert.All(Constructed().Matches(code), match => Assert.Contains(match.Groups["type"].Value, handlerTypes));
+            Assert.All(Located().Matches(code), match => Assert.Equal("serviceScope.ServiceProvider", match.Groups["from"].Value));
+            Assert.NotEmpty(Located().Matches(code));
+        });
+    }
+
+    /// <summary>
+    /// The handler classes the host loaded (pre-generated on the script and CI path) hold no dependency Wolverine
+    /// resolved once for them, as it does for a singleton: their only constructor parameter is the scope factory.
+    /// </summary>
+    [Fact]
+    public async Task Loaded_handler_classes_take_only_the_scope_factory()
+    {
+        await using var api = DispatchHosts.Licensing();
+        var graph = DispatchHosts.Graph(api.Services);
+
+        Assert.NotEmpty(graph.Chains);
+        Assert.All(graph.Chains, chain => Assert.Equal(
+            [typeof(IServiceScopeFactory)],
+            graph.HandlerFor(chain.MessageType)!.GetType().GetConstructors().Single().GetParameters()
+                .Select(parameter => parameter.ParameterType)));
+    }
+
+    /// <summary>Wolverine keeps the source of a chain it compiled at run time on an internal property.</summary>
+    private static string SourceCode(HandlerChain chain) =>
+        (string?)typeof(HandlerChain).GetProperty("SourceCode", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(chain)
+        ?? throw new InvalidOperationException($"No source was kept for {chain.MessageType.Name}.");
+
+    [GeneratedRegex(@"\bnew\s+(?<type>[A-Za-z_][\w.]*)\s*\(")]
+    private static partial Regex Constructed();
+
+    [GeneratedRegex(@"GetRequiredService<[^>]+>\((?<from>[^)]*)\)")]
+    private static partial Regex Located();
 
     [Fact]
     public async Task Dispatch_writes_no_failure_log_and_no_exception_event_of_its_own()

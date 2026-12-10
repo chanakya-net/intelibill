@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Text;
 using ErrorOr;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Tests.Integration;
@@ -27,7 +28,7 @@ public sealed class TwoHostsGeneratedHandlersTests(LicensingPostgreSqlFixture da
         // The merchant host's workers need its database to keep running; the licensing route bodies are not called.
         await using var fixture = await BillingDelegationFixture.CreateAsync(database);
         await database.PrepareMerchantAsync(fixture.Slot!);
-        await using var merchant = new MerchantStartupProbeFactory(fixture.MerchantRuntime, "Development");
+        await using var merchant = new MerchantStartupProbeFactory(fixture.MerchantRuntime, "Testing");
         await using var licensing = DispatchHosts.Licensing();
 
         AssertGeneratedInto(typeof(global::Program).Assembly, merchant.Services);
@@ -35,9 +36,9 @@ public sealed class TwoHostsGeneratedHandlersTests(LicensingPostgreSqlFixture da
     }
 
     /// <summary>
-    /// The entry point runs the host: it catches the failure and prints only the safe line (pinned by
-    /// <see cref="LicensingHostStartupFailureTests"/>), so the factory sees a host that is already gone. The redacted log
-    /// names the exception type and nothing else.
+    /// The entry point runs the host: it catches the failure and prints only the safe line, so the factory sees a host
+    /// that is already gone. Runs on every path, CI's pre-generated one included: the probe handler is registered only
+    /// here, so no build ever generated it. The redacted log names the exception type and nothing else.
     /// </summary>
     [Fact]
     public async Task A_missing_generated_handler_fails_startup_at_once()
@@ -54,12 +55,24 @@ public sealed class TwoHostsGeneratedHandlersTests(LicensingPostgreSqlFixture da
             });
         });
         var started = Stopwatch.StartNew();
+        var standardError = Console.Error;
+        using var errors = new CopyingWriter(standardError);
+        Console.SetError(errors);
+        Exception? failure;
+        try
+        {
+            failure = Record.Exception(() => api.Services);
+        }
+        finally
+        {
+            Console.SetError(standardError);
+        }
 
-        var failure = Record.Exception(() => api.Services);
         // The workers that started before Wolverine refused are cancelled while the half-started host is disposed.
         await Record.ExceptionAsync(() => api.DisposeAsync().AsTask());
 
         Assert.NotNull(failure);
+        Assert.Contains("Licensing host failed (MissingPreBuiltTypesException).", errors.Copied, StringComparison.Ordinal);
         Assert.InRange(started.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(30));
         await logs.WaitForAsync(nameof(MissingPreBuiltTypesException));
         var refusal = Assert.Single(logs.Events, entry => entry.StartsWith("Hosting failed to start", StringComparison.Ordinal));
@@ -67,6 +80,7 @@ public sealed class TwoHostsGeneratedHandlersTests(LicensingPostgreSqlFixture da
         Assert.DoesNotContain(nameof(UngeneratedProbeHandler), string.Concat(logs.Events), StringComparison.Ordinal);
     }
 
+    /// <summary>The whole process: exit code and nothing on stderr but the safe line. Needs a build without them.</summary>
     [Fact]
     public async Task Production_without_the_generated_handlers_exits_with_only_the_safe_line()
     {
@@ -84,12 +98,47 @@ public sealed class TwoHostsGeneratedHandlersTests(LicensingPostgreSqlFixture da
     private static void AssertGeneratedInto(Assembly api, IServiceProvider services)
     {
         var graph = DispatchHosts.Graph(services);
+        Assert.NotEmpty(graph.Chains);
         Assert.All(graph.Chains, chain =>
         {
             var handler = graph.HandlerFor(chain.MessageType);
             Assert.NotNull(handler);
             Assert.Equal(api, handler.GetType().Assembly);
         });
+    }
+
+    /// <summary>
+    /// Passes everything to the real standard error (other tests' hosts write there too) and keeps a copy. Other
+    /// writes made while it is installed are copied as well; the test looks only for its own line.
+    /// </summary>
+    private sealed class CopyingWriter(TextWriter inner) : TextWriter
+    {
+        private readonly StringBuilder _copy = new();
+
+        public override Encoding Encoding => inner.Encoding;
+
+        internal string Copied
+        {
+            get
+            {
+                lock (_copy)
+                    return _copy.ToString();
+            }
+        }
+
+        public override void Write(char value)
+        {
+            lock (_copy)
+                _copy.Append(value);
+            inner.Write(value);
+        }
+
+        public override void Write(string? value)
+        {
+            lock (_copy)
+                _copy.Append(value);
+            inner.Write(value);
+        }
     }
 
     public sealed record UngeneratedProbe;
