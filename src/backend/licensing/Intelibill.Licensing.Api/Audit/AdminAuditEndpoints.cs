@@ -32,5 +32,3 @@ internal static class AdminAuditEndpoints
         string? Filter(string name) => parameters.TryGetValue(name, out var value) ? value.ToString() : null;
     }
 }
-
-internal sealed record AuditDenial(BootstrapAuditAction Action);
