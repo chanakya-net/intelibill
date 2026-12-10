@@ -13,6 +13,7 @@ namespace Intelibill.Licensing.Integration.Tests;
 public sealed class ConvertedRouteDiagnosticsTests
 {
     private const string Converted = "api/admin/accounts/{account:guid}/status";
+    private const string ConvertedAdministration = "api/admin/accounts/{account:guid}/notifications";
     private const string MinimalApi = "/health/live";
 
     [Fact]
@@ -26,8 +27,10 @@ public sealed class ConvertedRouteDiagnosticsTests
             .ToHashSet(StringComparer.Ordinal);
 
         Assert.Contains(Converted, patterns);
+        Assert.Contains(ConvertedAdministration, patterns);
         Assert.Contains(MinimalApi, patterns);
         Assert.DoesNotContain("/" + Converted, patterns);
+        Assert.DoesNotContain("/" + ConvertedAdministration, patterns);
     }
 
     [Fact]
