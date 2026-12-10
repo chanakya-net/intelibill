@@ -1,7 +1,9 @@
+using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Billing;
 
@@ -11,7 +13,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{accountId:guid}/access")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerBillingAccessController(IBillingDelegationAccess access) : ControllerBase
+public sealed class CustomerBillingAccessController(IMessageBus bus) : ControllerBase
 {
     [HttpGet]
     public async Task<IResult> ReadAsync([FromRoute] Guid accountId)
@@ -21,7 +23,8 @@ public sealed class CustomerBillingAccessController(IBillingDelegationAccess acc
         if (proof is null)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        var result = await access.AuthorizeAsync(proof, HttpContext.RequestAborted);
+        var result = await bus.InvokeAsync<ErrorOr<BillingAccountAccessV1>>(
+            new ReadBillingAccountAccessQuery(proof), HttpContext.RequestAborted);
         return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 }
