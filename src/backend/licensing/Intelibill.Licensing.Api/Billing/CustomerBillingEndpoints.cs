@@ -4,7 +4,6 @@ using Intelibill.Licensing.Api.Restrictions;
 using Intelibill.Licensing.Api.Payments;
 using Intelibill.Licensing.Api.Refunds;
 using Intelibill.Licensing.Api.Subscriptions;
-using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Api.Status;
 using Intelibill.Licensing.Api.Trials;
 using Intelibill.Licensing.Application.Billing;
@@ -43,7 +42,6 @@ internal static class CustomerBillingEndpoints
                 }, context.Response);
                 await next(context);
             }));
-        app.MapCustomerCatalogue(Delegation);
         app.MapCoverageSlots(Delegation);
         app.MapCoverageReplacements(Delegation);
         app.MapCoverageReplacementExceptions(Delegation);
