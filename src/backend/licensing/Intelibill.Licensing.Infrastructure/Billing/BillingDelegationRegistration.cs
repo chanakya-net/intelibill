@@ -34,8 +34,6 @@ internal static class BillingDelegationRegistration
         services.AddScoped<ICoverageTransferStore>(provider => provider.GetRequiredService<CoverageTransferStore>());
         services.AddScoped<ICoverageTransferReviewStore>(provider => provider.GetRequiredService<CoverageTransferStore>());
         services.AddScoped<IMerchantCoverageTransferAuthority, MerchantCoverageTransferAuthorityClient>();
-        services.AddScoped<RequestCoverageTransferHandler>();
-        services.AddScoped<CoverageTransferConsentHandler>();
         // Registered by a factory so a dispatched handler locates it from the message's scope instead of Wolverine
         // constructing it itself.
         services.AddScoped(provider => new CoverageTransferAuthority(

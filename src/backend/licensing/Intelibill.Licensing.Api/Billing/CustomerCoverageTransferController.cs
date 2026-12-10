@@ -1,7 +1,9 @@
+using ErrorOr;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Billing;
 
@@ -13,9 +15,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerCoverageTransferController(
-    RequestCoverageTransferHandler transfers,
-    CoverageTransferConsentHandler consents) : ControllerBase
+public sealed class CustomerCoverageTransferController(IMessageBus bus) : ControllerBase
 {
     private const string Requests = "subscriptions/{term:guid}/coverage-transfers";
     private const string Transfer = "coverage-transfers/{transfer:guid}";
@@ -27,10 +27,11 @@ public sealed class CustomerCoverageTransferController(
         var proof = MerchantDelegationRequest.Bind(HttpContext, account, CoverageTransfersV1.Preview, HttpMethods.Post,
             CoverageTransfersV1.PreviewPath(account, term));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<PreviewCoverageTransferV1>(
-                Request, proof, CoverageTransfersV1.MaxRequestBytes, ct) is not { } query)
+                Request, proof, CoverageTransfersV1.MaxRequestBytes, ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return MerchantDelegationRequest.Respond(HttpContext, await transfers.PreviewAsync(proof, account, term, query, ct));
+        var query = new PreviewCustomerCoverageTransferQuery(proof, account, term, body);
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageTransferPreviewV1>>(query, ct));
     }
 
     [HttpPost(Requests)]
@@ -40,10 +41,11 @@ public sealed class CustomerCoverageTransferController(
         var proof = MerchantDelegationRequest.Bind(HttpContext, account, CoverageTransfersV1.Request, HttpMethods.Post,
             CoverageTransfersV1.RequestPath(account, term));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<RequestCoverageTransferV1>(
-                Request, proof, CoverageTransfersV1.MaxRequestBytes, ct) is not { } command)
+                Request, proof, CoverageTransfersV1.MaxRequestBytes, ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return MerchantDelegationRequest.Respond(HttpContext, await transfers.RequestAsync(proof, account, term, command, ct));
+        var command = new RequestCoverageTransferCommand(proof, account, term, body);
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageTransferV1>>(command, ct));
     }
 
     [HttpGet(Requests + "/operations/{key:guid}")]
@@ -53,8 +55,8 @@ public sealed class CustomerCoverageTransferController(
             CoverageTransfersV1.RecoverPath(account, term, key));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext,
-                await transfers.RecoverAsync(proof, account, term, key, HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageTransferV1>>(
+                new RecoverCoverageTransferRequestQuery(proof, account, term, key), HttpContext.RequestAborted));
     }
 
     [HttpGet("coverage-transfers")]
@@ -64,7 +66,8 @@ public sealed class CustomerCoverageTransferController(
             CoverageTransfersV1.ListPath(account));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext, await transfers.ListAsync(proof, account, HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageTransferListV1>>(
+                new ListCustomerCoverageTransfersQuery(proof, account), HttpContext.RequestAborted));
     }
 
     [HttpGet(Transfer)]
@@ -74,8 +77,8 @@ public sealed class CustomerCoverageTransferController(
             CoverageTransfersV1.ReadPath(account, transfer));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext,
-                await transfers.ReadAsync(proof, account, transfer, HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageTransferV1>>(
+                new ReadCoverageTransferQuery(proof, account, transfer), HttpContext.RequestAborted));
     }
 
     [HttpPost(Transfer + "/consents/{purpose}/{decision}")]
@@ -88,11 +91,11 @@ public sealed class CustomerCoverageTransferController(
         var proof = MerchantDelegationRequest.Bind(HttpContext, account, CoverageTransfersV1.Consent, HttpMethods.Post,
             CoverageTransfersV1.ConsentPath(account, transfer, bound, kind));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<CoverageTransferDecisionV1>(
-                Request, proof, CoverageTransfersV1.MaxRequestBytes, ct) is not { } command)
+                Request, proof, CoverageTransfersV1.MaxRequestBytes, ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return MerchantDelegationRequest.Respond(HttpContext,
-            await consents.DecideAsync(proof, account, transfer, bound, kind, command, ct));
+        var command = new DecideCoverageTransferConsentCommand(proof, account, transfer, bound, kind, body);
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageTransferV1>>(command, ct));
     }
 
     [HttpGet(Transfer + "/consents/{purpose}/operations/{key:guid}")]
@@ -105,8 +108,8 @@ public sealed class CustomerCoverageTransferController(
             HttpMethods.Get, CoverageTransfersV1.ConsentRecoverPath(account, transfer, bound, key));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext,
-                await consents.RecoverAsync(proof, account, transfer, bound, key, HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageTransferV1>>(
+                new RecoverCoverageTransferConsentQuery(proof, account, transfer, bound, key), HttpContext.RequestAborted));
     }
 
     [HttpGet("coverage-transfer-shops/{shop:guid}/{transfer:guid}/owner")]
@@ -116,7 +119,7 @@ public sealed class CustomerCoverageTransferController(
             CoverageTransfersV1.OwnerPath(account, shop, transfer));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext,
-                await transfers.OwnerAsync(proof, account, shop, transfer, HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageTransferOwnerTermsV1>>(
+                new ReadCoverageTransferForOwnerQuery(proof, account, shop, transfer), HttpContext.RequestAborted));
     }
 }
