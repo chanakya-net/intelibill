@@ -14,33 +14,10 @@ internal static class EntitlementEndpoints
 {
     internal static void MapEntitlementReceiver(this IEndpointRouteBuilder endpoints)
     {
-        foreach (var (phase, path) in new[] {
-            (CoverageReplacementExceptionsV1.PrepareKind, CoverageReplacementExceptionsV1.PreparePath),
-            (CoverageReplacementExceptionsV1.ConsumeKind, CoverageReplacementExceptionsV1.ConsumePath),
-            (CoverageReplacementExceptionsV1.AbortKind, CoverageReplacementExceptionsV1.AbortPath) })
-            endpoints.MapPost(path, (HttpContext context, MerchantEntitlementTransport transport, ICoverageExceptionReceiver receiver) =>
-                CoverageExceptionAsync(context, transport, receiver, phase, path)).AllowAnonymous()
-                .WithMetadata(new LicenceActionAttribute(LicenceAction.InternalService));
         endpoints.MapPost(CoverageTransferApprovalsV1.CommandPath, TransferAsync).AllowAnonymous()
             .WithMetadata(new LicenceActionAttribute(LicenceAction.InternalService));
         endpoints.MapPost(EntitlementSnapshotsV1.SnapshotPath, ApplyAsync).AllowAnonymous()
             .WithMetadata(new LicenceActionAttribute(LicenceAction.InternalService));
-    }
-
-    private static async Task<IResult> CoverageExceptionAsync(HttpContext context, MerchantEntitlementTransport transport,
-        ICoverageExceptionReceiver receiver, string phase, string path)
-    {
-        if (await PrivateIntegrationRequest.ReadAsync(context, path, EntitlementSnapshotsV1.BodyLimit) is not { } request ||
-            transport.Verify(request.Token, request.Body, path) is not { } proof)
-            return Results.Unauthorized();
-        try
-        {
-            var command = JsonSerializer.Deserialize<CoverageExceptionCommandV1>(request.Body, EntitlementSnapshotsV1.Json);
-            if (command?.IsValid(phase) != true) return Results.BadRequest();
-            return SignedWriteAnswers.From(await receiver.ReceiveAsync(command, request.Body, proof, context.RequestAborted));
-        }
-        catch (JsonException) { return Results.BadRequest(); }
-        catch (NpgsqlException) { return Results.StatusCode(503); }
     }
 
     private static async Task<IResult> TransferAsync(HttpContext context, MerchantEntitlementTransport transport,
