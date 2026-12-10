@@ -5,6 +5,7 @@ using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Grants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Grants;
 
@@ -15,8 +16,7 @@ namespace Intelibill.Licensing.Api.Grants;
 /// </summary>
 [Route("api/admin/accounts/{account:guid}/grants/complimentary")]
 [Authorize(Policy = ProviderSessions.GrantPolicy)]
-public sealed class ComplimentaryGrantController(AdminSignInHttp http, GrantComplimentaryAccessHandler handler)
-    : ControllerBase
+public sealed class ComplimentaryGrantController(IMessageBus bus, AdminSignInHttp http) : ControllerBase
 {
     private const string SessionHeader = "X-Admin-Session";
     private const int MaxRequestBytes = 16 * 1024;
@@ -28,7 +28,9 @@ public sealed class ComplimentaryGrantController(AdminSignInHttp http, GrantComp
         var body = await CatalogueDraftEndpoints.ReadAsync<ComplimentaryGrantDraftV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(HttpContext, await handler.PreviewAsync(body.Caller!, account, body.Value, CancellationToken.None));
+        var command = new PreviewComplimentaryGrantCommand(body.Caller!, account, body.Value);
+        // Previews and grants ran to completion behind Minimal API whatever the client did: they still ignore the request token.
+        return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ComplimentaryGrantPreviewV1>>(command, CancellationToken.None));
     }
 
     [HttpPost]
@@ -38,7 +40,8 @@ public sealed class ComplimentaryGrantController(AdminSignInHttp http, GrantComp
         var body = await CatalogueDraftEndpoints.ReadAsync<ConfirmComplimentaryGrantV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        var result = await handler.GrantAsync(body.Caller!, account, body.Value, CancellationToken.None);
+        var command = new GrantComplimentaryAccessCommand(body.Caller!, account, body.Value);
+        var result = await bus.InvokeAsync<ErrorOr<ComplimentaryGrantOutcome>>(command, CancellationToken.None);
         if (result.IsError) return Problem(HttpContext, result.FirstError);
         Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value.Result, statusCode: result.Value.Created ? 201 : 200);
@@ -49,7 +52,8 @@ public sealed class ComplimentaryGrantController(AdminSignInHttp http, GrantComp
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
             return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(HttpContext, await handler.RecoverAsync(caller, account, operationKey, HttpContext.RequestAborted));
+        var query = new RecoverComplimentaryGrantQuery(caller, account, operationKey);
+        return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ComplimentaryGrantResultV1>>(query, HttpContext.RequestAborted));
     }
 
     // Console requests pin the session confirmed by the tab so a cookie change cannot reassign a request.

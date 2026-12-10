@@ -3,6 +3,7 @@ using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Audit;
 using Intelibill.Licensing.Application.Catalogue;
 using Intelibill.Licensing.Application.Coverage;
+using Intelibill.Licensing.Application.Grants;
 using Intelibill.Licensing.Application.Reporting;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Shared.Web.Messaging;
@@ -53,6 +54,9 @@ internal static class LicensingMessaging
         typeof(ReadCatalogueHistoryQueryHandler),
         typeof(RecoverCataloguePublicationQueryHandler),
         typeof(RetirePlanVersionCommandHandler),
+        typeof(PreviewComplimentaryGrantCommandHandler),
+        typeof(GrantComplimentaryAccessCommandHandler),
+        typeof(RecoverComplimentaryGrantQueryHandler),
         typeof(RecoverPlanRetirementQueryHandler),
     ];
 
