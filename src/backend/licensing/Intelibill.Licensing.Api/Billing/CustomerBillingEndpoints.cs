@@ -38,7 +38,6 @@ internal static class CustomerBillingEndpoints
                 }, context.Response);
                 await next(context);
             }));
-        app.MapCustomerPayments(Delegation);
         app.MapCustomerBillingDocuments(Delegation);
         app.MapCustomerRefundRequests(Delegation);
     }
