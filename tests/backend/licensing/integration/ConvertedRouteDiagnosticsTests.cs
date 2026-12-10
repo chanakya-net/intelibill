@@ -13,7 +13,7 @@ namespace Intelibill.Licensing.Integration.Tests;
 public sealed class ConvertedRouteDiagnosticsTests
 {
     private const string Converted = "api/admin/accounts/{account:guid}/status";
-    private const string MinimalApi = "/api/admin/accounts/{account:guid}/closures";
+    private const string MinimalApi = "/health/live";
 
     [Fact]
     public async Task A_converted_route_is_named_without_a_leading_slash_in_its_route_pattern()

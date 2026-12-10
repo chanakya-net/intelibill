@@ -121,7 +121,6 @@ public sealed class Program
         app.MapAdminCapabilities();
         app.MapAdminAudit();
         app.MapCatalogueDrafts();
-        app.MapAdminSubscriptionStatus();
         app.MapControllers();
         app.MapAccessReporting();
         app.MapAdminLicenseNotices();
