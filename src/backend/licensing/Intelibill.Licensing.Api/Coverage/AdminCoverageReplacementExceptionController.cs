@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Coverage;
 using Microsoft.AspNetCore.Authorization;
@@ -79,5 +80,5 @@ public sealed class AdminCoverageReplacementExceptionController(IMessageBus bus,
         return Results.Json(result.Value);
     }
 
-    private static IResult Problem(HttpContext context, Error error) => CatalogueDraftEndpoints.Problem(context, error);
+    private static IResult Problem(HttpContext context, Error error) => LicensingProblems.Problem(context, error);
 }

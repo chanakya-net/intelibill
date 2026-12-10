@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Restrictions;
 using Microsoft.AspNetCore.Authorization;
@@ -27,10 +28,10 @@ public sealed class ReopeningController(IMessageBus bus, AdminSignInHttp http) :
         var body = await CatalogueDraftEndpoints.ReadAsync<PreviewRequest>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!))
-            return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new PreviewReopeningCommand(body.Caller!, account, closure, shop);
         var result = await bus.InvokeAsync<ErrorOr<ReopeningImpact>>(command, HttpContext.RequestAborted);
-        if (result.IsError) return CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError);
+        if (result.IsError) return LicensingProblems.Problem(HttpContext, result.FirstError);
         Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value);
     }
@@ -42,12 +43,12 @@ public sealed class ReopeningController(IMessageBus bus, AdminSignInHttp http) :
         var body = await CatalogueDraftEndpoints.ReadAsync<ReviewReopeningCommand>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!))
-            return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new ConfirmReopeningCommand(body.Caller!, account, closure, shop, body.Value);
         // The review completes even if the client disconnects, so a confirmed change is never half-applied: it ignores
         // the request token.
         var result = await bus.InvokeAsync<ErrorOr<ReopeningOutcome>>(command, CancellationToken.None);
-        if (result.IsError) return CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError);
+        if (result.IsError) return LicensingProblems.Problem(HttpContext, result.FirstError);
         Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value.Decision, statusCode: result.Value.Created ? 201 : 200);
     }

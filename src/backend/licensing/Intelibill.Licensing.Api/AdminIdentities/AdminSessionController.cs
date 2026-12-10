@@ -1,6 +1,6 @@
 using System.Text.Json;
 using ErrorOr;
-using Intelibill.Licensing.Api.Bootstrap;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
@@ -39,7 +39,7 @@ public sealed class AdminSessionController(AdminSignInHttp http, AdminAccessToke
         if (origin is null || !http.AcceptsMutation(HttpContext, origin)) return InvitationRequestGate.Refused(HttpContext);
         if (ProviderSessions.ReadCaller(User) is not { } caller) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         if (Request.ContentLength > MaxRevokeBytes)
-            return BootstrapHttp.Problem(HttpContext, 413, "Admin.RequestTooLarge", "The request is too large.");
+            return LicensingProblems.Problem(HttpContext, 413, "Admin.RequestTooLarge", "The request is too large.");
         if (HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
             size.MaxRequestBodySize = MaxRevokeBytes;
         var request = await ReadReasonAsync(HttpContext);
@@ -56,7 +56,7 @@ public sealed class AdminSessionController(AdminSignInHttp http, AdminAccessToke
     {
         var origin = await http.ReadOriginAsync(HttpContext);
         if (origin is null || !tokens.IsConfigured)
-            return BootstrapHttp.Problem(HttpContext, 503, "Admin.SignInUnavailable", "Provider sign-in is unavailable.");
+            return LicensingProblems.Problem(HttpContext, 503, "Admin.SignInUnavailable", "Provider sign-in is unavailable.");
         if (!http.AcceptsMutation(HttpContext, origin)) return InvitationRequestGate.Refused(HttpContext);
         var access = tokens.Read(AdminSignInHttp.ReadAccess(HttpContext, origin));
         var command = new SignOutAdminCommand(AdminSignInHttp.ReadRefresh(HttpContext, origin),
@@ -79,7 +79,7 @@ public sealed class AdminSessionController(AdminSignInHttp http, AdminAccessToke
         }
     }
 
-    private static IResult Problem(HttpContext context, Error error) => BootstrapHttp.Problem(context, error.Type switch
+    private static IResult Problem(HttpContext context, Error error) => LicensingProblems.Problem(context, error.Type switch
     {
         ErrorType.Unauthorized => 401,
         ErrorType.Forbidden => 403,

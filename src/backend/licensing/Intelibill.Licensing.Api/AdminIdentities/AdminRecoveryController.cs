@@ -4,6 +4,7 @@ using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Api.Audit;
 using Intelibill.Licensing.Api.Bootstrap;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Bootstrap;
 using Intelibill.Licensing.Domain.Entities;
@@ -78,7 +79,7 @@ public sealed partial class AdminRecoveryController(IMessageBus bus, AdminSignIn
     {
         var origin = await http.ReadOriginAsync(HttpContext);
         if (origin is null)
-            return BootstrapHttp.Problem(HttpContext, 503, "Admin.SignInUnavailable", "Provider sign-in is unavailable.");
+            return LicensingProblems.Problem(HttpContext, 503, "Admin.SignInUnavailable", "Provider sign-in is unavailable.");
         if (!http.AcceptsMutation(HttpContext, origin)) return InvitationRequestGate.Refused(HttpContext);
         if (Oversized(HttpContext) is { } tooLarge) return tooLarge;
 
@@ -99,7 +100,7 @@ public sealed partial class AdminRecoveryController(IMessageBus bus, AdminSignIn
     private static IResult? Oversized(HttpContext context)
     {
         if (context.Request.ContentLength > MaxRequestBytes)
-            return BootstrapHttp.Problem(context, 413, "Admin.RequestTooLarge", "The request is too large.");
+            return LicensingProblems.Problem(context, 413, "Admin.RequestTooLarge", "The request is too large.");
         if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
             size.MaxRequestBodySize = MaxRequestBytes;
         return null;
@@ -110,7 +111,7 @@ public sealed partial class AdminRecoveryController(IMessageBus bus, AdminSignIn
     private static IResult Problem(HttpContext context, Error error, ILogger logger)
     {
         LogRefused(logger, error.Code);
-        return BootstrapHttp.Problem(context, error.Type switch
+        return LicensingProblems.Problem(context, error.Type switch
         {
             ErrorType.Unauthorized => 401,
             ErrorType.Forbidden => 403,

@@ -1,6 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Catalogue;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Shared.Contracts.V1;
@@ -23,12 +23,12 @@ public sealed class AdminLicenseNoticeController(IMessageBus bus) : ControllerBa
     {
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
-            return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
 
         var query = new ReadProviderLicenseNoticesQuery(caller, account, after);
         var result = await bus.InvokeAsync<ErrorOr<ProviderNotificationsPageV1>>(query, HttpContext.RequestAborted);
         return result.IsError
-            ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError)
+            ? LicensingProblems.Problem(HttpContext, result.FirstError)
             : Results.Json(result.Value);
     }
 }

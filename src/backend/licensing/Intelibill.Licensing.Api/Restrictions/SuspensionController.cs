@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Restrictions;
 using Microsoft.AspNetCore.Authorization;
@@ -42,7 +43,7 @@ public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) 
         // Suspensions and releases complete even if the client disconnects, so a confirmed change is never
         // half-applied: they ignore the request token.
         var result = await bus.InvokeAsync<ErrorOr<SuspensionOutcome>>(command, CancellationToken.None);
-        return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError)
+        return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError)
             : Respond<SuspensionStatus>(HttpContext, result.Value.Status, result.Value.Created ? 201 : 200);
     }
 
@@ -66,7 +67,7 @@ public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) 
         if (!MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
         var command = new ConfirmSuspensionReleaseCommand(body.Caller!, account, id, body.Value);
         var result = await bus.InvokeAsync<ErrorOr<SuspensionOutcome>>(command, CancellationToken.None);
-        return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError)
+        return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError)
             : Respond<SuspensionStatus>(HttpContext, result.Value.Status, result.Value.Created ? 201 : 200);
     }
 
@@ -91,11 +92,11 @@ public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) 
         || Guid.TryParse(header.ToString(), out var sessionId) && sessionId == caller.SessionId;
 
     private static IResult InvalidSession(HttpContext context) =>
-        CatalogueDraftEndpoints.Problem(context, AdminRefreshErrors.SessionEnded);
+        LicensingProblems.Problem(context, AdminRefreshErrors.SessionEnded);
 
     private static IResult Respond<T>(HttpContext context, ErrorOr<T> result, int status = 200)
     {
-        if (result.IsError) return CatalogueDraftEndpoints.Problem(context, result.FirstError);
+        if (result.IsError) return LicensingProblems.Problem(context, result.FirstError);
         context.Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value, statusCode: status);
     }

@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Api.Mvc;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Payments;
@@ -45,7 +46,7 @@ public sealed class CustomerPaymentController(IMessageBus bus) : ControllerBase
         var result = await bus.InvokeAsync<ErrorOr<PaymentConfirmationDocument>>(
             new ReadCheckoutPaymentConfirmationDocumentQuery(proof, account, order, id), HttpContext.RequestAborted);
         return result.IsError
-            ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError)
+            ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError)
             : AdminPaymentConfirmationEndpoints.Attachment(HttpContext, result.Value, id);
     }
 
@@ -61,7 +62,7 @@ public sealed class CustomerPaymentController(IMessageBus bus) : ControllerBase
         var result = await bus.InvokeAsync<ErrorOr<CheckoutPaymentStart>>(
             new StartCheckoutPaymentCommand(proof, account, order, request), ct);
         return result.IsError
-            ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError)
+            ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError)
             : Results.Json(result.Value.Payment,
                 statusCode: result.Value.Created ? StatusCodes.Status201Created : StatusCodes.Status200OK);
     }
@@ -109,5 +110,5 @@ public sealed class CustomerPaymentController(IMessageBus bus) : ControllerBase
     private IResult Invalid() => MerchantDelegationRequest.Invalid(HttpContext);
 
     private IResult Respond<T>(ErrorOr<T> result) =>
-        result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
 }

@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Catalogue;
 using Intelibill.Shared.Contracts.V1;
@@ -38,7 +39,7 @@ public sealed class CustomerCatalogueController(IMessageBus bus) : ControllerBas
 
         var result = await bus.InvokeAsync<ErrorOr<PublishedPlanVersionV1>>(
             new ReadPublishedPlanVersionQuery(proof, versionId), HttpContext.RequestAborted);
-        return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
     // The stamp reader checks the empty-body digest itself, with the rest of the assertion it observes under.
@@ -52,7 +53,7 @@ public sealed class CustomerCatalogueController(IMessageBus bus) : ControllerBas
         Response.Headers.CacheControl = "no-store";
         var result = await bus.InvokeAsync<ErrorOr<BillingChangeStampsV1>>(
             new ReadBillingChangeStampsQuery(proof), HttpContext.RequestAborted);
-        return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
     private async Task<IResult> ReadPlanPageAsync(Guid? after)
@@ -63,7 +64,7 @@ public sealed class CustomerCatalogueController(IMessageBus bus) : ControllerBas
 
         var result = await bus.InvokeAsync<ErrorOr<PublishedCatalogueV1>>(
             new ReadPublishedCatalogueQuery(proof, after), HttpContext.RequestAborted);
-        return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
     private VerifiedBillingDelegation? ReadCatalogueProof(string path) =>

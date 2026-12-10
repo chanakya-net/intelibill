@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Shared.Contracts.V1;
@@ -30,7 +31,7 @@ public sealed class CustomerCheckoutController(IMessageBus bus) : ControllerBase
         var result = await bus.InvokeAsync<ErrorOr<CheckoutQuoteCreation>>(
             new CreateCheckoutOrderCommand(proof, account, request), ct);
         return result.IsError
-            ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError)
+            ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError)
             : Results.Json(result.Value.Quote,
                 statusCode: result.Value.Created ? StatusCodes.Status201Created : StatusCodes.Status200OK);
     }
@@ -101,5 +102,5 @@ public sealed class CustomerCheckoutController(IMessageBus bus) : ControllerBase
     private IResult Invalid() => MerchantDelegationRequest.Invalid(HttpContext);
 
     private IResult Respond<T>(ErrorOr<T> result) =>
-        result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
 }

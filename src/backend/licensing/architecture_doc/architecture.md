@@ -65,9 +65,8 @@ anything else is mapped outside a controller.
   action, in their order, before the dispatch. The invitation management actions are the one exception: they dispatch
   `AuthorizeInvitationManagementQuery` before `InvitationRequestGate`, the order the endpoint had, so a request the
   gate refuses has already reached the bus. Moving the gate first would change which 403 wins and which audit reason
-  is recorded. Actions return `IResult` through the existing writers (`CatalogueDraftEndpoints.Problem`,
-  `BootstrapHttp.Problem`, `CustomerBillingEndpoints.Failure`, `Results.Json`), so JSON responses keep the Minimal API
-  options. Endpoint metadata the Minimal API route carried moves with it: `AuditDenial` (listed by
+  is recorded. Actions return `IResult` through the existing writers (`LicensingProblems`, `Results.Json`), so JSON
+  responses keep the Minimal API options. Endpoint metadata the Minimal API route carried moves with it: `AuditDenial` (listed by
   `AuditDenialRoutesTests`) is an attribute on the action or controller. A route that only answers (the
   `/api/admin/access` business probe, the provider session and pending enrollment views, the sign-in, enrollment and
   invitation acceptance request tokens) is an action that dispatches nothing. A controller takes no store: a gate
@@ -83,7 +82,7 @@ anything else is mapped outside a controller.
   empty-body digest and a request without a body; `ReadBoundBodyAsync` reads the bounded body the digest names;
   `Invalid` and `Respond` write the refusal and the answer. Service-signed deliveries (the shop trial consent, the shop
   affiliation decision) verify their own bearer and read the digest-bound body through `SignedJsonBody`, and write
-  their 401 through `CustomerBillingEndpoints.Problem`, not the delegation adapter; a delivery whose endpoint carried
+  their 401 through `LicensingProblems.MerchantProblem`, not the delegation adapter; a delivery whose endpoint carried
   no authorization metadata keeps none on its controller (`ShopTrialDeliveryController`,
   `ShopAffiliationDeliveryController`). The merchant's signed events and shop registrations
   (`EntitlementMerchantEventsController`, `ShopRegistrationController`) stay `[AllowAnonymous]`: each reads the bounded
@@ -158,11 +157,14 @@ anything else is mapped outside a controller.
   (`ILoggerFactory.CreateLogger`): the recovery events under `AdminRecoveryHandler` and the invitation events under
   `InviteAdminHandler` and `AcceptAdminInvitationHandler` (the names live in `AdminIdentityLogCategories`, pinned by
   `AdminIdentityLogCategoryTests`), the payment webhook events under `ReceiveGatewayWebhookHandler`.
-- **Shared request helpers**: `CatalogueDraftEndpoints` keeps the provider answer helpers (`Problem`, `AcceptAsync`,
+- **Shared request helpers**: `LicensingProblems` (in `Http/`) holds the problem answers several features share:
+  the provider console's `Problem` (the request's trace identifier; an unlisted error kind answers 400) and the
+  merchant-facing `MerchantFailure` and `MerchantProblem` (`SafeTraceId`; an unlisted error kind answers 503). The two
+  families differ, so they are not merged. `CatalogueDraftEndpoints` keeps the provider write helpers (`AcceptAsync`,
   `ReadAsync`, `TooLarge`) and maps no route. `ProviderConsoleRequests` (in `AdminIdentities/`) keeps the provider
   request steps above, and `AdminPaymentConfirmationEndpoints` the confirmation download answer, which the
-  merchant-delegated document route shares. `CustomerBillingEndpoints` keeps the delegation policy, `Failure` and
-  `Problem`, and the no-store branch for every `/internal/licensing/v1/customer` response.
+  merchant-delegated document route shares. `CustomerBillingEndpoints` keeps the delegation policy and the no-store
+  branch for every `/internal/licensing/v1/customer` response.
 - **Cancellation**: the action passes the token the endpoint passed (`RequestAborted` or `CancellationToken.None`)
   and no timeout argument. A local `InvokeAsync` ignores that argument and applies no execution timeout.
   `WriteAfterDisconnectTests` drops the caller once a durable write has started: a checkout creation or a refund

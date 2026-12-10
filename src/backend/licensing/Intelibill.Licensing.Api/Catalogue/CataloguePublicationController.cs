@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Bootstrap;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Catalogue;
 using Microsoft.AspNetCore.Authorization;
@@ -45,17 +46,17 @@ public sealed class CataloguePublicationController(IMessageBus bus, AdminSignInH
     public async Task<IResult> ReadHistoryAsync([FromQuery] Guid? after)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
-            return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var query = new ReadCatalogueHistoryQuery(caller, after);
         var page = await bus.InvokeAsync<ErrorOr<CatalogueHistoryPage>>(query, HttpContext.RequestAborted);
-        return page.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, page.FirstError) : Results.Ok(page.Value);
+        return page.IsError ? LicensingProblems.Problem(HttpContext, page.FirstError) : Results.Ok(page.Value);
     }
 
     [HttpGet("catalogue/operations/{operationKey:guid}")]
     public async Task<IResult> RecoverAsync([FromRoute] Guid operationKey)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
-            return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var query = new RecoverCataloguePublicationQuery(caller, operationKey);
         return Respond(await bus.InvokeAsync<ErrorOr<CataloguePublicationView>>(query, HttpContext.RequestAborted));
     }
@@ -78,6 +79,6 @@ public sealed class CataloguePublicationController(IMessageBus bus, AdminSignInH
         var error = result.FirstError;
         if (error.NumericType == 429 && error.Metadata?["retryAt"] is DateTimeOffset retryAt)
             return BootstrapHttp.Throttled(HttpContext, retryAt, clock.GetUtcNow(), error.Code);
-        return CatalogueDraftEndpoints.Problem(HttpContext, error);
+        return LicensingProblems.Problem(HttpContext, error);
     }
 }

@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Documents;
 using Intelibill.Shared.Contracts.V1;
@@ -25,7 +26,7 @@ public sealed class CustomerBillingDocumentController(IMessageBus bus) : Control
             return Invalid();
         var result = await bus.InvokeAsync<ErrorOr<BillingDocumentListV1>>(
             new ListCustomerBillingDocumentsQuery(proof, account, order, null), HttpContext.RequestAborted);
-        return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
     [HttpGet("before/{beforeVersion:int}")]
@@ -36,7 +37,7 @@ public sealed class CustomerBillingDocumentController(IMessageBus bus) : Control
             return Invalid();
         var result = await bus.InvokeAsync<ErrorOr<BillingDocumentListV1>>(
             new ListCustomerBillingDocumentsQuery(proof, account, order, beforeVersion), HttpContext.RequestAborted);
-        return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
     [HttpGet("{version:guid}/content")]
@@ -48,7 +49,7 @@ public sealed class CustomerBillingDocumentController(IMessageBus bus) : Control
         var result = await bus.InvokeAsync<ErrorOr<BillingDocumentContent>>(
             new ReadCustomerBillingDocumentContentQuery(proof, account, order, version), HttpContext.RequestAborted);
         if (result.IsError)
-            return CustomerBillingEndpoints.Failure(HttpContext, result.FirstError);
+            return LicensingProblems.MerchantFailure(HttpContext, result.FirstError);
         Response.Headers.CacheControl = "no-store";
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers[BillingDocumentsV1.DigestHeader] = result.Value.Sha256;

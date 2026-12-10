@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Api.Bootstrap;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Bootstrap;
 using Intelibill.Licensing.Domain.Entities;
@@ -41,7 +42,7 @@ public sealed class AdminSignInController(AdminSignInHttp http, AdminAccessToken
         if (origin is null || !tokens.IsConfigured) return SignInUnavailable(HttpContext);
         if (!http.AcceptsMutation(HttpContext, origin)) return InvitationRequestGate.Refused(HttpContext);
         if (Request.ContentLength > MaxRequestBytes)
-            return BootstrapHttp.Problem(HttpContext, 413, "Admin.RequestTooLarge", "The request is too large.");
+            return LicensingProblems.Problem(HttpContext, 413, "Admin.RequestTooLarge", "The request is too large.");
         if (HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
             size.MaxRequestBodySize = MaxRequestBytes;
 
@@ -90,13 +91,13 @@ public sealed class AdminSignInController(AdminSignInHttp http, AdminAccessToken
     }
 
     private static IResult SignInUnavailable(HttpContext context) =>
-        BootstrapHttp.Problem(context, 503, "Admin.SignInUnavailable", "Provider sign-in is unavailable.");
+        LicensingProblems.Problem(context, 503, "Admin.SignInUnavailable", "Provider sign-in is unavailable.");
 
     private static IResult Problem(HttpContext context, Error error, DateTimeOffset now)
     {
         if (error.Metadata?.TryGetValue("retryAt", out var retryAt) == true && retryAt is DateTimeOffset instant)
             return BootstrapHttp.Throttled(context, instant, now, "Admin.Throttled");
-        return BootstrapHttp.Problem(context, error.Type == ErrorType.Failure ? 503 : 401, error.Code, error.Description);
+        return LicensingProblems.Problem(context, error.Type == ErrorType.Failure ? 503 : 401, error.Code, error.Description);
     }
 
     private sealed class SignInRequest

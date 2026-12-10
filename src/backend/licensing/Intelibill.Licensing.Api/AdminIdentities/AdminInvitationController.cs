@@ -2,6 +2,7 @@ using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Api.Audit;
 using Intelibill.Licensing.Api.Bootstrap;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Bootstrap;
 using Intelibill.Licensing.Domain.Entities;
@@ -117,7 +118,7 @@ public sealed partial class AdminInvitationController(IMessageBus bus, Invitatio
         var rejection = await gate.CheckAsync(context, origin, isAcceptance);
         if (rejection is not null) return rejection;
         if (context.Request.ContentLength > MaxRequestBytes)
-            return BootstrapHttp.Problem(context, 413, "Admin.RequestTooLarge", "The request is too large.");
+            return LicensingProblems.Problem(context, 413, "Admin.RequestTooLarge", "The request is too large.");
         if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
             size.MaxRequestBodySize = MaxRequestBytes;
         return null;
@@ -147,7 +148,7 @@ public sealed partial class AdminInvitationController(IMessageBus bus, Invitatio
             ErrorType.Failure => 503,
             _ => 400,
         };
-        return BootstrapHttp.Problem(context, status, error.Code, error.Description);
+        return LicensingProblems.Problem(context, status, error.Code, error.Description);
     }
 
     private static async Task<T?> ReadAsync<T>(HttpContext context) where T : class

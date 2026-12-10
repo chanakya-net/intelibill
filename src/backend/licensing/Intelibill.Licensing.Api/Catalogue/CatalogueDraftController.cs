@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Catalogue;
 using Microsoft.AspNetCore.Authorization;
@@ -21,10 +22,10 @@ public sealed class CatalogueDraftController(IMessageBus bus, AdminSignInHttp ht
     public async Task<IResult> ListPlansAsync([FromQuery] Guid? cursor)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
-            return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var query = new ListPlanDraftsQuery(caller, cursor);
         var result = await bus.InvokeAsync<ErrorOr<PlanPage>>(query, HttpContext.RequestAborted);
-        return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
     [HttpPut("plans/{planId:guid}/draft")]
@@ -37,7 +38,7 @@ public sealed class CatalogueDraftController(IMessageBus bus, AdminSignInHttp ht
         // Saves complete even if the client disconnects, so a confirmed change is never half-applied: they ignore the
         // request token.
         var result = await bus.InvokeAsync<ErrorOr<PlanDraftSaved>>(command, CancellationToken.None);
-        return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError)
+        return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError)
             : Results.Json(result.Value.Item, statusCode: result.Value.Created ? 201 : 200);
     }
 
@@ -45,10 +46,10 @@ public sealed class CatalogueDraftController(IMessageBus bus, AdminSignInHttp ht
     public async Task<IResult> GetTrialAsync()
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
-            return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var query = new ReadTrialPolicyDraftQuery(caller);
         var result = await bus.InvokeAsync<ErrorOr<TrialDraftEnvelope>>(query, HttpContext.RequestAborted);
-        return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
     [HttpPut("trial-policy/draft")]
@@ -59,7 +60,7 @@ public sealed class CatalogueDraftController(IMessageBus bus, AdminSignInHttp ht
         if (body.Refusal is not null) return body.Refusal;
         var command = new SaveTrialPolicyDraftCommand(body.Caller!, body.Value);
         var result = await bus.InvokeAsync<ErrorOr<TrialDraftSaved>>(command, CancellationToken.None);
-        return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError)
+        return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError)
             : Results.Json(result.Value.Body, statusCode: result.Value.Created ? 201 : 200);
     }
 }

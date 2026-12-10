@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Bootstrap;
 using Intelibill.Shared.Web.Logging;
 using Microsoft.AspNetCore.Authorization;
@@ -24,7 +25,7 @@ internal sealed class AdminRequestBoundary(RequestDelegate next, IConfiguration 
             || (endpoint is not null && endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null
                 && endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Count == 0))
         {
-            await BootstrapHttp.Problem(context, 403, "Admin.AccessDenied", "Provider access is unavailable.").ExecuteAsync(context);
+            await LicensingProblems.Problem(context, 403, "Admin.AccessDenied", "Provider access is unavailable.").ExecuteAsync(context);
             return;
         }
 
@@ -36,7 +37,7 @@ internal sealed class AdminRequestBoundary(RequestDelegate next, IConfiguration 
         {
             const string code = "Bootstrap.StorageUnavailable";
             diagnostic.Unexpected(exception, SafeDiagnosticContext.For(context, context.TraceIdentifier, code, 503));
-            await BootstrapHttp.Problem(context, 503, code, "Provider access storage is unavailable.").ExecuteAsync(context);
+            await LicensingProblems.Problem(context, 503, code, "Provider access storage is unavailable.").ExecuteAsync(context);
         }
     }
 

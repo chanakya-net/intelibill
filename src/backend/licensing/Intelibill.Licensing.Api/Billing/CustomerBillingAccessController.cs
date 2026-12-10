@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
@@ -25,6 +26,6 @@ public sealed class CustomerBillingAccessController(IMessageBus bus) : Controlle
 
         var result = await bus.InvokeAsync<ErrorOr<BillingAccountAccessV1>>(
             new ReadBillingAccountAccessQuery(proof), HttpContext.RequestAborted);
-        return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 }

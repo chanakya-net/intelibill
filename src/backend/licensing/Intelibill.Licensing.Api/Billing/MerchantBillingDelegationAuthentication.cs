@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Infrastructure.Billing;
 using Intelibill.Shared.Web.PublicErrors;
@@ -31,7 +32,7 @@ internal sealed class MerchantBillingDelegationAuthentication(
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         Response.Headers.WWWAuthenticate = "Bearer";
-        return CustomerBillingEndpoints.Problem(Context, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid)
+        return LicensingProblems.MerchantProblem(Context, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid)
             .ExecuteAsync(Context);
     }
 }

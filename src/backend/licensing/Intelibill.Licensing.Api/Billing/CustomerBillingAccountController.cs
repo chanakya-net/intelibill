@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
@@ -33,7 +34,7 @@ public sealed class CustomerBillingAccountController(IMessageBus bus) : Controll
 
         var result = await bus.InvokeAsync<ErrorOr<CreatedBillingAccount>>(new CreateBillingAccountCommand(proof, body), ct);
         if (result.IsError)
-            return CustomerBillingEndpoints.Failure(HttpContext, result.FirstError);
+            return LicensingProblems.MerchantFailure(HttpContext, result.FirstError);
         return Results.Json(result.Value.Account,
             statusCode: result.Value.Created ? StatusCodes.Status201Created : StatusCodes.Status200OK);
     }
@@ -47,6 +48,6 @@ public sealed class CustomerBillingAccountController(IMessageBus bus) : Controll
 
         var result = await bus.InvokeAsync<ErrorOr<BillingAccountListV1>>(
             new ListBillingAccountsQuery(proof, after), HttpContext.RequestAborted);
-        return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 }

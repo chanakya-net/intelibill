@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
@@ -27,7 +28,7 @@ public sealed class BillingMemberController(IMessageBus bus) : ControllerBase
 
         var command = new RemoveBillingManagerCommand(proof, memberId, body);
         var result = await bus.InvokeAsync<ErrorOr<BillingManagerRemovalV1>>(command, ct);
-        return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
     [HttpPost("me/name")]
@@ -41,7 +42,7 @@ public sealed class BillingMemberController(IMessageBus bus) : ControllerBase
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var result = await bus.InvokeAsync<ErrorOr<BillingMemberV1>>(new EditBillingMemberNameCommand(proof, body), ct);
-        return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
     [HttpPost("lookup")]
@@ -55,6 +56,6 @@ public sealed class BillingMemberController(IMessageBus bus) : ControllerBase
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var result = await bus.InvokeAsync<ErrorOr<BillingMemberLookupV1>>(new LookupBillingMemberQuery(proof, body), ct);
-        return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 }

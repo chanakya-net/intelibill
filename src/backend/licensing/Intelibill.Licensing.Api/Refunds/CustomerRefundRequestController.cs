@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Refunds;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
@@ -42,5 +43,5 @@ public sealed class CustomerRefundRequestController(IMessageBus bus) : Controlle
             : MerchantDelegationRequest.Invalid(HttpContext);
 
     private IResult Respond<T>(ErrorOr<T> result) =>
-        result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
 }

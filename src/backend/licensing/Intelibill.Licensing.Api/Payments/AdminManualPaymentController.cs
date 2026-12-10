@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Payments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -48,7 +49,7 @@ public sealed class AdminManualPaymentController(IMessageBus bus, AdminSignInHtt
         // it ignores the request token.
         var result = await bus.InvokeAsync<ErrorOr<ManualPaymentOutcome>>(
             new ConfirmManualPaymentCommand(caller, account, order, body.Value), CancellationToken.None);
-        if (result.IsError) return CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError);
+        if (result.IsError) return LicensingProblems.Problem(HttpContext, result.FirstError);
         return Respond<ManualPaymentReceipt>(HttpContext, result.Value.Receipt, result.Value.Created ? 201 : 200);
     }
 

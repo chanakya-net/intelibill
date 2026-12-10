@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Shared.Contracts.V1;
@@ -48,5 +49,5 @@ public sealed class CustomerShopReopeningRequestController(IMessageBus bus) : Co
         MerchantDelegationRequest.ReadBoundBodyAsync<ReopeningOwnerRequestV1>(Request, proof, ShopClosuresV1.BodyLimit, ct);
 
     private IResult Answer<T>(ErrorOr<T> result) =>
-        result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Json(result.Value);
+        result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Json(result.Value);
 }

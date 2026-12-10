@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Trials;
 using Intelibill.Licensing.Infrastructure.Billing;
@@ -27,10 +28,10 @@ public sealed class ShopTrialDeliveryController(ITrialDeliveryVerifier verifier,
             || await SignedJsonBody.ReadAsync<ShopTrialConsentV1>(Request, proof.Digest, ShopTrialsV1.MaximumBodyBytes, ct)
                 is not { } consent
             || !Valid(consent))
-            return CustomerBillingEndpoints.Problem(HttpContext, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
+            return LicensingProblems.MerchantProblem(HttpContext, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
 
         var result = await bus.InvokeAsync<ErrorOr<ShopTrialDeliveryResultV1>>(new ApplyShopTrialConsentCommand(consent, proof), ct);
-        return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
     private TrialDeliveryProof? VerifyBearer()

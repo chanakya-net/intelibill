@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Api.Mvc;
 using Intelibill.Licensing.Application.Refunds;
 using Microsoft.AspNetCore.Authorization;
@@ -67,7 +68,7 @@ public sealed class AdminRefundRequestController(IMessageBus bus, AdminSignInHtt
         if (body.Refusal is not null) return body.Refusal;
         var result = await bus.InvokeAsync<ErrorOr<RefundApprovalOutcome>>(
             new ApproveRefundCommand(caller, account, request, body.Value), CancellationToken.None);
-        if (result.IsError) return CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError);
+        if (result.IsError) return LicensingProblems.Problem(HttpContext, result.FirstError);
         return Respond<RefundApprovalReceipt>(HttpContext, result.Value.Receipt,
             result.Value.Created ? StatusCodes.Status201Created : StatusCodes.Status200OK);
     }

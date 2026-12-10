@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Changes;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
@@ -30,7 +31,7 @@ public sealed class CustomerCapacityReductionController(IMessageBus bus) : Contr
 
         var command = new PreviewCapacityReductionCommand(proof, account, term, request);
         var result = await bus.InvokeAsync<ErrorOr<ReductionPreviewCreation>>(command, ct);
-        return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value.Preview);
+        return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value.Preview);
     }
 
     /// <summary>The first page; a cursor in the query binds as it did, and the proof then refuses the query.</summary>
@@ -57,7 +58,7 @@ public sealed class CustomerCapacityReductionController(IMessageBus bus) : Contr
         var command = new ScheduleCapacityReductionCommand(proof, account, term, request);
         var result = await bus.InvokeAsync<ErrorOr<ReductionScheduleCreation>>(command, ct);
         if (result.IsError)
-            return CustomerBillingEndpoints.Failure(HttpContext, result.FirstError);
+            return LicensingProblems.MerchantFailure(HttpContext, result.FirstError);
         var schedule = result.Value.Schedule;
         return result.Value.Created
             ? Results.Created(CapacityReductionsV1.DetailPath(account, term, schedule.ScheduleId), schedule)
@@ -146,5 +147,5 @@ public sealed class CustomerCapacityReductionController(IMessageBus bus) : Contr
     }
 
     private IResult Answer<T>(ErrorOr<T> result) =>
-        result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
 }

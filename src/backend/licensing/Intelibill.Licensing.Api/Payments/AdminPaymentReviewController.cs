@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Payments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -45,7 +46,7 @@ public sealed class AdminPaymentReviewController(IMessageBus bus, AdminSignInHtt
         // ignores the request token.
         var result = await bus.InvokeAsync<ErrorOr<PaymentReviewOutcome>>(
             new DecidePaymentReviewCommand(caller, account, id, body.Value), CancellationToken.None);
-        return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError)
+        return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError)
             : Respond<PaymentReviewDecision>(HttpContext, result.Value.Decision, result.Value.Created ? 201 : 200);
     }
 

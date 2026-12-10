@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Reporting;
 using Intelibill.Shared.Contracts.V1;
@@ -27,8 +28,8 @@ public sealed class CustomerBillingLookupController(IMessageBus bus) : Controlle
             BillingLookupsV1.History, HttpMethods.Post, BillingLookupsV1.Path(account)) ||
             await MerchantDelegationRequest.ReadBoundBodyAsync<MerchantOrderLookupV1>(
                 Request, proof, BillingLookupsV1.MaxRequestBytes, ct) is not { } body)
-            return CustomerBillingEndpoints.Problem(HttpContext, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
+            return LicensingProblems.MerchantProblem(HttpContext, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
         var page = await bus.InvokeAsync<ErrorOr<BillingLookupPageV1>>(new ReadMerchantOrderLookupQuery(proof, body), ct);
-        return page.IsError ? CustomerBillingEndpoints.Failure(HttpContext, page.FirstError) : Results.Ok(page.Value);
+        return page.IsError ? LicensingProblems.MerchantFailure(HttpContext, page.FirstError) : Results.Ok(page.Value);
     }
 }

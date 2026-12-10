@@ -1,4 +1,5 @@
 using Intelibill.Licensing.Api.Bootstrap;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Bootstrap;
 using Microsoft.AspNetCore.Antiforgery;
 
@@ -24,5 +25,5 @@ public sealed class MfaEnrollmentGate(IBootstrapStore bootstrap, IAntiforgery an
     }
 
     internal static IResult Rejected(HttpContext context) =>
-        BootstrapHttp.Problem(context, 403, "Mfa.RequestRejected", "The verification request was refused.");
+        LicensingProblems.Problem(context, 403, "Mfa.RequestRejected", "The verification request was refused.");
 }

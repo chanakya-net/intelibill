@@ -1,6 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Catalogue;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
@@ -33,7 +33,7 @@ public sealed class AdminPaymentConfirmationController(IMessageBus bus) : Contro
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
         var result = await bus.InvokeAsync<ErrorOr<PaymentConfirmationDocument>>(
             new ReadPaymentConfirmationDocumentQuery(caller, account, order, id), HttpContext.RequestAborted);
-        if (result.IsError) return CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError);
+        if (result.IsError) return LicensingProblems.Problem(HttpContext, result.FirstError);
         return AdminPaymentConfirmationEndpoints.Attachment(HttpContext, result.Value, id);
     }
 

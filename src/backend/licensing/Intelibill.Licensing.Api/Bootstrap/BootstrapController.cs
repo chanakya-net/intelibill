@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using ErrorOr;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Bootstrap;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
@@ -71,7 +72,7 @@ public sealed class BootstrapController(IMessageBus bus, BootstrapRequestGate ga
         if (rejection is not null) return rejection;
 
         if (Request.ContentLength > MaxRequestBytes)
-            return BootstrapHttp.Problem(HttpContext, 413, "Bootstrap.RequestTooLarge", "The setup request is too large.");
+            return LicensingProblems.Problem(HttpContext, 413, "Bootstrap.RequestTooLarge", "The setup request is too large.");
         if (HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
             size.MaxRequestBodySize = MaxRequestBytes;
 
@@ -85,7 +86,7 @@ public sealed class BootstrapController(IMessageBus bus, BootstrapRequestGate ga
                 ErrorType.Unauthorized => 401,
                 _ => 400,
             };
-            return BootstrapHttp.Problem(HttpContext, status, error.Code, error.Description);
+            return LicensingProblems.Problem(HttpContext, status, error.Code, error.Description);
         }
 
         return BootstrapHttp.Enrollment(HttpContext, origin, result.Value);

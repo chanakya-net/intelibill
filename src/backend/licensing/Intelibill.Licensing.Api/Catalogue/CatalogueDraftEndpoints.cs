@@ -1,8 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Bootstrap;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 
 namespace Intelibill.Licensing.Api.Catalogue;
@@ -35,7 +34,7 @@ internal static class CatalogueDraftEndpoints
         where T : class
     {
         if (ProviderSessions.ReadCaller(context.User) is not { } caller)
-            return (null, null, Problem(context, AdminRefreshErrors.SessionEnded));
+            return (null, null, LicensingProblems.Problem(context, AdminRefreshErrors.SessionEnded));
         if (context.Request.ContentLength > maxRequestBytes) return (caller, null, TooLarge(context));
         var buffer = new byte[maxRequestBytes + 1];
         var length = 0;
@@ -56,16 +55,5 @@ internal static class CatalogueDraftEndpoints
     }
 
     private static IResult TooLarge(HttpContext context) =>
-        BootstrapHttp.Problem(context, 413, "Admin.RequestTooLarge", "The request is too large.");
-
-    internal static IResult Problem(HttpContext context, Error error) =>
-        BootstrapHttp.Problem(context, error.Type switch
-        {
-            ErrorType.Unauthorized => 401,
-            ErrorType.Forbidden => 403,
-            ErrorType.NotFound => 404,
-            ErrorType.Conflict => 409,
-            ErrorType.Failure => 503,
-            _ => 400,
-        }, error.Code, error.Description);
+        LicensingProblems.Problem(context, 413, "Admin.RequestTooLarge", "The request is too large.");
 }

@@ -1,5 +1,5 @@
 using ErrorOr;
-using Intelibill.Licensing.Api.Catalogue;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 
 namespace Intelibill.Licensing.Api.AdminIdentities;
@@ -18,13 +18,13 @@ internal static class ProviderConsoleRequests
     }
 
     internal static IResult SessionEnded(HttpContext context) =>
-        CatalogueDraftEndpoints.Problem(context, AdminRefreshErrors.SessionEnded);
+        LicensingProblems.Problem(context, AdminRefreshErrors.SessionEnded);
 
     internal static IResult Respond<T>(HttpContext context, ErrorOr<T> result, int status = 200)
     {
         context.Response.Headers.CacheControl = "no-store";
         return result.IsError
-            ? CatalogueDraftEndpoints.Problem(context, result.FirstError)
+            ? LicensingProblems.Problem(context, result.FirstError)
             : Results.Json(result.Value, statusCode: status);
     }
 }

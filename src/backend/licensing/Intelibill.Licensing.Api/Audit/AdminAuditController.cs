@@ -1,6 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Bootstrap;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Audit;
 using Intelibill.Licensing.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -30,7 +30,7 @@ public sealed class AdminAuditController(IMessageBus bus) : ControllerBase
         if (!page.IsError)
             return Results.Ok(page.Value);
         var status = page.FirstError.Type == ErrorType.Forbidden ? 403 : 400;
-        return BootstrapHttp.Problem(HttpContext, status, page.FirstError.Code, page.FirstError.Description);
+        return LicensingProblems.Problem(HttpContext, status, page.FirstError.Code, page.FirstError.Description);
 
         string? Filter(string name) => parameters.TryGetValue(name, out var value) ? value.ToString() : null;
     }

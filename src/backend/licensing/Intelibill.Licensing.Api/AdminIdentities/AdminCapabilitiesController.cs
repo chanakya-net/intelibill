@@ -1,7 +1,7 @@
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Api.Audit;
-using Intelibill.Licensing.Api.Bootstrap;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -45,7 +45,7 @@ public sealed class AdminCapabilitiesController(IMessageBus bus, AdminSignInHttp
         }
 
         if (Request.ContentLength > MaxRequestBytes)
-            return BootstrapHttp.Problem(HttpContext, 413, "Admin.RequestTooLarge", "The request is too large.");
+            return LicensingProblems.Problem(HttpContext, 413, "Admin.RequestTooLarge", "The request is too large.");
         if (HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
             size.MaxRequestBodySize = MaxRequestBytes;
 
@@ -70,7 +70,7 @@ public sealed class AdminCapabilitiesController(IMessageBus bus, AdminSignInHttp
     }
 
     private static IResult Problem(HttpContext context, Error error) =>
-        BootstrapHttp.Problem(context, error.Type switch
+        LicensingProblems.Problem(context, error.Type switch
         {
             ErrorType.Unauthorized => 401,
             ErrorType.Forbidden => 403,

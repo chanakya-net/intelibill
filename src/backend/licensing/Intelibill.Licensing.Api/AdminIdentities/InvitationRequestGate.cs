@@ -1,4 +1,5 @@
 using Intelibill.Licensing.Api.Bootstrap;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Bootstrap;
 using Microsoft.AspNetCore.Antiforgery;
@@ -29,5 +30,5 @@ public sealed class InvitationRequestGate(IAdminInvitationStore store, IAntiforg
     }
 
     internal static IResult Refused(HttpContext context) =>
-        BootstrapHttp.Problem(context, 403, "Admin.RequestRejected", "The request was refused. Reload the page and try again.");
+        LicensingProblems.Problem(context, 403, "Admin.RequestRejected", "The request was refused. Reload the page and try again.");
 }

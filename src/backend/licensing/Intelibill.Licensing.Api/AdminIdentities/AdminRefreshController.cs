@@ -1,5 +1,5 @@
 using ErrorOr;
-using Intelibill.Licensing.Api.Bootstrap;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -21,7 +21,7 @@ public sealed class AdminRefreshController(AdminSignInHttp http, AdminAccessToke
     {
         var origin = await http.ReadOriginAsync(HttpContext);
         if (origin is null || !tokens.IsConfigured)
-            return BootstrapHttp.Problem(HttpContext, 503, "Admin.SignInUnavailable", "Provider sign-in is unavailable.");
+            return LicensingProblems.Problem(HttpContext, 503, "Admin.SignInUnavailable", "Provider sign-in is unavailable.");
         if (!http.AcceptsMutation(HttpContext, origin)) return InvitationRequestGate.Refused(HttpContext);
 
         var command = new RefreshAdminSessionCommand(AdminSignInHttp.ReadRefresh(HttpContext, origin));
@@ -29,7 +29,7 @@ public sealed class AdminRefreshController(AdminSignInHttp http, AdminAccessToke
         if (result.IsError)
         {
             AdminSignInHttp.ClearSession(HttpContext, origin);
-            return BootstrapHttp.Problem(HttpContext, 401, result.FirstError.Code, result.FirstError.Description);
+            return LicensingProblems.Problem(HttpContext, 401, result.FirstError.Code, result.FirstError.Description);
         }
 
         var grant = result.Value;

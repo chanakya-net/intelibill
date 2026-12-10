@@ -1,6 +1,4 @@
-using ErrorOr;
 using Intelibill.Shared.Contracts.V1;
-using Intelibill.Shared.Web.PublicErrors;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 
@@ -36,22 +34,4 @@ internal static class CustomerBillingEndpoints
                 await next(context);
             }));
     }
-
-    internal static IResult Failure(HttpContext context, Error error)
-    {
-        var status = error.Type switch
-        {
-            ErrorType.Validation => StatusCodes.Status400BadRequest,
-            ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
-            ErrorType.Forbidden => StatusCodes.Status403Forbidden,
-            ErrorType.Conflict => StatusCodes.Status409Conflict,
-            ErrorType.NotFound => StatusCodes.Status404NotFound,
-            _ => StatusCodes.Status503ServiceUnavailable,
-        };
-        return Problem(context, status, error);
-    }
-
-    internal static IResult Problem(HttpContext context, int status, Error error) =>
-        Results.Json(new PublicError(status, error.Code, error.Description, SafeTraceId.Resolve(context)),
-            statusCode: status, contentType: "application/problem+json");
 }

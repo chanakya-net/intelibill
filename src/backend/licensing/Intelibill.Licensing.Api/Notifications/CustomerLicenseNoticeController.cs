@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Shared.Contracts.V1;
@@ -55,7 +56,7 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
         var command = new ApproveBillingContactCommand(verified.Proof, account, verified.Payload);
         var result = await bus.InvokeAsync<ErrorOr<BillingContactV1>>(command, ct);
         return result.IsError
-            ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError)
+            ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError)
             : Results.Json(result.Value, statusCode: StatusCodes.Status201Created);
     }
 
@@ -160,8 +161,8 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
     }
 
     private IResult Invalid() =>
-        CustomerBillingEndpoints.Problem(HttpContext, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
+        LicensingProblems.MerchantProblem(HttpContext, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
 
     private IResult Respond<T>(ErrorOr<T> result) =>
-        result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Json(result.Value);
+        result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Json(result.Value);
 }

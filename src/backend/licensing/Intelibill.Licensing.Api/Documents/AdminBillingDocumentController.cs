@@ -1,7 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Bootstrap;
 using Intelibill.Licensing.Api.Catalogue;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Documents;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -107,8 +107,8 @@ public sealed class AdminBillingDocumentController(IMessageBus bus, AdminSignInH
     // Size and media type refusals keep their own statuses; every other refusal answers as the catalogue maps it.
     private static IResult Problem(HttpContext context, Error error) => error.Code switch
     {
-        "BillingDocument.TooLarge" => BootstrapHttp.Problem(context, 413, error.Code, error.Description),
-        "BillingDocument.MediaTypeUnsupported" => BootstrapHttp.Problem(context, 415, error.Code, error.Description),
-        _ => CatalogueDraftEndpoints.Problem(context, error),
+        "BillingDocument.TooLarge" => LicensingProblems.Problem(context, 413, error.Code, error.Description),
+        "BillingDocument.MediaTypeUnsupported" => LicensingProblems.Problem(context, 415, error.Code, error.Description),
+        _ => LicensingProblems.Problem(context, error),
     };
 }

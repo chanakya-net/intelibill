@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
+using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Trials;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
@@ -24,6 +25,6 @@ public sealed class ShopTrialController(IMessageBus bus) : ControllerBase
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var result = await bus.InvokeAsync<ErrorOr<ShopTrialPreviewV1>>(new PreviewShopTrialQuery(proof, shop), HttpContext.RequestAborted);
-        return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 }
