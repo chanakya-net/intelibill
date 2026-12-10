@@ -1,10 +1,7 @@
 using Intelibill.Licensing.Infrastructure.AdminIdentities;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Notifications;
-using Intelibill.Licensing.Application.Restrictions;
-using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Infrastructure.Status;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -32,17 +29,7 @@ internal static class NotificationsRegistration
             provider.GetRequiredService<IMerchantNoticeRecipientAuthority>(),
             provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
             provider.GetRequiredService<TimeProvider>()));
-        services.AddScoped(provider => new ReadLicenseNoticesHandler(
-            provider.GetRequiredService<IBillingDelegationAccess>(),
-            provider.GetRequiredService<ISubscriptionStatusStore>(),
-            provider.GetRequiredService<ISubscriptionAccessFactsReader>(),
-            provider.GetRequiredService<ISuspensionStore>(),
-            provider.GetRequiredService<IClosureStore>(),
-            provider.GetRequiredService<ILicenseNoticeReader>(),
-            provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
-            provider.GetRequiredService<TimeProvider>()));
         services.AddScoped(provider => new BillingContactConsentHandler(
-            provider.GetRequiredService<IBillingDelegationAccess>(),
             provider.GetRequiredService<IBillingContactStore>(),
             provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey)));
         services.AddOptions<BillingEmailOptions>().BindConfiguration("BillingEmail");

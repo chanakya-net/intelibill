@@ -4,6 +4,7 @@ using Intelibill.Licensing.Application.Audit;
 using Intelibill.Licensing.Application.Catalogue;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Grants;
+using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Application.Reporting;
 using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Licensing.Application.Status;
@@ -78,6 +79,14 @@ internal static class LicensingMessaging
         typeof(PreviewCoverageTransferCommandHandler),
         typeof(ApproveCoverageTransferCommandHandler),
         typeof(RecoverCoverageTransferApprovalQueryHandler),
+        typeof(ReadShopLicenseNoticesQueryHandler),
+        typeof(ReadAccountLicenseNoticesQueryHandler),
+        typeof(ReadProviderLicenseNoticesQueryHandler),
+        typeof(ListBillingContactsQueryHandler),
+        typeof(ApproveBillingContactCommandHandler),
+        typeof(RevokeBillingContactByOwnerCommandHandler),
+        typeof(ConfirmBillingContactSelfConsentCommandHandler),
+        typeof(RevokeBillingContactByHolderCommandHandler),
         typeof(RecoverPlanRetirementQueryHandler),
     ];
 

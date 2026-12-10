@@ -1,9 +1,12 @@
+using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Notifications;
+using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Notifications;
 
@@ -13,7 +16,7 @@ namespace Intelibill.Licensing.Api.Notifications;
 /// </summary>
 [Route("api/admin/accounts/{account:guid}")]
 [Authorize(Policy = ProviderSessions.StatusPolicy)]
-public sealed class AdminLicenseNoticeController(ReadLicenseNoticesHandler handler) : ControllerBase
+public sealed class AdminLicenseNoticeController(IMessageBus bus) : ControllerBase
 {
     [HttpGet("notifications")]
     public async Task<IResult> ReadPreviewAsync([FromRoute] Guid account, [FromQuery] Guid? after)
@@ -22,7 +25,8 @@ public sealed class AdminLicenseNoticeController(ReadLicenseNoticesHandler handl
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
 
-        var result = await handler.ReadProviderPreviewAsync(caller, account, after, HttpContext.RequestAborted);
+        var query = new ReadProviderLicenseNoticesQuery(caller, account, after);
+        var result = await bus.InvokeAsync<ErrorOr<ProviderNotificationsPageV1>>(query, HttpContext.RequestAborted);
         return result.IsError
             ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError)
             : Results.Json(result.Value);

@@ -1,124 +1,16 @@
 using ErrorOr;
-using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Notifications;
 
 /// <summary>
-/// Manages account-approved commercial billing contacts with separate holder verification, opt-in,
-/// and revocation. Contact consent never grants billing membership, login, or shop data access.
+/// Confirms a billing contact holder's opt-in from a standalone emailed proof, and owns the contact email rule the
+/// delegated contact writes and the email options share. Contact consent never grants billing membership, login, or
+/// shop data access.
 /// </summary>
-public sealed class BillingContactConsentHandler(
-    IBillingDelegationAccess access,
-    IBillingContactStore store,
-    TimeProvider clock)
+public sealed class BillingContactConsentHandler(IBillingContactStore store, TimeProvider clock)
 {
-    public async Task<ErrorOr<BillingContactV1>> ApproveAsync(
-        VerifiedBillingDelegation delegation,
-        Guid accountId,
-        ApproveBillingContactRequestV1 request,
-        CancellationToken ct)
-    {
-        if (delegation.AccountId != accountId
-            || delegation.Action != LicenseNoticesV1.ContactApprove
-            || accountId == Guid.Empty)
-        {
-            return BillingDelegationErrors.Invalid;
-        }
-
-        if (!IsValidApproveRequest(request))
-            return NotificationErrors.ContactInvalid;
-
-        return await access.ExecuteAsync(
-            delegation,
-            (scope, token) => store.ApproveAsync(
-                accountId,
-                scope.ActorId,
-                request,
-                BillingAccountRules.StorageInstant(clock.GetUtcNow()),
-                token),
-            ct);
-
-    }
-
-    public Task<ErrorOr<BillingContactsPageV1>> ListAsync(
-        VerifiedBillingDelegation delegation,
-        Guid accountId,
-        Guid? after,
-        CancellationToken ct)
-    {
-        if (delegation.AccountId != accountId
-            || delegation.Action != LicenseNoticesV1.ContactList
-            || accountId == Guid.Empty
-            || after == Guid.Empty)
-        {
-            return Task.FromResult<ErrorOr<BillingContactsPageV1>>(BillingDelegationErrors.Invalid);
-        }
-
-        return access.ExecuteAsync(
-            delegation,
-            (_, token) => store.ListAsync(accountId, after, LicenseNoticesV1.ContactPageSize, token),
-            ct);
-    }
-
-    public Task<ErrorOr<BillingContactV1>> RevokeByOwnerAsync(
-        VerifiedBillingDelegation delegation,
-        Guid accountId,
-        Guid contactId,
-        RevokeBillingContactRequestV1 request,
-        CancellationToken ct)
-    {
-        if (delegation.AccountId != accountId
-            || delegation.Action != LicenseNoticesV1.ContactOwnerRevoke
-            || accountId == Guid.Empty
-            || contactId == Guid.Empty)
-        {
-            return Task.FromResult<ErrorOr<BillingContactV1>>(BillingDelegationErrors.Invalid);
-        }
-
-        if (request.OperationKey == Guid.Empty)
-            return Task.FromResult<ErrorOr<BillingContactV1>>(NotificationErrors.ContactInvalid);
-
-        return access.ExecuteAsync(
-            delegation,
-            (scope, token) => store.RevokeByOwnerAsync(
-                accountId,
-                scope.ActorId,
-                contactId,
-                request.OperationKey,
-                BillingAccountRules.StorageInstant(clock.GetUtcNow()),
-                token),
-            ct);
-    }
-
-    public Task<ErrorOr<BillingContactV1>> ConfirmSelfConsentAsync(
-        VerifiedBillingDelegation delegation,
-        Guid contactId,
-        ConfirmBillingContactConsentRequestV1 request,
-        CancellationToken ct)
-    {
-        if (delegation.AccountId is not null
-            || delegation.Action != LicenseNoticesV1.ContactSelfConsent
-            || contactId == Guid.Empty)
-        {
-            return Task.FromResult<ErrorOr<BillingContactV1>>(BillingDelegationErrors.Invalid);
-        }
-
-        if (request.OperationKey == Guid.Empty || !IsValidEmail(request.VerifiedEmail))
-            return Task.FromResult<ErrorOr<BillingContactV1>>(NotificationErrors.ContactInvalid);
-
-        return access.ExecuteAsync(
-            delegation,
-            (scope, token) => store.ConfirmSelfConsentAsync(
-                scope.ActorId,
-                contactId,
-                request,
-                BillingAccountRules.StorageInstant(clock.GetUtcNow()),
-                token),
-            ct);
-    }
-
     public Task<ErrorOr<BillingContactV1>> ConfirmStandaloneProofAsync(
         Guid accountId,
         Guid contactId,
@@ -142,33 +34,6 @@ public sealed class BillingContactConsentHandler(
             ct);
     }
 
-    public Task<ErrorOr<BillingContactV1>> RevokeByHolderAsync(
-        VerifiedBillingDelegation delegation,
-        Guid contactId,
-        RevokeBillingContactRequestV1 request,
-        CancellationToken ct)
-    {
-        if (delegation.AccountId is not null
-            || delegation.Action != LicenseNoticesV1.ContactSelfRevoke
-            || contactId == Guid.Empty)
-        {
-            return Task.FromResult<ErrorOr<BillingContactV1>>(BillingDelegationErrors.Invalid);
-        }
-
-        if (request.OperationKey == Guid.Empty)
-            return Task.FromResult<ErrorOr<BillingContactV1>>(NotificationErrors.ContactInvalid);
-
-        return access.ExecuteAsync(
-            delegation,
-            (scope, token) => store.RevokeByHolderAsync(
-                scope.ActorId,
-                contactId,
-                request.OperationKey,
-                BillingAccountRules.StorageInstant(clock.GetUtcNow()),
-                token),
-            ct);
-    }
-
     public static bool IsValidEmail(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -182,9 +47,4 @@ public sealed class BillingContactConsentHandler(
             && at < trimmed.Length - 2
             && trimmed[(at + 1)..].Contains('.', StringComparison.Ordinal);
     }
-
-    private static bool IsValidApproveRequest(ApproveBillingContactRequestV1 request) =>
-        request.OperationKey != Guid.Empty
-        && (request.MerchantUserId is null || request.MerchantUserId != Guid.Empty)
-        && IsValidEmail(request.Email);
 }

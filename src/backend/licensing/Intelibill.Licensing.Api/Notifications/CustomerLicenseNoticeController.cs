@@ -8,6 +8,7 @@ using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Notifications;
 
@@ -18,8 +19,7 @@ namespace Intelibill.Licensing.Api.Notifications;
 /// </summary>
 [Route(MerchantBillingDelegationV1.InternalPrefix)]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerLicenseNoticeController(ReadLicenseNoticesHandler notices, BillingContactConsentHandler contacts)
-    : ControllerBase
+public sealed class CustomerLicenseNoticeController(IMessageBus bus) : ControllerBase
 {
     private const int MaxRequestBytes = 4096;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -53,7 +53,8 @@ public sealed class CustomerLicenseNoticeController(ReadLicenseNoticesHandler no
         if (body is not { } verified)
             return Invalid();
 
-        var result = await contacts.ApproveAsync(verified.Proof, account, verified.Payload, ct);
+        var command = new ApproveBillingContactCommand(verified.Proof, account, verified.Payload);
+        var result = await bus.InvokeAsync<ErrorOr<BillingContactV1>>(command, ct);
         return result.IsError
             ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError)
             : Results.Json(result.Value, statusCode: StatusCodes.Status201Created);
@@ -68,7 +69,8 @@ public sealed class CustomerLicenseNoticeController(ReadLicenseNoticesHandler no
         if (body is not { } verified)
             return Invalid();
 
-        return Respond(await contacts.RevokeByOwnerAsync(verified.Proof, account, contactId, verified.Payload, ct));
+        var command = new RevokeBillingContactByOwnerCommand(verified.Proof, account, contactId, verified.Payload);
+        return Respond(await bus.InvokeAsync<ErrorOr<BillingContactV1>>(command, ct));
     }
 
     [HttpPost("notice-contacts/{contactId:guid}/consent")]
@@ -80,7 +82,8 @@ public sealed class CustomerLicenseNoticeController(ReadLicenseNoticesHandler no
         if (body is not { } verified)
             return Invalid();
 
-        return Respond(await contacts.ConfirmSelfConsentAsync(verified.Proof, contactId, verified.Payload, ct));
+        var command = new ConfirmBillingContactSelfConsentCommand(verified.Proof, contactId, verified.Payload);
+        return Respond(await bus.InvokeAsync<ErrorOr<BillingContactV1>>(command, ct));
     }
 
     [HttpPost("notice-contacts/{contactId:guid}/revoke")]
@@ -92,7 +95,8 @@ public sealed class CustomerLicenseNoticeController(ReadLicenseNoticesHandler no
         if (body is not { } verified)
             return Invalid();
 
-        return Respond(await contacts.RevokeByHolderAsync(verified.Proof, contactId, verified.Payload, ct));
+        var command = new RevokeBillingContactByHolderCommand(verified.Proof, contactId, verified.Payload);
+        return Respond(await bus.InvokeAsync<ErrorOr<BillingContactV1>>(command, ct));
     }
 
     private async Task<IResult> ReadShopAsync(Guid shop, Guid? after)
@@ -101,7 +105,8 @@ public sealed class CustomerLicenseNoticeController(ReadLicenseNoticesHandler no
             HttpContext, null, LicenseNoticesV1.ShopRead, LicenseNoticesV1.ShopNoticesPath(shop, after));
         return proof is null
             ? Invalid()
-            : Respond(await notices.ReadShopAsync(proof, shop, after, HttpContext.RequestAborted));
+            : Respond(await bus.InvokeAsync<ErrorOr<ShopLicenseNoticesV1>>(
+                new ReadShopLicenseNoticesQuery(proof, shop, after), HttpContext.RequestAborted));
     }
 
     private async Task<IResult> ReadAccountAsync(Guid account, Guid? after)
@@ -110,7 +115,8 @@ public sealed class CustomerLicenseNoticeController(ReadLicenseNoticesHandler no
             HttpContext, account, LicenseNoticesV1.AccountRead, LicenseNoticesV1.AccountNoticesPath(account, after));
         return proof is null
             ? Invalid()
-            : Respond(await notices.ReadAccountAsync(proof, account, after, HttpContext.RequestAborted));
+            : Respond(await bus.InvokeAsync<ErrorOr<AccountLicenseNoticesV1>>(
+                new ReadAccountLicenseNoticesQuery(proof, account, after), HttpContext.RequestAborted));
     }
 
     private async Task<IResult> ListContactsAsync(Guid account, Guid? after)
@@ -119,7 +125,8 @@ public sealed class CustomerLicenseNoticeController(ReadLicenseNoticesHandler no
             HttpContext, account, LicenseNoticesV1.ContactList, LicenseNoticesV1.AccountContactsPath(account, after));
         return proof is null
             ? Invalid()
-            : Respond(await contacts.ListAsync(proof, account, after, HttpContext.RequestAborted));
+            : Respond(await bus.InvokeAsync<ErrorOr<BillingContactsPageV1>>(
+                new ListBillingContactsQuery(proof, account, after), HttpContext.RequestAborted));
     }
 
     private async Task<(VerifiedBillingDelegation Proof, T Payload)?> ReadVerifiedPostAsync<T>(Guid? account,
