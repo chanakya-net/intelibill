@@ -19,9 +19,19 @@ namespace Intelibill.Licensing.Api.Billing;
 
 internal static class CustomerBillingEndpoints
 {
-    internal static void AddCustomerBillingAuthentication(this IServiceCollection services) =>
+    /// <summary>The named form of <see cref="Delegation"/>, for a controller's <c>[Authorize]</c>.</summary>
+    internal const string DelegationPolicy = "CustomerBillingDelegation";
+
+    /// <summary>A caller the merchant billing delegation scheme authenticated: every customer billing route requires it.</summary>
+    private static readonly AuthorizationPolicy Delegation =
+        new AuthorizationPolicyBuilder(MerchantBillingDelegationAuthentication.SchemeName).RequireAuthenticatedUser().Build();
+
+    internal static void AddCustomerBillingAuthentication(this IServiceCollection services)
+    {
         services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, MerchantBillingDelegationAuthentication>(
             MerchantBillingDelegationAuthentication.SchemeName, _ => { });
+        services.AddAuthorizationBuilder().AddPolicy(DelegationPolicy, Delegation);
+    }
 
     internal static void MapCustomerBilling(this WebApplication app)
     {
@@ -35,8 +45,7 @@ internal static class CustomerBillingEndpoints
                 }, context.Response);
                 await next(context);
             }));
-        var policy = new AuthorizationPolicyBuilder(MerchantBillingDelegationAuthentication.SchemeName)
-            .RequireAuthenticatedUser().Build();
+        var policy = Delegation;
         app.MapGet(MerchantBillingDelegationV1.InternalPrefix + "/accounts/{accountId:guid}/access", GetAccessAsync)
             .RequireAuthorization(policy);
         app.MapCustomerBillingAccounts(policy);
@@ -55,7 +64,6 @@ internal static class CustomerBillingEndpoints
         app.MapCustomerClosures(policy);
         app.MapAffiliationDelivery();
         app.MapShopTrials(policy);
-        Reporting.BillingLookupEndpoints.MapCustomerLookup(app, policy);
         app.MapCustomerCheckout(policy);
         app.MapCustomerPayments(policy);
         app.MapCustomerBillingDocuments(policy);

@@ -1,0 +1,32 @@
+using Intelibill.Licensing.Api.Billing;
+using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Reporting;
+using Intelibill.Shared.Contracts.V1;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Intelibill.Licensing.Api.Reporting;
+
+/// <summary>
+/// The merchant's order history lookup, delegated by the merchant API. The verified delegation proof must name this
+/// account and bind this request's method, path and body before the bounded body is read and the lookup runs.
+/// </summary>
+[Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/lookups")]
+[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+public sealed class CustomerBillingLookupController(BillingLookupQuery service) : ControllerBase
+{
+    [HttpPost("orders")]
+    public async Task<IResult> ReadOrdersAsync([FromRoute] Guid account)
+    {
+        var ct = HttpContext.RequestAborted;
+        Response.Headers.CacheControl = "no-store";
+        var proof = HttpContext.Features.Get<VerifiedBillingDelegation>();
+        if (proof?.AccountId != account || !CustomerBillingEndpoints.MatchesBinding(Request, proof,
+            BillingLookupsV1.History, HttpMethods.Post, BillingLookupsV1.Path(account)) ||
+            await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<MerchantOrderLookupV1>(
+                Request, proof, BillingLookupsV1.MaxRequestBytes, ct) is not { } body)
+            return CustomerBillingEndpoints.Problem(HttpContext, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
+        var page = await service.MerchantAsync(proof, body, ct);
+        return page.IsError ? CustomerBillingEndpoints.Failure(HttpContext, page.FirstError) : Results.Ok(page.Value);
+    }
+}

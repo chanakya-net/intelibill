@@ -121,7 +121,7 @@ public sealed class Program
         app.MapAdminAudit();
         app.MapCatalogueDrafts();
         app.MapControllers();
-        app.MapProviderLookups();
+        app.MapFinanceUpdates();
         app.MapAdminLicenseNotices();
         app.MapComplimentaryGrants();
         app.MapAdminCoverageReplacementExceptions();
