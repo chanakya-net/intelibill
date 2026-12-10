@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using ErrorOr;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.Extensions.DependencyInjection;
+using Wolverine;
 using Npgsql;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
@@ -221,10 +223,10 @@ public sealed partial class LicenceNoticePlanningTests
         var proof2 = await mailpit.ReadProofAsync(paid.Hosts.Licensing.Services, demoted.Email, contact2.ContactId);
         await using (var scope = paid.Hosts.Licensing.Services.CreateAsyncScope())
         {
-            var handler = scope.ServiceProvider.GetRequiredService<BillingContactConsentHandler>();
-            var confirmed = await handler.ConfirmStandaloneProofAsync(
+            var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+            var confirmed = await bus.InvokeAsync<ErrorOr<BillingContactV1>>(new ConfirmBillingContactProofCommand(
                 package.Account, contact2.ContactId,
-                new ConfirmBillingContactConsentRequestV1(Guid.NewGuid(), demoted.Email, proof2, true, "en-IN"),
+                new ConfirmBillingContactConsentRequestV1(Guid.NewGuid(), demoted.Email, proof2, true, "en-IN")),
                 CancellationToken.None);
             Assert.False(confirmed.IsError);
         }
@@ -276,23 +278,23 @@ public sealed partial class LicenceNoticePlanningTests
     {
         var delivered = await mailpit.ReadProofAsync(paid.Hosts.Licensing.Services, standaloneEmail, contactId);
         await using var scope = paid.Hosts.Licensing.Services.CreateAsyncScope();
-        var handler = scope.ServiceProvider.GetRequiredService<BillingContactConsentHandler>();
-        var bad = await handler.ConfirmStandaloneProofAsync(
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var bad = await bus.InvokeAsync<ErrorOr<BillingContactV1>>(new ConfirmBillingContactProofCommand(
             accountId, contactId,
-            new ConfirmBillingContactConsentRequestV1(Guid.NewGuid(), standaloneEmail, "invalid-token", true, "ta-IN"),
+            new ConfirmBillingContactConsentRequestV1(Guid.NewGuid(), standaloneEmail, "invalid-token", true, "ta-IN")),
             CancellationToken.None);
         Assert.True(bad.IsError);
 
-        var good = await handler.ConfirmStandaloneProofAsync(
+        var good = await bus.InvokeAsync<ErrorOr<BillingContactV1>>(new ConfirmBillingContactProofCommand(
             accountId, contactId,
-            new ConfirmBillingContactConsentRequestV1(Guid.NewGuid(), standaloneEmail, delivered, true, "ta-IN"),
+            new ConfirmBillingContactConsentRequestV1(Guid.NewGuid(), standaloneEmail, delivered, true, "ta-IN")),
             CancellationToken.None);
         Assert.False(good.IsError);
         Assert.True(good.Value.Eligible);
 
-        var replayNewOp = await handler.ConfirmStandaloneProofAsync(
+        var replayNewOp = await bus.InvokeAsync<ErrorOr<BillingContactV1>>(new ConfirmBillingContactProofCommand(
             accountId, contactId,
-            new ConfirmBillingContactConsentRequestV1(Guid.NewGuid(), standaloneEmail, delivered, true, "ta-IN"),
+            new ConfirmBillingContactConsentRequestV1(Guid.NewGuid(), standaloneEmail, delivered, true, "ta-IN")),
             CancellationToken.None);
         Assert.True(replayNewOp.IsError);
     }
