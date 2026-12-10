@@ -20,8 +20,8 @@ internal static class LicensingApiProcess
         start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "Intelibill.Licensing.Api.dll"));
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
-        // Nothing from the test process's own configuration may reach the child.
-        foreach (var key in start.Environment.Keys.Where(IsInheritedConfiguration).ToArray())
+        // Nothing from the test process's own configuration may reach the child: only what locates the runtime.
+        foreach (var key in start.Environment.Keys.Where(key => !RuntimeVariables.Contains(key)).ToArray())
             start.Environment.Remove(key);
         foreach (var (key, value) in environment)
             start.Environment[key] = value;
@@ -52,8 +52,8 @@ internal static class LicensingApiProcess
         ["LicensingMigrationDatabase__Password"] = migrator.Password!,
     };
 
-    private static bool IsInheritedConfiguration(string key) =>
-        key.StartsWith("Licensing", StringComparison.OrdinalIgnoreCase)
-        || key.StartsWith("ASPNETCORE_", StringComparison.OrdinalIgnoreCase)
-        || key.StartsWith("DOTNET_ENVIRONMENT", StringComparison.OrdinalIgnoreCase);
+    private static readonly HashSet<string> RuntimeVariables = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "PATH", "HOME", "TMPDIR", "TEMP", "TMP", "DOTNET_ROOT", "DOTNET_ROOT_ARM64", "DOTNET_ROOT_X64", "NUGET_PACKAGES",
+    };
 }

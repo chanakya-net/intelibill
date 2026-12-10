@@ -57,8 +57,25 @@ public sealed partial class LicensingHostStartupFailureTests(LicensingHostStartu
         await goldens.Store.MatchAsync(caseName, new JsonObject
         {
             ["exitCode"] = outcome.ExitCode,
+            ["stdout"] = LogEvents(outcome.Output),
             ["stderr"] = outcome.Errors,
         });
+    }
+
+    // Each structured log line, without its timestamp and stack frames (they move with the runtime version).
+    private static JsonArray LogEvents(string output)
+    {
+        var events = new JsonArray();
+        foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parsed = JsonNode.Parse(line)!.AsObject();
+            var kept = new JsonObject();
+            foreach (var name in new[] { "@mt", "@l", "EventId", "SourceContext", "ExceptionTypes" })
+                kept[name] = parsed[name]?.DeepClone();
+            events.Add(kept);
+        }
+
+        return events;
     }
 
     private static Dictionary<string, string> WithDatabase(Dictionary<string, string> settings)
