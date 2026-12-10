@@ -1,4 +1,3 @@
-using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Entitlements;
 using Intelibill.Licensing.Application.Subscriptions;
@@ -30,11 +29,6 @@ internal static class SubscriptionStatusRegistration
         services.AddScoped(provider => new WithdrawCancellationHandler(
             provider.GetRequiredService<IBillingDelegationAccess>(), provider.GetRequiredService<IScheduledSubscriptionChangeStore>(),
             provider.GetRequiredService<IEntitlementPublisher>(), provider.GetRequiredKeyedService<TimeProvider>(ClockKey)));
-        services.AddScoped(provider => new ReadSubscriptionStatusHandler(
-            provider.GetRequiredService<IBillingDelegationAccess>(), provider.GetRequiredService<ISubscriptionStatusStore>(),
-            provider.GetRequiredService<ISubscriptionAccessFactsReader>(), provider.GetRequiredKeyedService<TimeProvider>(ClockKey),
-            provider.GetRequiredService<IEntitlementSynchronizationReader>(), provider.GetRequiredService<ISuspensionStore>(),
-            provider.GetRequiredService<IClosureStore>()));
         // Wolverine builds dispatched handlers itself from their constructor; this is how they get the right clocks.
         services.AddScoped(provider => new SubscriptionStatusClocks(
             provider.GetRequiredKeyedService<TimeProvider>(ClockKey), provider.GetRequiredService<TimeProvider>()));

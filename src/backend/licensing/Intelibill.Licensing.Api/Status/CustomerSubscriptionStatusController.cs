@@ -4,6 +4,7 @@ using Intelibill.Licensing.Application.Status;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Status;
 
@@ -13,7 +14,7 @@ namespace Intelibill.Licensing.Api.Status;
 /// </summary>
 [Route(MerchantBillingDelegationV1.InternalPrefix)]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerSubscriptionStatusController(ReadSubscriptionStatusHandler handler) : ControllerBase
+public sealed class CustomerSubscriptionStatusController(IMessageBus bus) : ControllerBase
 {
     [HttpGet("shops/{shop:guid}/status")]
     public async Task<IResult> ReadShopAsync([FromRoute] Guid shop)
@@ -22,7 +23,8 @@ public sealed class CustomerSubscriptionStatusController(ReadSubscriptionStatusH
             SubscriptionStatusV1.ShopPath(shop));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Respond(await handler.ReadShopAsync(proof, shop, HttpContext.RequestAborted));
+            : Respond(await bus.InvokeAsync<ErrorOr<ShopSubscriptionStatusV1>>(
+                new ReadCustomerShopStatusQuery(proof, shop), HttpContext.RequestAborted));
     }
 
     // The first page reads no cursor at all: unlike the other first pages, an after value in its query is not bound.
@@ -39,7 +41,8 @@ public sealed class CustomerSubscriptionStatusController(ReadSubscriptionStatusH
             SubscriptionStatusV1.AccountPath(account, after));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Respond(await handler.ReadAccountAsync(proof, account, after, HttpContext.RequestAborted));
+            : Respond(await bus.InvokeAsync<ErrorOr<AccountSubscriptionStatusV1>>(
+                new ReadCustomerAccountStatusQuery(proof, account, after), HttpContext.RequestAborted));
     }
 
     private IResult Respond<T>(ErrorOr<T> result) =>
