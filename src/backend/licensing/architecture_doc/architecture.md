@@ -62,8 +62,10 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   `/api/admin/access` business probe, the provider session and pending enrollment views, the sign-in, enrollment and
   invitation acceptance request tokens) is an action that dispatches nothing. A controller takes no store: a gate
   that must read one before any dispatch (the setup origin in `BootstrapRequestGate` and `MfaEnrollmentGate`, the
-  provider origin in `InvitationRequestGate`) owns that read. `LicensingControllerConventionsTests` enforces the
-  controller shape.
+  provider origin in `InvitationRequestGate`) owns that read. A route mapped only in Development and Testing (the
+  refund simulator) is an action marked `[LocalOnly]`: `LocalOnlyActions` removes it from the application model in
+  every other environment, so its path answers as one never mapped (`LocalOnlyActionTests`).
+  `LicensingControllerConventionsTests` enforces the controller shape.
 - **Request adapters**: each kind of caller binds its request through its own adapter before anything is dispatched.
   Merchant-delegated actions use `MerchantDelegationRequest`: `Bind` ties the verified delegation to the account (or
   none, for an actor-scoped call), action, method, path and request ID; `BindEmpty` and `ReadGetProof` add the
@@ -71,7 +73,9 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   `Invalid` and `Respond` write the refusal and the answer. Service-signed deliveries (the shop trial consent, the shop
   affiliation decision) verify their own bearer and read the digest-bound body through `SignedJsonBody`; a delivery
   whose endpoint carried no authorization metadata keeps none on its controller (`ShopTrialDeliveryController`).
-  Provider-admin actions read their caller through `ProviderSessions` and their own gates.
+  Provider-admin actions read their caller through `ProviderSessions` and their own gates; the provider payment,
+  refund and billing document actions share `AdminManualPaymentEndpoints.Caller` (the pinned console session header),
+  `SessionEnded` and `Respond` (the no-store answer).
 - **Route names** (an intended difference): an MVC route template has no leading `/`, so the `Route` the safe
   diagnostic writer logs and the request span's `http.route` read `api/admin/accounts/{account:guid}/status`, as
   merchant controller routes already do. No dashboard reads them (the licensing exporter is off).
@@ -97,27 +101,32 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   a singleton once into the generated class, so a handler takes a scoped wrapper of one instead (`ReportingCursors`,
   `InvoiceIssuanceTargets`, `AdminCredentialSecrets`, `AdminInvitationMail`), and it would construct a public class registered by type itself, so such a dependency is
   registered by a factory (`AuditEvidenceFactory`, `CataloguePublicationOperation`, `CoverageTransferAuthority`,
-  `SubscriptionCancellationDetails`, `ClosureProposalViews`, `ClosureMerchantConsent`).
-  An Infrastructure reader a handler needs sits behind an Application port registered from the scoped reader
+  `SubscriptionCancellationDetails`, `ClosureProposalViews`, `ClosureMerchantConsent`, the billing document
+  validators). An Infrastructure reader a handler needs sits behind an Application port registered from the scoped reader
   (`IBillingChangeStampReader`).
 - **Splitting a handler class**: a plain handler with several operations becomes one handler per message. What the
   operations shared moves, unchanged, to an internal static class first (`CoverageAdminAuthority`,
   `SuspensionImpacts`, `LicenseNoticeProjections`, `AdminRecoveryProofs`, `BootstrapEnrollments`,
-  `InvitationAuthority`, `ShopTrialCapacity`, `ShopClosureDigests`), or, when it reads a store, a clock or the
-  merchant API, to a collaborator registered by a factory (`SubscriptionCancellationDetails`, `ClosureProposalViews`,
-  `ClosureMerchantConsent`), in its own behaviour-preserving commit. A store port declared in a handler class's file
+  `InvitationAuthority`, `ShopTrialCapacity`, `ShopClosureDigests`, `BillingDocumentRules`), or, when it reads a
+  store, a clock or the merchant API, to a collaborator registered by a factory (`SubscriptionCancellationDetails`,
+  `ClosureProposalViews`, `ClosureMerchantConsent`, `PaymentReviewRecoveryPreviews`, `PaymentConfirmationReads`,
+  `ManualPaymentInputs`, `RefundApprovalReviews`), in its own behaviour-preserving commit. A store port declared in a handler class's file
   moves to a file of its own (`ICoverageSlotAssignmentStore`, `ICoverageReplacementStore`, `ICoverageTransferStore`).
   A handler that shared a transaction helper opens its own transaction in `Handle`, so the transaction stays in the
   top-level method. Local
   and parameter names that become anonymous-type member names in a digest or audit payload (the suspension and
   reopening impacts) keep their names, or the digest changes. A message whose natural name is already a request
-  body record takes another verb (`ConfirmSuspensionCommand` beside the `SuspendAccessCommand` body). A plain class
-  some caller outside HTTP still uses keeps only that operation (`BillingContactConsentHandler`'s standalone proof).
+  body record takes another verb (`ConfirmSuspensionCommand` beside the `SuspendAccessCommand` body) or a suffix
+  (`ConfirmManualPaymentCommand` beside the `ConfirmManualPayment` body). A plain class some caller outside HTTP, or
+  a route not yet moved, still uses keeps only that operation (`BillingContactConsentHandler`'s standalone proof, the
+  merchant-delegated reads in `ReadPaymentConfirmationHandler` and `ReadRefundRequestsHandler`).
   Events the route logged under the old handler class's category keep that category by name
   (`ILoggerFactory.CreateLogger`): the recovery events under `AdminRecoveryHandler`, the invitation events under
   `InviteAdminHandler` and `AcceptAdminInvitationHandler`.
 - **Shared endpoint helpers** (`CatalogueDraftEndpoints.Problem`, `AcceptAsync`, `ReadAsync`, `TooLarge`) stay where
-  they are until every caller has moved; the class no longer maps a route. `CustomerBillingEndpoints` keeps the
+  they are until every caller has moved; the class no longer maps a route. `AdminManualPaymentEndpoints` keeps the
+  provider request steps above and `AdminPaymentConfirmationEndpoints` the confirmation download answer, which the
+  merchant-delegated document route shares. `CustomerBillingEndpoints` keeps the
   delegation policy, `Failure` and `Problem`, the no-store branch for every `/internal/licensing/v1/customer` response,
   and the registrations of the customer routes not yet moved.
 - **Cancellation**: the action passes the token the endpoint passed (`RequestAborted` or `CancellationToken.None`)
