@@ -3,6 +3,8 @@ using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Licensing.Infrastructure.Status;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace Intelibill.Licensing.Infrastructure.Notifications;
 
@@ -107,6 +109,113 @@ internal static class NotificationPlanSourceQueries
         return revisions.GetValueOrDefault(termId, 0);
     }
 
+    // Evaluates term_paid_slot_intervals once per distinct candidate term instead of calling
+    // shop_effective_paid_link laterally per shop, keeping large grouped rosters linear in shop count.
+    private const string ReadTermShopsSql = """
+        WITH assignments AS MATERIALIZED (
+            SELECT t.term_id, er.shop_id, er.affiliation_request_id, a.shop_name
+            FROM unnest(@term_ids) AS t(term_id)
+            CROSS JOIN LATERAL public.term_effective_roster(@account_id, t.term_id, @now) er
+            JOIN public.current_shop_affiliations a
+                ON a.request_id = er.affiliation_request_id AND a.account_id = @account_id
+            UNION
+            SELECT h.term_id, h.shop_id, a.request_id AS affiliation_request_id, a.shop_name
+            FROM public.trial_history h
+            JOIN public.current_shop_affiliations a
+                ON a.account_id = h.account_id AND a.shop_id = h.shop_id
+            LEFT JOIN public.payment_trial_conversions x
+                ON x.account_id = h.account_id AND x.shop_id = h.shop_id
+            WHERE h.account_id = @account_id
+              AND h.term_id = ANY(@term_ids)
+              AND (x.paid_starts_at IS NULL OR x.paid_starts_at > @now)
+            UNION
+            SELECT l.term_id, l.shop_id, l.affiliation_request_id, a.shop_name
+            FROM public.complimentary_grant_shops l
+            JOIN public.current_shop_affiliations a
+                ON a.request_id = l.affiliation_request_id AND a.account_id = l.account_id
+            WHERE l.account_id = @account_id AND l.term_id = ANY(@term_ids)
+        ), candidate_terms AS (
+            SELECT DISTINCT p.term_id
+            FROM public.payment_fulfilment_shops p
+            JOIN assignments a
+                ON a.shop_id = p.shop_id AND a.affiliation_request_id = p.affiliation_request_id
+            WHERE p.account_id = @account_id
+            UNION
+            SELECT DISTINCT sa.term_id
+            FROM public.shop_affiliations sa
+            JOIN assignments a
+                ON a.shop_id = sa.shop_id AND a.affiliation_request_id = sa.request_id
+            WHERE sa.account_id = @account_id AND sa.term_id IS NOT NULL
+            UNION
+            SELECT DISTINCT h.term_id
+            FROM public.paid_slot_handoffs h
+            JOIN assignments a
+                ON h.incoming_shop_id = a.shop_id AND h.incoming_affiliation_id = a.affiliation_request_id
+            WHERE h.account_id = @account_id
+            UNION
+            SELECT DISTINCT h.term_id
+            FROM public.paid_slot_handoffs h
+            JOIN assignments a
+                ON h.outgoing_shop_id = a.shop_id AND h.outgoing_affiliation_id = a.affiliation_request_id
+            WHERE h.account_id = @account_id
+        ), paid_links AS (
+            SELECT DISTINCT ON (i.shop_id, i.affiliation_request_id)
+                ct.term_id,
+                i.shop_id,
+                i.affiliation_request_id,
+                CASE WHEN i.handoff_id IS NOT NULL AND i.is_final_holder THEN i.interval_starts_at
+                    ELSE pfs.coverage_from END AS coverage_from,
+                CASE WHEN i.is_final_holder THEN NULL::timestamptz ELSE i.interval_ends_at END AS handoff_ends_at
+            FROM candidate_terms ct
+            JOIN public.subscription_coverage_terms t
+                ON t.account_id = @account_id AND t.term_id = ct.term_id
+            LEFT JOIN public.payment_fulfilments pf
+                ON pf.account_id = @account_id AND pf.term_id = ct.term_id
+            CROSS JOIN LATERAL public.term_paid_slot_intervals(@account_id, ct.term_id) i
+            LEFT JOIN public.payment_fulfilment_shops pfs
+                ON pfs.account_id = @account_id
+               AND pfs.term_id = ct.term_id
+               AND pfs.shop_id = i.shop_id
+               AND pfs.affiliation_request_id = i.affiliation_request_id
+            WHERE NOT EXISTS (
+                    SELECT FROM public.payment_fulfilments sw
+                    WHERE sw.account_id = @account_id
+                      AND sw.predecessor_term_id = ct.term_id
+                      AND sw.plan_switch_at IS NOT NULL
+                      AND sw.plan_switch_at <= @now)
+              AND coalesce(pf.plan_switch_at, pf.fulfilled_at, t.starts_at) <= @now
+              AND (pfs.coverage_from IS NULL OR pfs.coverage_from <= @now)
+            ORDER BY i.shop_id, i.affiliation_request_id,
+                CASE WHEN i.handoff_id IS NOT NULL AND i.is_final_holder
+                    THEN greatest(coalesce(pf.plan_switch_at, pf.fulfilled_at, t.starts_at), i.interval_starts_at)
+                    ELSE greatest(coalesce(pf.plan_switch_at, pf.fulfilled_at, t.starts_at),
+                        coalesce(pfs.coverage_from, coalesce(pf.plan_switch_at, pf.fulfilled_at, t.starts_at))) END DESC,
+                t.ends_at DESC
+        )
+        SELECT assignments.term_id, assignments.shop_id, assignments.affiliation_request_id,
+            assignments.shop_name,
+            EXISTS (
+                SELECT FROM public.active_operational_closure_targets ct
+                WHERE ct.account_id = @account_id
+                  AND ct.shop_id = assignments.shop_id
+                  AND ct.affiliation_request_id = assignments.affiliation_request_id
+            ) AS is_closed,
+            EXISTS (
+                SELECT FROM public.active_operational_restrictions r
+                WHERE r.account_id = @account_id
+                  AND r.shop_id = assignments.shop_id
+                  AND r.effective_at <= @now
+            ) AS is_suspended,
+            pl.coverage_from,
+            pl.handoff_ends_at
+        FROM assignments
+        LEFT JOIN paid_links pl
+            ON pl.shop_id = assignments.shop_id
+           AND pl.affiliation_request_id = assignments.affiliation_request_id
+           AND pl.term_id = assignments.term_id
+        ORDER BY assignments.term_id, assignments.shop_id
+        """;
+
     private static async Task<ILookup<Guid, ShopPlanSource>> ReadTermShopsAsync(
         LicensingDbContext db,
         Guid accountId,
@@ -114,51 +223,12 @@ internal static class NotificationPlanSourceQueries
         DateTimeOffset now,
         CancellationToken ct)
     {
-        var rows = await db.Database.SqlQuery<TermShopRow>($"""
-            SELECT assignments.term_id, assignments.shop_id, assignments.affiliation_request_id,
-                assignments.shop_name,
-                EXISTS (
-                    SELECT FROM public.active_operational_closure_targets ct
-                    WHERE ct.account_id = {accountId}
-                      AND ct.shop_id = assignments.shop_id
-                      AND ct.affiliation_request_id = assignments.affiliation_request_id
-                ) AS is_closed,
-                EXISTS (
-                    SELECT FROM public.active_operational_restrictions r
-                    WHERE r.account_id = {accountId}
-                      AND r.shop_id = assignments.shop_id
-                      AND r.effective_at <= {now}
-                ) AS is_suspended,
-                pl.coverage_from,
-                CASE WHEN pl.is_released THEN pl.coverage_ends_at END AS handoff_ends_at
-            FROM (
-                SELECT t.term_id, er.shop_id, er.affiliation_request_id, a.shop_name
-                FROM unnest({termIds}) AS t(term_id)
-                CROSS JOIN LATERAL public.term_effective_roster({accountId}, t.term_id, {now}) er
-                JOIN public.current_shop_affiliations a
-                    ON a.request_id = er.affiliation_request_id AND a.account_id = {accountId}
-                UNION
-                SELECT h.term_id, h.shop_id, a.request_id AS affiliation_request_id, a.shop_name
-                FROM public.trial_history h
-                JOIN public.current_shop_affiliations a
-                    ON a.account_id = h.account_id AND a.shop_id = h.shop_id
-                LEFT JOIN public.payment_trial_conversions x
-                    ON x.account_id = h.account_id AND x.shop_id = h.shop_id
-                WHERE h.account_id = {accountId}
-                  AND h.term_id = ANY({termIds})
-                  AND (x.paid_starts_at IS NULL OR x.paid_starts_at > {now})
-                UNION
-                SELECT l.term_id, l.shop_id, l.affiliation_request_id, a.shop_name
-                FROM public.complimentary_grant_shops l
-                JOIN public.current_shop_affiliations a
-                    ON a.request_id = l.affiliation_request_id AND a.account_id = l.account_id
-                WHERE l.account_id = {accountId} AND l.term_id = ANY({termIds})
-            ) assignments
-            LEFT JOIN LATERAL public.shop_effective_paid_link(
-                {accountId}, assignments.shop_id, assignments.affiliation_request_id, {now}) pl
-                ON pl.term_id = assignments.term_id
-            ORDER BY assignments.term_id, assignments.shop_id
-            """).ToListAsync(ct);
+        var rows = await db.Database.SqlQueryRaw<TermShopRow>(
+            ReadTermShopsSql,
+            new NpgsqlParameter("account_id", NpgsqlDbType.Uuid) { Value = accountId },
+            new NpgsqlParameter("term_ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = termIds },
+            new NpgsqlParameter("now", NpgsqlDbType.TimestampTz) { Value = now.ToUniversalTime() })
+            .ToListAsync(ct);
         return ToShopLookup(rows);
     }
 
