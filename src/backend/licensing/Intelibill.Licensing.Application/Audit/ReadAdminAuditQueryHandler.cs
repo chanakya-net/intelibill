@@ -12,8 +12,7 @@ public sealed class ReadAdminAuditQueryHandler(IAdminAuditStore store)
     {
         var filters = AdminAuditFilters.Parse(action, fromUtc, toUtc, pageSize, cursor);
         return filters is null
-            ? Task.FromResult<ErrorOr<AdminAuditPage>>(
-                Error.Validation("Admin.AuditInvalidFilter", "Check the audit filters and page cursor."))
+            ? Task.FromResult<ErrorOr<AdminAuditPage>>(AdminAuditErrors.InvalidFilter)
             : ReadPageAsync(actor, filters, token);
     }
 
