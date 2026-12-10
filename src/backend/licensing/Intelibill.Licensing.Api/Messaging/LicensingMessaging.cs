@@ -6,6 +6,7 @@ using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Grants;
 using Intelibill.Licensing.Application.Reporting;
 using Intelibill.Licensing.Application.Status;
+using Intelibill.Licensing.Application.Trials;
 using Intelibill.Shared.Web.Messaging;
 using JasperFx;
 using JasperFx.CodeGeneration;
@@ -57,6 +58,9 @@ internal static class LicensingMessaging
         typeof(PreviewComplimentaryGrantCommandHandler),
         typeof(GrantComplimentaryAccessCommandHandler),
         typeof(RecoverComplimentaryGrantQueryHandler),
+        typeof(PreviewTrialExtensionCommandHandler),
+        typeof(ExtendTrialCommandHandler),
+        typeof(RecoverTrialExtensionQueryHandler),
         typeof(RecoverPlanRetirementQueryHandler),
     ];
 

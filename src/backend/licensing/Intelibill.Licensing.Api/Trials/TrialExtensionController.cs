@@ -5,6 +5,7 @@ using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Trials;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Trials;
 
@@ -15,7 +16,7 @@ namespace Intelibill.Licensing.Api.Trials;
 /// </summary>
 [Route("api/admin/accounts/{account:guid}/shops/{shop:guid}/trial-extensions")]
 [Authorize(Policy = ProviderSessions.GrantPolicy)]
-public sealed class TrialExtensionController(AdminSignInHttp http, ExtendTrialHandler handler) : ControllerBase
+public sealed class TrialExtensionController(IMessageBus bus, AdminSignInHttp http) : ControllerBase
 {
     private const string SessionHeader = "X-Admin-Session";
     private const int MaxRequestBytes = 16 * 1024;
@@ -27,7 +28,10 @@ public sealed class TrialExtensionController(AdminSignInHttp http, ExtendTrialHa
         var body = await CatalogueDraftEndpoints.ReadAsync<TrialExtensionDraftV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(HttpContext, await handler.PreviewAsync(body.Caller!, account, shop, body.Value, CancellationToken.None));
+        var command = new PreviewTrialExtensionCommand(body.Caller!, account, shop, body.Value);
+        // Previews and extensions ran to completion behind Minimal API whatever the client did: they still ignore the
+        // request token.
+        return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<TrialExtensionPreviewV1>>(command, CancellationToken.None));
     }
 
     [HttpPost]
@@ -37,7 +41,8 @@ public sealed class TrialExtensionController(AdminSignInHttp http, ExtendTrialHa
         var body = await CatalogueDraftEndpoints.ReadAsync<ConfirmTrialExtensionV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        var result = await handler.ExtendAsync(body.Caller!, account, shop, body.Value, CancellationToken.None);
+        var command = new ExtendTrialCommand(body.Caller!, account, shop, body.Value);
+        var result = await bus.InvokeAsync<ErrorOr<TrialExtensionOutcome>>(command, CancellationToken.None);
         if (result.IsError) return Problem(HttpContext, result.FirstError);
         Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value.Result, statusCode: result.Value.Created ? 201 : 200);
@@ -48,7 +53,8 @@ public sealed class TrialExtensionController(AdminSignInHttp http, ExtendTrialHa
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
             return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(HttpContext, await handler.RecoverAsync(caller, account, shop, operationKey, HttpContext.RequestAborted));
+        var query = new RecoverTrialExtensionQuery(caller, account, shop, operationKey);
+        return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<TrialExtensionResultV1>>(query, HttpContext.RequestAborted));
     }
 
     // Console requests pin the session confirmed by the tab so a cookie change cannot reassign a request.
