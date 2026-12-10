@@ -174,6 +174,14 @@ internal static class LicensingMessaging
         typeof(RecoverSubscriptionCancellationQueryHandler),
         typeof(WithdrawSubscriptionCancellationCommandHandler),
         typeof(RecoverSubscriptionCancellationWithdrawalQueryHandler),
+        typeof(CloseShopCommandHandler),
+        typeof(ListShopReopeningChoicesQueryHandler),
+        typeof(RecordReopeningConsentCommandHandler),
+        typeof(ProposeAccountClosureCommandHandler),
+        typeof(ReadAccountClosureQueryHandler),
+        typeof(ConfirmAccountClosureCommandHandler),
+        typeof(ReadOwnerClosureProposalQueryHandler),
+        typeof(RecordOwnerClosureNoticeCommandHandler),
     ];
 
     /// <summary>

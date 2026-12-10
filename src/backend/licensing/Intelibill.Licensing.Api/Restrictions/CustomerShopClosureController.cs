@@ -4,6 +4,7 @@ using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Restrictions;
 
@@ -14,7 +15,7 @@ namespace Intelibill.Licensing.Api.Restrictions;
 /// </summary>
 [Route(MerchantBillingDelegationV1.InternalPrefix + "/shops/{shop:guid}/closure")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerShopClosureController(CloseShopHandler handler) : ControllerBase
+public sealed class CustomerShopClosureController(IMessageBus bus) : ControllerBase
 {
     [HttpPost]
     public async Task<IResult> CloseAsync([FromRoute] Guid shop)
@@ -26,7 +27,7 @@ public sealed class CustomerShopClosureController(CloseShopHandler handler) : Co
                 Request, proof, ShopClosuresV1.BodyLimit, ct) is not { } input)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Answer(await handler.CloseAsync(proof, shop, input, ct));
+        return Answer(await bus.InvokeAsync<ErrorOr<ClosureSavedV1>>(new CloseShopCommand(proof, shop, input), ct));
     }
 
     [HttpGet("account/{account:guid}/{affiliation:guid}")]
@@ -36,7 +37,8 @@ public sealed class CustomerShopClosureController(CloseShopHandler handler) : Co
             ShopClosuresV1.OwnerPath(shop, account, affiliation));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Answer(await handler.ReadOwnerProposalAsync(proof, account, shop, affiliation, HttpContext.RequestAborted));
+            : Answer(await bus.InvokeAsync<ErrorOr<OwnerClosureProposalV1>>(
+                new ReadOwnerClosureProposalQuery(proof, account, shop, affiliation), HttpContext.RequestAborted));
     }
 
     [HttpPost("consent")]
@@ -49,7 +51,8 @@ public sealed class CustomerShopClosureController(CloseShopHandler handler) : Co
                 Request, proof, ShopClosuresV1.BodyLimit, ct) is not { } notice)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Answer(await handler.RecordNoticeAsync(proof, shop, notice, ct));
+        var command = new RecordOwnerClosureNoticeCommand(proof, shop, notice);
+        return Answer(await bus.InvokeAsync<ErrorOr<OwnerClosureProposalV1>>(command, ct));
     }
 
     private IResult Answer<T>(ErrorOr<T> result) =>

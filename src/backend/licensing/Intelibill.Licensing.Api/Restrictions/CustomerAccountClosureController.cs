@@ -4,6 +4,7 @@ using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Restrictions;
 
@@ -14,7 +15,7 @@ namespace Intelibill.Licensing.Api.Restrictions;
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/closures")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerAccountClosureController(CloseShopHandler handler) : ControllerBase
+public sealed class CustomerAccountClosureController(IMessageBus bus) : ControllerBase
 {
     [HttpGet]
     public async Task<IResult> ReadAsync([FromRoute] Guid account)
@@ -23,7 +24,8 @@ public sealed class CustomerAccountClosureController(CloseShopHandler handler) :
             ShopClosuresV1.AccountPath(account));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Answer(await handler.ReadAccountStateAsync(proof, account, HttpContext.RequestAborted));
+            : Answer(await bus.InvokeAsync<ErrorOr<AccountClosureStateV1>>(
+                new ReadAccountClosureQuery(proof, account), HttpContext.RequestAborted));
     }
 
     [HttpPost]
@@ -36,7 +38,8 @@ public sealed class CustomerAccountClosureController(CloseShopHandler handler) :
                 Request, proof, ShopClosuresV1.BodyLimit, ct) is not { } input)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Answer(await handler.ProposeAsync(proof, account, input, ct));
+        var command = new ProposeAccountClosureCommand(proof, account, input);
+        return Answer(await bus.InvokeAsync<ErrorOr<AccountClosureProposalV1>>(command, ct));
     }
 
     [HttpPost("{proposal:guid}/confirm")]
@@ -49,7 +52,8 @@ public sealed class CustomerAccountClosureController(CloseShopHandler handler) :
                 Request, proof, ShopClosuresV1.BodyLimit, ct) is not { } input)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Answer(await handler.ConfirmAccountAsync(proof, account, proposal, input, ct));
+        var command = new ConfirmAccountClosureCommand(proof, account, proposal, input);
+        return Answer(await bus.InvokeAsync<ErrorOr<ClosureSavedV1>>(command, ct));
     }
 
     private IResult Answer<T>(ErrorOr<T> result) =>

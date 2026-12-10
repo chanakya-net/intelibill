@@ -5,6 +5,7 @@ using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Restrictions;
 
@@ -15,7 +16,7 @@ namespace Intelibill.Licensing.Api.Restrictions;
 /// </summary>
 [Route(MerchantBillingDelegationV1.InternalPrefix + "/shops/{shop:guid}/reopening-requests")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerShopReopeningRequestController(CloseShopHandler handler) : ControllerBase
+public sealed class CustomerShopReopeningRequestController(IMessageBus bus) : ControllerBase
 {
     [HttpPost]
     public async Task<IResult> ListTargetsAsync([FromRoute] Guid shop)
@@ -26,7 +27,8 @@ public sealed class CustomerShopReopeningRequestController(CloseShopHandler hand
         if (proof is null || await ReadRequestAsync(proof, ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Answer(await handler.ReopeningTargetsAsync(proof, shop, request, ct));
+        var query = new ListShopReopeningChoicesQuery(proof, shop, request);
+        return Answer(await bus.InvokeAsync<ErrorOr<ReopeningChoiceV1[]>>(query, ct));
     }
 
     [HttpPost("{closure:guid}")]
@@ -38,7 +40,8 @@ public sealed class CustomerShopReopeningRequestController(CloseShopHandler hand
         if (proof is null || await ReadRequestAsync(proof, ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Answer(await handler.RecordReopeningConsentAsync(proof, shop, closure, request, ct));
+        var command = new RecordReopeningConsentCommand(proof, shop, closure, request);
+        return Answer(await bus.InvokeAsync<ErrorOr<ReopeningConsentV1>>(command, ct));
     }
 
     private Task<ReopeningOwnerRequestV1?> ReadRequestAsync(VerifiedBillingDelegation proof, CancellationToken ct) =>

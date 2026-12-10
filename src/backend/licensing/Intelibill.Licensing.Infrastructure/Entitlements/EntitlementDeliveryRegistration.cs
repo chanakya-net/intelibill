@@ -25,7 +25,6 @@ internal static class EntitlementDeliveryRegistration
             provider.GetRequiredService<IMerchantClosureValidation>(), provider.GetRequiredService<ApplicationClock>()));
         services.AddScoped(provider => new ClosureProposalViews(
             provider.GetRequiredService<IClosureStore>(), provider.GetRequiredService<ApplicationClock>()));
-        services.AddScoped<CloseShopHandler>();
         services.AddScoped<IEntitlementPublisher>(provider => provider.GetRequiredService<EntitlementPublisher>());
         services.AddSingleton(provider => new LicensingVaultSigningKeys(provider.GetRequiredService<TimeProvider>()));
         services.AddScoped<LicensingEntitlementTransport>();
