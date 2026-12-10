@@ -10,16 +10,19 @@ namespace Intelibill.Licensing.Api.Unit.Tests.Messaging;
 public sealed class IdentityMessageTextTests
 {
     private const string Secret = "identity-secret-canary";
+    private static readonly AdminSessionCaller Caller = new(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UnixEpoch);
 
     private static readonly Dictionary<string, Func<object>> Messages = new(StringComparer.Ordinal)
     {
         [nameof(SignInAdminCommand)] = () => new SignInAdminCommand(Secret, Secret, Secret),
         [nameof(RefreshAdminSessionCommand)] = () => new RefreshAdminSessionCommand(Secret),
+        [nameof(SignOutAdminCommand)] = () => new SignOutAdminCommand(Secret, Caller),
     };
 
     [Theory]
     [InlineData(nameof(SignInAdminCommand))]
     [InlineData(nameof(RefreshAdminSessionCommand))]
+    [InlineData(nameof(SignOutAdminCommand))]
     public void A_message_holding_a_secret_prints_only_its_type_name(string name)
     {
         var message = Messages[name]();

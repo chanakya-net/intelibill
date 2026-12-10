@@ -5,6 +5,7 @@ using Intelibill.Licensing.Application.AdminIdentities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.AdminIdentities;
 
@@ -13,8 +14,7 @@ namespace Intelibill.Licensing.Api.AdminIdentities;
 /// still holds is ended, and both session cookies are cleared).
 /// </summary>
 [Route("api/admin")]
-public sealed class AdminSessionController(AdminSignInHttp http, AdminAccessTokens tokens, AdminDeviceSessions sessions,
-    AdminSignOutHandler signOut) : ControllerBase
+public sealed class AdminSessionController(AdminSignInHttp http, AdminAccessTokens tokens, IMessageBus bus) : ControllerBase
 {
     private const int MaxRevokeBytes = 1024;
 
@@ -26,8 +26,8 @@ public sealed class AdminSessionController(AdminSignInHttp http, AdminAccessToke
         var query = Request.Query;
         if (query.Any(pair => (pair.Key != "pageSize" && pair.Key != "cursor") || pair.Value.Count != 1))
             return Problem(HttpContext, AdminDeviceSessions.InvalidQuery);
-        var result = await sessions.ListAsync(caller, query["pageSize"].FirstOrDefault(),
-            query["cursor"].FirstOrDefault(), HttpContext.RequestAborted);
+        var list = new ListAdminDeviceSessionsQuery(caller, query["pageSize"].FirstOrDefault(), query["cursor"].FirstOrDefault());
+        var result = await bus.InvokeAsync<ErrorOr<AdminDeviceSessionPage>>(list, HttpContext.RequestAborted);
         return result.IsError ? Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
@@ -43,7 +43,8 @@ public sealed class AdminSessionController(AdminSignInHttp http, AdminAccessToke
         if (HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
             size.MaxRequestBodySize = MaxRevokeBytes;
         var request = await ReadReasonAsync(HttpContext);
-        var result = await sessions.RevokeAsync(caller, sessionId, request?.Reason, HttpContext.RequestAborted);
+        var command = new RevokeAdminDeviceSessionCommand(caller, sessionId, request?.Reason);
+        var result = await bus.InvokeAsync<ErrorOr<Success>>(command, HttpContext.RequestAborted);
         if (result.IsError) return Problem(HttpContext, result.FirstError);
         if (caller.SessionId == sessionId) AdminSignInHttp.ClearSession(HttpContext, origin);
         return Results.NoContent();
@@ -58,8 +59,9 @@ public sealed class AdminSessionController(AdminSignInHttp http, AdminAccessToke
             return BootstrapHttp.Problem(HttpContext, 503, "Admin.SignInUnavailable", "Provider sign-in is unavailable.");
         if (!http.AcceptsMutation(HttpContext, origin)) return InvitationRequestGate.Refused(HttpContext);
         var access = tokens.Read(AdminSignInHttp.ReadAccess(HttpContext, origin));
-        await signOut.HandleAsync(AdminSignInHttp.ReadRefresh(HttpContext, origin),
-            access is null ? null : new(access.AdminId, access.SessionId, access.ExpiresAt), HttpContext.RequestAborted);
+        var command = new SignOutAdminCommand(AdminSignInHttp.ReadRefresh(HttpContext, origin),
+            access is null ? null : new(access.AdminId, access.SessionId, access.ExpiresAt));
+        await bus.InvokeAsync(command, HttpContext.RequestAborted);
         AdminSignInHttp.ClearSession(HttpContext, origin);
         return Results.NoContent();
     }

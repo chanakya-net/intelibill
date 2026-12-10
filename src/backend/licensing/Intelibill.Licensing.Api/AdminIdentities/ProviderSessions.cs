@@ -49,8 +49,6 @@ internal static class ProviderSessions
             provider.GetRequiredService<ICataloguePublicationApproval>(),
             provider.GetRequiredService<IAdminMfaVerifier>(),
             provider.GetRequiredService<TimeProvider>()));
-        services.AddScoped<AdminDeviceSessions>();
-        services.AddScoped<AdminSignOutHandler>();
         services.AddAuthentication()
             .AddScheme<AuthenticationSchemeOptions, AdminAccessSessionHandler>(Scheme, _ => { })
             .AddScheme<AuthenticationSchemeOptions, AdminFixtureSessionHandler>(FixtureScheme, _ => { });

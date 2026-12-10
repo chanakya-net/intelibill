@@ -19,8 +19,11 @@ public sealed partial class WolverineHandlerGraphTests
     private static readonly string[] Expected =
     [
         "Intelibill.Licensing.Application.AdminIdentities.ListAdminCapabilitiesQueryHandler",
+        "Intelibill.Licensing.Application.AdminIdentities.ListAdminDeviceSessionsQueryHandler",
         "Intelibill.Licensing.Application.AdminIdentities.RefreshAdminSessionCommandHandler",
+        "Intelibill.Licensing.Application.AdminIdentities.RevokeAdminDeviceSessionCommandHandler",
         "Intelibill.Licensing.Application.AdminIdentities.SignInAdminCommandHandler",
+        "Intelibill.Licensing.Application.AdminIdentities.SignOutAdminCommandHandler",
         "Intelibill.Licensing.Application.AdminIdentities.UpdateAdminCapabilitiesCommandHandler",
         "Intelibill.Licensing.Application.Audit.ReadAdminAuditQueryHandler",
         "Intelibill.Licensing.Application.Catalogue.ListPlanDraftsQueryHandler",
