@@ -9,6 +9,7 @@ using Npgsql;
 namespace Intelibill.Licensing.Infrastructure.Catalogue;
 
 public sealed class BillingChangeStampReader(LicensingDbContext db, ICataloguePublicationApproval approval, TimeProvider clock)
+    : IBillingChangeStampReader
 {
     // This short-lived assertion can only observe two opaque stamps. Every request rechecks the live account authority.
     // No replay ledger row or commercial data read is required, and the database rejects writes in this transaction.

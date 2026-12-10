@@ -1,10 +1,11 @@
+using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Catalogue;
-using Intelibill.Licensing.Infrastructure.Catalogue;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Catalogue;
 
@@ -14,9 +15,7 @@ namespace Intelibill.Licensing.Api.Catalogue;
 /// </summary>
 [Route(MerchantBillingDelegationV1.InternalPrefix)]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerCatalogueController(
-    BillingChangeStampReader stampReader,
-    ReadPublishedCatalogueHandler catalogueHandler) : ControllerBase
+public sealed class CustomerCatalogueController(IMessageBus bus) : ControllerBase
 {
     [HttpGet("change-stamps")]
     public Task<IResult> ReadStampsAsync([FromQuery] Guid? account) => ReadChangeStampsAsync(account);
@@ -37,7 +36,8 @@ public sealed class CustomerCatalogueController(
         if (proof is null || versionId == Guid.Empty)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        var result = await catalogueHandler.ReadVersionAsync(proof, versionId, HttpContext.RequestAborted);
+        var result = await bus.InvokeAsync<ErrorOr<PublishedPlanVersionV1>>(
+            new ReadPublishedPlanVersionQuery(proof, versionId), HttpContext.RequestAborted);
         return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
@@ -50,7 +50,8 @@ public sealed class CustomerCatalogueController(
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         Response.Headers.CacheControl = "no-store";
-        var result = await stampReader.ReadAsync(proof, HttpContext.RequestAborted);
+        var result = await bus.InvokeAsync<ErrorOr<BillingChangeStampsV1>>(
+            new ReadBillingChangeStampsQuery(proof), HttpContext.RequestAborted);
         return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
@@ -60,7 +61,8 @@ public sealed class CustomerCatalogueController(
         if (proof is null || after == Guid.Empty)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        var result = await catalogueHandler.HandleAsync(proof, after, HttpContext.RequestAborted);
+        var result = await bus.InvokeAsync<ErrorOr<PublishedCatalogueV1>>(
+            new ReadPublishedCatalogueQuery(proof, after), HttpContext.RequestAborted);
         return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 

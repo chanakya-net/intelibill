@@ -58,8 +58,8 @@ public static class DependencyInjection
         services.AddScoped<ICataloguePublicationStore, CataloguePublicationStore>();
         services.AddScoped<ICatalogueHistoryStore, CatalogueHistoryStore>();
         services.AddScoped<BillingChangeStampReader>();
+        services.AddScoped<IBillingChangeStampReader>(provider => provider.GetRequiredService<BillingChangeStampReader>());
         services.AddScoped<IPublishedCatalogueReader, PublishedCatalogueReader>();
-        services.AddScoped<ReadPublishedCatalogueHandler>();
         services.AddOptions<CataloguePublicationOptions>().Bind(configuration.GetSection("CataloguePublication"));
         services.AddScoped<ICataloguePublicationApproval, CataloguePublicationApproval>();
         return services.AddBootstrapPersistence();
