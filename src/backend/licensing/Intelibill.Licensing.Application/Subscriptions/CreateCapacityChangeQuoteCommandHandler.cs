@@ -25,13 +25,14 @@ public sealed record CapacityChangeQuoteCreation(CapacityChangeQuoteV1 Quote, bo
 /// Freezes one capacity-increase preview under the owner's delegation, the account lock and live membership. A retry
 /// with the same key, actor, term and payload returns the original quote unchanged, even after it expires.
 /// </summary>
-public sealed class CreateCapacityChangeQuoteHandler(IBillingDelegationAccess access, ICapacityChangeQuoteStore store,
+public sealed class CreateCapacityChangeQuoteCommandHandler(IBillingDelegationAccess access, ICapacityChangeQuoteStore store,
     IPublishedCatalogueReader catalogue, ICataloguePublicationApproval approval, IPaymentProviderSelection selection,
-    IPaymentGatewayResolver gateways, TimeProvider clock)
+    IPaymentGatewayResolver gateways, CheckoutClock clock)
 {
-    public Task<ErrorOr<CapacityChangeQuoteCreation>> HandleAsync(VerifiedBillingDelegation proof, Guid account, Guid term,
-        CreateCapacityChangeQuoteV1 request, CancellationToken ct) =>
-        access.ExecuteAsync<CapacityChangeQuoteCreation>(proof, async (_, token) =>
+    public Task<ErrorOr<CapacityChangeQuoteCreation>> Handle(CreateCapacityChangeQuoteCommand message, CancellationToken ct)
+    {
+        var (proof, account, term, request) = message;
+        return access.ExecuteAsync<CapacityChangeQuoteCreation>(proof, async (_, token) =>
         {
             if (!request.IsValid())
                 return CapacityChangeQuoteErrors.Invalid;
@@ -40,7 +41,7 @@ public sealed class CreateCapacityChangeQuoteHandler(IBillingDelegationAccess ac
                 return prior.ActorId == proof.ActorId && prior.RequestHash == hash && prior.Quote.TermId == term
                     ? new CapacityChangeQuoteCreation(prior.Quote, false) : BillingAccountErrors.PayloadMismatch;
 
-            var now = BillingAccountRules.StorageInstant(clock.GetUtcNow());
+            var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
             var source = await store.SourceAsync(account, term, now, token);
             var refusal = Refuse(source, request);
             if (refusal is { } error)
@@ -57,6 +58,7 @@ public sealed class CreateCapacityChangeQuoteHandler(IBillingDelegationAccess ac
             var saved = await store.FindAsync(account, request.OperationKey, token);
             return saved is null ? BillingDelegationErrors.StorageUnavailable : new CapacityChangeQuoteCreation(saved.Quote, true);
         }, ct);
+    }
 
     private static Error? Refuse(CapacityChangeSource? source, CreateCapacityChangeQuoteV1 request)
     {

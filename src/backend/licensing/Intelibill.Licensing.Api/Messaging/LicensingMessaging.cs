@@ -11,6 +11,7 @@ using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Application.Reporting;
 using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Licensing.Application.Status;
+using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Licensing.Application.Trials;
 using Intelibill.Shared.Web.Messaging;
 using JasperFx;
@@ -156,6 +157,9 @@ internal static class LicensingMessaging
         typeof(DecideCoverageTransferConsentCommandHandler),
         typeof(RecoverCoverageTransferConsentQueryHandler),
         typeof(ReadCoverageTransferForOwnerQueryHandler),
+        typeof(CreateCapacityChangeQuoteCommandHandler),
+        typeof(ConvertCapacityQuoteCommandHandler),
+        typeof(ReadCapacityChangeShopsQueryHandler),
     ];
 
     /// <summary>

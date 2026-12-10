@@ -4,6 +4,7 @@ using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Subscriptions;
 
@@ -14,10 +15,7 @@ namespace Intelibill.Licensing.Api.Subscriptions;
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerCapacityChangeQuoteController(
-    CreateCapacityChangeQuoteHandler creation,
-    ConvertCapacityQuoteHandler conversion,
-    ReadCapacityChangeShopsHandler shops) : ControllerBase
+public sealed class CustomerCapacityChangeQuoteController(IMessageBus bus) : ControllerBase
 {
     [HttpPost]
     public async Task<IResult> CreateAsync([FromRoute] Guid account, [FromRoute] Guid term)
@@ -29,7 +27,8 @@ public sealed class CustomerCapacityChangeQuoteController(
                 Request, proof, CapacityChangeQuotesV1.MaxCreateBytes, ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        var result = await creation.HandleAsync(proof, account, term, request, ct);
+        var command = new CreateCapacityChangeQuoteCommand(proof, account, term, request);
+        var result = await bus.InvokeAsync<ErrorOr<CapacityChangeQuoteCreation>>(command, ct);
         return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value.Quote);
     }
 
@@ -43,7 +42,8 @@ public sealed class CustomerCapacityChangeQuoteController(
                 Request, proof, CapacityChangeQuotesV1.MaxCreateBytes, ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Answer(await conversion.HandleAsync(proof, account, term, quote, request, ct));
+        var command = new ConvertCapacityQuoteCommand(proof, account, term, quote, request);
+        return Answer(await bus.InvokeAsync<ErrorOr<CheckoutQuoteV1>>(command, ct));
     }
 
     /// <summary>The first page; a cursor in the query binds as it did, and the proof then refuses the query.</summary>
@@ -63,7 +63,8 @@ public sealed class CustomerCapacityChangeQuoteController(
             CapacityChangeQuotesV1.ShopsPath(account, term, quote, after));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Answer(await shops.HandleAsync(proof, account, term, quote, after, HttpContext.RequestAborted));
+            : Answer(await bus.InvokeAsync<ErrorOr<CapacityChangeShopPageV1>>(
+                new ReadCapacityChangeShopsQuery(proof, account, term, quote, after), HttpContext.RequestAborted));
     }
 
     private IResult Answer<T>(ErrorOr<T> result) =>

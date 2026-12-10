@@ -8,12 +8,13 @@ using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Subscriptions;
 
-public sealed class ConvertCapacityQuoteHandler(IBillingDelegationAccess access, ICapacityChangeQuoteStore changes,
-    ICheckoutOrderStore orders, IPublishedCatalogueReader catalogue, ICataloguePublicationApproval approval, TimeProvider clock)
+public sealed class ConvertCapacityQuoteCommandHandler(IBillingDelegationAccess access, ICapacityChangeQuoteStore changes,
+    ICheckoutOrderStore orders, IPublishedCatalogueReader catalogue, ICataloguePublicationApproval approval, CheckoutClock clock)
 {
-    public Task<ErrorOr<CheckoutQuoteV1>> HandleAsync(VerifiedBillingDelegation proof, Guid account, Guid term, Guid id,
-        ConvertCapacityQuoteV1 request, CancellationToken ct) =>
-        access.ExecuteAsync<CheckoutQuoteV1>(proof, async (_, token) =>
+    public Task<ErrorOr<CheckoutQuoteV1>> Handle(ConvertCapacityQuoteCommand message, CancellationToken ct)
+    {
+        var (proof, account, term, id, request) = message;
+        return access.ExecuteAsync<CheckoutQuoteV1>(proof, async (_, token) =>
         {
             if (request.OperationKey == Guid.Empty || !CheckoutOrdersV1.IsHash(request.SnapshotHash))
                 return CheckoutOrderErrors.Invalid;
@@ -29,7 +30,7 @@ public sealed class ConvertCapacityQuoteHandler(IBillingDelegationAccess access,
             // One order per reviewed quote even across tabs with different operation keys.
             if (await orders.FindAsync(account, id, false, token) is { } prior)
                 return prior.ActorId == proof.ActorId && prior.RequestHash == hash ? prior.Quote : BillingAccountErrors.PayloadMismatch;
-            var now = BillingAccountRules.StorageInstant(clock.GetUtcNow());
+            var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
             if (now < q.CreatedAt || now >= q.ValidUntil)
                 return CheckoutOrderErrors.Expired;
             var live = await changes.SourceAsync(account, term, now, token);
@@ -44,6 +45,7 @@ public sealed class ConvertCapacityQuoteHandler(IBillingDelegationAccess access,
             var saved = await orders.FindAsync(account, order.OrderId, false, token);
             return saved is null ? CheckoutOrderErrors.Changed : saved.Quote;
         }, ct);
+    }
 
     private static CheckoutQuoteV1 Build(CapacityChangeQuoteV1 q, CheckoutSource source, PublishedPlanTermsV1 offer,
         PaymentProviderPin pin, long revision)
