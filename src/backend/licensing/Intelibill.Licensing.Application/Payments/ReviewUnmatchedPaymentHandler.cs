@@ -5,8 +5,11 @@ using Intelibill.Licensing.Application.BillingAccounts;
 namespace Intelibill.Licensing.Application.Payments;
 
 public sealed partial class ReviewUnmatchedPaymentHandler(IPaymentReviewDecisionStore reviews, ICheckoutOrderStore orders,
-    IPaymentStore payments, FulfilPaidOrderHandler fulfilment, TimeProvider clock)
+    IPaymentStore payments, FulfilPaidOrderHandler fulfilment, TimeProvider clock, IPaymentReviewStore cases)
 {
+    public Task<ErrorOr<IReadOnlyList<UnmatchedPayment>>> ListAsync(AdminSessionCaller caller, Guid account, Guid? order,
+        Guid? after, CancellationToken ct) => cases.ListAsync(caller, account, order, after, ct);
+
     public Task<ErrorOr<PaymentReviewDetail>> ReadAsync(AdminSessionCaller caller, Guid account, Guid id, Guid? after, CancellationToken ct) =>
         reviews.InReviewScopeAsync<PaymentReviewDetail>(caller, account, true, async (_, token) =>
         {

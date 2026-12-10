@@ -16,9 +16,10 @@ internal static class AdminPaymentReviewEndpoints
         group.MapGet("/{id:guid}/operations/{key:guid}", RecoverAsync);
     }
 
-    private static async Task<IResult> ListAsync(HttpContext context, Guid account, Guid? order, Guid? after, IPaymentReviewStore store) =>
+    private static async Task<IResult> ListAsync(HttpContext context, Guid account, Guid? order, Guid? after,
+        ReviewUnmatchedPaymentHandler handler) =>
         AdminManualPaymentEndpoints.Caller(context) is { } caller
-            ? AdminManualPaymentEndpoints.Respond(context, await store.ListAsync(caller, account, order, after, context.RequestAborted))
+            ? AdminManualPaymentEndpoints.Respond(context, await handler.ListAsync(caller, account, order, after, context.RequestAborted))
             : AdminManualPaymentEndpoints.SessionEnded(context);
 
     private static async Task<IResult> DetailAsync(HttpContext context, Guid account, Guid id, Guid? after,
