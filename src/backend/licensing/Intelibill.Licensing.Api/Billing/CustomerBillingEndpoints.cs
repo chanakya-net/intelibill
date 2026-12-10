@@ -5,7 +5,6 @@ using Intelibill.Licensing.Api.Payments;
 using Intelibill.Licensing.Api.Refunds;
 using Intelibill.Licensing.Api.Subscriptions;
 using Intelibill.Licensing.Api.Status;
-using Intelibill.Licensing.Api.Trials;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Web.PublicErrors;
@@ -50,7 +49,6 @@ internal static class CustomerBillingEndpoints
         app.MapCustomerSubscriptionCancellation(Delegation);
         app.MapCustomerClosures(Delegation);
         app.MapAffiliationDelivery();
-        app.MapShopTrials(Delegation);
         app.MapCustomerCheckout(Delegation);
         app.MapCustomerPayments(Delegation);
         app.MapCustomerBillingDocuments(Delegation);
