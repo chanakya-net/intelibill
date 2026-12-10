@@ -34,14 +34,52 @@ Boundaries with the merchant API:
 | Project | References | Holds |
 | --- | --- | --- |
 | `Intelibill.Licensing.Domain` | none | Entities and pure policies (billing calendar, proration, grace, renewal, quotes, subscription access) |
-| `Intelibill.Licensing.Application` | Domain, `Shared.Contracts` | Handlers, validators, store and gateway ports, error definitions (no central catalogue yet) |
+| `Intelibill.Licensing.Application` | Domain, `Shared.Contracts` | Handlers (plain classes, and the Wolverine message handlers of converted routes), validators, store and gateway ports, error definitions (no central catalogue yet) |
 | `Intelibill.Licensing.Infrastructure` | Domain, Application, `Shared.Web`, `Shared.Security` | `LicensingDbContext`, migrations, PostgreSQL stores, gateway adapters, entitlement transport, background workers |
-| `Intelibill.Licensing.Api` | Application, Infrastructure, `Shared.Web` | Minimal-API endpoints, authentication and policies, request gates, the `bootstrap-admin` command |
+| `Intelibill.Licensing.Api` | Application, Infrastructure, `Shared.Web` | Minimal-API endpoints and the MVC controllers replacing them, authentication and policies, request gates, the `bootstrap-admin` command |
 
 The API registers Wolverine through the shared `AddInteliBillWolverine` (in-process dispatch only: no transport,
-message store, retry policy or transactional middleware, and no database objects). Conventional handler
-discovery is off; handlers are listed explicitly while routes move to it. `codegen write` is the only JasperFx
+message store, retry policy or transactional middleware, and no database objects). `codegen write` is the only JasperFx
 command the host accepts, so a failed start still prints only the safe `Licensing host failed (<type>).` line.
+
+## HTTP to Wolverine
+
+Routes move one at a time from Minimal API endpoints to MVC controllers that dispatch through Wolverine:
+controller → `IMessageBus.InvokeAsync<ErrorOr<T>>(message, token)` → handler in Licensing.Application. A moved route
+answers exactly as before; the route inventory, bad-input and wire goldens under `tests/backend/licensing/integration/`
+prove it and are never re-recorded for a move. Each route's registration lives in one place in every commit.
+
+- **Controllers** are sealed `ControllerBase` classes, never `[ApiController]`, with the route, policy and name of
+  the endpoint they replace. Values bind explicitly (`[FromRoute]`, `[FromQuery]`, `[FromHeader]`); a JSON body binds
+  `[FromBody]` on an action marked `[Consumes("application/json")]`. Actions return `IResult` through the existing
+  writers (`CatalogueDraftEndpoints.Problem`, `Results.Json`), so JSON keeps the Minimal API options.
+  `LicensingControllerConventionsTests` enforces this.
+- **Bad input** (decided with the first route): controllers answer as Minimal API did, not as MVC does.
+  `AddLicensingControllers` binds route, query and header values with Minimal API's parsing (invariant culture,
+  case-sensitive enums, a repeated or empty value fails, an absent optional value takes its default), reads no form
+  values and runs no MVC model validation. `MinimalApiBindingParityFilter` runs after authentication and
+  authorization and before the action: a binding failure answers an empty 400, or 415 for a body media type no
+  formatter reads. Where Minimal API throws instead (`RouteHandlerOptions.ThrowOnBadRequest`, on in Development), the
+  filter throws the same `BadHttpRequestException` for the safe error middleware. `MinimalApiBindingParityTests` sends
+  the same requests to an endpoint and an action in one host, in Testing and in Development.
+- **Messages** are records in Licensing.Application. One that carries a caller, a proof or a payload overrides
+  `ToString()` so that none of it is printed.
+- **Handlers** are public sealed classes with a `Handle(message, CancellationToken)` method, listed in
+  `LicensingMessaging.Handlers`; conventional discovery stays off. Licensing.Application references no Wolverine
+  type. Wolverine builds a handler from its constructor in a DI scope of its own (never the request's) and ignores
+  service keys: a handler never takes a service that has keyed registrations, such as `TimeProvider`, but a registered
+  wrapper (`SubscriptionStatusClocks`).
+- **Cancellation**: the action passes the token the endpoint passed (`RequestAborted` or `CancellationToken.None`)
+  and no timeout argument. A local `InvokeAsync` ignores that argument and applies no execution timeout.
+- **Failures**: a handler runs once. Its exception reaches `AdminRequestBoundary` and `ExceptionHandlingMiddleware`
+  unchanged. `LicensingMessaging` turns off Wolverine's own failure log and exception span events, which would print
+  the message and the exception text.
+- **Generated code**: Production, and the Testing profile, load the handler classes `codegen write` compiled into the
+  API and refuse to start without one. Test hosts compile at run time unless the integration script generated them.
+
+The Api unit tests under `Messaging/` and the integration classes `WolverineHandlerGraphTests`,
+`RefusedRequestsNeverDispatchTests`, `AccountStatusFailuresRunOnceTests`, `ValidatedMessageTypesTests`,
+`TwoHostsGeneratedHandlersTests` and `LicensingStartupArgumentsTests` pin this behaviour.
 
 ## Surfaces
 
