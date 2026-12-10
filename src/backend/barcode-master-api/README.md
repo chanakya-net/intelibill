@@ -53,6 +53,9 @@ The committed `appsettings.json` contains only logging and `OpenFoodFacts`. Ever
 
 ## Build, run, test
 
+The API directly pins the patched cryptography package used by JWT authentication, rather than relying on
+IdentityModel's older transitive minimum. NuGet vulnerability auditing remains enabled.
+
 From the repository root:
 
 ```bash

@@ -2,7 +2,7 @@
 # of the same commit must produce the same image, and a rollback to a recorded
 # digest is only a rollback if the base cannot move underneath it. Refresh these
 # deliberately, in a reviewed commit.
-FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:2794448a07118a6eaf00f29ab5d2bf44928517ce5ff86505a63a69230374f599 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
 WORKDIR /app
 
 # Copy the root-level property files for NuGet package management
@@ -32,7 +32,7 @@ RUN dotnet run --no-launch-profile --no-restore -c Release -- codegen write \
     && dotnet publish "Intelibill.Api.csproj" --no-restore -c Release -o /app/publish /p:UseAppHost=false
 
 # Use the ASP.NET 11.0 runtime for the final image
-FROM mcr.microsoft.com/dotnet/aspnet:11.0@sha256:ca396ece3f2a2e62c7a03f1d7d710b8bc7e8c9dea5597d091178d9f5bfca13f0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30 AS runtime
 WORKDIR /app
 
 # Installed before the user switch, which needs root. libgssapi-krb5-2 is a

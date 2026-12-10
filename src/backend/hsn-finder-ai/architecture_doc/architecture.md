@@ -13,6 +13,9 @@ merchant API calls it on a cache miss.
 GST registration lookup sends a GSTIN directly to the selected GST provider. The response contains a stable set of
 registration fields and the provider's record. The service has no database.
 
+The container's .NET runtime is pinned by digest and refreshed with the other backend images so runtime
+security fixes reach the service independently of NuGet package updates.
+
 ## Components
 
 | Component | Responsibility |

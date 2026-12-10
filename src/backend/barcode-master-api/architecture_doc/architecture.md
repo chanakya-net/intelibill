@@ -151,6 +151,9 @@ Failure reasons are prefixed: `INVALID:` (request validation), `DUPLICATE:` (bar
 
 ## Authentication And Authorization
 
+The API directly pins IdentityModel's standalone cryptography dependency because its transitive minimum
+can predate security fixes. This service keeps that version in its own csproj, outside root package management.
+
 Product endpoints are protected with:
 
 ```csharp

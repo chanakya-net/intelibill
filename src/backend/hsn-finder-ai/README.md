@@ -88,6 +88,9 @@ Both are loaded after environment variables and override them.
 
 ## Local Docker stack
 
+The image's digest-pinned .NET SDK and runtime are refreshed with the merchant and licensing images;
+a patched host SDK alone does not update a deployed container runtime.
+
 `docker compose --profile full up -d --build` runs it as `hsn-finder` on `http://127.0.0.1:5279`, and points the
 merchant API at it. The stack starts before provider keys are configured. A lookup needs a valid key for its
 provider. Set these in the git-ignored root `.env`:

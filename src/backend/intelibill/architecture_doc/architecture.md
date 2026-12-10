@@ -420,6 +420,10 @@ plus a 7-day Azure Table search copy for shop events:
 
 ## Security invariants
 
+Infrastructure pins IdentityModel's standalone cryptography dependency directly through root Central Package
+Management: the transitive minimum can lag security fixes. Do not remove that floor without checking the
+current advisories. Deployed runtimes are patched independently of standalone NuGet packages.
+
 - No external identity provider. An account exists only after its owner proves an email address or phone number;
   unproved contact details are never credentials.
 - Credentials are stored as hashes, are single-use, and are consumed in the transaction that acts on them.

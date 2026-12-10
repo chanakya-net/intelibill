@@ -111,6 +111,10 @@ and highlights amounts above this threshold. For a walkthrough, see the
 
 ## Build, run, test
 
+NuGet vulnerability auditing remains enabled. Infrastructure explicitly references the patched cryptography
+package used by IdentityModel; keep its security floor in the root `Directory.Packages.props`. Docker SDK and
+runtime digests move together across all backend images.
+
 Run from the repository root.
 
 ```bash

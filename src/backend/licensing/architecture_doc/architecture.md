@@ -301,6 +301,10 @@ Merchant-side enforcement is described in the [merchant backend doc](../../intel
 
 ## Security invariants
 
+Infrastructure pins IdentityModel's standalone cryptography dependency directly through root Central Package
+Management: the transitive minimum can lag security fixes. Do not remove that floor without checking the
+current advisories. Deployed runtimes are patched independently of standalone NuGet packages.
+
 - Separate database, logins and signing keys from the merchant API. The migrator owns the schema; the runtime
   login holds no schema or role authority, and `/health/ready` fails if it does.
 - No public sign-up. Administrators exist only through the bootstrap proof or a platform owner's invitation,
