@@ -140,6 +140,10 @@ internal static class LicensingMessaging
         typeof(ReadCoverageSlotsQueryHandler),
         typeof(RecoverCoverageSlotAssignmentQueryHandler),
         typeof(ReadCoverageSlotForOwnerQueryHandler),
+        typeof(ScheduleCoverageReplacementCommandHandler),
+        typeof(ReadCoverageReplacementsQueryHandler),
+        typeof(RecoverCoverageReplacementQueryHandler),
+        typeof(ReadCoverageReplacementForOwnerQueryHandler),
     ];
 
     /// <summary>

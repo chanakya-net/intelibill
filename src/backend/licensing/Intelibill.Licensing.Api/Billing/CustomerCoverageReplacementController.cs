@@ -1,7 +1,9 @@
+using ErrorOr;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Billing;
 
@@ -12,7 +14,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerCoverageReplacementController(ScheduleCoverageReplacementHandler handler) : ControllerBase
+public sealed class CustomerCoverageReplacementController(IMessageBus bus) : ControllerBase
 {
     private const string Replacements = "subscriptions/{term:guid}/coverage-replacements";
     private const int RequestBodyBytes = 1024;
@@ -24,8 +26,8 @@ public sealed class CustomerCoverageReplacementController(ScheduleCoverageReplac
             CoverageReplacementsV1.OwnerPath(account, shop, replacement));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext,
-                await handler.OwnerAsync(proof, account, shop, replacement, HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageReplacementV1>>(
+                new ReadCoverageReplacementForOwnerQuery(proof, account, shop, replacement), HttpContext.RequestAborted));
     }
 
     [HttpPost(Replacements)]
@@ -35,10 +37,11 @@ public sealed class CustomerCoverageReplacementController(ScheduleCoverageReplac
         var proof = MerchantDelegationRequest.Bind(HttpContext, account, CoverageReplacementsV1.Schedule, HttpMethods.Post,
             CoverageReplacementsV1.Path(account, term));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<ScheduleCoverageReplacementV1>(
-                Request, proof, RequestBodyBytes, ct) is not { } command)
+                Request, proof, RequestBodyBytes, ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return MerchantDelegationRequest.Respond(HttpContext, await handler.ScheduleAsync(proof, account, term, command, ct));
+        var command = new ScheduleCoverageReplacementCommand(proof, account, term, body);
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageReplacementV1>>(command, ct));
     }
 
     [HttpGet(Replacements + "/operations/{key:guid}")]
@@ -48,8 +51,8 @@ public sealed class CustomerCoverageReplacementController(ScheduleCoverageReplac
             $"{CoverageReplacementsV1.Path(account, term)}/operations/{key:D}");
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext,
-                await handler.RecoverAsync(proof, account, term, key, HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageReplacementV1>>(
+                new RecoverCoverageReplacementQuery(proof, account, term, key), HttpContext.RequestAborted));
     }
 
     /// <summary>The first page; a page number in the query binds as it did, and the proof then refuses the query.</summary>
@@ -67,7 +70,7 @@ public sealed class CustomerCoverageReplacementController(ScheduleCoverageReplac
             CoverageReplacementsV1.ReadPath(account, term, page));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext,
-                await handler.ReadAsync(proof, account, term, page, HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageReplacementPreviewV1>>(
+                new ReadCoverageReplacementsQuery(proof, account, term, page), HttpContext.RequestAborted));
     }
 }
