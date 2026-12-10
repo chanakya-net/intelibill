@@ -20,7 +20,7 @@ public sealed class RedeemRecoveryResetCommandHandler(IAdminRecoveryStore store,
         return store.InTransactionAsync<ErrorOr<EnrollmentGrant>>(async token =>
         {
             var admin = await store.LockByEmailAsync(normalizedEmail, token);
-            var verified = AdminRecoveryProofs.PasswordMatches(secrets.Secrets, password, admin?.PasswordHash);
+            var verified = AdminPasswordCheck.PasswordMatches(secrets.Secrets, password, admin?.PasswordHash);
             var now = clock.Time.GetUtcNow();
             var reset = admin is null || digest is null ? null : await store.LockResetAsync(admin.Id, digest, token);
             if (!verified || admin is not { DeactivatedAt: null, MfaEnrolledAt: null } || reset?.IsOpen(now) != true)

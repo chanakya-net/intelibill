@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
@@ -32,7 +30,7 @@ public sealed class WithdrawSubscriptionCancellationCommandHandler(IBillingDeleg
         Guid account, Guid term, WithdrawSubscriptionCancellationV1 request, CancellationToken ct)
     {
         if (!request.IsValid()) return SubscriptionCancellationErrors.Invalid;
-        var digest = Hash(request);
+        var digest = SubscriptionCancellationDetails.Hash(request);
         var receipt = await store.FindReceiptAsync(account, request.OperationKey, ct);
         if (receipt is not null)
             return receipt is { Kind: CancellationReceipt.WithdrawKind } && receipt.ActorId == proof.ActorId
@@ -50,8 +48,16 @@ public sealed class WithdrawSubscriptionCancellationCommandHandler(IBillingDeleg
                 saved.EffectiveAt, at, saved.ShopCount))
             return SubscriptionCancellationErrors.Conflict;
 
-        var withdrawal = new CancellationWithdrawal(account, term, Guid.NewGuid(), saved.Version + 1, saved,
-            request.OperationKey, digest, Hash(new { saved.ChangeId, saved.Version, saved.EffectiveAt, saved.ShopHash }), at);
+        var withdrawal = new CancellationWithdrawal(
+            account,
+            term,
+            Guid.NewGuid(),
+            saved.Version + 1,
+            saved,
+            request.OperationKey,
+            digest,
+            SubscriptionCancellationDetails.Hash(new { saved.ChangeId, saved.Version, saved.EffectiveAt, saved.ShopHash }),
+            at);
         if (!await store.AppendWithdrawalAsync(proof, withdrawal, ct))
             return SubscriptionCancellationErrors.Conflict;
         foreach (var shop in await store.ReadAssignedShopsAsync(account, term, ct))
@@ -65,7 +71,4 @@ public sealed class WithdrawSubscriptionCancellationCommandHandler(IBillingDeleg
         SubscriptionStatusProjection.ActiveCancellation(row) is { } saved
         && SubscriptionStatusProjection.ToFacts(row) is { Evidence: TermEvidenceState.Complete, Basis: SubscriptionBasis.Paid }
             ? saved : null;
-
-    private static string Hash<T>(T value) =>
-        Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value)));
 }

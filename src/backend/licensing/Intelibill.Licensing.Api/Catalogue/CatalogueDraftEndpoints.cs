@@ -4,7 +4,6 @@ using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Bootstrap;
 using Intelibill.Licensing.Application.AdminIdentities;
-using Intelibill.Licensing.Application.Catalogue;
 
 namespace Intelibill.Licensing.Api.Catalogue;
 

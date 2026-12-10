@@ -46,7 +46,8 @@ trap cleanup EXIT
 # Hash of every file that can change an API's generated handlers. Paths are part of the
 # hash, so a rename or move invalidates the cache as well as an edit.
 codegen_fingerprint() {
-  local backend="$1" project="$2"
+  local backend="$1"
+  local project="$2"
   (
     cd "${repository_root}"
     {
@@ -65,7 +66,9 @@ generate_handlers() {
 
 # Writes one API's handlers into its Internal/Generated folder, from the cache when it holds them.
 provide_handlers() {
-  local name="$1" backend="$2" project="$3"
+  local name="$1"
+  local backend="$2"
+  local project="$3"
   local generated="${repository_root}/${project}/Internal/Generated"
   if [[ "${INTEGRATION_CODEGEN_CACHE:-1}" == "0" ]]; then
     generate_handlers "${project}"

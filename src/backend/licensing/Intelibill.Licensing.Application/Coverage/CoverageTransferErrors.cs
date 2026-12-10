@@ -20,4 +20,6 @@ public static class CoverageTransferErrors
         "Only the live owner named by this consent can decide it.");
     public static Error AuthorityUnavailable => Error.Failure("Coverage.TransferAuthorityUnavailable",
         "Shop authority could not be confirmed. Retry this decision.");
+    // The merchant's signed receipt is answered with a bare status, so this code has no description of its own.
+    public static Error ReceiptInvalid => Error.Validation("Coverage.TransferReceiptInvalid");
 }

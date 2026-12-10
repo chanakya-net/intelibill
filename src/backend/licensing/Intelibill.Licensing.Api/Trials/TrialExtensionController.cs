@@ -29,8 +29,8 @@ public sealed class TrialExtensionController(IMessageBus bus, AdminSignInHttp ht
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new PreviewTrialExtensionCommand(body.Caller!, account, shop, body.Value);
-        // Previews and extensions ran to completion behind Minimal API whatever the client did: they still ignore the
-        // request token.
+        // Previews and extensions ignore the request token, as these routes always did: a confirmed extension completes
+        // even if the client disconnects, and a preview confirms nothing.
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<TrialExtensionPreviewV1>>(command, CancellationToken.None));
     }
 

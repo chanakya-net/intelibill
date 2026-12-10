@@ -7,7 +7,7 @@ namespace Intelibill.Licensing.Application.Payments;
 /// the case read and the recovery decision. Reads the review funding and the order's frozen shops; writes nothing.
 /// </summary>
 public sealed class PaymentReviewRecoveryPreviews(IPaymentReviewDecisionStore reviews, ICheckoutOrderStore orders,
-    FulfilPaidOrderHandler fulfilment)
+    FulfilPaidOrderOperation fulfilment)
 {
     internal async Task<PaymentReviewRecoveryPreview> PreviewAsync(Guid account, UnmatchedPayment review,
         CheckoutQuoteV1 quote, StoredPaymentAttempt? attempt, CancellationToken ct)
@@ -30,4 +30,4 @@ public sealed class PaymentReviewRecoveryPreviews(IPaymentReviewDecisionStore re
 }
 
 internal sealed record PaymentReviewRecoveryPreview(string? SourceHash, string? Blocker,
-    FulfilPaidOrderHandler.PaidOrderDecision? Decision);
+    FulfilPaidOrderOperation.PaidOrderDecision? Decision);

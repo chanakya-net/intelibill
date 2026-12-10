@@ -4,7 +4,7 @@ using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.Bootstrap;
 
-public sealed class PrepareBootstrapAdminHandler(IBootstrapStore store, IBootstrapSecrets secrets, TimeProvider clock,
+public sealed class PrepareBootstrapAdminOperation(IBootstrapStore store, IBootstrapSecrets secrets, TimeProvider clock,
     AuditEvidenceFactory audit)
 {
     public Task<ErrorOr<BootstrapSecret>> PrepareAsync(

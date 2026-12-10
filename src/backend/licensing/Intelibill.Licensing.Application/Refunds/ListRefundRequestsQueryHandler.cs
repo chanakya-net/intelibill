@@ -4,7 +4,7 @@ using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Refunds;
 
-/// <summary>Account-scoped read queries for customer refund request status.</summary>
+/// <summary>One page of an account's customer refund requests and their status.</summary>
 public sealed class ListRefundRequestsQueryHandler(IBillingDelegationAccess access, IRefundRequestStore store)
 {
     public Task<ErrorOr<RefundRequestPageV1>> Handle(ListRefundRequestsQuery message, CancellationToken ct)

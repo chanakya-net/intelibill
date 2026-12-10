@@ -32,20 +32,10 @@ public sealed class IdentityMessageTextTests
             new ReviewRecoveryResetCommand(Caller, new AdminRecoveryReview(Secret, Secret, Secret, Secret, Confirmed: true)),
     };
 
+    public static TheoryData<string> Cases => new(Messages.Keys);
+
     [Theory]
-    [InlineData(nameof(SignInAdminCommand))]
-    [InlineData(nameof(RefreshAdminSessionCommand))]
-    [InlineData(nameof(SignOutAdminCommand))]
-    [InlineData(nameof(RedeemRecoveryCodeCommand))]
-    [InlineData(nameof(RedeemRecoveryResetCommand))]
-    [InlineData(nameof(ContinueRecoveryEnrollmentCommand))]
-    [InlineData(nameof(ReviewRecoveryResetCommand))]
-    [InlineData(nameof(ConsumeBootstrapProofCommand))]
-    [InlineData(nameof(ResumeBootstrapEnrollmentCommand))]
-    [InlineData(nameof(StartMfaEnrollmentCommand))]
-    [InlineData(nameof(CompleteMfaEnrollmentCommand))]
-    [InlineData(nameof(InviteAdminCommand))]
-    [InlineData(nameof(AcceptAdminInvitationCommand))]
+    [MemberData(nameof(Cases))]
     public void A_message_holding_a_secret_prints_only_its_type_name(string name)
     {
         var message = Messages[name]();
@@ -55,16 +45,5 @@ public sealed class IdentityMessageTextTests
         Assert.Equal(name, message.GetType().Name);
         Assert.Equal(name, text);
         Assert.DoesNotContain(Secret, text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Every_listed_message_has_a_case()
-    {
-        var cases = typeof(IdentityMessageTextTests).GetMethod(nameof(A_message_holding_a_secret_prints_only_its_type_name))!
-            .GetCustomAttributes(typeof(InlineDataAttribute), inherit: false)
-            .Cast<InlineDataAttribute>()
-            .Select(data => (string)data.Data[0]!);
-
-        Assert.Equal(Messages.Keys.Order(StringComparer.Ordinal), cases.Order(StringComparer.Ordinal));
     }
 }

@@ -6,7 +6,7 @@ using Intelibill.Licensing.Application.Documents;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
-using static Intelibill.Licensing.Api.Payments.AdminManualPaymentEndpoints;
+using static Intelibill.Licensing.Api.AdminIdentities.ProviderConsoleRequests;
 
 namespace Intelibill.Licensing.Api.Documents;
 
@@ -55,8 +55,8 @@ public sealed class AdminBillingDocumentController(IMessageBus bus, AdminSignInH
         var body = await BillingDocumentMultipart.ReadAsync(HttpContext);
         if (body.IsError) return Problem(HttpContext, body.FirstError);
         var input = body.Value;
-        // A started upload ran to completion behind Minimal API whatever the client did: it still ignores the request
-        // token.
+        // A started upload completes even if the client disconnects, so a confirmed change is never half-applied: it
+        // ignores the request token.
         var result = await bus.InvokeAsync<ErrorOr<BillingDocumentUpload>>(
             new UploadBillingDocumentCommand(caller, account, order, input.Command, input.FileName, input.Content),
             CancellationToken.None);
@@ -87,8 +87,8 @@ public sealed class AdminBillingDocumentController(IMessageBus bus, AdminSignInH
         var body = await BillingDocumentMultipart.ReadSupersedeAsync(HttpContext);
         if (body.IsError) return Problem(HttpContext, body.FirstError);
         var input = body.Value;
-        // A started correction ran to completion behind Minimal API whatever the client did: it still ignores the
-        // request token.
+        // A started correction completes even if the client disconnects, so a confirmed change is never half-applied:
+        // it ignores the request token.
         var result = await bus.InvokeAsync<ErrorOr<BillingDocumentUpload>>(
             new SupersedeBillingDocumentCommand(caller, account, order, predecessor, input.Command, input.FileName,
                 input.Content),

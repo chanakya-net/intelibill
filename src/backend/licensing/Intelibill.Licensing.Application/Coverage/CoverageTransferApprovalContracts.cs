@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Coverage;
@@ -24,4 +25,15 @@ public interface ICoverageTransferApprovalStore
         DateTimeOffset mfa, CancellationToken ct);
     Task<TransferSummary[]> ListAdminAsync(Guid source, CancellationToken ct);
     Task<ErrorOr<TransferReview>> ReviewAsync(Guid source, Guid transfer, CancellationToken ct);
+}
+
+/// <summary>
+/// The answer to an approval whose operation key is already recorded, shared by the approval handler and the store that
+/// records the decision.
+/// </summary>
+public static class CoverageTransferApprovals
+{
+    public static ErrorOr<StoredTransferApproval> Replay(StoredTransferApproval prior, AdminSessionCaller caller,
+        Guid transfer, string hash) => prior.Actor == caller.AdminId && prior.Hash == hash && prior.Approval.TransferId == transfer
+        ? prior : BillingAccountErrors.PayloadMismatch;
 }

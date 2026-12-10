@@ -29,7 +29,8 @@ public sealed class CatalogueRetirementController(IMessageBus bus, AdminSignInHt
         if (!MatchesSession(HttpContext, caller))
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new RetirePlanVersionCommand(caller, planId, versionId, body.Value);
-        // The retirement ran to completion behind Minimal API whatever the client did: it still ignores the request token.
+        // The retirement completes even if the client disconnects, so a confirmed change is never half-applied: it
+        // ignores the request token.
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<PlanRetirementView>>(command, CancellationToken.None));
     }
 

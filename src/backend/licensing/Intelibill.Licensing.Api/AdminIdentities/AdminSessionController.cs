@@ -25,7 +25,7 @@ public sealed class AdminSessionController(AdminSignInHttp http, AdminAccessToke
         if (ProviderSessions.ReadCaller(User) is not { } caller) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var query = Request.Query;
         if (query.Any(pair => (pair.Key != "pageSize" && pair.Key != "cursor") || pair.Value.Count != 1))
-            return Problem(HttpContext, AdminDeviceSessions.InvalidQuery);
+            return Problem(HttpContext, AdminDeviceSessionErrors.InvalidQuery);
         var list = new ListAdminDeviceSessionsQuery(caller, query["pageSize"].FirstOrDefault(), query["cursor"].FirstOrDefault());
         var result = await bus.InvokeAsync<ErrorOr<AdminDeviceSessionPage>>(list, HttpContext.RequestAborted);
         return result.IsError ? Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);

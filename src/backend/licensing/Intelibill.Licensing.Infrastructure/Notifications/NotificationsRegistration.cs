@@ -29,9 +29,6 @@ internal static class NotificationsRegistration
             provider.GetRequiredService<IMerchantNoticeRecipientAuthority>(),
             provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
             provider.GetRequiredService<TimeProvider>()));
-        services.AddScoped(provider => new BillingContactConsentHandler(
-            provider.GetRequiredService<IBillingContactStore>(),
-            provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey)));
         services.AddOptions<BillingEmailOptions>().BindConfiguration("BillingEmail");
         services.TryAddKeyedSingleton<TimeProvider>(BillingNotificationWorker.LeaseClock, TimeProvider.System);
         services.AddScoped<NotificationEmailDeliveryStore>();

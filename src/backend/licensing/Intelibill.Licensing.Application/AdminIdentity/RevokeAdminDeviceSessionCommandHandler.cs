@@ -16,6 +16,6 @@ public sealed class RevokeAdminDeviceSessionCommandHandler(IAdminSessionStore se
             _ => null,
         };
         return code is { } selected ? sessions.RevokeDeviceAsync(caller, targetId, selected, token)
-            : Task.FromResult<ErrorOr<Success>>(AdminDeviceSessions.ReasonRequired);
+            : Task.FromResult<ErrorOr<Success>>(AdminDeviceSessionErrors.ReasonRequired);
     }
 }

@@ -1,4 +1,3 @@
-using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Shared.Contracts.V1;
 
@@ -13,7 +12,7 @@ public interface ICapacityIncreaseStore
 }
 
 /// <summary>Account-locked settlement. A null command leaves the verified funds in P03 paid review.</summary>
-public sealed class ApplyCapacityIncreaseHandler(ICapacityIncreaseStore store, ICapacityChangeQuoteStore quotes)
+public sealed class ApplyCapacityIncreaseOperation(ICapacityIncreaseStore store, ICapacityChangeQuoteStore quotes)
 {
     public async Task<CapacityReservationV1?> PrepareAsync(CheckoutQuoteV1 order, DateTimeOffset earliest,
         DateTimeOffset latest, DateTimeOffset now, CancellationToken ct)

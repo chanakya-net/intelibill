@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Licensing.Application.Changes;
@@ -40,7 +39,7 @@ public sealed class DelegationMessageTextTests
         [nameof(AcceptBillingOwnershipTransferCommand)] = () => new AcceptBillingOwnershipTransferCommand(
             Proof, Guid.NewGuid(), new AcceptBillingOwnershipTransferV1(Guid.NewGuid(), 1, Secret, true)),
         [nameof(ApplyShopTrialConsentCommand)] = () => new ApplyShopTrialConsentCommand(
-            (ShopTrialConsentV1)RuntimeHelpers.GetUninitializedObject(typeof(ShopTrialConsentV1)),
+            Body<ShopTrialConsentV1>(),
             new TrialDeliveryProof(Guid.NewGuid(), DateTimeOffset.UnixEpoch, Secret)),
         [nameof(AssignCoverageSlotCommand)] = () => new AssignCoverageSlotCommand(
             Proof, Guid.NewGuid(), Guid.NewGuid(), Body<AssignUnusedCoverageSlotV1>()),
@@ -71,30 +70,10 @@ public sealed class DelegationMessageTextTests
             Proof, Guid.NewGuid(), Guid.NewGuid(), Body<ReopeningOwnerRequestV1>()),
     };
 
+    public static TheoryData<string> Cases => new(Messages.Keys);
+
     [Theory]
-    [InlineData(nameof(ReadBillingAccountAccessQuery))]
-    [InlineData(nameof(CreateBillingAccountCommand))]
-    [InlineData(nameof(IssueBillingInvitationCommand))]
-    [InlineData(nameof(AcceptBillingInvitationCommand))]
-    [InlineData(nameof(EditBillingMemberNameCommand))]
-    [InlineData(nameof(RemoveBillingManagerCommand))]
-    [InlineData(nameof(IssueBillingOwnershipTransferCommand))]
-    [InlineData(nameof(AcceptBillingOwnershipTransferCommand))]
-    [InlineData(nameof(ApplyShopTrialConsentCommand))]
-    [InlineData(nameof(AssignCoverageSlotCommand))]
-    [InlineData(nameof(ScheduleCoverageReplacementCommand))]
-    [InlineData(nameof(RequestCoverageReplacementExceptionCommand))]
-    [InlineData(nameof(RequestCoverageTransferCommand))]
-    [InlineData(nameof(DecideCoverageTransferConsentCommand))]
-    [InlineData(nameof(CreateCapacityChangeQuoteCommand))]
-    [InlineData(nameof(ConvertCapacityQuoteCommand))]
-    [InlineData(nameof(CreateCapacityReductionOrderCommand))]
-    [InlineData(nameof(ResolveCapacityReductionCommand))]
-    [InlineData(nameof(ScheduleSubscriptionCancellationCommand))]
-    [InlineData(nameof(WithdrawSubscriptionCancellationCommand))]
-    [InlineData(nameof(CloseShopCommand))]
-    [InlineData(nameof(ConfirmAccountClosureCommand))]
-    [InlineData(nameof(RecordReopeningConsentCommand))]
+    [MemberData(nameof(Cases))]
     public void A_message_holding_a_secret_prints_only_its_type_name(string name)
     {
         var message = Messages[name]();
@@ -106,17 +85,5 @@ public sealed class DelegationMessageTextTests
         Assert.DoesNotContain(Secret, text, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Every_listed_message_has_a_case()
-    {
-        var cases = typeof(DelegationMessageTextTests).GetMethod(nameof(A_message_holding_a_secret_prints_only_its_type_name))!
-            .GetCustomAttributes(typeof(InlineDataAttribute), inherit: false)
-            .Cast<InlineDataAttribute>()
-            .Select(data => (string)data.Data[0]!);
-
-        Assert.Equal(Messages.Keys.Order(StringComparer.Ordinal), cases.Order(StringComparer.Ordinal));
-    }
-
-    // A request body is built without running its constructor: the proof's canary is what each case must not print.
-    private static T Body<T>() where T : class => (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
+    private static T Body<T>() where T : class => CanaryBodies.Create<T>(Secret);
 }

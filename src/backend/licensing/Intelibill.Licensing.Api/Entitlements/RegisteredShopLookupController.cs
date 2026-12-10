@@ -1,7 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
-using Intelibill.Licensing.Api.Payments;
 using Intelibill.Licensing.Application.Registrations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -26,13 +25,13 @@ public sealed class RegisteredShopLookupController(AdminSignInHttp http, IMessag
         Response.Headers.CacheControl = "no-store";
         if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused)
             return refused;
-        if (AdminManualPaymentEndpoints.Caller(HttpContext) is not { } caller)
-            return AdminManualPaymentEndpoints.SessionEnded(HttpContext);
+        if (ProviderConsoleRequests.Caller(HttpContext) is not { } caller)
+            return ProviderConsoleRequests.SessionEnded(HttpContext);
         var body = await CatalogueDraftEndpoints.ReadAsync<RegisteredShopRequest>(HttpContext, BodyLimit);
         if (body.Refusal is { } invalid)
             return invalid;
         var query = new ReadRegisteredShopsQuery(caller, body.Value);
-        return AdminManualPaymentEndpoints.Respond(HttpContext,
+        return ProviderConsoleRequests.Respond(HttpContext,
             await bus.InvokeAsync<ErrorOr<RegisteredShopPage>>(query, HttpContext.RequestAborted));
     }
 }

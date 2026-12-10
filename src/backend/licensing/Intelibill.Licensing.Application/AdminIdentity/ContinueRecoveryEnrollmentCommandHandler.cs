@@ -22,7 +22,7 @@ public sealed class ContinueRecoveryEnrollmentCommandHandler(IAdminRecoveryStore
         return store.InTransactionAsync<ErrorOr<EnrollmentGrant>>(async token =>
         {
             var admin = await store.LockByEmailAsync(normalizedEmail, token);
-            var verified = AdminRecoveryProofs.PasswordMatches(secrets.Secrets, password, admin?.PasswordHash);
+            var verified = AdminPasswordCheck.PasswordMatches(secrets.Secrets, password, admin?.PasswordHash);
             var now = clock.Time.GetUtcNow();
             if (!verified || admin is not { DeactivatedAt: null, MfaEnrolledAt: null, RecoveryContinuationDigest: { } saved }
                 || digest is null || !CryptographicOperations.FixedTimeEquals(Convert.FromHexString(digest), Convert.FromHexString(saved)))

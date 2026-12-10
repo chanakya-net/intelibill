@@ -1,7 +1,6 @@
 using System.Text.Json.Serialization;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
-using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Coverage;
@@ -35,7 +34,7 @@ public sealed class ApproveCoverageTransferCommandHandler(ICoverageTransferAppro
         var prior = await InScopeAsync<StoredTransferApproval?>(caller, source, true,
             async token => await store.LookupAsync(source, request.OperationKey, token), ct);
         if (prior.IsError) return prior.Errors;
-        if (prior.Value is { } saved) return Replay(saved, caller, transfer, hash);
+        if (prior.Value is { } saved) return CoverageTransferApprovals.Replay(saved, caller, transfer, hash);
         var preview = await InScopeAsync(caller, source, false, token => store.ReviewAsync(source, transfer, token), ct);
         if (preview.IsError) return preview.Errors;
         var p = preview.Value;
@@ -56,10 +55,6 @@ public sealed class ApproveCoverageTransferCommandHandler(ICoverageTransferAppro
             return decision;
         }, ct);
     }
-
-    public static ErrorOr<StoredTransferApproval> Replay(StoredTransferApproval prior, AdminSessionCaller caller,
-        Guid transfer, string hash) => prior.Actor == caller.AdminId && prior.Hash == hash && prior.Approval.TransferId == transfer
-        ? prior : BillingAccountErrors.PayloadMismatch;
 
     private Task<ErrorOr<T>> InScopeAsync<T>(AdminSessionCaller caller, Guid source, bool recentMfa,
         Func<CancellationToken, Task<ErrorOr<T>>> work, CancellationToken ct) =>

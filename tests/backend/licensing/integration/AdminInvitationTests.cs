@@ -35,7 +35,11 @@ public sealed partial class AdminInvitationTests(LicensingPostgreSqlFixture data
     private const string Capability = "admin.invitations.manage";
     private static readonly Regex Link = new(@"https://localhost/auth/invitation#token=(i1_[A-Za-z0-9_-]{86})(?![A-Za-z0-9_-])");
 
-    private sealed record Provider(NpgsqlConnectionStringBuilder Runtime, Guid OwnerId, string Session, OwnerBootstrapTests.TestClock Clock);
+    private sealed record Provider(
+        NpgsqlConnectionStringBuilder Runtime,
+        Guid OwnerId,
+        string Session,
+        OwnerBootstrapTests.TestClock Clock);
 
     private static string NewPassword() => "Fixture-" + Guid.NewGuid().ToString("N");
 
@@ -49,7 +53,7 @@ public sealed partial class AdminInvitationTests(LicensingPostgreSqlFixture data
         await using (var preparer = new LicensingApiFactory(migrator, clock: clock))
         await using (var scope = preparer.Services.CreateAsyncScope())
         {
-            var proof = await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminHandler>()
+            var proof = await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminOperation>()
                 .PrepareAsync("fixture.owner@example.test", "AdminInvitation-fixture-attestation", Origin, false, CancellationToken.None);
             var owner = await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync<ErrorOr<EnrollmentGrant>>(
                 new ConsumeBootstrapProofCommand(proof.Value.Value, NewPassword(), Origin), CancellationToken.None);

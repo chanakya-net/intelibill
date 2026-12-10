@@ -57,18 +57,10 @@ public sealed class ProviderPaymentMessageTextTests
             Caller, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Correction, Secret, Bytes),
     };
 
+    public static TheoryData<string> Cases => new(Messages.Keys);
+
     [Theory]
-    [InlineData(nameof(SelectPaymentProviderCommand))]
-    [InlineData(nameof(PreviewManualPaymentCommand))]
-    [InlineData(nameof(ConfirmManualPaymentCommand))]
-    [InlineData(nameof(DecidePaymentReviewCommand))]
-    [InlineData(nameof(RecheckRefundRequestCommand))]
-    [InlineData(nameof(PreviewRefundApprovalCommand))]
-    [InlineData(nameof(ApproveRefundCommand))]
-    [InlineData(nameof(PreviewBillingDocumentUploadCommand))]
-    [InlineData(nameof(UploadBillingDocumentCommand))]
-    [InlineData(nameof(PreviewBillingDocumentSupersessionCommand))]
-    [InlineData(nameof(SupersedeBillingDocumentCommand))]
+    [MemberData(nameof(Cases))]
     public void A_message_holding_a_secret_prints_only_its_type_name(string name)
     {
         var message = Messages[name]();
@@ -78,17 +70,5 @@ public sealed class ProviderPaymentMessageTextTests
         Assert.Equal(name, message.GetType().Name);
         Assert.Equal(name, text);
         Assert.DoesNotContain(Secret, text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Every_listed_message_has_a_case()
-    {
-        var cases = typeof(ProviderPaymentMessageTextTests)
-            .GetMethod(nameof(A_message_holding_a_secret_prints_only_its_type_name))!
-            .GetCustomAttributes(typeof(InlineDataAttribute), inherit: false)
-            .Cast<InlineDataAttribute>()
-            .Select(data => (string)data.Data[0]!);
-
-        Assert.Equal(Messages.Keys.Order(StringComparer.Ordinal), cases.Order(StringComparer.Ordinal));
     }
 }

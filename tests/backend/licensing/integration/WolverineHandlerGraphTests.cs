@@ -10,8 +10,8 @@ using Wolverine.Runtime.Handlers;
 namespace Intelibill.Licensing.Integration.Tests;
 
 /// <summary>
-/// Licensing turns Wolverine's conventional discovery off: a class becomes a message handler only by being listed in
-/// the licensing messaging setup, never because its name ends in <c>Handler</c> (Licensing.Application has many).
+/// Licensing discovers its handlers by convention in Licensing.Application, as merchant does. The discovered set must be
+/// exactly the handlers controllers dispatch to: an inner workflow named <c>*Handler</c> would become a handler too.
 /// </summary>
 public sealed partial class WolverineHandlerGraphTests
 {

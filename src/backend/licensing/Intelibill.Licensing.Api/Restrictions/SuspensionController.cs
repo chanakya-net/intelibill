@@ -39,8 +39,8 @@ public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) 
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
         var command = new ConfirmSuspensionCommand(body.Caller!, account, body.Value);
-        // Suspensions and releases ran to completion behind Minimal API whatever the client did: they still ignore the
-        // request token.
+        // Suspensions and releases complete even if the client disconnects, so a confirmed change is never
+        // half-applied: they ignore the request token.
         var result = await bus.InvokeAsync<ErrorOr<SuspensionOutcome>>(command, CancellationToken.None);
         return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError)
             : Respond<SuspensionStatus>(HttpContext, result.Value.Status, result.Value.Created ? 201 : 200);

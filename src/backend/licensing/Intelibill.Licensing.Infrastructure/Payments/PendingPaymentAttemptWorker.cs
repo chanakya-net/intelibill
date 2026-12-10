@@ -42,7 +42,7 @@ internal sealed partial class PendingPaymentAttemptWorker(IServiceScopeFactory s
             var pending = services.GetRequiredService<IPendingPaymentAttemptStore>();
             if (await pending.ClaimAsync(clock.GetUtcNow(), ct) is not { } lease)
                 return;
-            await services.GetRequiredService<ReconcilePaymentHandler>().HandleLeaseAsync(lease, ct);
+            await services.GetRequiredService<ReconcilePaymentOperation>().RunLeaseAsync(lease, ct);
         }
     }
 

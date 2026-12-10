@@ -1,19 +1,11 @@
-using Intelibill.Licensing.Api.Documents;
-using Intelibill.Licensing.Api.Restrictions;
-using Intelibill.Licensing.Api.Entitlements;
-using Intelibill.Licensing.Api.Trials;
-using Intelibill.Licensing.Api.Payments;
-using Intelibill.Licensing.Api.Refunds;
 using Intelibill.Licensing.Api.Billing;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Audit;
 using Intelibill.Licensing.Api.Bootstrap;
-using Intelibill.Licensing.Api.Notifications;
 using Intelibill.Licensing.Api.Observability;
 using Intelibill.Licensing.Api.Messaging;
 using Intelibill.Licensing.Api.Mvc;
 using Intelibill.Licensing.Api.Realtime;
-using Intelibill.Licensing.Api.Reporting;
 using Intelibill.Licensing.Application;
 using Intelibill.Licensing.Infrastructure;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -86,8 +78,8 @@ public sealed class Program
             options.Cookie.Path = BootstrapHttp.Path;
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         });
-        // In-process dispatch only. Handlers are listed explicitly until every route is converted.
-        builder.Services.AddLicensingMessaging(typeof(Program).Assembly, LicensingMessaging.Handlers);
+        // In-process dispatch only: controllers invoke the handlers Wolverine discovers in Licensing.Application.
+        builder.Services.AddLicensingMessaging(typeof(Program).Assembly, LicensingMessaging.HandlerAssembly);
 
         var app = builder.Build();
         // First, so every failure — probes included — answers the shared safe envelope.

@@ -106,9 +106,9 @@ public sealed class StartCheckoutPaymentCommandHandler(
             return;
         }
         var session = await PaymentGatewayCall.RunAsync(token => gateway.CreateCheckoutAsync(
-            ReconcilePaymentHandler.Request(attempt), token), ct);
+            ReconcilePaymentOperation.Request(attempt), token), ct);
         if (session is not { Outcome: GatewayOutcome.Succeeded, Value: { } value } ||
-            !ReconcilePaymentHandler.ValidSession(value))
+            !ReconcilePaymentOperation.ValidSession(value))
             return;
         await store.InAttemptScopeAsync<Success>(attempt.AccountId, attempt.AttemptId, true, async token =>
         {

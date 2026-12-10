@@ -42,7 +42,8 @@ internal sealed partial class CoverageReplacementStore(LicensingDbContext db, IC
                 """).SingleAsync(ct);
         return new CoverageReplacementPreviewV1(term, source.Capacity, members, source.EndsAt, canSchedule,
             [.. covered.Select(s => new ReplacementCoveredShopV1(s.ShopId, s.Name, deadlines.GetValueOrDefault((s.ShopId, s.RequestId))))],
-            [.. shops.Take(size)], [.. changes.Take(size)], changes.Length > size || source.Shops.Length - offset > size || shops.Length > size);
+            [.. shops.Take(size)], [.. changes.Take(size)],
+            changes.Length > size || source.Shops.Length - offset > size || shops.Length > size);
     }
 
     private sealed record Deadline(Guid ShopId, Guid AffiliationRequestId, DateTimeOffset? ValidUntil);

@@ -44,7 +44,8 @@ public sealed class ReopeningController(IMessageBus bus, AdminSignInHttp http) :
         if (!MatchesSession(HttpContext, body.Caller!))
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new ConfirmReopeningCommand(body.Caller!, account, closure, shop, body.Value);
-        // The review ran to completion behind Minimal API whatever the client did: it still ignores the request token.
+        // The review completes even if the client disconnects, so a confirmed change is never half-applied: it ignores
+        // the request token.
         var result = await bus.InvokeAsync<ErrorOr<ReopeningOutcome>>(command, CancellationToken.None);
         if (result.IsError) return CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError);
         Response.Headers.CacheControl = "no-store";

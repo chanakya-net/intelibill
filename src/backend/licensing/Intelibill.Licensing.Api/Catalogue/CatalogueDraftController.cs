@@ -34,7 +34,8 @@ public sealed class CatalogueDraftController(IMessageBus bus, AdminSignInHttp ht
         var body = await CatalogueDraftEndpoints.ReadAsync<PlanDraftRequest>(HttpContext);
         if (body.Refusal is not null) return body.Refusal;
         var command = new SavePlanDraftCommand(body.Caller!, planId, body.Value);
-        // Saves ran to completion behind Minimal API whatever the client did: they still ignore the request token.
+        // Saves complete even if the client disconnects, so a confirmed change is never half-applied: they ignore the
+        // request token.
         var result = await bus.InvokeAsync<ErrorOr<PlanDraftSaved>>(command, CancellationToken.None);
         return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError)
             : Results.Json(result.Value.Item, statusCode: result.Value.Created ? 201 : 200);

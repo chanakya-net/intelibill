@@ -3,7 +3,7 @@ using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Payments;
 
-public sealed partial class FulfilPaidOrderHandler
+public sealed partial class FulfilPaidOrderOperation
 {
     internal async Task<PaidOrderDecision> DecideReviewAsync(CheckoutQuoteV1 quote, UnmatchedPayment review,
         CheckoutSource source, ReviewFundingTime timing, StoredPaymentAttempt? attempt, CancellationToken ct)

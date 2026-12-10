@@ -1,8 +1,7 @@
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Realtime;
 using Microsoft.AspNetCore.Http.Connections;
 
-namespace Intelibill.Licensing.Api.Entitlements;
+namespace Intelibill.Licensing.Api.Realtime;
 
 internal static class ShopRegistrationEndpoints
 {
@@ -13,6 +12,6 @@ internal static class ShopRegistrationEndpoints
             options.Transports = HttpTransportType.WebSockets;
             options.CloseOnAuthenticationExpiration = true;
         }).RequireAuthorization(ProviderSessions.StatusPolicy)
-            .RequireAuthorization(policy => policy.RequireClaim(ProviderSessions.CapabilityClaim, "shop-registrations.read"));
+            .RequireAuthorization(ProviderSessions.ShopRegistrationReadPolicy);
     }
 }

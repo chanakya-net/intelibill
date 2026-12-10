@@ -98,7 +98,7 @@ public sealed class CataloguePublicationBrowserTests(LicensingPostgreSqlFixture 
         CancellationToken token)
     {
         await using var scope = services.CreateAsyncScope();
-        var proof = await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminHandler>()
+        var proof = await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminOperation>()
             .PrepareAsync("admin-recovery-owner@example.test", "catalogue-publication-local-fixture", origin, true, token);
         Assert.False(proof.IsError);
         var path = Path.Combine(evidence, "proof");

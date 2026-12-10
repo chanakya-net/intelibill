@@ -152,8 +152,8 @@ public sealed partial class PaymentWebhooksTests
     private static async Task<GatewayInboxResolution?> ProcessAsync(IServiceProvider services, GatewayInboxLease lease)
     {
         await using var scope = services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<ProcessGatewayInboxHandler>()
-            .HandleAsync(lease, CancellationToken.None);
+        return await scope.ServiceProvider.GetRequiredService<ProcessGatewayInboxOperation>()
+            .RunAsync(lease, CancellationToken.None);
     }
 
     private static async Task RecordAsync(string name, object observations)

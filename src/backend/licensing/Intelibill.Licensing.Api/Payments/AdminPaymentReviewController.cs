@@ -5,7 +5,7 @@ using Intelibill.Licensing.Application.Payments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
-using static Intelibill.Licensing.Api.Payments.AdminManualPaymentEndpoints;
+using static Intelibill.Licensing.Api.AdminIdentities.ProviderConsoleRequests;
 
 namespace Intelibill.Licensing.Api.Payments;
 
@@ -41,8 +41,8 @@ public sealed class AdminPaymentReviewController(IMessageBus bus, AdminSignInHtt
             return SessionEnded(HttpContext);
         var body = await CatalogueDraftEndpoints.ReadAsync<ReviewPaymentCommand>(HttpContext, 4096);
         if (body.Refusal is not null) return body.Refusal;
-        // A started decision ran to completion behind Minimal API whatever the client did: it still ignores the
-        // request token.
+        // A started decision completes even if the client disconnects, so a confirmed change is never half-applied: it
+        // ignores the request token.
         var result = await bus.InvokeAsync<ErrorOr<PaymentReviewOutcome>>(
             new DecidePaymentReviewCommand(caller, account, id, body.Value), CancellationToken.None);
         return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError)

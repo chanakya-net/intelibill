@@ -24,8 +24,7 @@ public sealed partial class AdminRecoveryController(IMessageBus bus, AdminSignIn
 {
     private const int MaxRequestBytes = 4096;
 
-    // The category the recovery events have always been written under, before the handler was split per message.
-    private readonly ILogger logger = loggers.CreateLogger("Intelibill.Licensing.Application.AdminIdentities.AdminRecoveryHandler");
+    private readonly ILogger logger = loggers.CreateLogger(AdminIdentityLogCategories.Recovery);
 
     [HttpPost("auth/recovery/code")]
     [AllowAnonymous]

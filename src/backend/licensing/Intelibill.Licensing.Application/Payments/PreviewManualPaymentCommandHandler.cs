@@ -8,7 +8,7 @@ namespace Intelibill.Licensing.Application.Payments;
 /// without writing.
 /// </summary>
 public sealed class PreviewManualPaymentCommandHandler(IManualPaymentStore store, ManualPaymentInputs inputs,
-    FulfilPaidOrderHandler fulfilment)
+    FulfilPaidOrderOperation fulfilment)
 {
     public Task<ErrorOr<ManualPaymentPreview>> Handle(PreviewManualPaymentCommand message, CancellationToken ct)
     {

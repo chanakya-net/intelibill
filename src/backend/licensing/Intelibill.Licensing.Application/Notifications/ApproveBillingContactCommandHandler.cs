@@ -42,5 +42,5 @@ public sealed class ApproveBillingContactCommandHandler(
     private static bool IsValidApproveRequest(ApproveBillingContactRequestV1 request) =>
         request.OperationKey != Guid.Empty
         && (request.MerchantUserId is null || request.MerchantUserId != Guid.Empty)
-        && BillingContactConsentHandler.IsValidEmail(request.Email);
+        && BillingContactEmailRule.IsValidEmail(request.Email);
 }

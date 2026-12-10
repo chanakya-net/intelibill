@@ -85,7 +85,7 @@ public sealed class GatedRouteCheckOrderTests(LicensingPostgreSqlFixture databas
         await using var api = new LicensingApiFactory(runtime, clock: clock, settings: settings);
         await using (var scope = api.Services.CreateAsyncScope())
         {
-            var prepared = await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminHandler>()
+            var prepared = await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminOperation>()
                 .PrepareAsync(OwnerEmail, "GatedRouteCheckOrder-fixture", SessionRefreshCookieBrowser.Origin, false,
                     CancellationToken.None);
             Assert.False(prepared.IsError);

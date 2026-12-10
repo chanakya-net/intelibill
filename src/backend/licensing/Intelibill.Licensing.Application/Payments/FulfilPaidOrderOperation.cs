@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.BillingAccounts;
-using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Payments;
@@ -12,11 +11,11 @@ public enum FulfilmentOutcome { AlreadyRecorded, Rejected, NeedsReview, Pending,
 /// one paid term for the complete frozen package, its shop links, audit event and entitlement outbox snapshots in
 /// one transaction. A payment already recorded for the attempt returns without writing again.
 /// </summary>
-public sealed partial class FulfilPaidOrderHandler(IPaymentStore store, ICheckoutOrderStore orders, IPaymentReviewStore reviews,
-    IPaymentConfirmationStore confirmations, Changes.ApplyCapacityIncreaseHandler increases,
+public sealed partial class FulfilPaidOrderOperation(IPaymentStore store, ICheckoutOrderStore orders, IPaymentReviewStore reviews,
+    IPaymentConfirmationStore confirmations, Changes.ApplyCapacityIncreaseOperation increases,
     Changes.IScheduledCapacityReductionStore reductions, TimeProvider lifecycle)
 {
-    public Task<ErrorOr<FulfilmentOutcome>> HandleAsync(StoredPaymentAttempt attempt, PaymentObservation payment,
+    public Task<ErrorOr<FulfilmentOutcome>> RunAsync(StoredPaymentAttempt attempt, PaymentObservation payment,
         CancellationToken ct) =>
         store.InAttemptScopeAsync<FulfilmentOutcome>(attempt.AccountId, attempt.AttemptId, true,
             token => ApplyAsync(attempt, payment, token), ct);

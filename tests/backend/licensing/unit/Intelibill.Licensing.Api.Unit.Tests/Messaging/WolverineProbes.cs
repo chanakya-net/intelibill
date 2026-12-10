@@ -197,18 +197,12 @@ internal static class WolverineProbes
 {
     internal const string Sentinel = "SENTINEL-signed-proof-7f3c9a1e";
 
-    internal static readonly Type[] Handlers =
-    [
-        typeof(FailingProbeHandler), typeof(SlowProbeHandler), typeof(CommitProbeHandler), typeof(ScopeProbeHandler),
-        typeof(EchoProbeHandler), typeof(AbandonedProbeHandler),
-    ];
-
     /// <summary>Licensing's Wolverine setup with the probe handlers, compiled at run time in any environment.</summary>
     internal static void AddProbeMessaging(IServiceCollection services)
     {
         services.AddSingleton<ProbeRecorder>();
         services.AddScoped<ScopedProbe>();
-        services.AddLicensingMessaging(typeof(WolverineProbes).Assembly, Handlers);
+        services.AddLicensingMessaging(typeof(WolverineProbes).Assembly, typeof(WolverineProbes).Assembly);
         services.CritterStackDefaults(options =>
         {
             options.Production.GeneratedCodeMode = TypeLoadMode.Dynamic;

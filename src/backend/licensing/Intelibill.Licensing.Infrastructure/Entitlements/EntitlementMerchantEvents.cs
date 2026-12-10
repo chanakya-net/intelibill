@@ -23,10 +23,17 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
     private readonly CoverageTransferAcknowledgements applications;
     private readonly CoverageTransferStore transfers;
 
-    internal EntitlementMerchantEvents(LicensingDbContext db, TimeProvider clock, EntitlementPublisher publisher,
-        CapacityReservationAcknowledgements increases, ReductionReservationAcknowledgements reductions, CoverageSlotConsentAcknowledgements slots,
-        ReplacementConsentAcknowledgements replacements, CoverageExceptionAcknowledgements coverageExceptions,
-        CoverageTransferStore transfers, CoverageTransferAcknowledgements applications)
+    internal EntitlementMerchantEvents(
+        LicensingDbContext db,
+        TimeProvider clock,
+        EntitlementPublisher publisher,
+        CapacityReservationAcknowledgements increases,
+        ReductionReservationAcknowledgements reductions,
+        CoverageSlotConsentAcknowledgements slots,
+        ReplacementConsentAcknowledgements replacements,
+        CoverageExceptionAcknowledgements coverageExceptions,
+        CoverageTransferStore transfers,
+        CoverageTransferAcknowledgements applications)
     {
         this.applications = applications;
         this.transfers = transfers;
@@ -40,9 +47,10 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
         this.publisher = publisher;
     }
 
-    public Task<ErrorOr<Success>> TransferReceiptAsync(TransferReceiptV1 r, byte[] body, VerifiedServiceAssertion proof, CancellationToken ct) =>
+    public Task<ErrorOr<Success>> TransferReceiptAsync(TransferReceiptV1 r, byte[] body, VerifiedServiceAssertion proof,
+        CancellationToken ct) =>
         !r.IsValid()
-            ? Task.FromResult<ErrorOr<Success>>(Error.Validation("Coverage.TransferReceiptInvalid"))
+            ? Task.FromResult<ErrorOr<Success>>(CoverageTransferErrors.ReceiptInvalid)
             : InEventAsync(r.SourceAccountId,r.EventId,CoverageTransferApprovalsV1.Receipt,body,proof,
                 token => applications.ReceiveAsync(r,token),ct,r.DestinationAccountId);
 
@@ -68,17 +76,21 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
             : InEventAsync(ack.AccountId, ack.EventId, CoverageReplacementExceptionsV1.ReceiptKind, body, proof,
                 token => coverageExceptions.ApplyReceiptAsync(ack, token), ct);
 
-    public Task<ErrorOr<Success>> ReplacementConsentAsync(ReplacementConsentV1 c, byte[] body, VerifiedServiceAssertion proof, CancellationToken ct)
+    public Task<ErrorOr<Success>> ReplacementConsentAsync(ReplacementConsentV1 c, byte[] body, VerifiedServiceAssertion proof,
+        CancellationToken ct)
     {
-        if (c.Kind is not ("Accepted" or "Revoked") || c.SchemaVersion != 1 || c.EventId == Guid.Empty || c.ReplacementId == Guid.Empty || c.AccountId == Guid.Empty ||
+        if (c.Kind is not ("Accepted" or "Revoked") || c.SchemaVersion != 1 || c.EventId == Guid.Empty ||
+            c.ReplacementId == Guid.Empty || c.AccountId == Guid.Empty ||
             c.TermId == Guid.Empty || c.ShopId == Guid.Empty || c.AffiliationRequestId == Guid.Empty || c.ActorId == Guid.Empty ||
             c.MembershipId == Guid.Empty || c.AuthorityVersion < 0 || c.ActiveMembers < 1 || c.MemberAllowance < 1 ||
             !EntitlementSnapshotsV1.IsDigest(c.SeatHash) || !EntitlementSnapshotsV1.IsInstant(c.RecordedAt))
             return Task.FromResult<ErrorOr<Success>>(CoverageReplacementErrors.Invalid);
-        return InEventAsync(c.AccountId, c.EventId, CoverageReplacementsV1.Kind, body, proof, token => replacements.ApplyAsync(c, token), ct);
+        return InEventAsync(c.AccountId, c.EventId, CoverageReplacementsV1.Kind, body, proof,
+            token => replacements.ApplyAsync(c, token), ct);
     }
 
-    public Task<ErrorOr<Success>> SlotConsentAsync(CoverageSlotConsentV1 c, byte[] body, VerifiedServiceAssertion proof, CancellationToken ct)
+    public Task<ErrorOr<Success>> SlotConsentAsync(CoverageSlotConsentV1 c, byte[] body, VerifiedServiceAssertion proof,
+        CancellationToken ct)
     {
         if (c.SchemaVersion != 1 || c.EventId == Guid.Empty || c.AssignmentId == Guid.Empty || c.AccountId == Guid.Empty ||
             c.TermId == Guid.Empty || c.ShopId == Guid.Empty || c.AffiliationRequestId == Guid.Empty || c.ActorId == Guid.Empty ||

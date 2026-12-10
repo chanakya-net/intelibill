@@ -5,19 +5,25 @@ using Intelibill.Shared.Contracts.V1;
 namespace Intelibill.Licensing.Application.Payments;
 
 /// <summary>Recovers a pinned attempt through provider reads before opening the account-fenced apply transaction.</summary>
-public sealed partial class ReconcilePaymentHandler(IPaymentStore store, IPaymentGatewayResolver gateways,
-    FulfilPaidOrderHandler fulfil, IPendingPaymentAttemptStore pending, IPaymentReviewStore reviews, TimeProvider clock, TimeProvider leaseClock)
+public sealed partial class ReconcilePaymentOperation(
+    IPaymentStore store,
+    IPaymentGatewayResolver gateways,
+    FulfilPaidOrderOperation fulfil,
+    IPendingPaymentAttemptStore pending,
+    IPaymentReviewStore reviews,
+    TimeProvider clock,
+    TimeProvider leaseClock)
 {
     /// <summary>
     /// Reconciles one attempt. A request carrying a browser claim never resolves uncertainty; only a proof-free check
     /// may, and only on the adapter's fresh confirmation that the original order is unpaid.
     /// </summary>
-    public Task<ErrorOr<bool>> HandleAsync(StoredPaymentAttempt attempt, CancellationToken ct,
+    public Task<ErrorOr<bool>> RunAsync(StoredPaymentAttempt attempt, CancellationToken ct,
         IReadOnlyDictionary<string, string>? launcherProof = null, bool launcherClaim = false, bool successClaim = false) =>
         ReconcileAsync(attempt, false, null, new(launcherProof, launcherClaim || launcherProof is not null || successClaim,
             successClaim), ct);
 
-    public async Task<ErrorOr<bool>> HandleLeaseAsync(PendingPaymentLease lease, CancellationToken ct)
+    public async Task<ErrorOr<bool>> RunLeaseAsync(PendingPaymentLease lease, CancellationToken ct)
     {
         var loaded = await store.InAttemptScopeAsync<(StoredPaymentAttempt Attempt, bool Verified)>(lease.AccountId,
             lease.AttemptId, false, async token =>

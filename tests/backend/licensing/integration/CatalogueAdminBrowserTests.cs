@@ -34,7 +34,7 @@ public sealed class CatalogueAdminBrowserTests(LicensingPostgreSqlFixture databa
         var proofFile = Path.Combine(evidence, "proof");
         await using (var scope = licensing.Services.CreateAsyncScope())
         {
-            var proof = await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminHandler>()
+            var proof = await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminOperation>()
                 .PrepareAsync(OwnerEmail, "catalogue-admin-local-fixture", adminWeb.Origin, true, CancellationToken.None);
             Assert.False(proof.IsError);
             await File.WriteAllTextAsync(proofFile, proof.Value.Value, deadline.Token);

@@ -29,7 +29,7 @@ internal sealed class BillingEmailOptions
 
     internal static bool Mailbox(string value) =>
         value is { Length: > 0 and <= 254 } && !value.Any(char.IsControl) && value == value.Trim()
-        && BillingContactConsentHandler.IsValidEmail(value)
+        && BillingContactEmailRule.IsValidEmail(value)
         && MailboxAddress.TryParse(value, out var parsed) && parsed.Address == value && parsed.Name is null or "";
 
     internal static Uri? LocalOrigin(string value) =>

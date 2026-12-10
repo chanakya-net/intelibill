@@ -92,9 +92,9 @@ internal static class ProviderSessions
                 .RequireAuthenticatedUser()
                 .RequireClaim(BusinessClaim, "true")
                 .RequireClaim(CapabilityClaim, ProviderActor.RecoveryReviewCapability))
-            // Only the capability claim: it is combined with StatusPolicy, as the registered shop search's inline policy was.
+            // Only the capability claim: the registered shop search and the registered shop hub combine it with StatusPolicy.
             .AddPolicy(ShopRegistrationReadPolicy, policy => policy
-                .RequireClaim(CapabilityClaim, "shop-registrations.read"))
+                .RequireClaim(CapabilityClaim, ProviderActor.ShopRegistrationsReadCapability))
             .AddPolicy(InvitationPolicy, policy => policy
             .AddAuthenticationSchemes(Scheme, FixtureScheme)
             .RequireAuthenticatedUser()

@@ -1,15 +1,14 @@
 using ErrorOr;
-using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Application.AdminIdentities;
 
-namespace Intelibill.Licensing.Api.Payments;
+namespace Intelibill.Licensing.Api.AdminIdentities;
 
 /// <summary>
-/// The provider payment routes' shared request steps: the caller with its pinned console session, the ended-session
+/// The provider console routes' shared request steps: the caller with its pinned console session, the ended-session
 /// answer and the no-store result.
 /// </summary>
-internal static class AdminManualPaymentEndpoints
+internal static class ProviderConsoleRequests
 {
     internal static AdminSessionCaller? Caller(HttpContext context)
     {

@@ -53,23 +53,10 @@ public sealed class CustomerPaymentMessageTextTests
             new ReadCustomerBillingDocumentContentQuery(Proof, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()),
     };
 
+    public static TheoryData<string> Cases => new(Messages.Keys);
+
     [Theory]
-    [InlineData(nameof(CreateCheckoutOrderCommand))]
-    [InlineData(nameof(AcceptCheckoutOrderCommand))]
-    [InlineData(nameof(ReadCheckoutOrderQuery))]
-    [InlineData(nameof(ReadCheckoutShopsQuery))]
-    [InlineData(nameof(ReadCheckoutPaymentQuery))]
-    [InlineData(nameof(ListCheckoutPaymentConfirmationsQuery))]
-    [InlineData(nameof(ReadCheckoutPaymentConfirmationDocumentQuery))]
-    [InlineData(nameof(StartCheckoutPaymentCommand))]
-    [InlineData(nameof(VerifyCheckoutPaymentCommand))]
-    [InlineData(nameof(SimulateCheckoutCaptureCommand))]
-    [InlineData(nameof(CreateRefundRequestCommand))]
-    [InlineData(nameof(ListRefundRequestsQuery))]
-    [InlineData(nameof(ReceiveGatewayWebhookCommand))]
-    [InlineData(nameof(ConfirmBillingContactProofCommand))]
-    [InlineData(nameof(ListCustomerBillingDocumentsQuery))]
-    [InlineData(nameof(ReadCustomerBillingDocumentContentQuery))]
+    [MemberData(nameof(Cases))]
     public void A_message_holding_a_secret_prints_only_its_type_name(string name)
     {
         var message = Messages[name]();
@@ -79,17 +66,5 @@ public sealed class CustomerPaymentMessageTextTests
         Assert.Equal(name, message.GetType().Name);
         Assert.Equal(name, text);
         Assert.DoesNotContain(Secret, text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Every_listed_message_has_a_case()
-    {
-        var cases = typeof(CustomerPaymentMessageTextTests)
-            .GetMethod(nameof(A_message_holding_a_secret_prints_only_its_type_name))!
-            .GetCustomAttributes(typeof(InlineDataAttribute), inherit: false)
-            .Cast<InlineDataAttribute>()
-            .Select(data => (string)data.Data[0]!);
-
-        Assert.Equal(Messages.Keys.Order(StringComparer.Ordinal), cases.Order(StringComparer.Ordinal));
     }
 }

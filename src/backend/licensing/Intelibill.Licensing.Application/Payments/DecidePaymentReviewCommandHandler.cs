@@ -9,7 +9,7 @@ namespace Intelibill.Licensing.Application.Payments;
 /// with the saved decision; recovering accepted terms fulfils them from the case's own receipt.
 /// </summary>
 public sealed partial class DecidePaymentReviewCommandHandler(IPaymentReviewDecisionStore reviews, ICheckoutOrderStore orders,
-    IPaymentStore payments, FulfilPaidOrderHandler fulfilment, PaymentReviewRecoveryPreviews previews, CheckoutClock clock)
+    IPaymentStore payments, FulfilPaidOrderOperation fulfilment, PaymentReviewRecoveryPreviews previews, CheckoutClock clock)
 {
     public Task<ErrorOr<PaymentReviewOutcome>> Handle(DecidePaymentReviewCommand message, CancellationToken ct)
     {
