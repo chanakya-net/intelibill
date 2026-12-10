@@ -10,6 +10,7 @@ using Intelibill.Licensing.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.AdminIdentities;
 
@@ -18,7 +19,7 @@ namespace Intelibill.Licensing.Api.AdminIdentities;
 /// sign-in budget before any credential check) and the signed-in session's own view.
 /// </summary>
 [Route("api/admin/auth")]
-public sealed class AdminSignInController(AdminSignInHttp http, AdminAccessTokens tokens, AdminSignInHandler handler,
+public sealed class AdminSignInController(AdminSignInHttp http, AdminAccessTokens tokens, IMessageBus bus,
     IAdminSignInBudget budget, TimeProvider clock) : ControllerBase
 {
     private const int MaxRequestBytes = 4096;
@@ -51,7 +52,8 @@ public sealed class AdminSignInController(AdminSignInHttp http, AdminAccessToken
         if (await budget.TakeAsync(digest, now, HttpContext.RequestAborted) is { } retryAt)
             return BootstrapHttp.Throttled(HttpContext, retryAt, now, "Admin.Throttled");
 
-        var result = await handler.HandleAsync(request?.Email, request?.Password, request?.Otp, HttpContext.RequestAborted);
+        var command = new SignInAdminCommand(request?.Email, request?.Password, request?.Otp);
+        var result = await bus.InvokeAsync<ErrorOr<AdminSessionGrant>>(command, HttpContext.RequestAborted);
         if (result.IsError) return Problem(HttpContext, result.FirstError, clock.GetUtcNow());
         var grant = result.Value;
         AdminSignInHttp.WriteSession(HttpContext, origin, tokens.Create(grant.Session, grant.AccessIssuedAt), grant);

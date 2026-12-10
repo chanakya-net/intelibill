@@ -88,6 +88,7 @@ internal static class LicensingMessaging
         typeof(ConfirmBillingContactSelfConsentCommandHandler),
         typeof(RevokeBillingContactByHolderCommandHandler),
         typeof(RecoverPlanRetirementQueryHandler),
+        typeof(SignInAdminCommandHandler),
     ];
 
     /// <summary>
