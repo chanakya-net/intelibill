@@ -40,7 +40,7 @@ public sealed class AdminSessionController(AdminSignInHttp http, AdminAccessToke
         if (origin is null || !http.AcceptsMutation(HttpContext, origin)) return InvitationRequestGate.Refused(HttpContext);
         if (ProviderSessions.ReadCaller(User) is not { } caller) return Problem(HttpContext, Errors.Admin.SessionEnded);
         if (Request.ContentLength > MaxRevokeBytes)
-            return LicensingProblems.Problem(HttpContext, 413, "Admin.RequestTooLarge", "The request is too large.");
+            return LicensingProblems.Problem(HttpContext, 413, Errors.Admin.RequestTooLarge);
         if (HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
             size.MaxRequestBodySize = MaxRevokeBytes;
         var request = await ReadReasonAsync(HttpContext);
@@ -57,7 +57,7 @@ public sealed class AdminSessionController(AdminSignInHttp http, AdminAccessToke
     {
         var origin = await http.ReadOriginAsync(HttpContext);
         if (origin is null || !tokens.IsConfigured)
-            return LicensingProblems.Problem(HttpContext, 503, "Admin.SignInUnavailable", "Provider sign-in is unavailable.");
+            return LicensingProblems.Problem(HttpContext, Errors.Admin.SignInUnavailable);
         if (!http.AcceptsMutation(HttpContext, origin)) return InvitationRequestGate.Refused(HttpContext);
         var access = tokens.Read(AdminSignInHttp.ReadAccess(HttpContext, origin));
         var command = new SignOutAdminCommand(AdminSignInHttp.ReadRefresh(HttpContext, origin),

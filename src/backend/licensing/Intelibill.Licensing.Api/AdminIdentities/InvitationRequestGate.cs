@@ -2,6 +2,7 @@ using Intelibill.Licensing.Api.Bootstrap;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Bootstrap;
+using Intelibill.Licensing.Application.Common.Errors;
 using Microsoft.AspNetCore.Antiforgery;
 
 namespace Intelibill.Licensing.Api.AdminIdentities;
@@ -26,9 +27,9 @@ public sealed class InvitationRequestGate(IAdminInvitationStore store, IAntiforg
 
         var now = clock.GetUtcNow();
         var retryAt = await budget.TakeInvitationAsync(isAcceptance, now, context.RequestAborted);
-        return retryAt is null ? null : BootstrapHttp.Throttled(context, retryAt.Value, now, "Admin.Throttled");
+        return retryAt is null ? null : BootstrapHttp.Throttled(context, retryAt.Value, now, Errors.Admin.Throttled.Code);
     }
 
     internal static IResult Refused(HttpContext context) =>
-        LicensingProblems.Problem(context, 403, "Admin.RequestRejected", "The request was refused. Reload the page and try again.");
+        LicensingProblems.Problem(context, Errors.Admin.RequestRejected);
 }

@@ -6,7 +6,10 @@ public static partial class Errors
 {
     public static class Admin
     {
-        /// <summary>The audit read names a scope other than the provider identity audit.</summary>
+        /// <summary>
+        /// The request fails the provider console authority check at the boundary, or the audit read names a scope other
+        /// than the provider identity audit.
+        /// </summary>
         public static Error AccessDenied => Error.Forbidden("Admin.AccessDenied", "Provider access is unavailable.");
 
         public static Error AuditInvalidFilter => Error.Validation("Admin.AuditInvalidFilter", "Check the audit filters and page cursor.");
@@ -76,5 +79,15 @@ public static partial class Errors
 
         public static Error RecoverySelfReview =>
             Error.Conflict("Admin.RecoverySelfReview", "Use your own recovery codes to recover your access.");
+
+        // The HTTP gates answer these before any handler runs; the gate chooses the status of a 413 or 429.
+        public static Error RequestTooLarge => Error.Validation("Admin.RequestTooLarge", "The request is too large.");
+
+        public static Error RequestRejected =>
+            Error.Forbidden("Admin.RequestRejected", "The request was refused. Reload the page and try again.");
+
+        public static Error SignInUnavailable => Error.Failure("Admin.SignInUnavailable", "Provider sign-in is unavailable.");
+
+        public static Error Throttled => Error.Custom(429, "Admin.Throttled", "Too many attempts. Try again later.");
     }
 }

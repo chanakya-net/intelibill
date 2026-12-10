@@ -14,6 +14,10 @@ internal static class LicensingProblems
         Results.Json(new PublicError(status, code, title, context.TraceIdentifier),
             statusCode: status, contentType: "application/problem+json");
 
+    /// <summary>A catalogue error at a status its kind does not map to, such as a gate's 413.</summary>
+    internal static IResult Problem(HttpContext context, int status, Error error) =>
+        Problem(context, status, error.Code, error.Description);
+
     internal static IResult Problem(HttpContext context, Error error) =>
         Problem(context, error.Type switch
         {

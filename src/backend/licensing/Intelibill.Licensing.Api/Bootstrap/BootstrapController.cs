@@ -3,6 +3,7 @@ using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Bootstrap;
+using Intelibill.Licensing.Application.Common.Errors;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
@@ -72,7 +73,7 @@ public sealed class BootstrapController(IMessageBus bus, BootstrapRequestGate ga
         if (rejection is not null) return rejection;
 
         if (Request.ContentLength > MaxRequestBytes)
-            return LicensingProblems.Problem(HttpContext, 413, "Bootstrap.RequestTooLarge", "The setup request is too large.");
+            return LicensingProblems.Problem(HttpContext, 413, Errors.Bootstrap.RequestTooLarge);
         if (HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
             size.MaxRequestBodySize = MaxRequestBytes;
 

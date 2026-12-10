@@ -55,5 +55,5 @@ internal static class ProviderConsoleWrites
     }
 
     private static IResult TooLarge(HttpContext context) =>
-        LicensingProblems.Problem(context, 413, "Admin.RequestTooLarge", "The request is too large.");
+        LicensingProblems.Problem(context, 413, Errors.Admin.RequestTooLarge);
 }

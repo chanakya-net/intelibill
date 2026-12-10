@@ -7,6 +7,7 @@ using Intelibill.Licensing.Api.Bootstrap;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Bootstrap;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
@@ -58,7 +59,7 @@ public sealed partial class AdminRecoveryController(IMessageBus bus, AdminSignIn
         if (Oversized(HttpContext) is { } tooLarge) return tooLarge;
         var now = clock.GetUtcNow();
         if (await budget.TakeAsync(Digest("recovery-review:" + caller.AdminId), now, HttpContext.RequestAborted) is { } retryAt)
-            return BootstrapHttp.Throttled(HttpContext, retryAt, now, "Admin.Throttled");
+            return BootstrapHttp.Throttled(HttpContext, retryAt, now, Errors.Admin.Throttled.Code);
 
         var request = await ReadAsync<ReviewRequest>(HttpContext);
         var review = new AdminRecoveryReview(request?.Email, request?.Reason, request?.Verification,
@@ -79,7 +80,7 @@ public sealed partial class AdminRecoveryController(IMessageBus bus, AdminSignIn
     {
         var origin = await http.ReadOriginAsync(HttpContext);
         if (origin is null)
-            return LicensingProblems.Problem(HttpContext, 503, "Admin.SignInUnavailable", "Provider sign-in is unavailable.");
+            return LicensingProblems.Problem(HttpContext, Errors.Admin.SignInUnavailable);
         if (!http.AcceptsMutation(HttpContext, origin)) return InvitationRequestGate.Refused(HttpContext);
         if (Oversized(HttpContext) is { } tooLarge) return tooLarge;
 
@@ -87,7 +88,7 @@ public sealed partial class AdminRecoveryController(IMessageBus bus, AdminSignIn
         var now = clock.GetUtcNow();
         var subject = "recovery:" + (BootstrapValidation.NormalizeEmail(request?.Email) ?? "");
         if (await budget.TakeAsync(Digest(subject), now, HttpContext.RequestAborted) is { } retryAt)
-            return BootstrapHttp.Throttled(HttpContext, retryAt, now, "Admin.Throttled");
+            return BootstrapHttp.Throttled(HttpContext, retryAt, now, Errors.Admin.Throttled.Code);
 
         // Once accepted, the attempt completes even if the browser disconnects: a consumed proof is never lost.
         var result = await bus.InvokeAsync<ErrorOr<EnrollmentGrant>>(redeem(request), CancellationToken.None);
@@ -100,7 +101,7 @@ public sealed partial class AdminRecoveryController(IMessageBus bus, AdminSignIn
     private static IResult? Oversized(HttpContext context)
     {
         if (context.Request.ContentLength > MaxRequestBytes)
-            return LicensingProblems.Problem(context, 413, "Admin.RequestTooLarge", "The request is too large.");
+            return LicensingProblems.Problem(context, 413, Errors.Admin.RequestTooLarge);
         if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
             size.MaxRequestBodySize = MaxRequestBytes;
         return null;

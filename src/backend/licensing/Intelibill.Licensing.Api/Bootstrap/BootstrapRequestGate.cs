@@ -1,5 +1,6 @@
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Bootstrap;
+using Intelibill.Licensing.Application.Common.Errors;
 using Microsoft.AspNetCore.Antiforgery;
 
 namespace Intelibill.Licensing.Api.Bootstrap;
@@ -25,9 +26,9 @@ public sealed class BootstrapRequestGate(IBootstrapStore store, IAntiforgery ant
         var retryAt = await budget.TakeAsync(isResume, now, context.RequestAborted);
         if (retryAt is null) return null;
 
-        return BootstrapHttp.Throttled(context, retryAt.Value, now, "Bootstrap.Throttled");
+        return BootstrapHttp.Throttled(context, retryAt.Value, now, Errors.Bootstrap.Throttled.Code);
     }
 
     private static IResult Refused(HttpContext context) =>
-        LicensingProblems.Problem(context, 403, "Bootstrap.RequestRejected", "The setup request was refused.");
+        LicensingProblems.Problem(context, Errors.Bootstrap.RequestRejected);
 }

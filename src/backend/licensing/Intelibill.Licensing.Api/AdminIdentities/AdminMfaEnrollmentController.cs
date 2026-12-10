@@ -5,6 +5,7 @@ using Intelibill.Licensing.Api.Bootstrap;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Bootstrap;
+using Intelibill.Licensing.Application.Common.Errors;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
@@ -49,7 +50,7 @@ public sealed class AdminMfaEnrollmentController(MfaEnrollmentGate gate, IAntifo
     {
         if (!await gate.IsValidRequestAsync(HttpContext)) return MfaEnrollmentGate.Rejected(HttpContext);
         if (Request.ContentLength > MaxVerifyBytes)
-            return LicensingProblems.Problem(HttpContext, 413, "Mfa.RequestTooLarge", "The verification request is too large.");
+            return LicensingProblems.Problem(HttpContext, 413, Errors.Mfa.RequestTooLarge);
         if (HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
             size.MaxRequestBodySize = MaxVerifyBytes;
         var otp = await ReadOtpAsync(HttpContext);

@@ -119,7 +119,7 @@ public sealed partial class AdminInvitationController(IMessageBus bus, Invitatio
         var rejection = await gate.CheckAsync(context, origin, isAcceptance);
         if (rejection is not null) return rejection;
         if (context.Request.ContentLength > MaxRequestBytes)
-            return LicensingProblems.Problem(context, 413, "Admin.RequestTooLarge", "The request is too large.");
+            return LicensingProblems.Problem(context, 413, Errors.Admin.RequestTooLarge);
         if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
             size.MaxRequestBodySize = MaxRequestBytes;
         return null;
