@@ -229,9 +229,12 @@ confirmation.
   nested class per code group, so code `Group.Name` is `Errors.Group.Name`; Infrastructure and Api use the same
   members. Twelve codes answer with more than one message, as they did before the catalogue: each message has its
   own member, and `LicensingErrorCatalogueTests` lists them with the reason and checks one kind, one message and
-  one definition for every other code. The codes of the merchant's signed events and receipts have no description,
-  because their receivers answer a bare status. The HTTP gates' own refusals (request too large, throttled,
-  refused origin or CSRF proof, sign-in unavailable) are written as problem answers in the Api, not catalogue errors.
+  one definition for every other code, and that no error is defined outside `Common/Errors/`. The codes of the
+  merchant's signed events and receipts have no description, because their receivers answer a bare status. The HTTP
+  gates' refusals (request too large, throttled, refused origin or CSRF proof, sign-in unavailable, the console
+  boundary's access refusal and its storage-unavailable answer) are catalogue members too; a gate writes a 413 or a
+  429 at that status (`LicensingProblems.Problem(context, 413, error)`, `BootstrapHttp.Throttled(..., error.Code)`),
+  and the rest through the kind mapping.
 
 A plan switch freezes both package prices, the old paid interval and the unused credit in the accepted quote.
 The payment and confirmation use the balance due. The successor records its full package value for future proration.
