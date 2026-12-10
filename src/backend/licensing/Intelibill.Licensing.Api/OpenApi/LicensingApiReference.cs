@@ -55,7 +55,7 @@ internal static class LicensingApiReference
     {
         var authorization = metadata.OfType<IAuthorizeData>().ToArray();
         if (authorization.Length == 0 || metadata.OfType<IAllowAnonymous>().Any())
-            return "Admits a caller without a session.";
+            return "Admits a caller without a session; the action enforces its own request gates.";
 
         var policies = authorization.Select(data => data.Policy).OfType<string>().Distinct(StringComparer.Ordinal);
         var schemes = authorization.Select(data => data.AuthenticationSchemes).OfType<string>().Distinct(StringComparer.Ordinal);

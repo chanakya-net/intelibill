@@ -36,7 +36,8 @@ the output (`Intelibill.Licensing.Api/Internal/Generated/`) is gitignored and ne
 
 In Development the API serves its OpenAPI document at `/openapi/v1.json` and a Scalar reference at `/scalar/v1`. The
 document leaves out the routes other services call with a signed request (`/internal/...` and the payment webhook). No
-other environment maps either endpoint.
+other environment maps either endpoint. Session-less operations still enforce their own request gates; the reference
+says so rather than implying that these operations are unrestricted.
 
 `LicensingLogSafetyTests` exercises both refused calls and successful signed shop registrations and delegated account
 reads with tracing enabled and a restricted database role. It checks the actual assertion strings as well as payload

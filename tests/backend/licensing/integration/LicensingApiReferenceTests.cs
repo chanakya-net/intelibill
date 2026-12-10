@@ -39,7 +39,7 @@ public sealed class LicensingApiReferenceTests
             "Requires authorization: ProviderSubscriptionStatus.",
             paths.GetProperty("/api/admin/accounts/{account}/status").GetProperty("get").GetProperty("description").GetString());
         Assert.Equal(
-            "Admits a caller without a session.",
+            "Admits a caller without a session; the action enforces its own request gates.",
             paths.GetProperty("/api/admin/auth/bootstrap/context").GetProperty("get").GetProperty("description").GetString());
     }
 
