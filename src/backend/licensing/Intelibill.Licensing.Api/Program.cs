@@ -13,7 +13,6 @@ using Intelibill.Licensing.Api.Observability;
 using Intelibill.Licensing.Api.Messaging;
 using Intelibill.Licensing.Api.Mvc;
 using Intelibill.Licensing.Api.Realtime;
-using Intelibill.Licensing.Api.Reporting;
 using Intelibill.Licensing.Application;
 using Intelibill.Licensing.Infrastructure;
 using Intelibill.Licensing.Infrastructure.Data;

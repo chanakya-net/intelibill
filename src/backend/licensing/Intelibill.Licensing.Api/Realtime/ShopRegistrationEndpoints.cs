@@ -1,8 +1,7 @@
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Realtime;
 using Microsoft.AspNetCore.Http.Connections;
 
-namespace Intelibill.Licensing.Api.Entitlements;
+namespace Intelibill.Licensing.Api.Realtime;
 
 internal static class ShopRegistrationEndpoints
 {
