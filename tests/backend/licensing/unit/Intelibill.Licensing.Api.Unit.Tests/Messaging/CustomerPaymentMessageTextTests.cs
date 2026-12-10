@@ -1,5 +1,6 @@
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Documents;
+using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Application.Refunds;
 using Intelibill.Shared.Contracts.V1;
@@ -8,7 +9,8 @@ namespace Intelibill.Licensing.Api.Unit.Tests.Messaging;
 
 /// <summary>
 /// Customer payment messages carry the verified delegation (its key, path and body digest), request bodies that hold
-/// snapshot hashes, terms versions, the launcher's payment proof and refund reasons, and a provider's signed webhook.
+/// snapshot hashes, terms versions, the launcher's payment proof and refund reasons, a provider's signed webhook and
+/// a billing contact's emailed proof.
 /// Each one, built with a secret in every member that can hold one, prints only its type name, so no log, span or
 /// audit row that names the message can carry it.
 /// </summary>
@@ -43,6 +45,8 @@ public sealed class CustomerPaymentMessageTextTests
         [nameof(ListRefundRequestsQuery)] = () => new ListRefundRequestsQuery(Proof, Guid.NewGuid(), Guid.NewGuid()),
         [nameof(ReceiveGatewayWebhookCommand)] = () => new ReceiveGatewayWebhookCommand(Secret,
             System.Text.Encoding.UTF8.GetBytes(Secret), new Dictionary<string, string> { [Secret] = Secret }),
+        [nameof(ConfirmBillingContactProofCommand)] = () => new ConfirmBillingContactProofCommand(Guid.NewGuid(), Guid.NewGuid(),
+            new ConfirmBillingContactConsentRequestV1(Guid.NewGuid(), Secret, Secret, true, Secret)),
         [nameof(ListCustomerBillingDocumentsQuery)] = () =>
             new ListCustomerBillingDocumentsQuery(Proof, Guid.NewGuid(), Guid.NewGuid(), 2),
         [nameof(ReadCustomerBillingDocumentContentQuery)] = () =>
@@ -63,6 +67,7 @@ public sealed class CustomerPaymentMessageTextTests
     [InlineData(nameof(CreateRefundRequestCommand))]
     [InlineData(nameof(ListRefundRequestsQuery))]
     [InlineData(nameof(ReceiveGatewayWebhookCommand))]
+    [InlineData(nameof(ConfirmBillingContactProofCommand))]
     [InlineData(nameof(ListCustomerBillingDocumentsQuery))]
     [InlineData(nameof(ReadCustomerBillingDocumentContentQuery))]
     public void A_message_holding_a_secret_prints_only_its_type_name(string name)

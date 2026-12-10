@@ -135,6 +135,7 @@ public sealed partial class WolverineHandlerGraphTests
         "Intelibill.Licensing.Application.Grants.PreviewComplimentaryGrantCommandHandler",
         "Intelibill.Licensing.Application.Grants.RecoverComplimentaryGrantQueryHandler",
         "Intelibill.Licensing.Application.Notifications.ApproveBillingContactCommandHandler",
+        "Intelibill.Licensing.Application.Notifications.ConfirmBillingContactProofCommandHandler",
         "Intelibill.Licensing.Application.Notifications.ConfirmBillingContactSelfConsentCommandHandler",
         "Intelibill.Licensing.Application.Notifications.ListBillingContactsQueryHandler",
         "Intelibill.Licensing.Application.Notifications.ReadAccountLicenseNoticesQueryHandler",

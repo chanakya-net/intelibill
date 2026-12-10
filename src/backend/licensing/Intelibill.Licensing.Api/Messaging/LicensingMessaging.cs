@@ -242,6 +242,7 @@ internal static class LicensingMessaging
         typeof(ListCustomerBillingDocumentsQueryHandler),
         typeof(ReadCustomerBillingDocumentContentQueryHandler),
         typeof(ReceiveGatewayWebhookCommandHandler),
+        typeof(ConfirmBillingContactProofCommandHandler),
     ];
 
     /// <summary>

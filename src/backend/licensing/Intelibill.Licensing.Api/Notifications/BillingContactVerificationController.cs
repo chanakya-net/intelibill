@@ -1,10 +1,12 @@
 using System.Text.Json;
+using ErrorOr;
 using Intelibill.Licensing.Api.Bootstrap;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Infrastructure.Notifications;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Notifications;
 
@@ -17,7 +19,7 @@ namespace Intelibill.Licensing.Api.Notifications;
 [Route("billing-contact/verify")]
 public sealed class BillingContactVerificationController(
     BillingContactVerificationPage page,
-    BillingContactConsentHandler handler,
+    IMessageBus bus,
     IContactProofBudget budget,
     TimeProvider clock) : ControllerBase
 {
@@ -70,7 +72,8 @@ public sealed class BillingContactVerificationController(
             return Results.BadRequest();
         var consent = new ConfirmBillingContactConsentRequestV1(
             input.OperationKey, input.VerifiedEmail, input.ProofToken, input.OptedIn, input.Locale);
-        var result = await handler.ConfirmStandaloneProofAsync(input.AccountId, input.ContactId, consent, ct);
+        var result = await bus.InvokeAsync<ErrorOr<BillingContactV1>>(
+            new ConfirmBillingContactProofCommand(input.AccountId, input.ContactId, consent), ct);
         return result.IsError ? Results.BadRequest() : Results.NoContent();
     }
 
