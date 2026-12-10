@@ -40,7 +40,6 @@ internal static class CustomerBillingEndpoints
                 }, context.Response);
                 await next(context);
             }));
-        app.MapCoverageReplacementExceptions(Delegation);
         app.MapCoverageTransfers(Delegation);
         app.MapCustomerSubscriptionCancellation(Delegation);
         app.MapCustomerClosures(Delegation);
