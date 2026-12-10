@@ -48,7 +48,6 @@ internal static class BillingDelegationRegistration
             provider.GetRequiredService<TimeProvider>()));
         services.AddScoped<IBillingInvitationStore, BillingInvitationStore>();
         services.AddScoped<BillingInvitationSecrets>();
-        services.AddScoped<BillingInvitationHandlers>();
         services.AddScoped<IBillingOwnershipTransferStore, BillingOwnershipTransferStore>();
         services.AddScoped<TransferBillingOwnershipHandler>();
         services.AddScoped<IBillingMemberRemovalStore, BillingMemberRemovalStore>();

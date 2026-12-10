@@ -3,6 +3,7 @@ using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 using static Intelibill.Shared.Contracts.V1.BillingInvitationsV1;
 
 namespace Intelibill.Licensing.Api.Billing;
@@ -14,13 +15,14 @@ namespace Intelibill.Licensing.Api.Billing;
 /// </summary>
 [Route(MerchantBillingDelegationV1.InternalPrefix)]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class BillingInvitationController(BillingInvitationHandlers handler) : ControllerBase
+public sealed class BillingInvitationController(IMessageBus bus) : ControllerBase
 {
     [HttpGet("accounts/{accountId:guid}/invitations/owner")]
     public async Task<IResult> ReadOwnerAsync([FromRoute] Guid accountId) =>
         MerchantDelegationRequest.BindEmpty(HttpContext, accountId, OwnerCheck, HttpMethods.Get,
             AccountInvitations(accountId) + "/owner") is { } proof
-            ? Respond(await handler.OwnerAsync(proof, HttpContext.RequestAborted))
+            ? Respond(await bus.InvokeAsync<ErrorOr<BillingOwnerRevisionV1>>(
+                new ReadBillingOwnerRevisionQuery(proof), HttpContext.RequestAborted))
             : MerchantDelegationRequest.Invalid(HttpContext);
 
     [HttpPost("accounts/{accountId:guid}/invitations")]
@@ -32,7 +34,8 @@ public sealed class BillingInvitationController(BillingInvitationHandlers handle
                 Request, proof, MaximumRequestBytes, ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Respond(await handler.IssueAsync(proof, body, ct), StatusCodes.Status202Accepted);
+        var command = new IssueBillingInvitationCommand(proof, body);
+        return Respond(await bus.InvokeAsync<ErrorOr<BillingInvitationAcknowledgementV1>>(command, ct), StatusCodes.Status202Accepted);
     }
 
     [HttpGet("accounts/{accountId:guid}/members")]
@@ -53,7 +56,8 @@ public sealed class BillingInvitationController(BillingInvitationHandlers handle
     public async Task<IResult> IssueProofAsync([FromRoute] Guid invitationId) =>
         MerchantDelegationRequest.BindEmpty(HttpContext, null, Proof, HttpMethods.Post, Invitation(invitationId, "proof"))
             is { } proof
-            ? Respond(await handler.ProofAsync(proof, invitationId, HttpContext.RequestAborted))
+            ? Respond(await bus.InvokeAsync<ErrorOr<BillingInvitationProofV1>>(
+                new IssueBillingInvitationProofCommand(proof, invitationId), HttpContext.RequestAborted))
             : MerchantDelegationRequest.Invalid(HttpContext);
 
     [HttpPost("invitations/{invitationId:guid}/accept")]
@@ -65,22 +69,23 @@ public sealed class BillingInvitationController(BillingInvitationHandlers handle
                 Request, proof, MaximumRequestBytes, ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Respond(await handler.AcceptAsync(proof, invitationId, body, ct));
+        var command = new AcceptBillingInvitationCommand(proof, invitationId, body);
+        return Respond(await bus.InvokeAsync<ErrorOr<BillingAccountV1>>(command, ct));
     }
 
     private async Task<IResult> ReadRosterPageAsync(Guid accountId, Guid? after) =>
         MerchantDelegationRequest.BindEmpty(HttpContext, accountId, Roster, HttpMethods.Get, Members(accountId, after))
             is { } proof
-            ? Respond(await handler.RosterAsync(proof, after, HttpContext.RequestAborted))
+            ? Respond(await bus.InvokeAsync<ErrorOr<BillingRosterV1>>(
+                new ReadBillingRosterQuery(proof, after), HttpContext.RequestAborted))
             : MerchantDelegationRequest.Invalid(HttpContext);
 
     private async Task<IResult> ReadInboxPageAsync(Guid? after) =>
         MerchantDelegationRequest.BindEmpty(HttpContext, null, Inbox, HttpMethods.Get, InboxPage(after)) is { } proof
-            ? Respond(await handler.InboxAsync(proof, after, HttpContext.RequestAborted))
+            ? Respond(await bus.InvokeAsync<ErrorOr<BillingInvitationInboxV1>>(
+                new ReadBillingInvitationInboxQuery(proof, after), HttpContext.RequestAborted))
             : MerchantDelegationRequest.Invalid(HttpContext);
 
     private IResult Respond<T>(ErrorOr<T> result, int status = StatusCodes.Status200OK) =>
-        result.IsError
-            ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError)
-            : Results.Json(result.Value, statusCode: status);
+        MerchantDelegationRequest.Respond(HttpContext, result, status);
 }
