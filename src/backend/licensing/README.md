@@ -31,6 +31,10 @@ The `Dockerfile` generates them. To publish outside Docker, first run
 `dotnet run --project src/backend/licensing/Intelibill.Licensing.Api --no-launch-profile -c Release -- codegen write`;
 the output (`Intelibill.Licensing.Api/Internal/Generated/`) is gitignored and never committed.
 
+In Development the API serves its OpenAPI document at `/openapi/v1.json` and a Scalar reference at `/scalar/v1`. The
+document leaves out the routes other services call with a signed request (`/internal/...` and the payment webhook). No
+other environment maps either endpoint.
+
 A change must pass the integration tests for the area it touches. A change to shared database, entitlement or
 delegation code must pass the whole suite.
 
@@ -55,7 +59,7 @@ Successful payment starts the selected calendar period. The checkout screen show
 | `Payments` | `Mode` (`Razorpay`, or `LocalSimulator` in Development/Testing), `Profiles`, `ReconcileInBackground`. |
 | `Notifications`, `BillingEmail` | Licence notice planning and email delivery. |
 | `Reporting:InvoiceIssuanceTarget` | Optional `TimeSpan` for the missing-invoice attention queue. |
-| `Observability:Logging` | Optional `MinimumLevel`, `EnablePiiMasking`, `AsyncBufferSize`. |
+| `Observability:Logging` | Optional `MinimumLevel`, `EnablePiiMasking`, `AsyncBufferSize`. Traces have no exporter yet, so there is nothing to configure for them. |
 
 ## Migrations
 

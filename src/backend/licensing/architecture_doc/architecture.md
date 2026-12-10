@@ -180,8 +180,8 @@ host registers the merchant's shop suspension, tenant rate limits or audit stora
   unchanged. The shared `AddInteliBillWolverine` turns off Wolverine's own failure log and exception span events,
   which would print the message and the exception text.
 - **Telemetry**: a dispatch starts Wolverine's own activity under the request span, tagged with the message and handler
-  type names, and records Wolverine's meters. Licensing's tracer subscribes only to ASP.NET Core, so neither is exported
-  today; adding Wolverine's source later needs no change to messages.
+  type names, and records Wolverine's meters. Licensing's tracer subscribes to the Wolverine source, so the dispatch
+  is a span of the request's trace; the meters are not collected. No exporter is configured yet.
 - **Generated code**: Production, and the Testing profile, load the handler classes `codegen write` compiled into the
   API and refuse to start without one. Test hosts compile at run time unless the integration script generated them.
   A generated class takes only the scope factory and locates every dependency from the message scope; it constructs
@@ -313,7 +313,16 @@ Merchant-side enforcement is described in the [merchant backend doc](../../intel
   simulator, local mail capture, admin fixtures and loopback HTTP are limited to Development and Testing.
 - Dependency failures fail closed: storage faults answer 503; a missing key disables its feature (sign-in,
   MFA, delivery).
-- Logs pass through the shared redactor with PII masking on by default; spans drop exception text.
+- Logs pass through the shared redactor with PII masking on by default. Each host keeps its own Serilog sinks.
+- Tracing (`AddLicensingTelemetry`) covers requests, outbound HttpClient calls, EF Core commands and Wolverine
+  dispatch, as the merchant API's does. No span keeps a query string: the request span drops `url.query`, and an
+  outbound call's `url.full` keeps scheme, host, port and path only. No instrumentation records headers or bodies. The
+  shared `SafeSpanProcessor` then drops SQL text, bound values and exception text. No exporter is configured; one added
+  later goes after `SafeSpanProcessor`. `LicensingLogSafetyTests` and `LicensingTelemetryRedactionTests` send
+  sentinels in bodies, bearer tokens, signed headers, webhook payloads, queries and connection settings and find none in
+  logs or spans.
+- The OpenAPI document and Scalar reference exist in Development only (`LicensingApiReference`). Routes under
+  `/internal` and the payment webhook are left out; every other operation names the policies that admit a caller.
 - `provider_audit_events` is append-only at the database level.
 - A shop registration grants nothing: it creates no affiliation, consent, trial or paid access, and reading
   the directory needs `ShopRegistrationsRead`.
