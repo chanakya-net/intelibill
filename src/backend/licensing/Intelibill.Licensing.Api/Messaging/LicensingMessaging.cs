@@ -1,4 +1,5 @@
 using System.Reflection;
+using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Audit;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Reporting;
@@ -38,6 +39,8 @@ internal static class LicensingMessaging
         typeof(ReadProviderBillingLookupQueryHandler),
         typeof(ReadMerchantOrderLookupQueryHandler),
         typeof(ReadAdminAuditQueryHandler),
+        typeof(ListAdminCapabilitiesQueryHandler),
+        typeof(UpdateAdminCapabilitiesCommandHandler),
     ];
 
     /// <summary>

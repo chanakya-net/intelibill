@@ -18,6 +18,8 @@ public sealed partial class WolverineHandlerGraphTests
     /// <summary>Every handler licensing controllers dispatch to, by full name.</summary>
     private static readonly string[] Expected =
     [
+        "Intelibill.Licensing.Application.AdminIdentities.ListAdminCapabilitiesQueryHandler",
+        "Intelibill.Licensing.Application.AdminIdentities.UpdateAdminCapabilitiesCommandHandler",
         "Intelibill.Licensing.Application.Audit.ReadAdminAuditQueryHandler",
         "Intelibill.Licensing.Application.Coverage.ReadDevicePermitsQueryHandler",
         "Intelibill.Licensing.Application.Reporting.ReadAccessAttentionQueryHandler",

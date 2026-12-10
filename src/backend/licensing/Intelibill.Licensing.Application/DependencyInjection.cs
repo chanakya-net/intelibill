@@ -12,7 +12,9 @@ public static class DependencyInjection
     {
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped(provider => new ApplicationClock(provider.GetRequiredService<TimeProvider>()));
-        services.AddScoped<AuditEvidenceFactory>();
+        // Registered by a factory so a dispatched handler locates it from the message's scope (one correlation id per
+        // scope, shared with the stores) instead of Wolverine constructing a second instance itself.
+        services.AddScoped(_ => new AuditEvidenceFactory());
         services.AddScoped<PrepareBootstrapAdminHandler>();
         services.AddScoped<BootstrapAdminHandler>();
         services.AddScoped<InviteAdminHandler>();

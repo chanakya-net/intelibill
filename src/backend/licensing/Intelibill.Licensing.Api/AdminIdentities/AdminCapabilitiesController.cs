@@ -7,6 +7,7 @@ using Intelibill.Licensing.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.AdminIdentities;
 
@@ -17,8 +18,7 @@ namespace Intelibill.Licensing.Api.AdminIdentities;
 [Route("api/admin/users")]
 [Authorize(Policy = ProviderSessions.CapabilityPolicy)]
 [AuditDenial(BootstrapAuditAction.AdminCapabilitiesDenied)]
-public sealed class AdminCapabilitiesController(UpdateAdminCapabilitiesCommandHandler handler, AdminSignInHttp http)
-    : ControllerBase
+public sealed class AdminCapabilitiesController(IMessageBus bus, AdminSignInHttp http) : ControllerBase
 {
     private const int MaxRequestBytes = 4096;
 
@@ -27,7 +27,8 @@ public sealed class AdminCapabilitiesController(UpdateAdminCapabilitiesCommandHa
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        var result = await handler.ListAsync(caller, cursor, HttpContext.RequestAborted);
+        var query = new ListAdminCapabilitiesQuery(caller, cursor);
+        var result = await bus.InvokeAsync<ErrorOr<AdminCapabilitiesPage>>(query, HttpContext.RequestAborted);
         return result.IsError ? Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
@@ -49,7 +50,9 @@ public sealed class AdminCapabilitiesController(UpdateAdminCapabilitiesCommandHa
             size.MaxRequestBodySize = MaxRequestBytes;
 
         var request = await ReadAsync(HttpContext);
-        var result = await handler.UpdateAsync(caller, adminId, request, CancellationToken.None);
+        var command = new UpdateAdminCapabilitiesCommand(caller, adminId, request);
+        // The change ran to completion behind Minimal API whatever the client did: it still ignores the request token.
+        var result = await bus.InvokeAsync<ErrorOr<AdminCapabilitiesRow>>(command, CancellationToken.None);
         return result.IsError ? Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 

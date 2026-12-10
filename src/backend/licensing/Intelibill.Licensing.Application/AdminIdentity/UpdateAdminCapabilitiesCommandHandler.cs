@@ -4,40 +4,29 @@ using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.AdminIdentities;
 
-public sealed class UpdateAdminCapabilitiesCommandHandler(IAdminCapabilitiesStore store, TimeProvider clock,
+/// <summary>
+/// A live Platform Owner changes an administrator's capabilities, or disables them, under the owner fence and the
+/// identity → session lock order; every refusal and change is audited and the target's sessions are revoked.
+/// </summary>
+public sealed class UpdateAdminCapabilitiesCommandHandler(IAdminCapabilitiesStore store, ApplicationClock clock,
     AuditEvidenceFactory audit)
 {
-    private const int PageSize = 50;
-
-    public Task<ErrorOr<AdminCapabilitiesPage>> ListAsync(AdminSessionCaller caller, Guid? after, CancellationToken token) =>
-        store.InTransactionAsync<AdminCapabilitiesPage>(async ct =>
-        {
-            var (actor, _) = await store.LockIdentitiesAsync(caller.AdminId, caller.AdminId, ct);
-            var session = await store.LockSessionAsync(caller, ct);
-            var now = clock.GetUtcNow();
-            if (AdminCapabilityAccess.CheckAuthority(caller, actor, session, now) is { } error)
-                return AdminCapabilityAccess.Deny(store, audit, caller, now, error);
-            var rows = await store.ListAsync(after, PageSize + 1, ct);
-            var items = rows.Take(PageSize).Select(row => AdminCapabilityAccess.ToRow(row, caller.AdminId)).ToArray();
-            store.Add(audit.Create(BootstrapAuditAction.AdminCapabilitiesInspected, now, AuditActor.Administrator,
-                AuditReason.AdminCapabilitiesInspected, caller.AdminId));
-            return new AdminCapabilitiesPage(items, rows.Count > PageSize ? items[^1].Id : null);
-        }, token);
-
-    public Task<ErrorOr<AdminCapabilitiesRow>> UpdateAsync(AdminSessionCaller caller, Guid targetId,
-        AdminCapabilityUpdate? request, CancellationToken token) =>
-        store.InTransactionAsync<AdminCapabilitiesRow>(async ct =>
+    public Task<ErrorOr<AdminCapabilitiesRow>> Handle(UpdateAdminCapabilitiesCommand command, CancellationToken token)
+    {
+        var (caller, targetId, request) = command;
+        return store.InTransactionAsync<AdminCapabilitiesRow>(async ct =>
         {
             await store.LockOwnerFenceAsync(ct);
             var (actor, target) = await store.LockIdentitiesAsync(caller.AdminId, targetId, ct);
             var session = await store.LockSessionAsync(caller, ct);
-            var now = clock.GetUtcNow();
+            var now = clock.Time.GetUtcNow();
             if (AdminCapabilityAccess.CheckAuthority(caller, actor, session, now) is { } error)
                 return AdminCapabilityAccess.Deny(store, audit, caller, now, error);
             if (CheckMutationSession(caller, session!, now) is { } refusal)
                 return AdminCapabilityAccess.Deny(store, audit, caller, now, refusal);
             return await ChangeLockedAsync(caller, session!, target, request, now, ct);
         }, token);
+    }
 
     private async Task<ErrorOr<AdminCapabilitiesRow>> ChangeLockedAsync(AdminSessionCaller caller, AdminSession session,
         AdminIdentity? target, AdminCapabilityUpdate? request, DateTimeOffset now, CancellationToken token)
@@ -64,7 +53,7 @@ public sealed class UpdateAdminCapabilitiesCommandHandler(IAdminCapabilitiesStor
                 (AdminCapabilityErrors.LastOwner, AuditReason.LastRecoverableOwner));
 
         var sessions = await store.LockTargetSessionsAsync(target.Id, token);
-        now = clock.GetUtcNow();
+        now = clock.Time.GetUtcNow();
         if (CheckMutationSession(caller, session, now) is { } refusal)
             return AdminCapabilityAccess.Deny(store, audit, caller, now, refusal);
 
