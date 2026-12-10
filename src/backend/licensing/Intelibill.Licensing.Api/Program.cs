@@ -109,7 +109,6 @@ public sealed class Program
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapInvitations();
-        app.MapAdminMfa();
         app.MapControllers();
         app.MapFinanceUpdates();
         app.MapAdminManualPayments();
