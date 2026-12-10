@@ -3,10 +3,10 @@ using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using Intelibill.Licensing.Api.Observability;
+using Intelibill.Licensing.Api.Unit.Tests.Observability;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using OpenTelemetry;
 using OpenTelemetry.Trace;
 using Serilog.Core;
 using Serilog.Events;
@@ -145,35 +145,4 @@ public sealed class WolverineMessageLogSafetyTests : IAsyncLifetime
         }
     }
 
-    /// <summary>Registered after the licensing processors, so it sees each span where an exporter would.</summary>
-    private sealed class CapturingSpans : BaseProcessor<Activity>
-    {
-        private readonly ConcurrentQueue<(string TraceId, ActivityKind Kind, string Text)> _spans = new();
-
-        public override void OnEnd(Activity data)
-        {
-            ArgumentNullException.ThrowIfNull(data);
-            _spans.Enqueue((data.TraceId.ToHexString(), data.Kind, Describe(data)));
-        }
-
-        /// <summary>Every exported span of the trace, once its server span has ended.</summary>
-        public async Task<string> WaitForServerSpanAsync(string traceId)
-        {
-            bool Ended() => _spans.Any(span => span.TraceId == traceId && span.Kind == ActivityKind.Server);
-            for (var attempt = 0; attempt < 50 && !Ended(); attempt++)
-                await Task.Delay(100);
-            Assert.True(Ended(), $"No server span for trace {traceId} reached the exporter position.");
-            return string.Join('\n', _spans.Where(span => span.TraceId == traceId).Select(span => span.Text));
-        }
-
-        /// <summary>The status, every tag, and every event with its tags (where an exception's text would be).</summary>
-        internal static string Describe(Activity activity) => string.Join('\n',
-            [
-                activity.DisplayName,
-                activity.StatusDescription ?? string.Empty,
-                .. activity.TagObjects.Select(tag => $"{tag.Key}={tag.Value}"),
-                .. activity.Events.SelectMany(activityEvent => activityEvent.Tags
-                    .Select(tag => $"{activityEvent.Name}:{tag.Key}={tag.Value}")),
-            ]);
-    }
 }

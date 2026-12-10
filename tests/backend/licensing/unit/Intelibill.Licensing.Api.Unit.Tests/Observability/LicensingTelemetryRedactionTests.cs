@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using OpenTelemetry;
 using OpenTelemetry.Trace;
 
 namespace Intelibill.Licensing.Api.Unit.Tests.Observability;
@@ -23,15 +22,12 @@ namespace Intelibill.Licensing.Api.Unit.Tests.Observability;
 public sealed class LicensingTelemetryRedactionTests : IAsyncLifetime
 {
     private const string Sentinel = "SENTINEL-telemetry-3a90d5";
-    private readonly ConcurrentQueue<(string TraceId, ActivityKind Kind, string Text)> _exported = new();
     private readonly ConcurrentQueue<(string TraceId, string Text)> _anySource = new();
-    private readonly Exported _processor;
+    private readonly CapturingSpans _processor = new();
     private ActivityListener? _listener;
     private Uri _providerAddress = null!; // Set in InitializeAsync, before any test runs.
     private WebApplication _provider = null!; // Set in InitializeAsync, before any test runs.
     private WebApplication _host = null!; // Set in InitializeAsync, before any test runs.
-
-    public LicensingTelemetryRedactionTests() => _processor = new Exported(_exported);
 
     public async ValueTask InitializeAsync()
     {
@@ -39,7 +35,7 @@ public sealed class LicensingTelemetryRedactionTests : IAsyncLifetime
         {
             ShouldListenTo = _ => true,
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = activity => _anySource.Enqueue((activity.TraceId.ToHexString(), Describe(activity))),
+            ActivityStopped = activity => _anySource.Enqueue((activity.TraceId.ToHexString(), CapturingSpans.Describe(activity))),
         };
         ActivitySource.AddActivityListener(_listener);
         _provider = await StartProviderAsync();
@@ -72,7 +68,7 @@ public sealed class LicensingTelemetryRedactionTests : IAsyncLifetime
         using var response = await _host.GetTestClient().SendAsync(request);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var spans = await ExportedTraceAsync(traceId);
+        var spans = await _processor.TraceAsync(traceId, "/telemetry/call");
         var client = Assert.Single(spans, span => span.Kind == ActivityKind.Client).Text;
         Assert.Contains($"url.full={new Uri(_providerAddress, "/provider/orders")}\n", client + "\n", StringComparison.Ordinal);
         Assert.Contains(spans, span => span.Kind == ActivityKind.Server && span.Text.Contains("/telemetry/call", StringComparison.Ordinal));
@@ -107,32 +103,4 @@ public sealed class LicensingTelemetryRedactionTests : IAsyncLifetime
         return provider;
     }
 
-    /// <summary>Every exported span of the trace, once its server span for the licensing request has ended.</summary>
-    private async Task<(ActivityKind Kind, string Text)[]> ExportedTraceAsync(string traceId)
-    {
-        bool Ended() => _exported.Any(span => span.TraceId == traceId && span.Text.Contains("/telemetry/call", StringComparison.Ordinal));
-        for (var attempt = 0; attempt < 50 && !Ended(); attempt++)
-            await Task.Delay(100);
-        Assert.True(Ended(), $"No server span for trace {traceId} reached the exporter position.");
-        return [.. _exported.Where(span => span.TraceId == traceId).Select(span => (span.Kind, span.Text))];
-    }
-
-    private static string Describe(Activity activity) => string.Join('\n',
-        [
-            activity.DisplayName,
-            activity.StatusDescription ?? string.Empty,
-            .. activity.TagObjects.Select(tag => $"{tag.Key}={tag.Value}"),
-            .. activity.Events.SelectMany(activityEvent => activityEvent.Tags
-                .Select(tag => $"{activityEvent.Name}:{tag.Key}={tag.Value}")),
-        ]);
-
-    /// <summary>Registered after the licensing processors, so it sees each span where an exporter would.</summary>
-    private sealed class Exported(ConcurrentQueue<(string TraceId, ActivityKind Kind, string Text)> spans) : BaseProcessor<Activity>
-    {
-        public override void OnEnd(Activity data)
-        {
-            ArgumentNullException.ThrowIfNull(data);
-            spans.Enqueue((data.TraceId.ToHexString(), data.Kind, Describe(data)));
-        }
-    }
 }
