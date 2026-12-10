@@ -2,14 +2,12 @@ using System.Security.Cryptography;
 
 namespace Intelibill.Licensing.Application.Payments;
 
-public enum GatewayWebhookReceipt { Disabled, Rejected, Stored, Duplicate }
-
-public sealed class ReceiveGatewayWebhookHandler(IPaymentGatewayResolver gateways, IGatewayInboxStore store,
-    IGatewayInboxEvidence evidence, TimeProvider clock)
+public sealed class ReceiveGatewayWebhookCommandHandler(IPaymentGatewayResolver gateways, IGatewayInboxStore store,
+    IGatewayInboxEvidence evidence, CheckoutClock clock)
 {
-    public async Task<GatewayWebhookReceipt> HandleAsync(string provider, ReadOnlyMemory<byte> body,
-        IReadOnlyDictionary<string, string> headers, CancellationToken ct)
+    public async Task<GatewayWebhookReceipt> Handle(ReceiveGatewayWebhookCommand message, CancellationToken ct)
     {
+        var (provider, body, headers) = message;
         var candidates = gateways.ForWebhooks(provider);
         if (candidates.Count == 0)
             return GatewayWebhookReceipt.Disabled;
@@ -27,7 +25,7 @@ public sealed class ReceiveGatewayWebhookHandler(IPaymentGatewayResolver gateway
         // Rotation versions are opaque: ordinal order is deterministic, not a claim about chronological recency.
         var received = authenticated.OrderBy(e => e.Pin.ConfigurationVersion, StringComparer.Ordinal).First();
         var inserted = await store.ReceiveAsync(received, SHA256.HashData(body.Span), evidence.Protect(received),
-            clock.GetUtcNow(), ct);
+            clock.Time.GetUtcNow(), ct);
         return inserted ? GatewayWebhookReceipt.Stored : GatewayWebhookReceipt.Duplicate;
     }
 }

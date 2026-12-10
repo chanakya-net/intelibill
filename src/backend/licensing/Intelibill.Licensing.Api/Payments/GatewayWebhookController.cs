@@ -3,6 +3,7 @@ using Intelibill.Licensing.Application.Payments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Npgsql;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Payments;
 
@@ -12,11 +13,14 @@ namespace Intelibill.Licensing.Api.Payments;
 /// </summary>
 [AllowAnonymous]
 [Route("api/payments/webhooks/{provider}")]
-public sealed partial class GatewayWebhookController(
-    ReceiveGatewayWebhookHandler handler,
-    ILogger<ReceiveGatewayWebhookHandler> logger) : ControllerBase
+public sealed partial class GatewayWebhookController(IMessageBus bus, ILoggerFactory loggers) : ControllerBase
 {
     private const int Limit = 64 * 1024;
+
+    /// <summary>The category these logs were written under before the receipt was dispatched; log filters name it.</summary>
+    private const string LogCategory = "Intelibill.Licensing.Application.Payments.ReceiveGatewayWebhookHandler";
+
+    private readonly ILogger logger = loggers.CreateLogger(LogCategory);
 
     [HttpPost]
     public async Task<IResult> ReceiveAsync([FromRoute] string provider)
@@ -34,7 +38,9 @@ public sealed partial class GatewayWebhookController(
                 return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
             var headers = Request.Headers.Where(pair => pair.Value.Count == 1)
                 .ToDictionary(pair => pair.Key, pair => pair.Value[0]!, StringComparer.OrdinalIgnoreCase);
-            return await handler.HandleAsync(provider, body.AsMemory(0, length), headers, ct) switch
+            var receipt = await bus.InvokeAsync<GatewayWebhookReceipt>(
+                new ReceiveGatewayWebhookCommand(provider, body.AsMemory(0, length), headers), ct);
+            return receipt switch
             {
                 GatewayWebhookReceipt.Disabled => Results.NotFound(),
                 GatewayWebhookReceipt.Rejected => Rejected(),

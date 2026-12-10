@@ -106,8 +106,6 @@ internal static class CheckoutRegistration
     {
         services.AddScoped<IGatewayInboxStore, GatewayInboxStore>();
         services.AddScoped<IGatewayInboxEvidence, GatewayInboxEvidenceProtector>();
-        services.AddScoped(provider => ActivatorUtilities.CreateInstance<ReceiveGatewayWebhookHandler>(provider,
-            CheckoutClock(provider)));
         services.AddScoped<IPendingPaymentAttemptStore, PendingPaymentAttemptStore>();
         services.TryAddKeyedSingleton<TimeProvider>(PendingPaymentAttemptWorker.ClockKey, (_, _) => TimeProvider.System);
         services.AddHostedService<PendingPaymentAttemptWorker>();

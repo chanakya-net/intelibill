@@ -160,6 +160,7 @@ public sealed partial class WolverineHandlerGraphTests
         "Intelibill.Licensing.Application.Payments.ReadPaymentProviderStatusQueryHandler",
         "Intelibill.Licensing.Application.Payments.ReadPaymentReviewQueryHandler",
         "Intelibill.Licensing.Application.Payments.ReadPaymentRoutingQueryHandler",
+        "Intelibill.Licensing.Application.Payments.ReceiveGatewayWebhookCommandHandler",
         "Intelibill.Licensing.Application.Payments.RecoverManualPaymentQueryHandler",
         "Intelibill.Licensing.Application.Payments.RecoverPaymentProviderSelectionQueryHandler",
         "Intelibill.Licensing.Application.Payments.RecoverPaymentReviewDecisionQueryHandler",
