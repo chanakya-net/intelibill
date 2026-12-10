@@ -73,12 +73,12 @@ public sealed class ConfirmReopeningCommandHandler(IClosureStore closures, ISusp
         var deadline = clocks.Session.GetUtcNow().AddSeconds(8);
         ClosureTargetV1[] targets = [new(target.ShopId, target.AffiliationRequestId, target.Version, target.ShopName)];
         var owner = new ReopeningAuthorityV1(consent.MembershipId, consent.OwnerVersion);
-        var request = new ClosureValidationV1(account, target.ClosureId, Guid.NewGuid(), deadline, CloseShopHandler.Digest(targets),
+        var request = new ClosureValidationV1(account, target.ClosureId, Guid.NewGuid(), deadline, ShopClosureDigests.Digest(targets),
             targets, consent.ActorId, false) { ReopeningOwner = owner };
         var reply = await merchant.CheckAsync(request, ct);
         if (reply.IsError) return reply.FirstError.Code == ShopClosuresV1.ReviewChangedCode ? ReopeningErrors.Consent : reply.Errors;
         return clocks.Session.GetUtcNow() < deadline && reply.Value.Targets is [var verified] &&
-            verified.ConsentId == consent.MembershipId && verified.WorkDigest == CloseShopHandler.Digest(owner)
+            verified.ConsentId == consent.MembershipId && verified.WorkDigest == ShopClosureDigests.Digest(owner)
                 ? Result.Success : ReopeningErrors.Consent;
     }
 }

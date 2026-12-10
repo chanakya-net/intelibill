@@ -18,7 +18,7 @@ public sealed partial class CloseShopHandler
             var prior = await store.ProposalByOperationAsync(account, input.OperationKey, token);
             if (prior is not null)
                 return prior.ActorId == scope.ActorId && prior.BillingRevision == revision
-                    ? await ViewAsync(prior, token) : Stale;
+                    ? await views.ViewAsync(prior, token) : Stale;
 
             if (await store.AccountClosedAsync(account, token))
                 return ShopClosureErrors.AccountClosed;
@@ -28,9 +28,9 @@ public sealed partial class CloseShopHandler
             if (targets.Length == 0)
                 return Stale;
             var proposal = new SavedClosureProposal(Guid.NewGuid(), account, input.OperationKey, scope.ActorId, revision.Value,
-                Digest(targets), targets, now, now.AddDays(1));
+                ShopClosureDigests.Digest(targets), targets, now, now.AddDays(1));
             await store.InsertProposalAsync(proposal, token);
-            return await ViewAsync(proposal, token);
+            return await views.ViewAsync(proposal, token);
         }, ct);
 
     public Task<ErrorOr<AccountClosureStateV1>> ReadAccountStateAsync(VerifiedBillingDelegation proof, Guid account,
@@ -43,7 +43,7 @@ public sealed partial class CloseShopHandler
             return new AccountClosureStateV1(null, closed);
         var proposal = await store.ProposalAsync(account, null, clock.GetUtcNow(), token);
         return proposal is not null && proposal.ActorId == scope.ActorId && proposal.BillingRevision == revision
-            ? new AccountClosureStateV1(await ViewAsync(proposal, token), null) : Missing;
+            ? new AccountClosureStateV1(await views.ViewAsync(proposal, token), null) : Missing;
     }, ct);
 
     public Task<ErrorOr<ClosureSavedV1>> ConfirmAccountAsync(VerifiedBillingDelegation proof, Guid account, Guid proposalId,
@@ -53,7 +53,7 @@ public sealed partial class CloseShopHandler
             return ShopClosureErrors.ScopeConfirmationRequired;
         var revision = await store.BillingOwnerRevisionAsync(account, scope.ActorId, token);
         if (revision is null) return BillingDelegationErrors.Denied;
-        var digest = Digest(new { proposalId, input });
+        var digest = ShopClosureDigests.Digest(new { proposalId, input });
         var saved = await store.ReadOperationAsync(account, input.OperationKey, token);
         if (saved is not null)
             return saved.ActorId == scope.ActorId && saved.ShopId is null && saved.RequestDigest == digest
@@ -67,7 +67,7 @@ public sealed partial class CloseShopHandler
             !(await store.TargetsAsync(account, null, token)).SequenceEqual(proposal.Targets))
             return Stale;
         var deadline = proposal.ExpiresAt < proof.ExpiresAt ? proposal.ExpiresAt : proof.ExpiresAt;
-        var validation = await RequireConsentAsync(account, proposalId, proposal.Targets, null, false, deadline, token);
+        var validation = await merchantConsent.RequireConsentAsync(account, proposalId, proposal.Targets, null, false, deadline, token);
         if (validation.IsError) return validation.Errors;
         return await store.SaveAsync(new(Guid.NewGuid(), account, scope.ActorId, null, input.OperationKey,
             digest, EntitlementSnapshotsV1.Instant(clock)), proposal.Targets, validation.Value, token);
@@ -78,7 +78,7 @@ public sealed partial class CloseShopHandler
     {
         if (account == Guid.Empty || shop == Guid.Empty || affiliation == Guid.Empty) return Missing;
         await scope.UseAccountAsync(account, token);
-        return await ReadOwnerProposalAsync(account, shop, affiliation, null, token);
+        return await views.ReadOwnerProposalAsync(account, shop, affiliation, null, token);
     }, ct);
 
     public Task<ErrorOr<OwnerClosureProposalV1>> RecordNoticeAsync(VerifiedBillingDelegation proof, Guid shop,
@@ -101,35 +101,13 @@ public sealed partial class CloseShopHandler
                 : Stale;
         }
         if (notice.RecoverOnly) return Stale;
-        var proposal = await ReadOwnerProposalAsync(notice.AccountId, shop, notice.AffiliationRequestId, notice.ProposalId, token);
+        var proposal = await views.ReadOwnerProposalAsync(notice.AccountId, shop, notice.AffiliationRequestId, notice.ProposalId, token);
         if (proposal.IsError)
             return proposal.FirstError == Missing ? Stale : proposal.Errors;
         if (proposal.Value.ScopeDigest != notice.ScopeDigest) return Stale;
         await store.RecordNoticeAsync(notice.AccountId, notice.ProposalId, shop, scope.ActorId, notice.OperationKey, token);
         return proposal.Value with { ConsentRecorded = true };
     }, ct);
-
-    private async Task<ErrorOr<OwnerClosureProposalV1>> ReadOwnerProposalAsync(Guid account, Guid shop, Guid affiliation,
-        Guid? id, CancellationToken ct)
-    {
-        var now = clock.GetUtcNow();
-        var proposal = await store.ProposalAsync(account, id, now, ct);
-        var target = proposal?.Targets.SingleOrDefault(row => row.ShopId == shop && row.AffiliationRequestId == affiliation);
-        if (proposal is null || target is null || proposal.ExpiresAt <= now || await store.AccountClosedAsync(account, ct))
-            return Missing;
-        if ((await store.TargetsAsync(account, shop, ct)).SingleOrDefault() != target)
-            return Stale;
-        var notices = await store.ReadNoticesAsync(account, proposal.Id, ct);
-        return new OwnerClosureProposalV1(proposal.Id, account, proposal.ScopeDigest, proposal.ExpiresAt, proposal.Targets.Length,
-            target, notices.Contains(shop));
-    }
-
-    private async Task<AccountClosureProposalV1> ViewAsync(SavedClosureProposal item, CancellationToken ct)
-    {
-        var notices = await store.ReadNoticesAsync(item.AccountId, item.Id, ct);
-        return new(item.Id, item.AccountId, item.OperationKey, item.ScopeDigest, item.ExpiresAt, ShopClosuresV1.FinancialTreatment,
-            [.. item.Targets.Select(target => new ClosureProposalShopV1(target.ShopId, target.ShopName, notices.Contains(target.ShopId)))]);
-    }
 
     private static Error Missing => ShopClosureErrors.ProposalUnavailable;
 }
