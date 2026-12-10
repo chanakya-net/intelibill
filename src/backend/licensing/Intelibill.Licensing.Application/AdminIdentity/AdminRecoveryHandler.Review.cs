@@ -44,12 +44,13 @@ public sealed partial class AdminRecoveryHandler
         if (target.Id == reviewer.Id)
             return Deny(caller, now, AuditReason.RequestRejected, AdminRecoveryRules.SelfReview);
 
-        var before = Reference(target);
+        var before = AdminRecoveryProofs.Reference(target);
         await store.ResetMfaAsync(target, now, keepRecoveryCodes: false, token);
         var recovery = AdminRecovery.Reviewed(target.Id, reviewer.Id, evidence, secret.Digest, now);
         store.Add(recovery);
         store.Add(audit.Create(BootstrapAuditAction.RecoveryResetIssued, now, AuditActor.Administrator,
-            AuditReason.RecoveryResetReviewed, reviewer.Id, before: before, after: Reference(target, now)));
+            AuditReason.RecoveryResetReviewed, reviewer.Id, before: before,
+            after: AdminRecoveryProofs.Reference(target, now)));
         return new IssuedRecoveryReset(recovery.Id, secret.Value, recovery.GrantExpiresAt!.Value);
     }
 
