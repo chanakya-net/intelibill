@@ -84,7 +84,17 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   wrapper (`SubscriptionStatusClocks`, `ApplicationClock` for the unkeyed clock, `BillingLookupClock`). It would resolve
   a singleton once into the generated class, so a handler takes a scoped wrapper of one instead (`ReportingCursors`,
   `InvoiceIssuanceTargets`), and it would construct a public class registered by type itself, so such a dependency is
-  registered by a factory (`AuditEvidenceFactory`).
+  registered by a factory (`AuditEvidenceFactory`, `CataloguePublicationOperation`, `CoverageTransferAuthority`).
+- **Splitting a handler class**: a plain handler with several operations becomes one handler per message. What the
+  operations shared moves, unchanged, to an internal static class first (`CoverageAdminAuthority`,
+  `SuspensionImpacts`, `LicenseNoticeProjections`), in its own behaviour-preserving commit. A handler that shared a
+  transaction helper opens its own transaction in `Handle`, so the transaction stays in the top-level method. Local
+  and parameter names that become anonymous-type member names in a digest or audit payload (the suspension and
+  reopening impacts) keep their names, or the digest changes. A message whose natural name is already a request
+  body record takes another verb (`ConfirmSuspensionCommand` beside the `SuspendAccessCommand` body). A plain class
+  some caller outside HTTP still uses keeps only that operation (`BillingContactConsentHandler`'s standalone proof).
+- **Shared endpoint helpers** (`CatalogueDraftEndpoints.Problem`, `AcceptAsync`, `ReadAsync`, `TooLarge`) stay where
+  they are until every caller has moved; the class no longer maps a route.
 - **Cancellation**: the action passes the token the endpoint passed (`RequestAborted` or `CancellationToken.None`)
   and no timeout argument. A local `InvokeAsync` ignores that argument and applies no execution timeout.
 - **Failures**: a handler runs once. Its exception reaches `AdminRequestBoundary` and `ExceptionHandlingMiddleware`
