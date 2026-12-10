@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Globalization;
 using ErrorOr;
 using Intelibill.Licensing.Api.Messaging;
 using JasperFx;
@@ -22,6 +21,12 @@ public sealed record ScopeProbe;
 
 /// <summary>A successful message that carries <see cref="WolverineProbes.Sentinel"/> as a signed proof.</summary>
 public sealed record EchoProbe(string SignedProof);
+
+/// <summary>
+/// A handler's answer that holds <see cref="WolverineProbes.Sentinel"/>, as an enrollment grant, a session grant or a reset
+/// token does. It travels back through <c>InvokeAsync</c>, and a record prints every member.
+/// </summary>
+public sealed record EchoAnswer(string Secret);
 
 /// <summary>A read the client abandons: the handler waits on its token until the request aborts.</summary>
 public sealed record AbandonedProbe(Guid Id);
@@ -111,7 +116,7 @@ public sealed class CommitProbeHandler(ProbeRecorder recorder)
 
 public sealed class EchoProbeHandler
 {
-    public static ErrorOr<string> Handle(EchoProbe probe) => probe.SignedProof.Length.ToString(CultureInfo.InvariantCulture);
+    public static ErrorOr<EchoAnswer> Handle(EchoProbe probe) => new EchoAnswer(probe.SignedProof);
 }
 
 public sealed class AbandonedProbeHandler(ProbeRecorder recorder)
@@ -157,7 +162,7 @@ public sealed class WolverineProbeController(IMessageBus bus, ProbeRecorder reco
 
     [HttpPost("echo")]
     public async Task<IResult> EchoAsync() =>
-        Answer(await bus.InvokeAsync<ErrorOr<string>>(new EchoProbe(WolverineProbes.Sentinel), HttpContext.RequestAborted));
+        Answer(await bus.InvokeAsync<ErrorOr<EchoAnswer>>(new EchoProbe(WolverineProbes.Sentinel), HttpContext.RequestAborted));
 
     [HttpGet("abandoned")]
     public async Task<IResult> AbandonedAsync([FromQuery] Guid id) =>

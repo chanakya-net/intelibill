@@ -15,9 +15,10 @@ using Serilog.Formatting.Compact;
 namespace Intelibill.Licensing.Api.Unit.Tests.Messaging;
 
 /// <summary>
-/// A dispatched message carries signed proofs and caller data, and a record prints every member. Whether its handler
-/// succeeds or fails, the secret reaches neither a log sink (Wolverine's own failure log nor the safe error middleware's) nor a
-/// span the exporter sees, nor any activity a listener on every source sees.
+/// A dispatched message carries signed proofs and caller data, and a handler's answer can carry a grant or a reset
+/// token; a record prints every member. Whether its handler succeeds or fails, the secret reaches neither a log sink
+/// (Wolverine's own failure log nor the safe error middleware's) nor a span the exporter sees, nor any activity a
+/// listener on every source sees.
 /// </summary>
 public sealed class WolverineMessageLogSafetyTests : IAsyncLifetime
 {
@@ -78,7 +79,7 @@ public sealed class WolverineMessageLogSafetyTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_successful_handler_leaks_no_message_member_to_logs_or_spans()
+    public async Task A_successful_handler_leaks_no_message_or_answer_member_to_logs_or_spans()
     {
         // Wolverine's start-up events prove its category reaches the sinks at Information.
         Assert.Contains(_sink.Events, IsWolverineInformation);
@@ -86,7 +87,10 @@ public sealed class WolverineMessageLogSafetyTests : IAsyncLifetime
         using var response = await _host.GetTestClient().PostAsync(new Uri("/probe/echo", UriKind.Relative), null);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal($"\"{WolverineProbes.Sentinel.Length}\"", await response.Content.ReadAsStringAsync());
+        // The answer reached the caller through InvokeAsync, so the secret went through the dispatch both ways.
+        Assert.Equal(
+            WolverineProbes.Sentinel,
+            JsonElement.Parse(await response.Content.ReadAsStringAsync()).GetProperty("secret").GetString());
         var traceId = await TraceOfAsync("probe/echo");
         Assert.DoesNotContain(WolverineProbes.Sentinel, _sink.Rendered(), StringComparison.Ordinal);
         // The Wolverine category has no level override: a per-message Information event would reach every sink.
