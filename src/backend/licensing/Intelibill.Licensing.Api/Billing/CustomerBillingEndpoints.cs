@@ -1,7 +1,4 @@
 using ErrorOr;
-using Intelibill.Licensing.Api.Documents;
-using Intelibill.Licensing.Api.Payments;
-using Intelibill.Licensing.Api.Refunds;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Web.PublicErrors;
@@ -38,7 +35,6 @@ internal static class CustomerBillingEndpoints
                 }, context.Response);
                 await next(context);
             }));
-        app.MapCustomerBillingDocuments(Delegation);
     }
 
     internal static IResult Failure(HttpContext context, Error error)
