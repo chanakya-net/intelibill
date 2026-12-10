@@ -2,6 +2,25 @@
   "cases": [
     {
       "route": "GET /api/admin/access",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/access",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 204,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/access",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {

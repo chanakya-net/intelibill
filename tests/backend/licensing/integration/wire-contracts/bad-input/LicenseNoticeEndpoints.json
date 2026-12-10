@@ -2,6 +2,34 @@
   "cases": [
     {
       "route": "GET /api/admin/accounts/{account:guid}/notifications",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/notifications",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Status.AccessDenied",
+          "title": "Only Support, Billing or Licensing Manager administrators can read access status.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/notifications",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -41,7 +69,26 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/notifications",
+      "case": "bad-query-after",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/notifications?after=abc",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
       }
     },
     {
@@ -64,11 +111,11 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/notifications",
-      "case": "bad-query-after",
+      "case": "repeated-query-after",
       "caller": "provider-owner",
       "request": {
         "method": "GET",
-        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/notifications?after=abc",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/notifications?after=00000000-0000-4000-8000-000000000001&after=00000000-0000-4000-8000-000000000001",
         "contentType": null,
         "body": null
       },
@@ -78,6 +125,35 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts",
+      "case": "accept-xml",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml",
+        "action": "licensing.notice-contacts.list"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
       }
     },
     {
@@ -104,7 +180,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -131,7 +208,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -155,6 +233,35 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts/after/{after:guid}",
+      "case": "accept-xml",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts/after/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml",
+        "action": "licensing.notice-contacts.list"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts/after/{after:guid}",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -177,7 +284,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -204,7 +312,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -228,6 +337,35 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/notices",
+      "case": "accept-xml",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notices",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml",
+        "action": "licensing.account-notices.read"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/notices",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -250,7 +388,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -277,7 +416,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -301,6 +441,35 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/notices/after/{after:guid}",
+      "case": "accept-xml",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notices/after/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml",
+        "action": "licensing.account-notices.read"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/notices/after/{after:guid}",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -323,7 +492,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -350,7 +520,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -374,6 +545,35 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/shops/{shop:guid}/notices",
+      "case": "accept-xml",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/shops/00000001-0000-4000-8000-000000000001/notices",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml",
+        "action": "licensing.shop-notices.read"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "schemaVersion": 1,
+          "shopId": "{guid1}",
+          "evaluatedAt": "2026-11-14T12:02:30+00:00",
+          "notices": [],
+          "nextDueAt": null,
+          "nextCursor": null
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/shops/{shop:guid}/notices",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -396,7 +596,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -419,11 +620,12 @@
         "body": {
           "schemaVersion": 1,
           "shopId": "{guid1}",
-          "evaluatedAt": "2026-11-14T12:00:30+00:00",
+          "evaluatedAt": "2026-11-14T12:02:30+00:00",
           "notices": [],
           "nextDueAt": null,
           "nextCursor": null
-        }
+        },
+        "compactJson": false
       }
     },
     {
@@ -447,6 +649,35 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/shops/{shop:guid}/notices/after/{after:guid}",
+      "case": "accept-xml",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/shops/00000001-0000-4000-8000-000000000001/notices/after/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml",
+        "action": "licensing.shop-notices.read"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "schemaVersion": 1,
+          "shopId": "{guid1}",
+          "evaluatedAt": "2026-11-14T12:02:30+00:00",
+          "notices": [],
+          "nextDueAt": null,
+          "nextCursor": null
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/shops/{shop:guid}/notices/after/{after:guid}",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -469,7 +700,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -492,11 +724,12 @@
         "body": {
           "schemaVersion": 1,
           "shopId": "{guid1}",
-          "evaluatedAt": "2026-11-14T12:00:30+00:00",
+          "evaluatedAt": "2026-11-14T12:02:30+00:00",
           "notices": [],
           "nextDueAt": null,
           "nextCursor": null
-        }
+        },
+        "compactJson": false
       }
     },
     {
@@ -542,7 +775,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -569,7 +803,204 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/400"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts",
+      "case": "case-changed-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts",
+        "contentType": "application/json",
+        "body": "{\"OperationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "licensing.notice-contacts.approve"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Notifications.ContactInvalid",
+          "title": "Enter a valid billing contact email address and operation key.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts",
+      "case": "duplicate-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\",\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "licensing.notice-contacts.approve"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Notifications.ContactInvalid",
+          "title": "Enter a valid billing contact email address and operation key.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts",
+      "case": "empty-body",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts",
+        "contentType": "application/json",
+        "body": "",
+        "action": "licensing.notice-contacts.approve"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts",
+      "case": "json-array",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts",
+        "contentType": "application/json",
+        "body": "[]",
+        "action": "licensing.notice-contacts.approve"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts",
+      "case": "json-null",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts",
+        "contentType": "application/json",
+        "body": "null",
+        "action": "licensing.notice-contacts.approve"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts",
+      "case": "known-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "licensing.notice-contacts.approve"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Notifications.ContactInvalid",
+          "title": "Enter a valid billing contact email address and operation key.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts",
+      "case": "malformed-json",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts",
+        "contentType": "application/json",
+        "body": "{\"broken\":",
+        "action": "licensing.notice-contacts.approve"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
       }
     },
     {
@@ -593,56 +1024,58 @@
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts",
-      "case": "empty-body",
+      "case": "missing-media-type",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts",
-        "contentType": "application/json",
-        "body": "",
+        "contentType": null,
+        "body": "{}",
         "action": "licensing.notice-contacts.approve"
       },
       "response": {
-        "status": 401,
+        "status": 400,
         "headers": {
           "cache-control": "no-store",
           "content-type": "application/problem+json"
         },
         "body": {
-          "status": 401,
-          "code": "Billing.DelegationInvalid",
-          "title": "The billing delegation is invalid.",
+          "status": 400,
+          "code": "Notifications.ContactInvalid",
+          "title": "Enter a valid billing contact email address and operation key.",
           "traceId": "{traceId}",
           "errors": null,
-          "type": "https://httpstatuses.com/401"
-        }
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
       }
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts",
-      "case": "malformed-json",
+      "case": "unknown-property",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts",
         "contentType": "application/json",
-        "body": "{\"broken\":",
+        "body": "{\"unexpectedProperty\":1}",
         "action": "licensing.notice-contacts.approve"
       },
       "response": {
-        "status": 401,
+        "status": 400,
         "headers": {
           "cache-control": "no-store",
           "content-type": "application/problem+json"
         },
         "body": {
-          "status": 401,
-          "code": "Billing.DelegationInvalid",
-          "title": "The billing delegation is invalid.",
+          "status": 400,
+          "code": "Notifications.ContactInvalid",
+          "title": "Enter a valid billing contact email address and operation key.",
           "traceId": "{traceId}",
           "errors": null,
-          "type": "https://httpstatuses.com/401"
-        }
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
       }
     },
     {
@@ -669,7 +1102,36 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/400"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts",
+      "case": "wrong-type-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":[]}",
+        "action": "licensing.notice-contacts.approve"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
       }
     },
     {
@@ -696,7 +1158,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -723,7 +1186,204 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/400"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts/{contactId:guid}/revoke",
+      "case": "case-changed-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts/00000002-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": "{\"OperationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "licensing.notice-contacts.owner-revoke"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts/{contactId:guid}/revoke",
+      "case": "duplicate-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts/00000002-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\",\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "licensing.notice-contacts.owner-revoke"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts/{contactId:guid}/revoke",
+      "case": "empty-body",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts/00000002-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": "",
+        "action": "licensing.notice-contacts.owner-revoke"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts/{contactId:guid}/revoke",
+      "case": "json-array",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts/00000002-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": "[]",
+        "action": "licensing.notice-contacts.owner-revoke"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts/{contactId:guid}/revoke",
+      "case": "json-null",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts/00000002-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": "null",
+        "action": "licensing.notice-contacts.owner-revoke"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts/{contactId:guid}/revoke",
+      "case": "known-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts/00000002-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "licensing.notice-contacts.owner-revoke"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts/{contactId:guid}/revoke",
+      "case": "malformed-json",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts/00000002-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": "{\"broken\":",
+        "action": "licensing.notice-contacts.owner-revoke"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
       }
     },
     {
@@ -747,56 +1407,58 @@
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts/{contactId:guid}/revoke",
-      "case": "empty-body",
+      "case": "missing-media-type",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts/00000002-0000-4000-8000-000000000001/revoke",
-        "contentType": "application/json",
-        "body": "",
+        "contentType": null,
+        "body": "{}",
         "action": "licensing.notice-contacts.owner-revoke"
       },
       "response": {
-        "status": 401,
+        "status": 400,
         "headers": {
           "cache-control": "no-store",
           "content-type": "application/problem+json"
         },
         "body": {
-          "status": 401,
-          "code": "Billing.DelegationInvalid",
-          "title": "The billing delegation is invalid.",
+          "status": 400,
+          "code": "Notifications.ContactInvalid",
+          "title": "Enter a valid billing contact email address and operation key.",
           "traceId": "{traceId}",
           "errors": null,
-          "type": "https://httpstatuses.com/401"
-        }
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
       }
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts/{contactId:guid}/revoke",
-      "case": "malformed-json",
+      "case": "unknown-property",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts/00000002-0000-4000-8000-000000000001/revoke",
         "contentType": "application/json",
-        "body": "{\"broken\":",
+        "body": "{\"unexpectedProperty\":1}",
         "action": "licensing.notice-contacts.owner-revoke"
       },
       "response": {
-        "status": 401,
+        "status": 400,
         "headers": {
           "cache-control": "no-store",
           "content-type": "application/problem+json"
         },
         "body": {
-          "status": 401,
-          "code": "Billing.DelegationInvalid",
-          "title": "The billing delegation is invalid.",
+          "status": 400,
+          "code": "Notifications.ContactInvalid",
+          "title": "Enter a valid billing contact email address and operation key.",
           "traceId": "{traceId}",
           "errors": null,
-          "type": "https://httpstatuses.com/401"
-        }
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
       }
     },
     {
@@ -823,7 +1485,36 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/400"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/notice-contacts/{contactId:guid}/revoke",
+      "case": "wrong-type-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/notice-contacts/00000002-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":[]}",
+        "action": "licensing.notice-contacts.owner-revoke"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
       }
     },
     {
@@ -850,7 +1541,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -877,7 +1569,204 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/400"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/consent",
+      "case": "case-changed-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/consent",
+        "contentType": "application/json",
+        "body": "{\"OperationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "licensing.notice-contacts.self-consent"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Notifications.ContactInvalid",
+          "title": "Enter a valid billing contact email address and operation key.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/consent",
+      "case": "duplicate-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/consent",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\",\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "licensing.notice-contacts.self-consent"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Notifications.ContactInvalid",
+          "title": "Enter a valid billing contact email address and operation key.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/consent",
+      "case": "empty-body",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/consent",
+        "contentType": "application/json",
+        "body": "",
+        "action": "licensing.notice-contacts.self-consent"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/consent",
+      "case": "json-array",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/consent",
+        "contentType": "application/json",
+        "body": "[]",
+        "action": "licensing.notice-contacts.self-consent"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/consent",
+      "case": "json-null",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/consent",
+        "contentType": "application/json",
+        "body": "null",
+        "action": "licensing.notice-contacts.self-consent"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/consent",
+      "case": "known-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/consent",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "licensing.notice-contacts.self-consent"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Notifications.ContactInvalid",
+          "title": "Enter a valid billing contact email address and operation key.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/consent",
+      "case": "malformed-json",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/consent",
+        "contentType": "application/json",
+        "body": "{\"broken\":",
+        "action": "licensing.notice-contacts.self-consent"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
       }
     },
     {
@@ -901,56 +1790,58 @@
     },
     {
       "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/consent",
-      "case": "empty-body",
+      "case": "missing-media-type",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/consent",
-        "contentType": "application/json",
-        "body": "",
+        "contentType": null,
+        "body": "{}",
         "action": "licensing.notice-contacts.self-consent"
       },
       "response": {
-        "status": 401,
+        "status": 400,
         "headers": {
           "cache-control": "no-store",
           "content-type": "application/problem+json"
         },
         "body": {
-          "status": 401,
-          "code": "Billing.DelegationInvalid",
-          "title": "The billing delegation is invalid.",
+          "status": 400,
+          "code": "Notifications.ContactInvalid",
+          "title": "Enter a valid billing contact email address and operation key.",
           "traceId": "{traceId}",
           "errors": null,
-          "type": "https://httpstatuses.com/401"
-        }
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
       }
     },
     {
       "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/consent",
-      "case": "malformed-json",
+      "case": "unknown-property",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/consent",
         "contentType": "application/json",
-        "body": "{\"broken\":",
+        "body": "{\"unexpectedProperty\":1}",
         "action": "licensing.notice-contacts.self-consent"
       },
       "response": {
-        "status": 401,
+        "status": 400,
         "headers": {
           "cache-control": "no-store",
           "content-type": "application/problem+json"
         },
         "body": {
-          "status": 401,
-          "code": "Billing.DelegationInvalid",
-          "title": "The billing delegation is invalid.",
+          "status": 400,
+          "code": "Notifications.ContactInvalid",
+          "title": "Enter a valid billing contact email address and operation key.",
           "traceId": "{traceId}",
           "errors": null,
-          "type": "https://httpstatuses.com/401"
-        }
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
       }
     },
     {
@@ -977,7 +1868,36 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/400"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/consent",
+      "case": "wrong-type-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/consent",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":[]}",
+        "action": "licensing.notice-contacts.self-consent"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
       }
     },
     {
@@ -1004,7 +1924,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -1031,26 +1952,64 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/400"
-        }
+        },
+        "compactJson": true
       }
     },
     {
       "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/revoke",
-      "case": "malformed-route-value",
+      "case": "case-changed-property",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
-        "path": "/internal/licensing/v1/customer/notice-contacts/malformed/revoke",
+        "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/revoke",
         "contentType": "application/json",
-        "body": "{}",
+        "body": "{\"OperationKey\":\"00000000-0000-4000-8000-000000000001\"}",
         "action": "licensing.notice-contacts.self-revoke"
       },
       "response": {
         "status": 404,
         "headers": {
-          "cache-control": "no-store"
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
         },
-        "body": null
+        "body": {
+          "status": 404,
+          "code": "Notifications.ContactNotFound",
+          "title": "No matching billing contact was found.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/revoke",
+      "case": "duplicate-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\",\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "licensing.notice-contacts.self-revoke"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Notifications.ContactNotFound",
+          "title": "No matching billing contact was found.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": true
       }
     },
     {
@@ -1077,7 +2036,92 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/revoke",
+      "case": "json-array",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": "[]",
+        "action": "licensing.notice-contacts.self-revoke"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/revoke",
+      "case": "json-null",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": "null",
+        "action": "licensing.notice-contacts.self-revoke"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/revoke",
+      "case": "known-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "licensing.notice-contacts.self-revoke"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Notifications.ContactNotFound",
+          "title": "No matching billing contact was found.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": true
       }
     },
     {
@@ -1104,7 +2148,83 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/revoke",
+      "case": "malformed-route-value",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/notice-contacts/malformed/revoke",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "licensing.notice-contacts.self-revoke"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/revoke",
+      "case": "missing-media-type",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/revoke",
+        "contentType": null,
+        "body": "{}",
+        "action": "licensing.notice-contacts.self-revoke"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Notifications.ContactInvalid",
+          "title": "Enter a valid billing contact email address and operation key.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/revoke",
+      "case": "unknown-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}",
+        "action": "licensing.notice-contacts.self-revoke"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Notifications.ContactInvalid",
+          "title": "Enter a valid billing contact email address and operation key.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
       }
     },
     {
@@ -1131,7 +2251,36 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/400"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/notice-contacts/{contactId:guid}/revoke",
+      "case": "wrong-type-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/notice-contacts/00000001-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":[]}",
+        "action": "licensing.notice-contacts.self-revoke"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
       }
     }
   ]

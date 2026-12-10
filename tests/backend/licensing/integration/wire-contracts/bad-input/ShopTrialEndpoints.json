@@ -2,6 +2,36 @@
   "cases": [
     {
       "route": "GET /internal/licensing/v1/customer/shops/{shop:guid}/trial",
+      "case": "accept-xml",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/shops/00000001-0000-4000-8000-000000000001/trial",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml",
+        "action": "licensing.shop-trial.preview"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "shopId": "{guid1}",
+          "policy": null,
+          "eligible": false,
+          "reason": "AffiliationRequired",
+          "evaluatedAt": "2026-11-14T12:02:30+00:00",
+          "prospectiveEnd": "2026-11-28T12:02:30+00:00",
+          "activeMembers": null
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/shops/{shop:guid}/trial",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -24,7 +54,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -49,10 +80,11 @@
           "policy": null,
           "eligible": false,
           "reason": "AffiliationRequired",
-          "evaluatedAt": "2026-11-14T12:00:30+00:00",
-          "prospectiveEnd": "2026-11-28T12:00:30+00:00",
+          "evaluatedAt": "2026-11-14T12:02:30+00:00",
+          "prospectiveEnd": "2026-11-28T12:02:30+00:00",
           "activeMembers": null
-        }
+        },
+        "compactJson": false
       }
     },
     {
@@ -97,7 +129,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -123,7 +156,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -149,7 +183,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -175,7 +210,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     }
   ]

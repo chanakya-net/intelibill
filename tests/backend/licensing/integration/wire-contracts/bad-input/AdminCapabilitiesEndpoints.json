@@ -2,6 +2,57 @@
   "cases": [
     {
       "route": "GET /api/admin/users",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/users",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "items": [
+            {
+              "id": "{guid1}",
+              "email": "MERCHANT-RECORD-CANARY@EXAMPLE.TEST",
+              "version": "{row-version}",
+              "capabilities": [
+                "shop-registrations.read",
+                "support",
+                "billing",
+                "licensing-manager",
+                "security-administrator"
+              ],
+              "mfaEnrolled": true,
+              "disabled": false,
+              "isCurrent": false
+            },
+            {
+              "id": "{guid2}",
+              "email": "MFA-ENROLLMENT.OWNER@EXAMPLE.TEST",
+              "version": "{row-version}",
+              "capabilities": [
+                "platform-owner"
+              ],
+              "mfaEnrolled": true,
+              "disabled": false,
+              "isCurrent": true
+            }
+          ],
+          "nextCursor": null
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/users",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -38,6 +89,21 @@
           "items": [
             {
               "id": "{guid1}",
+              "email": "MERCHANT-RECORD-CANARY@EXAMPLE.TEST",
+              "version": "{row-version}",
+              "capabilities": [
+                "shop-registrations.read",
+                "support",
+                "billing",
+                "licensing-manager",
+                "security-administrator"
+              ],
+              "mfaEnrolled": true,
+              "disabled": false,
+              "isCurrent": false
+            },
+            {
+              "id": "{guid2}",
               "email": "MFA-ENROLLMENT.OWNER@EXAMPLE.TEST",
               "version": "{row-version}",
               "capabilities": [
@@ -49,7 +115,8 @@
             }
           ],
           "nextCursor": null
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -59,6 +126,24 @@
       "request": {
         "method": "GET",
         "path": "/api/admin/users?cursor=abc",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/users",
+      "case": "repeated-query-cursor",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/users?cursor=00000000-0000-4000-8000-000000000001&cursor=00000000-0000-4000-8000-000000000001",
         "contentType": null,
         "body": null
       },
@@ -111,25 +196,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/400"
-        }
-      }
-    },
-    {
-      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
-      "case": "malformed-route-value",
-      "caller": "provider-owner",
-      "request": {
-        "method": "PUT",
-        "path": "/api/admin/users/malformed/capabilities",
-        "contentType": "application/json",
-        "body": "{}"
-      },
-      "response": {
-        "status": 404,
-        "headers": {
-          "cache-control": "no-store"
         },
-        "body": null
+        "compactJson": true
       }
     },
     {
@@ -155,7 +223,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/400"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -181,7 +250,260 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/400"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/malformed/capabilities",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "operator-authenticated-well-formed",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "operator-case-changed-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": "application/json",
+        "body": "{\"Capabilities\":[]}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "operator-duplicate-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": "application/json",
+        "body": "{\"capabilities\":[],\"capabilities\":[]}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "operator-empty-body",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "operator-json-array",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": "application/json",
+        "body": "[]"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "operator-json-null",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": "application/json",
+        "body": "null"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "operator-known-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": "application/json",
+        "body": "{\"capabilities\":[]}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "operator-malformed-json",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "operator-missing-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": null,
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "operator-quoted-number",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": "application/json",
+        "body": "{\"expectedVersion\":\"1\"}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "operator-unknown-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "operator-wrong-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "operator-wrong-type-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": "application/json",
+        "body": "{\"capabilities\":\"fixture\"}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
       }
     },
     {
@@ -207,7 +529,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/400"
-        }
+        },
+        "compactJson": true
       }
     }
   ]

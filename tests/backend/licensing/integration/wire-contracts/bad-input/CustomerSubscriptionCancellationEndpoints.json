@@ -2,6 +2,35 @@
   "cases": [
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
+      "case": "accept-xml",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml",
+        "action": "billing.subscription.cancellation.read"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -24,7 +53,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -51,7 +81,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -75,6 +106,35 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/after/{after:guid}",
+      "case": "accept-xml",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/after/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml",
+        "action": "billing.subscription.cancellation.read"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/after/{after:guid}",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -97,7 +157,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -124,7 +185,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -148,6 +210,35 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/operations/{operation:guid}",
+      "case": "accept-xml",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/operations/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml",
+        "action": "billing.subscription.cancellation.recover"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/operations/{operation:guid}",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -170,7 +261,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -197,7 +289,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -217,6 +310,35 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/withdrawal/operations/{operation:guid}",
+      "case": "accept-xml",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal/operations/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml",
+        "action": "billing.subscription.cancellation.withdraw.recover"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
       }
     },
     {
@@ -243,7 +365,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -270,7 +393,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -316,7 +440,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -343,26 +468,64 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
-      "case": "malformed-route-value",
+      "case": "case-changed-property",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
-        "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
         "contentType": "application/json",
-        "body": "{}",
+        "body": "{\"OperationKey\":\"00000000-0000-4000-8000-000000000001\"}",
         "action": "billing.subscription.cancellation.schedule"
       },
       "response": {
-        "status": 404,
+        "status": 401,
         "headers": {
-          "cache-control": "no-store"
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
         },
-        "body": null
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
+      "case": "duplicate-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\",\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "billing.subscription.cancellation.schedule"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
       }
     },
     {
@@ -389,7 +552,92 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
+      "case": "json-array",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
+        "contentType": "application/json",
+        "body": "[]",
+        "action": "billing.subscription.cancellation.schedule"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
+      "case": "json-null",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
+        "contentType": "application/json",
+        "body": "null",
+        "action": "billing.subscription.cancellation.schedule"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
+      "case": "known-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "billing.subscription.cancellation.schedule"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
       }
     },
     {
@@ -416,7 +664,111 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
+      "case": "malformed-route-value",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.subscription.cancellation.schedule"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
+      "case": "missing-media-type",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
+        "contentType": null,
+        "body": "{}",
+        "action": "billing.subscription.cancellation.schedule"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
+      "case": "quoted-number",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
+        "contentType": "application/json",
+        "body": "{\"expectedVersion\":\"1\"}",
+        "action": "billing.subscription.cancellation.schedule"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
+      "case": "unknown-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}",
+        "action": "billing.subscription.cancellation.schedule"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
       }
     },
     {
@@ -443,7 +795,36 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
+      "case": "wrong-type-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":[]}",
+        "action": "billing.subscription.cancellation.schedule"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
       }
     },
     {
@@ -470,7 +851,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -497,26 +879,64 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/withdrawal",
-      "case": "malformed-route-value",
+      "case": "case-changed-property",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
-        "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal",
         "contentType": "application/json",
-        "body": "{}",
+        "body": "{\"OperationKey\":\"00000000-0000-4000-8000-000000000001\"}",
         "action": "billing.subscription.cancellation.withdraw"
       },
       "response": {
-        "status": 404,
+        "status": 401,
         "headers": {
-          "cache-control": "no-store"
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
         },
-        "body": null
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/withdrawal",
+      "case": "duplicate-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\",\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "billing.subscription.cancellation.withdraw"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
       }
     },
     {
@@ -543,7 +963,92 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/withdrawal",
+      "case": "json-array",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal",
+        "contentType": "application/json",
+        "body": "[]",
+        "action": "billing.subscription.cancellation.withdraw"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/withdrawal",
+      "case": "json-null",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal",
+        "contentType": "application/json",
+        "body": "null",
+        "action": "billing.subscription.cancellation.withdraw"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/withdrawal",
+      "case": "known-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "billing.subscription.cancellation.withdraw"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
       }
     },
     {
@@ -570,7 +1075,111 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/withdrawal",
+      "case": "malformed-route-value",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.subscription.cancellation.withdraw"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/withdrawal",
+      "case": "missing-media-type",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal",
+        "contentType": null,
+        "body": "{}",
+        "action": "billing.subscription.cancellation.withdraw"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/withdrawal",
+      "case": "quoted-number",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal",
+        "contentType": "application/json",
+        "body": "{\"currentVersion\":\"1\"}",
+        "action": "billing.subscription.cancellation.withdraw"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/withdrawal",
+      "case": "unknown-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}",
+        "action": "billing.subscription.cancellation.withdraw"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
       }
     },
     {
@@ -597,7 +1206,36 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/withdrawal",
+      "case": "wrong-type-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":[]}",
+        "action": "billing.subscription.cancellation.withdraw"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
       }
     }
   ]

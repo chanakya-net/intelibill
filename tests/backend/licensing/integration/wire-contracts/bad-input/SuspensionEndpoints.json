@@ -2,6 +2,34 @@
   "cases": [
     {
       "route": "GET /api/admin/accounts/{account:guid}/restrictions",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/restrictions",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -41,7 +69,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": false
       }
     },
     {
@@ -64,6 +93,34 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/restrictions/{id:guid}",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/restrictions/{id:guid}",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -103,7 +160,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": false
       }
     },
     {
@@ -165,7 +223,62 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": false
       }
     },
     {
@@ -188,8 +301,89 @@
     },
     {
       "route": "POST /api/admin/accounts/{account:guid}/restrictions",
-      "case": "empty-body",
-      "caller": "provider-owner",
+      "case": "operator-authenticated-well-formed",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "operator-case-changed-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": "application/json",
+        "body": "{\"Scope\":\"fixture\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "operator-duplicate-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": "application/json",
+        "body": "{\"scope\":\"fixture\",\"scope\":\"fixture\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "operator-empty-body",
+      "caller": "provider-operator",
       "request": {
         "method": "POST",
         "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
@@ -197,25 +391,107 @@
         "body": ""
       },
       "response": {
-        "status": 403,
+        "status": 400,
         "headers": {
           "cache-control": "no-store",
           "content-type": "application/problem+json"
         },
         "body": {
-          "status": 403,
-          "code": "Suspension.AccessDenied",
-          "title": "A 'Forbidden' error has occurred.",
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
           "traceId": "{traceId}",
           "errors": null,
-          "type": "https://httpstatuses.com/403"
-        }
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
       }
     },
     {
       "route": "POST /api/admin/accounts/{account:guid}/restrictions",
-      "case": "malformed-json",
-      "caller": "provider-owner",
+      "case": "operator-json-array",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": "application/json",
+        "body": "[]"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "operator-json-null",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": "application/json",
+        "body": "null"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "operator-known-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": "application/json",
+        "body": "{\"scope\":\"fixture\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "operator-malformed-json",
+      "caller": "provider-operator",
       "request": {
         "method": "POST",
         "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
@@ -223,19 +499,155 @@
         "body": "{\"broken\":"
       },
       "response": {
-        "status": 403,
+        "status": 400,
         "headers": {
           "cache-control": "no-store",
           "content-type": "application/problem+json"
         },
         "body": {
-          "status": 403,
-          "code": "Suspension.AccessDenied",
-          "title": "A 'Forbidden' error has occurred.",
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
           "traceId": "{traceId}",
           "errors": null,
-          "type": "https://httpstatuses.com/403"
-        }
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "operator-missing-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": null,
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "operator-quoted-number",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": "application/json",
+        "body": "{\"expectedVersion\":\"1\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "operator-unknown-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "operator-wrong-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "operator-wrong-type-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": "application/json",
+        "body": "{\"scope\":[]}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
       }
     },
     {
@@ -261,7 +673,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": false
       }
     },
     {
@@ -305,7 +718,62 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": false
       }
     },
     {
@@ -328,8 +796,89 @@
     },
     {
       "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
-      "case": "empty-body",
-      "caller": "provider-owner",
+      "case": "operator-authenticated-well-formed",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "operator-case-changed-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": "application/json",
+        "body": "{\"Scope\":\"fixture\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "operator-duplicate-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": "application/json",
+        "body": "{\"scope\":\"fixture\",\"scope\":\"fixture\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "operator-empty-body",
+      "caller": "provider-operator",
       "request": {
         "method": "POST",
         "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
@@ -337,25 +886,107 @@
         "body": ""
       },
       "response": {
-        "status": 403,
+        "status": 400,
         "headers": {
           "cache-control": "no-store",
           "content-type": "application/problem+json"
         },
         "body": {
-          "status": 403,
-          "code": "Suspension.AccessDenied",
-          "title": "A 'Forbidden' error has occurred.",
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
           "traceId": "{traceId}",
           "errors": null,
-          "type": "https://httpstatuses.com/403"
-        }
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
       }
     },
     {
       "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
-      "case": "malformed-json",
-      "caller": "provider-owner",
+      "case": "operator-json-array",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": "application/json",
+        "body": "[]"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "operator-json-null",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": "application/json",
+        "body": "null"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "operator-known-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": "application/json",
+        "body": "{\"scope\":\"fixture\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "operator-malformed-json",
+      "caller": "provider-operator",
       "request": {
         "method": "POST",
         "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
@@ -363,19 +994,128 @@
         "body": "{\"broken\":"
       },
       "response": {
-        "status": 403,
+        "status": 400,
         "headers": {
           "cache-control": "no-store",
           "content-type": "application/problem+json"
         },
         "body": {
-          "status": 403,
-          "code": "Suspension.AccessDenied",
-          "title": "A 'Forbidden' error has occurred.",
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
           "traceId": "{traceId}",
           "errors": null,
-          "type": "https://httpstatuses.com/403"
-        }
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "operator-missing-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": null,
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "operator-unknown-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "operator-wrong-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "operator-wrong-type-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": "application/json",
+        "body": "{\"scope\":[]}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.Invalid",
+          "title": "Select a scope and mode, and complete the suspension details.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
       }
     },
     {
@@ -401,7 +1141,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": false
       }
     },
     {
@@ -445,7 +1186,62 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": false
       }
     },
     {
@@ -468,8 +1264,89 @@
     },
     {
       "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
-      "case": "empty-body",
-      "caller": "provider-owner",
+      "case": "operator-authenticated-well-formed",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.InvalidRelease",
+          "title": "Enter a reason and confirm the current release preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "operator-case-changed-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "application/json",
+        "body": "{\"Reason\":\"fixture\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.InvalidRelease",
+          "title": "Enter a reason and confirm the current release preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "operator-duplicate-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "application/json",
+        "body": "{\"reason\":\"fixture\",\"reason\":\"fixture\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.InvalidRelease",
+          "title": "Enter a reason and confirm the current release preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "operator-empty-body",
+      "caller": "provider-operator",
       "request": {
         "method": "POST",
         "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
@@ -477,25 +1354,107 @@
         "body": ""
       },
       "response": {
-        "status": 403,
+        "status": 400,
         "headers": {
           "cache-control": "no-store",
           "content-type": "application/problem+json"
         },
         "body": {
-          "status": 403,
-          "code": "Suspension.AccessDenied",
-          "title": "A 'Forbidden' error has occurred.",
+          "status": 400,
+          "code": "Suspension.InvalidRelease",
+          "title": "Enter a reason and confirm the current release preview.",
           "traceId": "{traceId}",
           "errors": null,
-          "type": "https://httpstatuses.com/403"
-        }
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
       }
     },
     {
       "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
-      "case": "malformed-json",
-      "caller": "provider-owner",
+      "case": "operator-json-array",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "application/json",
+        "body": "[]"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.InvalidRelease",
+          "title": "Enter a reason and confirm the current release preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "operator-json-null",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "application/json",
+        "body": "null"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.InvalidRelease",
+          "title": "Enter a reason and confirm the current release preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "operator-known-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "application/json",
+        "body": "{\"reason\":\"fixture\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.InvalidRelease",
+          "title": "Enter a reason and confirm the current release preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "operator-malformed-json",
+      "caller": "provider-operator",
       "request": {
         "method": "POST",
         "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
@@ -503,19 +1462,155 @@
         "body": "{\"broken\":"
       },
       "response": {
-        "status": 403,
+        "status": 400,
         "headers": {
           "cache-control": "no-store",
           "content-type": "application/problem+json"
         },
         "body": {
-          "status": 403,
-          "code": "Suspension.AccessDenied",
-          "title": "A 'Forbidden' error has occurred.",
+          "status": 400,
+          "code": "Suspension.InvalidRelease",
+          "title": "Enter a reason and confirm the current release preview.",
           "traceId": "{traceId}",
           "errors": null,
-          "type": "https://httpstatuses.com/403"
-        }
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "operator-missing-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": null,
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.InvalidRelease",
+          "title": "Enter a reason and confirm the current release preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "operator-quoted-number",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "application/json",
+        "body": "{\"expectedVersion\":\"1\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.InvalidRelease",
+          "title": "Enter a reason and confirm the current release preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "operator-unknown-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.InvalidRelease",
+          "title": "Enter a reason and confirm the current release preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "operator-wrong-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.InvalidRelease",
+          "title": "Enter a reason and confirm the current release preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "operator-wrong-type-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "application/json",
+        "body": "{\"reason\":[]}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Suspension.InvalidRelease",
+          "title": "Enter a reason and confirm the current release preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
       }
     },
     {
@@ -541,7 +1636,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": false
       }
     },
     {
@@ -585,25 +1681,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
-      }
-    },
-    {
-      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release/preview",
-      "case": "malformed-route-value",
-      "caller": "provider-owner",
-      "request": {
-        "method": "POST",
-        "path": "/api/admin/accounts/malformed/restrictions/00000002-0000-4000-8000-000000000001/release/preview",
-        "contentType": "application/json",
-        "body": "{}"
-      },
-      "response": {
-        "status": 404,
-        "headers": {
-          "cache-control": "no-store"
         },
-        "body": null
+        "compactJson": false
       }
     },
     {
@@ -629,7 +1708,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": false
       }
     },
     {
@@ -655,7 +1735,242 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release/preview",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/malformed/restrictions/00000002-0000-4000-8000-000000000001/release/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release/preview",
+      "case": "operator-authenticated-well-formed",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Suspension.NotFound",
+          "title": "A 'Not Found' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release/preview",
+      "case": "operator-empty-body",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release/preview",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Suspension.NotFound",
+          "title": "A 'Not Found' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release/preview",
+      "case": "operator-json-array",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release/preview",
+        "contentType": "application/json",
+        "body": "[]"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Suspension.NotFound",
+          "title": "A 'Not Found' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release/preview",
+      "case": "operator-json-null",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release/preview",
+        "contentType": "application/json",
+        "body": "null"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Suspension.NotFound",
+          "title": "A 'Not Found' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release/preview",
+      "case": "operator-malformed-json",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release/preview",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Suspension.NotFound",
+          "title": "A 'Not Found' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release/preview",
+      "case": "operator-missing-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release/preview",
+        "contentType": null,
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Suspension.NotFound",
+          "title": "A 'Not Found' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release/preview",
+      "case": "operator-unknown-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release/preview",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Suspension.NotFound",
+          "title": "A 'Not Found' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release/preview",
+      "case": "operator-wrong-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release/preview",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Suspension.NotFound",
+          "title": "A 'Not Found' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": false
       }
     },
     {
@@ -681,7 +1996,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": false
       }
     }
   ]

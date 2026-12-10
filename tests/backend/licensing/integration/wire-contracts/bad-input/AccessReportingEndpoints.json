@@ -2,6 +2,34 @@
   "cases": [
     {
       "route": "GET /api/admin/accounts/{account:guid}/access-overview",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/access-overview",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Reporting.AccessDenied",
+          "title": "Only Support, Billing, Licensing Manager or Security administrators can read access reporting.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/access-overview",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -41,21 +69,22 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/access-overview",
-      "case": "malformed-route-value",
+      "case": "bad-query-limit",
       "caller": "provider-owner",
       "request": {
         "method": "GET",
-        "path": "/api/admin/accounts/malformed/access-overview",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/access-overview?limit=abc",
         "contentType": null,
         "body": null
       },
       "response": {
-        "status": 404,
+        "status": 400,
         "headers": {
           "cache-control": "no-store"
         },
@@ -82,11 +111,29 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/access-overview",
-      "case": "bad-query-limit",
+      "case": "malformed-route-value",
       "caller": "provider-owner",
       "request": {
         "method": "GET",
-        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/access-overview?limit=abc",
+        "path": "/api/admin/accounts/malformed/access-overview",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/access-overview",
+      "case": "repeated-query-limit",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/access-overview?limit=1&limit=1",
         "contentType": null,
         "body": null
       },
@@ -96,6 +143,52 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/access-overview",
+      "case": "repeated-query-shop",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/access-overview?shop=00000000-0000-4000-8000-000000000001&shop=00000000-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/timeline",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/timeline",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Reporting.AccessDenied",
+          "title": "Only Support, Billing, Licensing Manager or Security administrators can read access reporting.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
       }
     },
     {
@@ -139,21 +232,22 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/timeline",
-      "case": "malformed-route-value",
+      "case": "bad-query-limit",
       "caller": "provider-owner",
       "request": {
         "method": "GET",
-        "path": "/api/admin/accounts/malformed/timeline",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/timeline?limit=abc",
         "contentType": null,
         "body": null
       },
       "response": {
-        "status": 404,
+        "status": 400,
         "headers": {
           "cache-control": "no-store"
         },
@@ -180,11 +274,47 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/timeline",
-      "case": "bad-query-limit",
+      "case": "malformed-route-value",
       "caller": "provider-owner",
       "request": {
         "method": "GET",
-        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/timeline?limit=abc",
+        "path": "/api/admin/accounts/malformed/timeline",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/timeline",
+      "case": "repeated-query-limit",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/timeline?limit=1&limit=1",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/timeline",
+      "case": "repeated-query-shop",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/timeline?shop=00000000-0000-4000-8000-000000000001&shop=00000000-0000-4000-8000-000000000001",
         "contentType": null,
         "body": null
       },
@@ -198,6 +328,51 @@
     },
     {
       "route": "GET /api/admin/attention/access",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/attention/access",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "schemaVersion": 1,
+          "scope": "Provider",
+          "evaluatedAt": "2026-11-14T12:02:30+00:00",
+          "allowedKinds": [
+            "ReviewedRecovery"
+          ],
+          "selection": {
+            "accountId": null,
+            "kind": null,
+            "itemId": null,
+            "endingWithinMinutes": null,
+            "ackAgeMinutes": null
+          },
+          "counts": {
+            "total": 0,
+            "endingException": 0,
+            "pendingCapacity": 0,
+            "staleAcknowledgement": 0,
+            "deliveryDeadLetter": 0,
+            "reviewedRecovery": 0
+          },
+          "items": [],
+          "nextCursor": null
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "GET /api/admin/attention/access",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -225,19 +400,65 @@
         "body": null
       },
       "response": {
-        "status": 401,
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "schemaVersion": 1,
+          "scope": "Provider",
+          "evaluatedAt": "2026-11-14T12:02:30+00:00",
+          "allowedKinds": [
+            "ReviewedRecovery"
+          ],
+          "selection": {
+            "accountId": null,
+            "kind": null,
+            "itemId": null,
+            "endingWithinMinutes": null,
+            "ackAgeMinutes": null
+          },
+          "counts": {
+            "total": 0,
+            "endingException": 0,
+            "pendingCapacity": 0,
+            "staleAcknowledgement": 0,
+            "deliveryDeadLetter": 0,
+            "reviewedRecovery": 0
+          },
+          "items": [],
+          "nextCursor": null
+        },
+        "compactJson": false
+      }
+    },
+    {
+      "route": "GET /api/admin/attention/finance",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/attention/finance",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
         "headers": {
           "cache-control": "no-store",
           "content-type": "application/problem+json"
         },
         "body": {
-          "status": 401,
-          "code": "Admin.SessionEnded",
-          "title": "The provider session has ended.",
+          "status": 403,
+          "code": "Reporting.AccessDenied",
+          "title": "Only Support, Billing, Licensing Manager or Security administrators can read access reporting.",
           "traceId": "{traceId}",
           "errors": null,
-          "type": "https://httpstatuses.com/401"
-        }
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
       }
     },
     {
@@ -281,7 +502,36 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/reports/money",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/reports/money",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Reporting.AccessDenied",
+          "title": "Only Support, Billing, Licensing Manager or Security administrators can read access reporting.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
       }
     },
     {
@@ -325,7 +575,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     }
   ]

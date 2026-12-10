@@ -74,6 +74,318 @@
     },
     {
       "route": "POST /api/admin/lookups/registered-shops",
+      "case": "operator-authenticated-well-formed",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/lookups/registered-shops",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "items": [],
+          "nextCursor": null
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/lookups/registered-shops",
+      "case": "operator-case-changed-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/lookups/registered-shops",
+        "contentType": "application/json",
+        "body": "{\"Query\":\"fixture\"}"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "items": [],
+          "nextCursor": null
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/lookups/registered-shops",
+      "case": "operator-duplicate-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/lookups/registered-shops",
+        "contentType": "application/json",
+        "body": "{\"query\":\"fixture\",\"query\":\"fixture\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "ShopRegistration.InvalidLookup",
+          "title": "Refresh the registered shop search.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/lookups/registered-shops",
+      "case": "operator-empty-body",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/lookups/registered-shops",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "ShopRegistration.InvalidLookup",
+          "title": "Refresh the registered shop search.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/lookups/registered-shops",
+      "case": "operator-json-array",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/lookups/registered-shops",
+        "contentType": "application/json",
+        "body": "[]"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "ShopRegistration.InvalidLookup",
+          "title": "Refresh the registered shop search.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/lookups/registered-shops",
+      "case": "operator-json-null",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/lookups/registered-shops",
+        "contentType": "application/json",
+        "body": "null"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "ShopRegistration.InvalidLookup",
+          "title": "Refresh the registered shop search.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/lookups/registered-shops",
+      "case": "operator-known-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/lookups/registered-shops",
+        "contentType": "application/json",
+        "body": "{\"query\":\"fixture\"}"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "items": [],
+          "nextCursor": null
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/lookups/registered-shops",
+      "case": "operator-malformed-json",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/lookups/registered-shops",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "ShopRegistration.InvalidLookup",
+          "title": "Refresh the registered shop search.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/lookups/registered-shops",
+      "case": "operator-missing-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/lookups/registered-shops",
+        "contentType": null,
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "ShopRegistration.InvalidLookup",
+          "title": "Refresh the registered shop search.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/lookups/registered-shops",
+      "case": "operator-unknown-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/lookups/registered-shops",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "ShopRegistration.InvalidLookup",
+          "title": "Refresh the registered shop search.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/lookups/registered-shops",
+      "case": "operator-wrong-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/lookups/registered-shops",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "ShopRegistration.InvalidLookup",
+          "title": "Refresh the registered shop search.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/lookups/registered-shops",
+      "case": "operator-wrong-type-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/lookups/registered-shops",
+        "contentType": "application/json",
+        "body": "{\"query\":[]}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "ShopRegistration.InvalidLookup",
+          "title": "Refresh the registered shop search.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/lookups/registered-shops",
       "case": "wrong-media-type",
       "caller": "provider-owner",
       "request": {

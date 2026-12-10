@@ -10,17 +10,19 @@ using Microsoft.IdentityModel.Tokens;
 namespace Intelibill.Licensing.Integration.Tests;
 
 /// <summary>
-/// Sends a recorded request as one of the callers the licensing host knows: nobody, a signed-in provider owner
-/// (session cookies, exact origin and CSRF proof), or the merchant API with a billing delegation signed over the
-/// exact method, path and body. The owner's cookies are replayed as captured, never updated by an answer.
+/// Sends a recorded request as one of the callers the licensing host knows: nobody, a signed-in provider
+/// administrator (session cookies, exact origin and CSRF proof), or the merchant API with a billing delegation
+/// signed over the exact method, path and body. Session cookies are replayed as captured, never updated by an
+/// answer.
 /// </summary>
 internal sealed partial class WireContractCallers(
     HttpClient client,
-    IReadOnlyDictionary<string, string> ownerCookies,
-    string ownerCsrf,
+    IReadOnlyDictionary<string, WireContractCallers.ProviderSession> sessions,
     RSA delegationKey,
     TimeProvider clock)
 {
+    internal sealed record ProviderSession(IReadOnlyDictionary<string, string> Cookies, string Csrf);
+
     private static readonly Guid DelegatedActor = new("0b0b0b0b-0000-4000-8000-000000000001");
     private static readonly Guid DelegatedAccount = new("0a0a0a0a-0000-4000-8000-000000000001");
 
@@ -35,23 +37,26 @@ internal sealed partial class WireContractCallers(
         if (bytes is not null)
         {
             request.Content = new ByteArrayContent(bytes);
-            request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType!);
+            if (contentType is not null)
+                request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
         }
 
+        if (recorded["accept"]?.GetValue<string>() is { } accept)
+            request.Headers.Accept.ParseAdd(accept);
         if (method != HttpMethod.Get)
             request.Headers.Add("Origin", SessionRefreshCookieBrowser.Origin);
-        if (caller == RouteBadInputCases.ProviderOwner)
-            AddOwner(request);
+        if (sessions.TryGetValue(caller, out var session))
+            AddSession(request, session);
         else if (caller == RouteBadInputCases.MerchantDelegation)
             AddDelegation(request, method.Method, path, bytes ?? [], recorded["action"]?.GetValue<string>());
         return await client.SendAsync(request);
     }
 
-    private void AddOwner(HttpRequestMessage request)
+    private static void AddSession(HttpRequestMessage request, ProviderSession session)
     {
-        request.Headers.Add("Cookie", string.Join("; ", ownerCookies.Select(pair => pair.Key + "=" + pair.Value)));
+        request.Headers.Add("Cookie", string.Join("; ", session.Cookies.Select(pair => pair.Key + "=" + pair.Value)));
         if (request.Method != HttpMethod.Get)
-            request.Headers.Add("X-Admin-CSRF", ownerCsrf);
+            request.Headers.Add("X-Admin-CSRF", session.Csrf);
     }
 
     private void AddDelegation(HttpRequestMessage request, string method, string pathAndQuery, byte[] body, string? action)

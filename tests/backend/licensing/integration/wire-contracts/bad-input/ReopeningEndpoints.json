@@ -41,25 +41,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
-      }
-    },
-    {
-      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening",
-      "case": "malformed-route-value",
-      "caller": "provider-owner",
-      "request": {
-        "method": "POST",
-        "path": "/api/admin/accounts/malformed/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening",
-        "contentType": "application/json",
-        "body": "{}"
-      },
-      "response": {
-        "status": 404,
-        "headers": {
-          "cache-control": "no-store"
         },
-        "body": null
+        "compactJson": true
       }
     },
     {
@@ -85,7 +68,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -111,7 +95,377 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/malformed/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening",
+      "case": "operator-authenticated-well-formed",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Reopening.Invalid",
+          "title": "Record the review reason and explicit consent from the current shop owner.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening",
+      "case": "operator-case-changed-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening",
+        "contentType": "application/json",
+        "body": "{\"Reason\":\"fixture\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Reopening.Invalid",
+          "title": "Record the review reason and explicit consent from the current shop owner.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening",
+      "case": "operator-duplicate-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening",
+        "contentType": "application/json",
+        "body": "{\"reason\":\"fixture\",\"reason\":\"fixture\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Reopening.Invalid",
+          "title": "Record the review reason and explicit consent from the current shop owner.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening",
+      "case": "operator-empty-body",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Reopening.Invalid",
+          "title": "Record the review reason and explicit consent from the current shop owner.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening",
+      "case": "operator-json-array",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening",
+        "contentType": "application/json",
+        "body": "[]"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Reopening.Invalid",
+          "title": "Record the review reason and explicit consent from the current shop owner.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening",
+      "case": "operator-json-null",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening",
+        "contentType": "application/json",
+        "body": "null"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Reopening.Invalid",
+          "title": "Record the review reason and explicit consent from the current shop owner.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening",
+      "case": "operator-known-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening",
+        "contentType": "application/json",
+        "body": "{\"reason\":\"fixture\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Reopening.Invalid",
+          "title": "Record the review reason and explicit consent from the current shop owner.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening",
+      "case": "operator-malformed-json",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Reopening.Invalid",
+          "title": "Record the review reason and explicit consent from the current shop owner.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening",
+      "case": "operator-missing-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening",
+        "contentType": null,
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Reopening.Invalid",
+          "title": "Record the review reason and explicit consent from the current shop owner.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening",
+      "case": "operator-quoted-number",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening",
+        "contentType": "application/json",
+        "body": "{\"expectedVersion\":\"1\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Reopening.Invalid",
+          "title": "Record the review reason and explicit consent from the current shop owner.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening",
+      "case": "operator-unknown-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Reopening.Invalid",
+          "title": "Record the review reason and explicit consent from the current shop owner.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening",
+      "case": "operator-wrong-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Reopening.Invalid",
+          "title": "Record the review reason and explicit consent from the current shop owner.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening",
+      "case": "operator-wrong-type-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening",
+        "contentType": "application/json",
+        "body": "{\"reason\":[]}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Reopening.Invalid",
+          "title": "Record the review reason and explicit consent from the current shop owner.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
       }
     },
     {
@@ -137,7 +491,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -181,25 +536,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
-      }
-    },
-    {
-      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening/preview",
-      "case": "malformed-route-value",
-      "caller": "provider-owner",
-      "request": {
-        "method": "POST",
-        "path": "/api/admin/accounts/malformed/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening/preview",
-        "contentType": "application/json",
-        "body": "{}"
-      },
-      "response": {
-        "status": 404,
-        "headers": {
-          "cache-control": "no-store"
         },
-        "body": null
+        "compactJson": true
       }
     },
     {
@@ -225,7 +563,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -251,7 +590,242 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening/preview",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/malformed/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening/preview",
+      "case": "operator-authenticated-well-formed",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Reopening.NotFound",
+          "title": "This closure does not apply to the shop in this billing account.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening/preview",
+      "case": "operator-empty-body",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening/preview",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Reopening.NotFound",
+          "title": "This closure does not apply to the shop in this billing account.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening/preview",
+      "case": "operator-json-array",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening/preview",
+        "contentType": "application/json",
+        "body": "[]"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Reopening.NotFound",
+          "title": "This closure does not apply to the shop in this billing account.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening/preview",
+      "case": "operator-json-null",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening/preview",
+        "contentType": "application/json",
+        "body": "null"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Reopening.NotFound",
+          "title": "This closure does not apply to the shop in this billing account.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening/preview",
+      "case": "operator-malformed-json",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening/preview",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Reopening.NotFound",
+          "title": "This closure does not apply to the shop in this billing account.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening/preview",
+      "case": "operator-missing-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening/preview",
+        "contentType": null,
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Reopening.NotFound",
+          "title": "This closure does not apply to the shop in this billing account.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening/preview",
+      "case": "operator-unknown-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening/preview",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Reopening.NotFound",
+          "title": "This closure does not apply to the shop in this billing account.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening/preview",
+      "case": "operator-wrong-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures/00000002-0000-4000-8000-000000000001/shops/00000003-0000-4000-8000-000000000001/reopening/preview",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Reopening.NotFound",
+          "title": "This closure does not apply to the shop in this billing account.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": true
       }
     },
     {
@@ -277,7 +851,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     }
   ]

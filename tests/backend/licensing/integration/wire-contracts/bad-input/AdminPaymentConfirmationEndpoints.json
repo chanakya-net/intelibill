@@ -2,6 +2,34 @@
   "cases": [
     {
       "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/payment-confirmations",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/payment-confirmations",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/payment-confirmations",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -41,7 +69,26 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/payment-confirmations",
+      "case": "bad-query-after",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/payment-confirmations?after=abc",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
       }
     },
     {
@@ -64,11 +111,11 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/payment-confirmations",
-      "case": "bad-query-after",
+      "case": "repeated-query-after",
       "caller": "provider-owner",
       "request": {
         "method": "GET",
-        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/payment-confirmations?after=abc",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/payment-confirmations?after=00000000-0000-4000-8000-000000000001&after=00000000-0000-4000-8000-000000000001",
         "contentType": null,
         "body": null
       },
@@ -78,6 +125,34 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/payment-confirmations/after/{after:guid}",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/payment-confirmations/after/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
       }
     },
     {
@@ -121,7 +196,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -144,6 +220,34 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/payment-confirmations/{id:guid}/document",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/payment-confirmations/00000003-0000-4000-8000-000000000001/document",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/payment-confirmations/{id:guid}/document",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -183,7 +287,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {

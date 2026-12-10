@@ -1,31 +1,42 @@
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using Intelibill.Tests.Integration;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
 /// <summary>
 /// Replays the recorded bad-input requests for every business route (no credentials, malformed route values,
-/// bad typed query values, empty and malformed bodies, wrong media types) and compares each normalised answer
-/// with <c>wire-contracts/bad-input/</c>. The answers are today's behaviour, whatever their shape; a route that
-/// moves to another handler type must answer the same. <c>UPDATE_WIRE_CONTRACTS=1</c> re-records them.
+/// bad and repeated typed query values, empty, malformed and serializer-sensitive bodies, wrong and missing media
+/// types) and compares each normalised answer with <c>wire-contracts/bad-input/</c>. The answers are today's
+/// behaviour, whatever their shape; a route that moves to another handler type must answer the same.
+/// <c>UPDATE_WIRE_CONTRACTS=1</c> re-records the answers: every recorded case is kept in its file, cases are only
+/// added for new routes or new case kinds, and only routes gone from the endpoint table lose theirs.
 /// </summary>
 public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture database) : IClassFixture<LicensingPostgreSqlFixture>
 {
     private const string Folder = "bad-input";
-    private const string OwnerEmail = "mfa-enrollment.owner@example.test";
+
+    // Every grant an operator can hold, so provider routes judge the body after the authority check.
+    private static readonly string[] OperatorGrants =
+        ["shop-registrations.read", "support", "billing", "licensing-manager", "security-administrator"];
 
     [Fact]
     public async Task Every_business_route_answers_bad_input_as_recorded()
     {
-        var groups = WireContractFiles.Updating ? await RecordedCasesAsync() : await ReadCasesAsync();
         await using var host = await StartAsync();
+        var groups = await ReadCasesAsync(allowEmpty: WireContractFiles.Updating);
+        if (WireContractFiles.Updating)
+            groups = await MergeNewCasesAsync(host, groups);
 
         var differences = new List<string>();
         foreach (var (group, cases) in groups)
         {
+            // Budgets charged by one group must not decide the answers of the next.
+            await ResetBudgetsAsync(host.Fixture.Superuser);
             foreach (var item in cases)
                 differences.AddRange(await ReplayAsync(host.Callers, item));
             if (WireContractFiles.Updating)
@@ -37,50 +48,66 @@ public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture databa
     }
 
     [Fact]
-    public async Task Every_business_route_in_the_inventory_has_recorded_bad_input_cases()
+    public async Task Every_business_route_in_the_inventory_keeps_its_recorded_bad_input_cases()
     {
         var inventory = await File.ReadAllLinesAsync(Path.Combine(ProjectPaths.Root, LicensingRouteInventoryTests.InventoryFile));
-        var routes = inventory.Where(line => line.StartsWith("business\t", StringComparison.Ordinal))
+        var required = inventory.Where(line => line.StartsWith("business\t", StringComparison.Ordinal))
             .Select(line => line.Split('\t'))
-            .SelectMany(fields => fields[1].Split(',').Select(method => method + " " + fields[2]))
-            .ToHashSet(StringComparer.Ordinal);
+            .Select(fields => new RouteInventoryRows.Row(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5],
+                fields[6], fields[7]))
+            .SelectMany(row => row.Methods.Split(',').Select(method => (Route: method + " " + row.Path,
+                Cases: RouteBadInputCases.RequiredCases(method, row.Path, RouteBadInputCases.Caller(row)).ToArray())))
+            .ToDictionary(item => item.Route, item => item.Cases, StringComparer.Ordinal);
 
-        var recorded = (await ReadCasesAsync()).SelectMany(group => group.Cases)
+        var recorded = (await ReadCasesAsync(allowEmpty: false)).SelectMany(group => group.Cases)
             .GroupBy(item => item["route"]!.GetValue<string>(), StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Select(item => item["case"]!.GetValue<string>()).ToArray(),
+            .ToDictionary(group => group.Key, group => group.Select(item => item["case"]!.GetValue<string>()).ToHashSet(),
                 StringComparer.Ordinal);
 
-        var unrecorded = routes.Where(route => !recorded.ContainsKey(route)).Order(StringComparer.Ordinal).ToArray();
-        var unknown = recorded.Keys.Where(route => !routes.Contains(route)).Order(StringComparer.Ordinal).ToArray();
-        Assert.True(unrecorded.Length == 0, "Routes without recorded cases:\n" + string.Join('\n', unrecorded));
+        var missing = required.SelectMany(pair => pair.Value
+                .Where(name => !recorded.TryGetValue(pair.Key, out var cases) || !cases.Contains(name))
+                .Select(name => $"{pair.Key} [{name}]"))
+            .Order(StringComparer.Ordinal).ToArray();
+        var unknown = recorded.Keys.Where(route => !required.ContainsKey(route)).Order(StringComparer.Ordinal).ToArray();
+        Assert.True(missing.Length == 0, $"{missing.Length} required cases are not recorded:\n" + string.Join('\n', missing.Take(40)));
         Assert.True(unknown.Length == 0, "Recorded cases for routes that no longer exist:\n" + string.Join('\n', unknown));
-        Assert.All(recorded, pair => Assert.Contains(RouteBadInputCases.Anonymous, pair.Value));
-        Assert.All(recorded.Where(pair => !pair.Key.StartsWith("GET ", StringComparison.Ordinal)),
-            pair => Assert.Contains("malformed-json", pair.Value));
     }
 
-    // Answers whose order or row version PostgreSQL decides: audit events recorded in the same instant, and the
-    // administrator row version (xmin). Everything else in them is compared as recorded.
+    // Answers whose order or row version PostgreSQL decides: audit events recorded in the same instant and the
+    // administrators created in the same instant, and every row version (xmin). Everything else is compared.
     private static readonly Dictionary<string, Action<JsonNode>> VolatileAnswers = new(StringComparer.Ordinal)
     {
         ["GET /api/admin/users"] = body =>
         {
             foreach (var item in body["items"]?.AsArray() ?? [])
                 item!["version"] = "{row-version}";
+            Reorder(body, item => item["email"]?.ToJsonString());
         },
         ["GET /api/admin/audit"] = body =>
         {
-            if (body["items"] is not JsonArray items)
-                return;
-            var ordered = items.Select(item => item!.DeepClone())
-                .OrderBy(item => item["occurredAt"]?.ToJsonString(), StringComparer.Ordinal)
-                .ThenBy(item => item["action"]?.ToJsonString(), StringComparer.Ordinal)
-                .ToArray();
-            items.Clear();
-            foreach (var item in ordered)
-                items.Add(item);
+            foreach (var item in body["items"]?.AsArray() ?? [])
+            {
+                foreach (var side in new[] { "before", "after" })
+                {
+                    if (item![side] is JsonObject state && state["version"] is JsonValue)
+                        state["version"] = "{row-version}";
+                }
+            }
+
+            Reorder(body, item => item["occurredAt"]?.ToJsonString() + " " + item["action"]?.ToJsonString());
         },
     };
+
+    // Rows written in the same instant come back in the order PostgreSQL finds them.
+    private static void Reorder(JsonNode body, Func<JsonNode, string?> key)
+    {
+        if (body["items"] is not JsonArray items)
+            return;
+        var ordered = items.Select(item => item!.DeepClone()).OrderBy(key, StringComparer.Ordinal).ToArray();
+        items.Clear();
+        foreach (var item in ordered)
+            items.Add(item);
+    }
 
     private static async Task<IEnumerable<string>> ReplayAsync(WireContractCallers callers, JsonObject item)
     {
@@ -97,67 +124,121 @@ public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture databa
         return WireContractFiles.Difference(name, item["response"], actual) is { } difference ? [difference] : [];
     }
 
-    // Built and probed on a host of its own, so probing leaves no state behind for the recorded replay.
-    private async Task<List<(string Group, List<JsonObject> Cases)>> RecordedCasesAsync()
+    // Probed on the replay host before the replay starts; the reset between groups clears what probing charged.
+    private static async Task<List<(string Group, List<JsonObject> Cases)>> MergeNewCasesAsync(ContractHost host,
+        List<(string Group, List<JsonObject> Cases)> recorded)
     {
-        foreach (var stale in WireContractFiles.List(Folder))
-            File.Delete(WireContractFiles.PathOf(stale));
-        await using var probe = await StartAsync();
-        var built = await RouteBadInputCases.BuildAsync(probe.Api.Services.GetRequiredService<EndpointDataSource>(),
-            probe.Api.Services.GetRequiredService<IAuthorizationPolicyProvider>());
-        var groups = built
-            .GroupBy(item => item.Group, StringComparer.Ordinal)
-            .OrderBy(group => group.Key, StringComparer.Ordinal)
-            .Select(group => (group.Key, group.Select(item => item.Case)
-                .OrderBy(item => item["route"]!.GetValue<string>(), StringComparer.Ordinal).ToList()))
+        var services = host.Fixture.Api.Services;
+        var built = await RouteBadInputCases.BuildAsync(services.GetRequiredService<EndpointDataSource>(),
+            services.GetRequiredService<IAuthorizationPolicyProvider>());
+        var live = built.Select(item => item.Case["route"]!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+        var fileOfRoute = new Dictionary<string, string>(StringComparer.Ordinal);
+        var known = new HashSet<string>(StringComparer.Ordinal);
+        var groups = new Dictionary<string, List<JsonObject>>(StringComparer.Ordinal);
+        foreach (var (group, cases) in recorded)
+        {
+            var kept = cases.Where(item => live.Contains(item["route"]!.GetValue<string>())).ToList();
+            foreach (var item in kept)
+            {
+                fileOfRoute.TryAdd(item["route"]!.GetValue<string>(), group);
+                known.Add(Key(item));
+            }
+
+            groups[group] = kept;
+        }
+
+        var added = built.Where(item => !known.Contains(Key(item.Case))).ToList();
+        foreach (var (group, item) in added)
+        {
+            var file = fileOfRoute.GetValueOrDefault(item["route"]!.GetValue<string>(), group);
+            if (!groups.TryGetValue(file, out var cases))
+                groups[file] = cases = [];
+            cases.Add(item);
+        }
+
+        await DelegatedActionDiscovery.AssignAsync(host.Callers, added.Select(item => item.Case),
+            groups.Values.SelectMany(cases => cases));
+        foreach (var stale in groups.Where(pair => pair.Value.Count == 0).Select(pair => pair.Key).ToArray())
+        {
+            File.Delete(WireContractFiles.PathOf(FileOf(stale)));
+            groups.Remove(stale);
+        }
+
+        return groups.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .Select(pair => (pair.Key, pair.Value.OrderBy(item => item["route"]!.GetValue<string>(), StringComparer.Ordinal)
+                .ThenBy(item => item["case"]!.GetValue<string>(), StringComparer.Ordinal).ToList()))
             .ToList();
-        await DelegatedActionDiscovery.AssignAsync(probe.Callers, groups.SelectMany(group => group.Item2));
-        return groups;
     }
 
-    private static async Task<List<(string Group, List<JsonObject> Cases)>> ReadCasesAsync()
+    private static string Key(JsonObject item) => item["route"]!.GetValue<string>() + " " + item["case"]!.GetValue<string>();
+
+    private static async Task<List<(string Group, List<JsonObject> Cases)>> ReadCasesAsync(bool allowEmpty)
     {
         var groups = new List<(string, List<JsonObject>)>();
         foreach (var file in WireContractFiles.List(Folder))
         {
             var content = await WireContractFiles.ReadAsync(file);
             groups.Add((Path.GetFileNameWithoutExtension(file),
-                content["cases"]!.AsArray().Select(node => node!.AsObject()).ToList()));
+                content["cases"]!.AsArray().Select(node => node!.DeepClone().AsObject()).ToList()));
         }
 
-        Assert.NotEmpty(groups);
+        Assert.True(allowEmpty || groups.Count > 0, "No recorded bad-input cases.");
         return groups;
     }
 
     private static string FileOf(string group) => Path.Combine(Folder, group + ".json");
 
-    private async Task<ContractHost> StartAsync()
+    private static async Task ResetBudgetsAsync(NpgsqlConnectionStringBuilder superuser)
     {
-        var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync();
-        var clock = new OwnerBootstrapTests.TestClock();
-        var delegationKey = TestRsaKeys.Create(TestRsaKeyPurpose.BillingDelegation);
-        var settings = MfaEnrollmentTests.SignInMfaSettings();
-        settings["AdminSessions:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        settings[$"MerchantBillingVerification:PublicKeys:{BillingDelegationFixture.KeyId}"] =
-            delegationKey.ExportSubjectPublicKeyInfoPem();
-        var api = new LicensingApiFactory(runtime, clock: clock, settings: settings);
-        var (enrollment, password, seed) = await MfaEnrollmentTests.EnrollSignInOwnerAsync(api, clock);
-        enrollment.Dispose();
-        using var owner = await AuditHistoryTests.SignInAsync(api, clock, OwnerEmail, password, seed);
-        var csrf = await CatalogueAdminFixture.ProofAsync(owner);
-        var client = AuditHistoryTests.RawClient(api);
-        return new ContractHost(api, client, delegationKey,
-            new WireContractCallers(client, owner.SnapshotCookies(), csrf!, delegationKey, clock));
+        await using var connection = new NpgsqlConnection(superuser.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            "DELETE FROM public.bootstrap_rate_buckets; DELETE FROM public.admin_sign_in_buckets;", connection);
+        await command.ExecuteNonQueryAsync();
     }
 
-    private sealed record ContractHost(LicensingApiFactory Api, HttpClient Client, RSA DelegationKey,
-        WireContractCallers Callers) : IAsyncDisposable
+    private async Task<ContractHost> StartAsync()
+    {
+        var delegationKey = TestRsaKeys.Create(TestRsaKeyPurpose.BillingDelegation);
+        var settings = new Dictionary<string, string?>
+        {
+            [$"MerchantBillingVerification:PublicKeys:{BillingDelegationFixture.KeyId}"] =
+                delegationKey.ExportSubjectPublicKeyInfoPem(),
+        };
+        var fixture = await CatalogueAdminFixture.StartAsync(database, settings);
+        // The database judges provider credentials by its own clock; keep it on the host's fixed clock, as production
+        // keeps both on the wall clock, so reporting routes answer as they would there.
+        AccessAttentionTests.SetCredentialTime(fixture.Superuser, fixture.Clock.GetUtcNow());
+        fixture.Clock.Advanced += now => AccessAttentionTests.SetCredentialTime(fixture.Superuser, now);
+        var sessions = new Dictionary<string, WireContractCallers.ProviderSession>(StringComparer.Ordinal);
+        using (var owner = await fixture.SignInOwnerAsync())
+        {
+            var seed = await fixture.EnrollOperatorAsync(owner);
+            await CatalogueAdminFixture.GrantAsync(owner, AuditHistoryTests.Invitee, OperatorGrants);
+            using var provider = await fixture.SignInOperatorAsync(seed);
+            sessions[RouteBadInputCases.ProviderOperator] = await SessionAsync(provider);
+        }
+
+        // The owner signs in last, so its session is the newest and neither is evicted by the other.
+        var current = await fixture.SignInOwnerAsync();
+        sessions[RouteBadInputCases.ProviderOwner] = await SessionAsync(current);
+        var client = AuditHistoryTests.RawClient(fixture.Api);
+        return new ContractHost(fixture, client, delegationKey, current,
+            new WireContractCallers(client, sessions, delegationKey, fixture.Clock));
+    }
+
+    private static async Task<WireContractCallers.ProviderSession> SessionAsync(SessionRefreshCookieBrowser browser) =>
+        new(browser.SnapshotCookies(), (await CatalogueAdminFixture.ProofAsync(browser))!);
+
+    private sealed record ContractHost(CatalogueAdminFixture Fixture, HttpClient Client, RSA DelegationKey,
+        SessionRefreshCookieBrowser Owner, WireContractCallers Callers) : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()
         {
+            Owner.Dispose();
             Client.Dispose();
             DelegationKey.Dispose();
-            await Api.DisposeAsync();
+            await Fixture.DisposeAsync();
         }
     }
 }

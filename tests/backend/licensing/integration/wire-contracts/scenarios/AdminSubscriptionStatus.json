@@ -12,7 +12,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/404"
-    }
+    },
+    "compactJson": true
   },
   "billing closures": {
     "status": 200,
@@ -20,7 +21,8 @@
       "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
-    "body": []
+    "body": [],
+    "compactJson": true
   },
   "billing device-permits": {
     "status": 403,
@@ -35,7 +37,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/403"
-    }
+    },
+    "compactJson": true
   },
   "billing shop-status": {
     "status": 200,
@@ -77,7 +80,8 @@
       "entitlementSynchronization": "NotAvailable",
       "paymentVerification": "NotAvailable",
       "synchronization": null
-    }
+    },
+    "compactJson": false
   },
   "billing sign-out": {
     "status": 204,
@@ -140,7 +144,8 @@
       "observeOnly": true,
       "entitlementSynchronization": "NotAvailable",
       "paymentVerification": "NotAvailable"
-    }
+    },
+    "compactJson": false
   },
   "expired-access cancellation": {
     "status": 401,
@@ -190,7 +195,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/401"
-    }
+    },
+    "compactJson": true
   },
   "no-session-claims closures": {
     "status": 401,
@@ -205,7 +211,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/401"
-    }
+    },
+    "compactJson": true
   },
   "no-session-claims device-permits": {
     "status": 401,
@@ -220,7 +227,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/401"
-    }
+    },
+    "compactJson": true
   },
   "no-session-claims shop-status": {
     "status": 401,
@@ -235,7 +243,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/401"
-    }
+    },
+    "compactJson": true
   },
   "no-session-claims status": {
     "status": 401,
@@ -250,7 +259,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/401"
-    }
+    },
+    "compactJson": true
   },
   "owner-without-status-capability cancellation": {
     "status": 403,
@@ -265,7 +275,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/403"
-    }
+    },
+    "compactJson": true
   },
   "owner-without-status-capability closures": {
     "status": 403,
@@ -280,7 +291,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/403"
-    }
+    },
+    "compactJson": true
   },
   "owner-without-status-capability device-permits": {
     "status": 403,
@@ -295,7 +307,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/403"
-    }
+    },
+    "compactJson": true
   },
   "owner-without-status-capability shop-status": {
     "status": 403,
@@ -310,7 +323,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/403"
-    }
+    },
+    "compactJson": true
   },
   "owner-without-status-capability status": {
     "status": 403,
@@ -325,7 +339,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/403"
-    }
+    },
+    "compactJson": true
   },
   "signed-out cancellation": {
     "status": 401,
@@ -410,7 +425,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/503"
-    }
+    },
+    "compactJson": true
   },
   "storage-unavailable closures": {
     "status": 503,
@@ -425,7 +441,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/503"
-    }
+    },
+    "compactJson": true
   },
   "storage-unavailable device-permits": {
     "status": 503,
@@ -440,7 +457,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/503"
-    }
+    },
+    "compactJson": true
   },
   "storage-unavailable shop-status": {
     "status": 503,
@@ -455,7 +473,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/503"
-    }
+    },
+    "compactJson": true
   },
   "storage-unavailable status": {
     "status": 503,
@@ -470,7 +489,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/503"
-    }
+    },
+    "compactJson": true
   },
   "support cancellation": {
     "status": 404,
@@ -485,7 +505,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/404"
-    }
+    },
+    "compactJson": true
   },
   "support closures": {
     "status": 200,
@@ -493,7 +514,8 @@
       "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
-    "body": []
+    "body": [],
+    "compactJson": true
   },
   "support device-permits": {
     "status": 200,
@@ -508,7 +530,8 @@
       "observedSince": null,
       "devices": [],
       "nextCursor": null
-    }
+    },
+    "compactJson": false
   },
   "support shop-status": {
     "status": 200,
@@ -546,7 +569,8 @@
       "entitlementSynchronization": "NotAvailable",
       "paymentVerification": "NotAvailable",
       "synchronization": null
-    }
+    },
+    "compactJson": false
   },
   "support status": {
     "status": 200,
@@ -594,7 +618,8 @@
       "observeOnly": true,
       "entitlementSynchronization": "NotAvailable",
       "paymentVerification": "NotAvailable"
-    }
+    },
+    "compactJson": false
   },
   "support status after-cursor": {
     "status": 200,
@@ -611,7 +636,8 @@
       "observeOnly": true,
       "entitlementSynchronization": "NotAvailable",
       "paymentVerification": "NotAvailable"
-    }
+    },
+    "compactJson": false
   },
   "support unknown-account status": {
     "status": 200,
@@ -628,7 +654,8 @@
       "observeOnly": true,
       "entitlementSynchronization": "NotAvailable",
       "paymentVerification": "NotAvailable"
-    }
+    },
+    "compactJson": false
   },
   "unknown-session cancellation": {
     "status": 401,
@@ -643,7 +670,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/401"
-    }
+    },
+    "compactJson": true
   },
   "unknown-session closures": {
     "status": 401,
@@ -658,7 +686,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/401"
-    }
+    },
+    "compactJson": true
   },
   "unknown-session device-permits": {
     "status": 401,
@@ -673,7 +702,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/401"
-    }
+    },
+    "compactJson": true
   },
   "unknown-session shop-status": {
     "status": 401,
@@ -688,7 +718,8 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/401"
-    }
+    },
+    "compactJson": true
   },
   "unknown-session status": {
     "status": 401,
@@ -703,6 +734,7 @@
       "traceId": "{traceId}",
       "errors": null,
       "type": "https://httpstatuses.com/401"
-    }
+    },
+    "compactJson": true
   }
 }

@@ -52,12 +52,31 @@ internal sealed partial class WireResponseSnapshot
                 : new JsonArray(normalized.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
         }
 
-        return new JsonObject
+        var snapshot = new JsonObject
         {
             ["status"] = (int)response.StatusCode,
             ["headers"] = headers,
             ["body"] = CaptureBody(response.Content.Headers.ContentType?.MediaType, body),
         };
+        if (IsCompactJson(response.Content.Headers.ContentType?.MediaType, body) is { } compact)
+            snapshot["compactJson"] = compact;
+        return snapshot;
+    }
+
+    // The body is compared re-serialised, which hides escaping and whitespace; this records whether the wire text was
+    // exactly the serializer's compact default form, so a changed encoder or indentation still shows.
+    private static bool? IsCompactJson(string? mediaType, byte[] body)
+    {
+        if (body.Length == 0 || mediaType is null || !mediaType.Contains("json", StringComparison.OrdinalIgnoreCase))
+            return null;
+        try
+        {
+            return JsonNode.Parse(body)?.ToJsonString() == Encoding.UTF8.GetString(body);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     internal string Text(string value) => GuidPattern().Replace(value, match => Placeholder(match.Value));

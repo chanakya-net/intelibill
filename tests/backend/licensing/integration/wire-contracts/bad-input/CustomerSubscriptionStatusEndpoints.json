@@ -2,6 +2,35 @@
   "cases": [
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions",
+      "case": "accept-xml",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml",
+        "action": "licensing.account-status.read"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -24,7 +53,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -51,7 +81,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -75,6 +106,35 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/after/{after:guid}",
+      "case": "accept-xml",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/after/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml",
+        "action": "licensing.account-status.read"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/after/{after:guid}",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -97,7 +157,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -124,7 +185,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -144,6 +206,39 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/shops/{shop:guid}/status",
+      "case": "accept-xml",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/shops/00000001-0000-4000-8000-000000000001/status",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml",
+        "action": "licensing.shop-status.read"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "schemaVersion": 1,
+          "shopId": "{guid1}",
+          "evaluatedAt": "2026-11-14T12:02:30+00:00",
+          "state": "PendingActivation",
+          "term": null,
+          "accountId": null,
+          "observeOnly": true,
+          "entitlementSynchronization": "NotAvailable",
+          "paymentVerification": "NotAvailable",
+          "synchronization": null
+        },
+        "compactJson": false
       }
     },
     {
@@ -170,7 +265,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -193,7 +289,7 @@
         "body": {
           "schemaVersion": 1,
           "shopId": "{guid1}",
-          "evaluatedAt": "2026-11-14T12:00:30+00:00",
+          "evaluatedAt": "2026-11-14T12:02:30+00:00",
           "state": "PendingActivation",
           "term": null,
           "accountId": null,
@@ -201,7 +297,8 @@
           "entitlementSynchronization": "NotAvailable",
           "paymentVerification": "NotAvailable",
           "synchronization": null
-        }
+        },
+        "compactJson": false
       }
     },
     {

@@ -16,14 +16,25 @@ internal static partial class DelegatedActionDiscovery
 {
     private const string Invalid = "Billing.DelegationInvalid";
 
-    internal static async Task AssignAsync(WireContractCallers callers, IEnumerable<JsonObject> cases)
+    /// <summary>
+    /// Gives each added delegated case the action its route already records, or else the action found by probing
+    /// the route's well-formed case.
+    /// </summary>
+    internal static async Task AssignAsync(WireContractCallers callers, IEnumerable<JsonObject> added,
+        IEnumerable<JsonObject> all)
     {
-        var delegated = cases.Where(item => item["caller"]!.GetValue<string>() == RouteBadInputCases.MerchantDelegation)
+        var delegated = all.Where(item => item["caller"]!.GetValue<string>() == RouteBadInputCases.MerchantDelegation)
+            .ToLookup(item => item["route"]!.GetValue<string>(), StringComparer.Ordinal);
+        var routes = added.Where(item => item["caller"]!.GetValue<string>() == RouteBadInputCases.MerchantDelegation)
             .GroupBy(item => item["route"]!.GetValue<string>(), StringComparer.Ordinal);
-        foreach (var route in delegated)
+        foreach (var route in routes)
         {
+            var action = delegated[route.Key].Select(item => item["request"]!["action"]?.GetValue<string>())
+                .FirstOrDefault(value => value is not null);
             var probe = route.FirstOrDefault(item => item["case"]!.GetValue<string>() == RouteBadInputCases.WellFormed);
-            if (probe is null || await FindAsync(callers, probe["request"]!.AsObject()) is not { } action)
+            if (action is null && probe is not null)
+                action = await FindAsync(callers, probe["request"]!.AsObject());
+            if (action is null)
                 continue;
             foreach (var item in route)
                 item["request"]!["action"] = action;

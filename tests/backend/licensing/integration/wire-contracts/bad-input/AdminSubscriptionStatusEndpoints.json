@@ -2,6 +2,34 @@
   "cases": [
     {
       "route": "GET /api/admin/accounts/{account:guid}/closures",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/closures",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Status.AccessDenied",
+          "title": "Only Support, Billing or Licensing Manager administrators can read access status.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/closures",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -41,7 +69,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -60,6 +89,34 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/device-permits",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/device-permits",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Status.AccessDenied",
+          "title": "Only Support, Licensing Manager or Security administrators can read device permission.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
       }
     },
     {
@@ -103,7 +160,26 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/device-permits",
+      "case": "bad-query-shop",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/device-permits?shop=abc",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
       }
     },
     {
@@ -126,11 +202,11 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/device-permits",
-      "case": "bad-query-shop",
+      "case": "repeated-query-shop",
       "caller": "provider-owner",
       "request": {
         "method": "GET",
-        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/device-permits?shop=abc",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/device-permits?shop=00000000-0000-4000-8000-000000000001&shop=00000000-0000-4000-8000-000000000001",
         "contentType": null,
         "body": null
       },
@@ -140,6 +216,34 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/shops/{shop:guid}/status",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/shops/00000002-0000-4000-8000-000000000001/status",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Status.AccessDenied",
+          "title": "Only Support, Billing or Licensing Manager administrators can read access status.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
       }
     },
     {
@@ -183,7 +287,8 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
       }
     },
     {
@@ -206,6 +311,34 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/status",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/status",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Status.AccessDenied",
+          "title": "Only Support, Billing or Licensing Manager administrators can read access status.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/status",
       "case": "anonymous",
       "caller": "anonymous",
       "request": {
@@ -245,7 +378,26 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/status",
+      "case": "bad-query-after",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/status?after=abc",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
       }
     },
     {
@@ -268,11 +420,11 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/status",
-      "case": "bad-query-after",
+      "case": "repeated-query-after",
       "caller": "provider-owner",
       "request": {
         "method": "GET",
-        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/status?after=abc",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/status?after=00000000-0000-4000-8000-000000000001&after=00000000-0000-4000-8000-000000000001",
         "contentType": null,
         "body": null
       },
@@ -282,6 +434,34 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Status.AccessDenied",
+          "title": "Only Support, Billing or Licensing Manager administrators can read access status.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
       }
     },
     {
@@ -325,7 +505,26 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/403"
-        }
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
+      "case": "bad-query-after",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation?after=abc",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
       }
     },
     {
@@ -348,11 +547,11 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
-      "case": "bad-query-after",
+      "case": "repeated-query-after",
       "caller": "provider-owner",
       "request": {
         "method": "GET",
-        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation?after=abc",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation?after=00000000-0000-4000-8000-000000000001&after=00000000-0000-4000-8000-000000000001",
         "contentType": null,
         "body": null
       },

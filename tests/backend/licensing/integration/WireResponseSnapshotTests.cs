@@ -18,7 +18,10 @@ public sealed class WireResponseSnapshotTests
         var snapshot = new WireResponseSnapshot().Capture(response, []);
 
         Assert.Equal(
-            """{"status":201,"headers":{"location":"/items/{guid1}","set-cookie":"session={value}; path=/; secure; samesite=strict; httponly"},"body":null}""",
+            """
+            {"status":201,"headers":{"location":"/items/{guid1}",\
+            "set-cookie":"session={value}; path=/; secure; samesite=strict; httponly"},"body":null}
+            """.Replace("\\\n", "", StringComparison.Ordinal),
             snapshot.ToJsonString());
         using var json = new HttpResponseMessage(HttpStatusCode.OK)
         {
