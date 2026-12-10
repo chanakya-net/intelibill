@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Unit.Tests.Messaging;
 
@@ -35,6 +36,7 @@ public sealed class WolverineDispatchCancellationTests : IAsyncLifetime
         await gate.Completed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.Equal(1, gate.Commits);
         Assert.False(gate.TokenFired.Task.IsCompleted);
+        Assert.Equal("committed", await gate.Answered.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -47,23 +49,44 @@ public sealed class WolverineDispatchCancellationTests : IAsyncLifetime
         gate.Release.SetResult();
         await gate.Completed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.Equal(1, gate.Commits);
+        // InvokeAsync waited for the handler instead of returning when the token fired.
+        Assert.Equal("committed", await gate.Answered.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
     }
 
-    /// <summary>
-    /// Wolverine's default execution timeout is 60 s and <c>InvokeAsync</c> takes a 5 s default timeout; neither
-    /// applies to an inline (local) invocation. Both handlers run in one test so the suite waits about a minute once.
-    /// </summary>
+    /// <summary><c>InvokeAsync</c> takes a 5 s default timeout; it does not apply to an inline (local) invocation.</summary>
     [Fact]
-    public async Task Handlers_slower_than_five_and_sixty_seconds_are_not_cut_off()
+    public async Task A_handler_slower_than_the_default_invoke_timeout_is_not_cut_off()
     {
         var client = _host.GetTestClient();
         client.Timeout = Timeout.InfiniteTimeSpan;
 
-        var answers = await Task.WhenAll(
-            client.GetStringAsync(new Uri("/probe/slow?milliseconds=6000", UriKind.Relative), TestContext.Current.CancellationToken),
-            client.GetStringAsync(new Uri("/probe/slow?milliseconds=61000", UriKind.Relative), TestContext.Current.CancellationToken));
+        var answer = await client.GetStringAsync(
+            new Uri("/probe/slow?milliseconds=6000", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
-        Assert.All(answers, answer => Assert.Equal("\"finished\"", answer));
+        Assert.Equal("\"finished\"", answer);
+    }
+
+    /// <summary>
+    /// Wolverine's execution timeout (60 s by default) does not apply to an inline invocation either. Shortened to
+    /// one second here so the test does not wait a minute: a two-second handler still finishes.
+    /// </summary>
+    [Fact]
+    public async Task A_handler_slower_than_the_execution_timeout_is_not_cut_off()
+    {
+        await using var host = await ProbeHosts.StartAsync(services =>
+        {
+            WolverineProbes.AddProbeMessaging(services);
+            services.ConfigureWolverine(options => options.DefaultExecutionTimeout = TimeSpan.FromSeconds(1));
+        });
+        var client = host.GetTestClient();
+        client.Timeout = Timeout.InfiniteTimeSpan;
+
+        var answer = await client.GetStringAsync(
+            new Uri("/probe/slow?milliseconds=2000", UriKind.Relative),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("\"finished\"", answer);
     }
 
     private async Task<ProbeRecorder.Gate> StartAndLeaveAsync(string route)

@@ -15,8 +15,8 @@ using Serilog.Formatting.Compact;
 namespace Intelibill.Licensing.Api.Unit.Tests.Messaging;
 
 /// <summary>
-/// A dispatched message carries signed proofs and caller data, and a record prints every member. When its handler
-/// fails, the secret reaches neither a log sink (Wolverine's own failure log nor the safe error middleware's) nor a
+/// A dispatched message carries signed proofs and caller data, and a record prints every member. Whether its handler
+/// succeeds or fails, the secret reaches neither a log sink (Wolverine's own failure log nor the safe error middleware's) nor a
 /// span the exporter sees, nor any activity a listener on every source sees.
 /// </summary>
 public sealed class WolverineMessageLogSafetyTests : IAsyncLifetime
@@ -75,6 +75,30 @@ public sealed class WolverineMessageLogSafetyTests : IAsyncLifetime
         var activities = _anySource.Where(activity => activity.TraceId == traceId).Select(activity => activity.Text).ToArray();
         Assert.NotEmpty(activities);
         Assert.All(activities, activity => Assert.DoesNotContain(WolverineProbes.Sentinel, activity, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_successful_handler_leaks_no_message_member_to_logs_or_spans()
+    {
+        using var response = await _host.GetTestClient().PostAsync(new Uri("/probe/echo", UriKind.Relative), null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal($"\"{WolverineProbes.Sentinel.Length}\"", await response.Content.ReadAsStringAsync());
+        var traceId = await TraceOfAsync("probe/echo");
+        Assert.DoesNotContain(WolverineProbes.Sentinel, _sink.Rendered(), StringComparison.Ordinal);
+        Assert.DoesNotContain(WolverineProbes.Sentinel, await _exported.WaitForServerSpanAsync(traceId), StringComparison.Ordinal);
+        var activities = _anySource.Where(activity => activity.TraceId == traceId).Select(activity => activity.Text).ToArray();
+        Assert.True(activities.Length > 1, "The dispatch recorded no activity of its own under the request.");
+        Assert.All(activities, activity => Assert.DoesNotContain(WolverineProbes.Sentinel, activity, StringComparison.Ordinal));
+    }
+
+    /// <summary>The trace of the request whose server activity names the route (a success body holds no trace id).</summary>
+    private async Task<string> TraceOfAsync(string route)
+    {
+        string? Find() => _anySource.FirstOrDefault(activity => activity.Text.Contains(route, StringComparison.Ordinal)).TraceId;
+        for (var attempt = 0; attempt < 50 && Find() is null; attempt++)
+            await Task.Delay(100);
+        return Find() ?? throw new InvalidOperationException($"No activity named {route}.");
     }
 
     private sealed class CapturingSink : ILogEventSink

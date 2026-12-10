@@ -97,6 +97,7 @@ internal static class BindingParityProbes
     internal static void Map(WebApplication app)
     {
         var minimal = app.MapGroup("/minimal");
+        minimal.MapGet("/culture", () => Echo(CultureInfo.CurrentCulture.Name));
         minimal.MapGet("/guid", (Guid value) => Echo(value));
         minimal.MapGet("/guid-or-null", (Guid? value) => Echo(value));
         minimal.MapGet("/int", (int value) => Echo(value));

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using ErrorOr;
 using Intelibill.Licensing.Api.Messaging;
 using JasperFx;
@@ -18,6 +19,12 @@ public sealed record SlowProbe(int Milliseconds);
 public sealed record CommitProbe(Guid Id);
 
 public sealed record ScopeProbe;
+
+/// <summary>A successful message that carries <see cref="WolverineProbes.Sentinel"/> as a signed proof.</summary>
+public sealed record EchoProbe(string SignedProof);
+
+/// <summary>A read the client abandons: the handler waits on its token until the request aborts.</summary>
+public sealed record AbandonedProbe(Guid Id);
 
 /// <summary>A request-scoped service; each scope gets a new id.</summary>
 public sealed class ScopedProbe
@@ -50,6 +57,12 @@ public sealed class ProbeRecorder
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource<bool> TokenFired { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource ClientLeft { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>What the controller got back from <c>InvokeAsync</c>: the value, or the exception type.</summary>
+        public TaskCompletionSource<string> Answered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>The status the response had when the pipeline finished with the request.</summary>
+        public TaskCompletionSource<int> Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _commits;
 
@@ -96,6 +109,21 @@ public sealed class CommitProbeHandler(ProbeRecorder recorder)
     }
 }
 
+public sealed class EchoProbeHandler
+{
+    public static ErrorOr<string> Handle(EchoProbe probe) => probe.SignedProof.Length.ToString(CultureInfo.InvariantCulture);
+}
+
+public sealed class AbandonedProbeHandler(ProbeRecorder recorder)
+{
+    public async Task<ErrorOr<string>> Handle(AbandonedProbe probe, CancellationToken ct)
+    {
+        recorder.For(probe.Id).Started.TrySetResult(ct.CanBeCanceled);
+        await Task.Delay(Timeout.Infinite, ct);
+        return "never";
+    }
+}
+
 public sealed class ScopeProbeHandler(ScopedProbe scoped)
 {
     public ErrorOr<Guid> Handle(ScopeProbe probe) => scoped.Id;
@@ -117,15 +145,23 @@ public sealed class WolverineProbeController(IMessageBus bus, ProbeRecorder reco
     public async Task<IResult> CommitWithRequestTokenAsync([FromQuery] Guid id)
     {
         using var left = WatchClient(id);
-        return Answer(await bus.InvokeAsync<ErrorOr<string>>(new CommitProbe(id), HttpContext.RequestAborted));
+        return Answer(await RecordAnswerAsync(id, bus.InvokeAsync<ErrorOr<string>>(new CommitProbe(id), HttpContext.RequestAborted)));
     }
 
     [HttpPost("commit-without-token")]
     public async Task<IResult> CommitWithoutTokenAsync([FromQuery] Guid id)
     {
         using var left = WatchClient(id);
-        return Answer(await bus.InvokeAsync<ErrorOr<string>>(new CommitProbe(id), CancellationToken.None));
+        return Answer(await RecordAnswerAsync(id, bus.InvokeAsync<ErrorOr<string>>(new CommitProbe(id), CancellationToken.None)));
     }
+
+    [HttpPost("echo")]
+    public async Task<IResult> EchoAsync() =>
+        Answer(await bus.InvokeAsync<ErrorOr<string>>(new EchoProbe(WolverineProbes.Sentinel), HttpContext.RequestAborted));
+
+    [HttpGet("abandoned")]
+    public async Task<IResult> AbandonedAsync([FromQuery] Guid id) =>
+        Answer(await bus.InvokeAsync<ErrorOr<string>>(new AbandonedProbe(id), HttpContext.RequestAborted));
 
     [HttpGet("scope")]
     public async Task<IResult> ScopeAsync()
@@ -133,6 +169,21 @@ public sealed class WolverineProbeController(IMessageBus bus, ProbeRecorder reco
         var controller = HttpContext.RequestServices.GetRequiredService<ScopedProbe>().Id;
         var handler = await bus.InvokeAsync<ErrorOr<Guid>>(new ScopeProbe(), HttpContext.RequestAborted);
         return Results.Json(new { controller, handler = handler.Value });
+    }
+
+    private async Task<ErrorOr<string>> RecordAnswerAsync(Guid id, Task<ErrorOr<string>> invocation)
+    {
+        try
+        {
+            var answer = await invocation;
+            recorder.For(id).Answered.TrySetResult(answer.IsError ? "error" : answer.Value);
+            return answer;
+        }
+        catch (Exception exception)
+        {
+            recorder.For(id).Answered.TrySetResult(exception.GetType().Name);
+            throw;
+        }
     }
 
     private CancellationTokenRegistration WatchClient(Guid id) =>
@@ -147,7 +198,10 @@ internal static class WolverineProbes
     internal const string Sentinel = "SENTINEL-signed-proof-7f3c9a1e";
 
     internal static readonly Type[] Handlers =
-        [typeof(FailingProbeHandler), typeof(SlowProbeHandler), typeof(CommitProbeHandler), typeof(ScopeProbeHandler)];
+    [
+        typeof(FailingProbeHandler), typeof(SlowProbeHandler), typeof(CommitProbeHandler), typeof(ScopeProbeHandler),
+        typeof(EchoProbeHandler), typeof(AbandonedProbeHandler),
+    ];
 
     /// <summary>Licensing's Wolverine setup with the probe handlers, compiled at run time in any environment.</summary>
     internal static void AddProbeMessaging(IServiceCollection services)

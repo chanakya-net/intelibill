@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using Intelibill.Licensing.Api.Mvc;
@@ -71,6 +72,43 @@ public partial class MinimalApiBindingParityTests : IAsyncLifetime
         }
 
         Assert.True(differences.Count == 0, string.Join('\n', differences.Take(40)));
+    }
+
+    /// <summary>
+    /// Both parse with the invariant culture, whatever the request's culture: under de-DE (comma decimals,
+    /// day-first dates) every query still binds alike. The test server runs each request in the test's context, so
+    /// the culture set here is the one the endpoint and the action run under.
+    /// </summary>
+    [Fact]
+    public async Task Query_values_bind_alike_under_a_comma_decimal_culture()
+    {
+        var server = _host.GetTestServer();
+        var culture = CultureInfo.CurrentCulture;
+        var uiCulture = CultureInfo.CurrentUICulture;
+        var client = _client;
+        server.PreserveExecutionContext = true;
+        _client = server.CreateClient();
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("de-DE");
+        try
+        {
+            Assert.Equal("de-DE", await _client.GetStringAsync(new Uri("/minimal/culture", UriKind.Relative)));
+            var differences = new List<string>();
+            foreach (var path in Paths)
+            {
+                foreach (var query in Queries)
+                    differences.AddRange(await CompareAsync(HttpMethod.Get, path + query));
+            }
+
+            Assert.True(differences.Count == 0, string.Join('\n', differences.Take(40)));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+            CultureInfo.CurrentUICulture = uiCulture;
+            server.PreserveExecutionContext = false;
+            _client.Dispose();
+            _client = client;
+        }
     }
 
     [Theory]
