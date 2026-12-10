@@ -47,8 +47,11 @@ WORKDIR /app
 
 # Azure.Identity needs the system CA bundle; Npgsql's integrated authentication
 # dependencies load libgssapi even though production uses Entra access tokens.
+# Upgrade glibc packages until the pinned base digest includes CVE-2026-136270.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl jq libgssapi-krb5-2 postgresql-client \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl jq libgssapi-krb5-2 postgresql-client \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --only-upgrade \
+        libc-bin libc-gconv-modules-extra libc6 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build --chown=$APP_UID:$APP_UID /out/efbundle /app/efbundle

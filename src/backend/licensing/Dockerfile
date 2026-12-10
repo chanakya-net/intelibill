@@ -28,9 +28,12 @@ FROM mcr.microsoft.com/dotnet/aspnet:11.0@sha256:ca396ece3f2a2e62c7a03f1d7d710b8
 WORKDIR /app
 
 # libgssapi-krb5-2 is a PostgreSQL connectivity dependency; curl serves the
-# container health check.
+# container health check. Upgrade glibc packages until the pinned base digest
+# includes CVE-2026-136270.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libgssapi-krb5-2 curl \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libgssapi-krb5-2 curl \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --only-upgrade \
+        libc-bin libc-gconv-modules-extra libc6 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/publish .
