@@ -42,6 +42,28 @@
       }
     },
     {
+      "route": "GET /api/admin/invitations/context",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/invitations/context",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "set-cookie": "Intelibill.Admin.BootstrapCsrf={value}; path=/api/admin/invitations; secure; samesite=strict; httponly"
+        },
+        "body": {
+          "requestToken": "{secret}"
+        }
+      }
+    },
+    {
       "route": "POST /api/admin/auth/invitation/accept",
       "case": "anonymous",
       "caller": "anonymous",
@@ -161,6 +183,32 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/invitations",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/invitations",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Admin.RequestRejected",
+          "title": "The request was refused. Reload the page and try again.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
       }
     },
     {

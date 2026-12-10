@@ -20,6 +20,32 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/payment-reviews",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/payment-reviews",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/payment-reviews",
       "case": "malformed-route-value",
       "caller": "provider-owner",
       "request": {
@@ -92,6 +118,32 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/payment-reviews/{id:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/payment-reviews/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/payment-reviews/{id:guid}",
       "case": "malformed-route-value",
       "caller": "provider-owner",
       "request": {
@@ -146,6 +198,32 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/payment-reviews/{id:guid}/operations/{key:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/payment-reviews/00000002-0000-4000-8000-000000000001/operations/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/payment-reviews/{id:guid}/operations/{key:guid}",
       "case": "malformed-route-value",
       "caller": "provider-owner",
       "request": {
@@ -178,6 +256,32 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/payment-reviews/{id:guid}/decisions",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/payment-reviews/00000002-0000-4000-8000-000000000001/decisions",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
       }
     },
     {

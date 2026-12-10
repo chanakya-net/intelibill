@@ -29,13 +29,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
+        "contentType": null,
+        "body": null,
+        "action": "billing.subscription.cancellation.read"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.subscription.cancellation.read"
       },
       "response": {
         "status": 404,
@@ -74,13 +102,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/after/{after:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/after/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.subscription.cancellation.read"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/after/{after:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/after/00000003-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.subscription.cancellation.read"
       },
       "response": {
         "status": 404,
@@ -119,13 +175,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/operations/{operation:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/operations/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.subscription.cancellation.recover"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/operations/{operation:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/operations/00000003-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.subscription.cancellation.recover"
       },
       "response": {
         "status": 404,
@@ -164,13 +248,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/withdrawal/operations/{operation:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal/operations/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.subscription.cancellation.withdraw.recover"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/withdrawal/operations/{operation:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal/operations/00000003-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.subscription.cancellation.withdraw.recover"
       },
       "response": {
         "status": 404,
@@ -204,6 +316,33 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.subscription.cancellation.schedule"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
         }
       }
     },
@@ -215,7 +354,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.subscription.cancellation.schedule"
       },
       "response": {
         "status": 404,
@@ -233,7 +373,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.subscription.cancellation.schedule"
       },
       "response": {
         "status": 401,
@@ -259,7 +400,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.subscription.cancellation.schedule"
       },
       "response": {
         "status": 401,
@@ -285,7 +427,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.subscription.cancellation.schedule"
       },
       "response": {
         "status": 401,
@@ -332,13 +475,41 @@
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/withdrawal",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.subscription.cancellation.withdraw"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/cancellation/withdrawal",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.subscription.cancellation.withdraw"
       },
       "response": {
         "status": 404,
@@ -356,7 +527,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.subscription.cancellation.withdraw"
       },
       "response": {
         "status": 401,
@@ -382,7 +554,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.subscription.cancellation.withdraw"
       },
       "response": {
         "status": 401,
@@ -408,7 +581,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/cancellation/withdrawal",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.subscription.cancellation.withdraw"
       },
       "response": {
         "status": 401,

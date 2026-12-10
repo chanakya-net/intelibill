@@ -20,6 +20,32 @@
     },
     {
       "route": "POST /api/admin/accounts/{account:guid}/lookups/orders",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/lookups/orders",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Reporting.AccessDenied",
+          "title": "Only Support, Billing, Licensing Manager or Security administrators can read access reporting.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/lookups/orders",
       "case": "malformed-route-value",
       "caller": "provider-owner",
       "request": {
@@ -130,6 +156,32 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/lookups/shops",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/lookups/shops",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Reporting.AccessDenied",
+          "title": "Only Support, Billing, Licensing Manager or Security administrators can read access reporting.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
       }
     },
     {
@@ -248,6 +300,32 @@
     },
     {
       "route": "POST /api/admin/lookups/billing-accounts",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/lookups/billing-accounts",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Reporting.AccessDenied",
+          "title": "Only Support, Billing, Licensing Manager or Security administrators can read access reporting.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/lookups/billing-accounts",
       "case": "empty-body",
       "caller": "provider-owner",
       "request": {
@@ -340,6 +418,32 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/lookups/descriptors",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/lookups/descriptors",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Reporting.AccessDenied",
+          "title": "Only Support, Billing, Licensing Manager or Security administrators can read access reporting.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
       }
     },
     {
@@ -449,13 +553,41 @@
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/lookups/orders",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/lookups/orders",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.checkout.history"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/lookups/orders",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/lookups/orders",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.checkout.history"
       },
       "response": {
         "status": 404,
@@ -473,7 +605,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/lookups/orders",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.checkout.history"
       },
       "response": {
         "status": 401,
@@ -499,7 +632,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/lookups/orders",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.checkout.history"
       },
       "response": {
         "status": 401,
@@ -525,7 +659,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/lookups/orders",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.checkout.history"
       },
       "response": {
         "status": 401,

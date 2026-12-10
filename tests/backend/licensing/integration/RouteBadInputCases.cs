@@ -18,6 +18,7 @@ internal static class RouteBadInputCases
     internal const string Anonymous = "anonymous";
     internal const string ProviderOwner = "provider-owner";
     internal const string MerchantDelegation = "merchant-delegation";
+    internal const string WellFormed = "authenticated-well-formed";
 
     private static readonly HashSet<Type> TypedQueryTypes =
     [
@@ -52,6 +53,8 @@ internal static class RouteBadInputCases
         var path = ConcretePath(endpoint.RoutePattern, malformed: false);
         yield return Case(route, Anonymous, Anonymous, method, path,
             hasBody && caller == Anonymous ? ("application/json", "{}") : null);
+        if (caller != Anonymous)
+            yield return Case(route, WellFormed, caller, method, path, BodyFor(hasBody));
 
         var malformedPath = ConcretePath(endpoint.RoutePattern, malformed: true);
         if (malformedPath != path)

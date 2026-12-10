@@ -29,13 +29,37 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts",
+        "contentType": null,
+        "body": null,
+        "action": "billing.account.list"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "accounts": [],
+          "nextCursor": null
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts",
       "case": "bad-query-after",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts?after=abc",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.account.list"
       },
       "response": {
         "status": 400,
@@ -74,13 +98,37 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/after/{after:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/after/00000001-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.account.list"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "accounts": [],
+          "nextCursor": null
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/after/{after:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/after/malformed",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.account.list"
       },
       "response": {
         "status": 404,
@@ -119,13 +167,41 @@
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.account.create"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Billing.OperationKeyInvalid",
+          "title": "The operation key is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts",
       "case": "empty-body",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.account.create"
       },
       "response": {
         "status": 401,
@@ -151,7 +227,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.account.create"
       },
       "response": {
         "status": 401,
@@ -177,7 +254,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.account.create"
       },
       "response": {
         "status": 401,

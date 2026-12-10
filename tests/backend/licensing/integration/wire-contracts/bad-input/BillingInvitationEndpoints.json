@@ -29,13 +29,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{accountId:guid}/invitations/owner",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/invitations/owner",
+        "contentType": null,
+        "body": null,
+        "action": "billing.invitation.owner-check"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{accountId:guid}/invitations/owner",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/invitations/owner",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.invitation.owner-check"
       },
       "response": {
         "status": 404,
@@ -74,13 +102,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{accountId:guid}/members",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/members",
+        "contentType": null,
+        "body": null,
+        "action": "billing.member.list"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{accountId:guid}/members",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/members",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.member.list"
       },
       "response": {
         "status": 404,
@@ -98,7 +154,8 @@
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/members?after=abc",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.member.list"
       },
       "response": {
         "status": 400,
@@ -137,13 +194,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{accountId:guid}/members/after/{after:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/members/after/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.member.list"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{accountId:guid}/members/after/{after:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/members/after/00000002-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.member.list"
       },
       "response": {
         "status": 404,
@@ -182,13 +267,37 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/invitations",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/invitations",
+        "contentType": null,
+        "body": null,
+        "action": "billing.invitation.inbox"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "invitations": [],
+          "nextCursor": null
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/invitations",
       "case": "bad-query-after",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/invitations?after=abc",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.invitation.inbox"
       },
       "response": {
         "status": 400,
@@ -227,13 +336,37 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/invitations/after/{after:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/invitations/after/00000001-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.invitation.inbox"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "invitations": [],
+          "nextCursor": null
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/invitations/after/{after:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/invitations/after/malformed",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.invitation.inbox"
       },
       "response": {
         "status": 404,
@@ -267,6 +400,33 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{accountId:guid}/invitations",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/invitations",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.invitation.issue"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Billing.OperationKeyInvalid",
+          "title": "The operation key is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
         }
       }
     },
@@ -278,7 +438,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/invitations",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.invitation.issue"
       },
       "response": {
         "status": 404,
@@ -296,7 +457,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/invitations",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.invitation.issue"
       },
       "response": {
         "status": 401,
@@ -322,7 +484,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/invitations",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.invitation.issue"
       },
       "response": {
         "status": 401,
@@ -348,7 +511,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/invitations",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.invitation.issue"
       },
       "response": {
         "status": 401,
@@ -395,13 +559,41 @@
     },
     {
       "route": "POST /internal/licensing/v1/customer/invitations/{invitationId:guid}/accept",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/invitations/00000001-0000-4000-8000-000000000001/accept",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.invitation.accept"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Billing.InvitationUnavailable",
+          "title": "This billing invitation is unavailable.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/invitations/{invitationId:guid}/accept",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/invitations/malformed/accept",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.invitation.accept"
       },
       "response": {
         "status": 404,
@@ -419,7 +611,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/invitations/00000001-0000-4000-8000-000000000001/accept",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.invitation.accept"
       },
       "response": {
         "status": 401,
@@ -445,7 +638,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/invitations/00000001-0000-4000-8000-000000000001/accept",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.invitation.accept"
       },
       "response": {
         "status": 401,
@@ -471,7 +665,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/invitations/00000001-0000-4000-8000-000000000001/accept",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.invitation.accept"
       },
       "response": {
         "status": 401,
@@ -505,6 +700,32 @@
           "cache-control": "no-store",
           "content-type": "application/problem+json",
           "www-authenticate": "Bearer"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/invitations/{invitationId:guid}/proof",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/invitations/00000001-0000-4000-8000-000000000001/proof",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
         },
         "body": {
           "status": 401,

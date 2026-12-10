@@ -29,13 +29,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/orders/eligible-shops",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/orders/eligible-shops",
+        "contentType": null,
+        "body": null,
+        "action": "billing.checkout.candidates"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/orders/eligible-shops",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/orders/eligible-shops",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.checkout.candidates"
       },
       "response": {
         "status": 404,
@@ -53,7 +81,8 @@
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/orders/eligible-shops?after=abc",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.checkout.candidates"
       },
       "response": {
         "status": 400,
@@ -92,13 +121,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/orders/eligible-shops/after/{after:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/orders/eligible-shops/after/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.checkout.candidates"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/orders/eligible-shops/after/{after:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/orders/eligible-shops/after/00000002-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.checkout.candidates"
       },
       "response": {
         "status": 404,
@@ -137,13 +194,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/orders/operations/{kind}/{key:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/orders/operations/fixture/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.checkout.recover"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/orders/operations/{kind}/{key:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/orders/operations/fixture/00000003-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.checkout.recover"
       },
       "response": {
         "status": 404,
@@ -182,13 +267,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/orders/{order:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.checkout.read"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/orders/{order:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/orders/00000002-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.checkout.read"
       },
       "response": {
         "status": 404,
@@ -227,13 +340,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/orders/{order:guid}/shops",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/shops",
+        "contentType": null,
+        "body": null,
+        "action": "billing.checkout.shops"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/orders/{order:guid}/shops",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/orders/00000002-0000-4000-8000-000000000001/shops",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.checkout.shops"
       },
       "response": {
         "status": 404,
@@ -251,7 +392,8 @@
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/shops?after=abc",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.checkout.shops"
       },
       "response": {
         "status": 400,
@@ -290,13 +432,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/orders/{order:guid}/shops/after/{after:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/shops/after/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.checkout.shops"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/orders/{order:guid}/shops/after/{after:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/orders/00000002-0000-4000-8000-000000000001/shops/after/00000003-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.checkout.shops"
       },
       "response": {
         "status": 404,
@@ -330,6 +500,33 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/orders",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/orders",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.checkout.create"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
         }
       }
     },
@@ -341,7 +538,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/orders",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.checkout.create"
       },
       "response": {
         "status": 404,
@@ -359,7 +557,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/orders",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.checkout.create"
       },
       "response": {
         "status": 401,
@@ -385,7 +584,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/orders",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.checkout.create"
       },
       "response": {
         "status": 401,
@@ -411,7 +611,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/orders",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.checkout.create"
       },
       "response": {
         "status": 401,
@@ -458,13 +659,41 @@
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/orders/{order:guid}/accept",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/accept",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.checkout.accept"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/orders/{order:guid}/accept",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/orders/00000002-0000-4000-8000-000000000001/accept",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.checkout.accept"
       },
       "response": {
         "status": 404,
@@ -482,7 +711,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/accept",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.checkout.accept"
       },
       "response": {
         "status": 401,
@@ -508,7 +738,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/accept",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.checkout.accept"
       },
       "response": {
         "status": 401,
@@ -534,7 +765,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/accept",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.checkout.accept"
       },
       "response": {
         "status": 401,

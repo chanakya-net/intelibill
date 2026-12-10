@@ -29,13 +29,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/affiliations",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/affiliations",
+        "contentType": null,
+        "body": null,
+        "action": "billing.affiliation.list"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/affiliations",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/affiliations",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.affiliation.list"
       },
       "response": {
         "status": 404,
@@ -74,13 +102,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/affiliations/{shop:guid}/{request:guid}/owner",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/affiliations/00000002-0000-4000-8000-000000000001/00000003-0000-4000-8000-000000000001/owner",
+        "contentType": null,
+        "body": null,
+        "action": "billing.affiliation.owner-read"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Billing.AffiliationMissing",
+          "title": "The affiliation request was not found.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/affiliations/{shop:guid}/{request:guid}/owner",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/affiliations/00000002-0000-4000-8000-000000000001/00000003-0000-4000-8000-000000000001/owner",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.affiliation.owner-read"
       },
       "response": {
         "status": 404,
@@ -119,13 +175,41 @@
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/affiliations",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/affiliations",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.affiliation.request"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/affiliations",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/affiliations",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.affiliation.request"
       },
       "response": {
         "status": 404,
@@ -143,7 +227,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/affiliations",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.affiliation.request"
       },
       "response": {
         "status": 401,
@@ -169,7 +254,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/affiliations",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.affiliation.request"
       },
       "response": {
         "status": 401,
@@ -195,7 +281,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/affiliations",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.affiliation.request"
       },
       "response": {
         "status": 401,

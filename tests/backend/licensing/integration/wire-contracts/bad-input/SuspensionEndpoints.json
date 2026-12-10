@@ -20,6 +20,32 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/restrictions",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/restrictions",
       "case": "malformed-route-value",
       "caller": "provider-owner",
       "request": {
@@ -56,6 +82,32 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/restrictions/{id:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/restrictions/{id:guid}",
       "case": "malformed-route-value",
       "caller": "provider-owner",
       "request": {
@@ -88,6 +140,32 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
       }
     },
     {
@@ -202,6 +280,32 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
       }
     },
     {
@@ -320,6 +424,32 @@
     },
     {
       "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
       "case": "malformed-route-value",
       "caller": "provider-owner",
       "request": {
@@ -430,6 +560,32 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release/preview",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
       }
     },
     {

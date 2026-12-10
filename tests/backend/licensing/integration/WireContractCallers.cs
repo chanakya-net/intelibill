@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Intelibill.Shared.Contracts.V1;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -42,7 +43,7 @@ internal sealed partial class WireContractCallers(
         if (caller == RouteBadInputCases.ProviderOwner)
             AddOwner(request);
         else if (caller == RouteBadInputCases.MerchantDelegation)
-            AddDelegation(request, method.Method, path, bytes ?? []);
+            AddDelegation(request, method.Method, path, bytes ?? [], recorded["action"]?.GetValue<string>());
         return await client.SendAsync(request);
     }
 
@@ -53,8 +54,9 @@ internal sealed partial class WireContractCallers(
             request.Headers.Add("X-Admin-CSRF", ownerCsrf);
     }
 
-    private void AddDelegation(HttpRequestMessage request, string method, string pathAndQuery, byte[] body)
+    private void AddDelegation(HttpRequestMessage request, string method, string pathAndQuery, byte[] body, string? action)
     {
+        action ??= BillingDelegationFixture.Action;
         var requestId = Guid.NewGuid();
         var now = clock.GetUtcNow().ToUnixTimeSeconds();
         var header = new JsonObject
@@ -67,12 +69,15 @@ internal sealed partial class WireContractCallers(
         {
             ["v"] = 1, ["sub"] = DelegatedActor, ["iss"] = "InteliBill.Merchant.Billing",
             ["aud"] = "InteliBill.Licensing.Customer", ["verified_identity"] = true,
-            ["account_id"] = AccountIn(pathAndQuery), ["action"] = BillingDelegationFixture.Action,
+            ["account_id"] = AccountIn(pathAndQuery), ["action"] = action,
             ["request_id"] = requestId, ["jti"] = Guid.NewGuid(),
             ["iat"] = now, ["nbf"] = now, ["exp"] = now + 60, ["method"] = method,
             ["path"] = pathAndQuery,
             ["body_sha256"] = Convert.ToHexStringLower(SHA256.HashData(body)),
         };
+        // Creation and listing actions are actor-scoped and never name an account.
+        if (MerchantBillingDelegationV1.IsActorScoped(action))
+            claims.Remove("account_id");
         var input = Base64UrlEncoder.Encode(JsonSerializer.SerializeToUtf8Bytes(header)) + "."
             + Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(claims.ToJsonString()));
         var signature = delegationKey.SignData(Encoding.ASCII.GetBytes(input), HashAlgorithmName.SHA256,

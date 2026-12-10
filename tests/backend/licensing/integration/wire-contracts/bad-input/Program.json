@@ -17,6 +17,24 @@
         },
         "body": null
       }
+    },
+    {
+      "route": "GET /api/admin/access",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/access",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 204,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
     }
   ]
 }

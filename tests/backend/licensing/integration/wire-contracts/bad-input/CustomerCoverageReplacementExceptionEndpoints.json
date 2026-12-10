@@ -29,13 +29,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/coverage-replacement-exceptions/{shop:guid}/{exceptionId:guid}/owner",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/coverage-replacement-exceptions/00000002-0000-4000-8000-000000000001/00000003-0000-4000-8000-000000000001/owner",
+        "contentType": null,
+        "body": null,
+        "action": "billing.coverage-replacement-exception.owner-read"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Coverage.ExceptionNotFound",
+          "title": "The early coverage-replacement exception could not be found.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/coverage-replacement-exceptions/{shop:guid}/{exceptionId:guid}/owner",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/coverage-replacement-exceptions/00000002-0000-4000-8000-000000000001/00000003-0000-4000-8000-000000000001/owner",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.coverage-replacement-exception.owner-read"
       },
       "response": {
         "status": 404,
@@ -74,13 +102,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/coverage-replacement-exceptions",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-replacement-exceptions",
+        "contentType": null,
+        "body": null,
+        "action": "billing.coverage-replacement-exception.read"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/coverage-replacement-exceptions",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/coverage-replacement-exceptions",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.coverage-replacement-exception.read"
       },
       "response": {
         "status": 404,
@@ -98,7 +154,8 @@
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-replacement-exceptions?page=abc",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.coverage-replacement-exception.read"
       },
       "response": {
         "status": 400,
@@ -137,13 +194,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/coverage-replacement-exceptions/operations/{key:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-replacement-exceptions/operations/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.coverage-replacement-exception.recover"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/coverage-replacement-exceptions/operations/{key:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/coverage-replacement-exceptions/operations/00000003-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.coverage-replacement-exception.recover"
       },
       "response": {
         "status": 404,
@@ -182,13 +267,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/coverage-replacement-exceptions/pages/{page:int}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-replacement-exceptions/pages/3",
+        "contentType": null,
+        "body": null,
+        "action": "billing.coverage-replacement-exception.read"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/coverage-replacement-exceptions/pages/{page:int}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/coverage-replacement-exceptions/pages/3",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.coverage-replacement-exception.read"
       },
       "response": {
         "status": 404,
@@ -227,13 +340,41 @@
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/coverage-replacement-exceptions",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-replacement-exceptions",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.coverage-replacement-exception.request"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/coverage-replacement-exceptions",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/coverage-replacement-exceptions",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.coverage-replacement-exception.request"
       },
       "response": {
         "status": 404,
@@ -251,7 +392,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-replacement-exceptions",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.coverage-replacement-exception.request"
       },
       "response": {
         "status": 401,
@@ -277,7 +419,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-replacement-exceptions",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.coverage-replacement-exception.request"
       },
       "response": {
         "status": 401,
@@ -303,7 +446,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-replacement-exceptions",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.coverage-replacement-exception.request"
       },
       "response": {
         "status": 401,

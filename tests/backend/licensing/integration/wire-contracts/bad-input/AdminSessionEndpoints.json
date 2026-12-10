@@ -19,6 +19,36 @@
       }
     },
     {
+      "route": "GET /api/admin/sessions",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/sessions",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "items": [
+            {
+              "id": "{guid1}",
+              "isCurrent": true,
+              "createdAt": "2026-11-14T12:00:30+00:00",
+              "lastSeenAt": "2026-11-14T12:00:30+00:00",
+              "absoluteExpiresAt": "2026-11-15T00:00:30+00:00"
+            }
+          ],
+          "nextCursor": null
+        }
+      }
+    },
+    {
       "route": "POST /api/admin/auth/sign-out",
       "case": "anonymous",
       "caller": "anonymous",
@@ -138,6 +168,32 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/sessions/{sessionId:guid}/revoke",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/sessions/00000001-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Admin.SessionReasonRequired",
+          "title": "Select a device revocation reason.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
       }
     },
     {

@@ -17,6 +17,116 @@
         },
         "body": null
       }
+    },
+    {
+      "route": "GET /api/admin/audit",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/audit",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "items": [
+            {
+              "id": "{guid1}",
+              "scope": "provider-identity",
+              "action": "mfa-enrolled",
+              "outcome": "succeeded",
+              "occurredAt": "2026-11-14T12:00:00+00:00",
+              "actorKind": "enrollment",
+              "actorId": "{guid2}",
+              "reasonCode": "AuthenticatorEnrolled",
+              "correlationId": "{guid3}",
+              "before": {
+                "targetKind": "Administrator",
+                "targetId": "{guid2}",
+                "state": "MfaPending",
+                "version": null,
+                "milestoneAt": "2026-11-14T12:00:00+00:00",
+                "capabilities": null
+              },
+              "after": {
+                "targetKind": "Administrator",
+                "targetId": "{guid2}",
+                "state": "MfaEnrolled",
+                "version": null,
+                "milestoneAt": "2026-11-14T12:00:00+00:00",
+                "capabilities": null
+              }
+            },
+            {
+              "id": "{guid4}",
+              "scope": "provider-identity",
+              "action": "owner-created",
+              "outcome": "succeeded",
+              "occurredAt": "2026-11-14T12:00:00+00:00",
+              "actorKind": "unauthenticated",
+              "actorId": null,
+              "reasonCode": "BootstrapConsumed",
+              "correlationId": "{guid5}",
+              "before": {
+                "targetKind": "Bootstrap",
+                "targetId": null,
+                "state": "Prepared",
+                "version": null,
+                "milestoneAt": "2026-11-14T12:00:00+00:00",
+                "capabilities": null
+              },
+              "after": {
+                "targetKind": "Bootstrap",
+                "targetId": null,
+                "state": "Consumed",
+                "version": null,
+                "milestoneAt": "2026-11-14T12:00:00+00:00",
+                "capabilities": null
+              }
+            },
+            {
+              "id": "{guid6}",
+              "scope": "provider-identity",
+              "action": "proof-prepared",
+              "outcome": "succeeded",
+              "occurredAt": "2026-11-14T12:00:00+00:00",
+              "actorKind": "operator",
+              "actorId": null,
+              "reasonCode": "BootstrapPrepared",
+              "correlationId": "{guid7}",
+              "before": null,
+              "after": {
+                "targetKind": "Bootstrap",
+                "targetId": null,
+                "state": "Prepared",
+                "version": null,
+                "milestoneAt": "2026-11-14T12:00:00+00:00",
+                "capabilities": null
+              }
+            },
+            {
+              "id": "{guid8}",
+              "scope": "provider-identity",
+              "action": "sign-in-succeeded",
+              "outcome": "succeeded",
+              "occurredAt": "2026-11-14T12:00:30+00:00",
+              "actorKind": "administrator",
+              "actorId": "{guid2}",
+              "reasonCode": "CredentialsVerified",
+              "correlationId": "{guid9}",
+              "before": null,
+              "after": null
+            }
+          ],
+          "nextCursor": null
+        }
+      }
     }
   ]
 }

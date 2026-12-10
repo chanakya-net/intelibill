@@ -29,13 +29,41 @@
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{accountId:guid}/members/lookup",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/members/lookup",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.member.lookup"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{accountId:guid}/members/lookup",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/members/lookup",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.member.lookup"
       },
       "response": {
         "status": 404,
@@ -53,7 +81,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/members/lookup",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.member.lookup"
       },
       "response": {
         "status": 401,
@@ -79,7 +108,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/members/lookup",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.member.lookup"
       },
       "response": {
         "status": 401,
@@ -105,7 +135,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/members/lookup",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.member.lookup"
       },
       "response": {
         "status": 401,
@@ -147,6 +178,33 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{accountId:guid}/members/me/name",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/members/me/name",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.member.name"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
         }
       }
     },
@@ -158,7 +216,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/members/me/name",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.member.name"
       },
       "response": {
         "status": 404,
@@ -176,7 +235,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/members/me/name",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.member.name"
       },
       "response": {
         "status": 401,
@@ -202,7 +262,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/members/me/name",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.member.name"
       },
       "response": {
         "status": 401,
@@ -228,7 +289,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/members/me/name",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.member.name"
       },
       "response": {
         "status": 401,
@@ -275,13 +337,41 @@
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{accountId:guid}/members/{memberId:guid}/remove",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/members/00000002-0000-4000-8000-000000000001/remove",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.member.remove"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Billing.MemberRemovalInvalid",
+          "title": "Enter valid removal details and a reason.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{accountId:guid}/members/{memberId:guid}/remove",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/members/00000002-0000-4000-8000-000000000001/remove",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.member.remove"
       },
       "response": {
         "status": 404,
@@ -299,7 +389,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/members/00000002-0000-4000-8000-000000000001/remove",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.member.remove"
       },
       "response": {
         "status": 401,
@@ -325,7 +416,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/members/00000002-0000-4000-8000-000000000001/remove",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.member.remove"
       },
       "response": {
         "status": 401,
@@ -351,7 +443,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/members/00000002-0000-4000-8000-000000000001/remove",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.member.remove"
       },
       "response": {
         "status": 401,

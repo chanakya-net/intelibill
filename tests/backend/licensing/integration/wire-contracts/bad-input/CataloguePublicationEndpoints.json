@@ -20,6 +20,32 @@
     },
     {
       "route": "GET /api/admin/catalogue/history",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/catalogue/history",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /api/admin/catalogue/history",
       "case": "bad-query-after",
       "caller": "provider-owner",
       "request": {
@@ -56,6 +82,32 @@
     },
     {
       "route": "GET /api/admin/catalogue/operations/{operationKey:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/catalogue/operations/00000001-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /api/admin/catalogue/operations/{operationKey:guid}",
       "case": "malformed-route-value",
       "caller": "provider-owner",
       "request": {
@@ -88,6 +140,32 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/plans/{planId:guid}/versions/{versionId:guid}/publish",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/versions/00000002-0000-4000-8000-000000000001/publish",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
       }
     },
     {
@@ -206,6 +284,32 @@
     },
     {
       "route": "POST /api/admin/plans/{planId:guid}/versions/{versionId:guid}/publish-preview",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/versions/00000002-0000-4000-8000-000000000001/publish-preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/plans/{planId:guid}/versions/{versionId:guid}/publish-preview",
       "case": "malformed-route-value",
       "caller": "provider-owner",
       "request": {
@@ -320,6 +424,32 @@
     },
     {
       "route": "POST /api/admin/trial-policy/versions/{versionId:guid}/publish",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/trial-policy/versions/00000001-0000-4000-8000-000000000001/publish",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/trial-policy/versions/{versionId:guid}/publish",
       "case": "malformed-route-value",
       "caller": "provider-owner",
       "request": {
@@ -430,6 +560,32 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/trial-policy/versions/{versionId:guid}/publish-preview",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/trial-policy/versions/00000001-0000-4000-8000-000000000001/publish-preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
       }
     },
     {

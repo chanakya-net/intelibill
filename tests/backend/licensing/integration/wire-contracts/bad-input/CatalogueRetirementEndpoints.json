@@ -20,6 +20,32 @@
     },
     {
       "route": "GET /api/admin/catalogue/retirements/{operationKey:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/catalogue/retirements/00000001-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /api/admin/catalogue/retirements/{operationKey:guid}",
       "case": "malformed-route-value",
       "caller": "provider-owner",
       "request": {
@@ -52,6 +78,32 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/plans/{planId:guid}/versions/{versionId:guid}/retire",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/versions/00000002-0000-4000-8000-000000000001/retire",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
       }
     },
     {

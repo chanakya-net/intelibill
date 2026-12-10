@@ -332,6 +332,32 @@
     },
     {
       "route": "POST /api/admin/recovery/resets",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/recovery/resets",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Admin.RecoveryReviewInvalid",
+          "title": "Select the reason and verification, enter the evidence reference and confirm the review.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/recovery/resets",
       "case": "empty-body",
       "caller": "provider-owner",
       "request": {

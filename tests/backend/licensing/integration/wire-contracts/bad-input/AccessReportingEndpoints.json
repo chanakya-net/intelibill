@@ -20,6 +20,32 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/access-overview",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/access-overview",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Reporting.AccessDenied",
+          "title": "Only Support, Billing, Licensing Manager or Security administrators can read access reporting.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/access-overview",
       "case": "malformed-route-value",
       "caller": "provider-owner",
       "request": {
@@ -88,6 +114,32 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/timeline",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/timeline",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Reporting.AccessDenied",
+          "title": "Only Support, Billing, Licensing Manager or Security administrators can read access reporting.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
       }
     },
     {
@@ -163,6 +215,32 @@
       }
     },
     {
+      "route": "GET /api/admin/attention/access",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/attention/access",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Admin.SessionEnded",
+          "title": "The provider session has ended.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
       "route": "GET /api/admin/attention/finance",
       "case": "anonymous",
       "caller": "anonymous",
@@ -181,6 +259,32 @@
       }
     },
     {
+      "route": "GET /api/admin/attention/finance",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/attention/finance",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Reporting.AccessDenied",
+          "title": "Only Support, Billing, Licensing Manager or Security administrators can read access reporting.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
       "route": "GET /api/admin/reports/money",
       "case": "anonymous",
       "caller": "anonymous",
@@ -196,6 +300,32 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/reports/money",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/reports/money",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Reporting.AccessDenied",
+          "title": "Only Support, Billing, Licensing Manager or Security administrators can read access reporting.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
       }
     }
   ]

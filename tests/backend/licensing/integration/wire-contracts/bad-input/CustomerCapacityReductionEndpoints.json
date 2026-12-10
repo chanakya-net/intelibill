@@ -29,13 +29,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions",
+        "contentType": null,
+        "body": null,
+        "action": "billing.capacity-reduction.read"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.capacity-reduction.read"
       },
       "response": {
         "status": 404,
@@ -74,13 +102,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions/operations/{key:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/operations/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.capacity-reduction.recover"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions/operations/{key:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/operations/00000003-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.capacity-reduction.recover"
       },
       "response": {
         "status": 404,
@@ -119,13 +175,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions/previews/{preview:guid}/shops",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/previews/00000003-0000-4000-8000-000000000001/shops",
+        "contentType": null,
+        "body": null,
+        "action": "billing.capacity-reduction.preview-shops"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions/previews/{preview:guid}/shops",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/previews/00000003-0000-4000-8000-000000000001/shops",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.capacity-reduction.preview-shops"
       },
       "response": {
         "status": 404,
@@ -143,7 +227,8 @@
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/previews/00000003-0000-4000-8000-000000000001/shops?after=abc",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.capacity-reduction.preview-shops"
       },
       "response": {
         "status": 400,
@@ -182,13 +267,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions/previews/{preview:guid}/shops/after/{after:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/previews/00000003-0000-4000-8000-000000000001/shops/after/00000004-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.capacity-reduction.preview-shops"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions/previews/{preview:guid}/shops/after/{after:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/previews/00000003-0000-4000-8000-000000000001/shops/after/00000004-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.capacity-reduction.preview-shops"
       },
       "response": {
         "status": 404,
@@ -227,13 +340,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions/{schedule:guid}/shops",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/00000003-0000-4000-8000-000000000001/shops",
+        "contentType": null,
+        "body": null,
+        "action": "billing.capacity-reduction.shops"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions/{schedule:guid}/shops",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/00000003-0000-4000-8000-000000000001/shops",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.capacity-reduction.shops"
       },
       "response": {
         "status": 404,
@@ -251,7 +392,8 @@
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/00000003-0000-4000-8000-000000000001/shops?after=abc",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.capacity-reduction.shops"
       },
       "response": {
         "status": 400,
@@ -290,13 +432,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions/{schedule:guid}/shops/after/{after:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/00000003-0000-4000-8000-000000000001/shops/after/00000004-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.capacity-reduction.shops"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions/{schedule:guid}/shops/after/{after:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/00000003-0000-4000-8000-000000000001/shops/after/00000004-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.capacity-reduction.shops"
       },
       "response": {
         "status": 404,
@@ -330,6 +500,33 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.capacity-reduction.schedule"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
         }
       }
     },
@@ -341,7 +538,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.capacity-reduction.schedule"
       },
       "response": {
         "status": 404,
@@ -359,7 +557,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.capacity-reduction.schedule"
       },
       "response": {
         "status": 401,
@@ -385,7 +584,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.capacity-reduction.schedule"
       },
       "response": {
         "status": 401,
@@ -411,7 +611,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.capacity-reduction.schedule"
       },
       "response": {
         "status": 401,
@@ -453,6 +654,33 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions/previews",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/previews",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.capacity-reduction.preview"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
         }
       }
     },
@@ -464,7 +692,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/previews",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.capacity-reduction.preview"
       },
       "response": {
         "status": 404,
@@ -482,7 +711,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/previews",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.capacity-reduction.preview"
       },
       "response": {
         "status": 401,
@@ -508,7 +738,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/previews",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.capacity-reduction.preview"
       },
       "response": {
         "status": 401,
@@ -534,7 +765,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/previews",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.capacity-reduction.preview"
       },
       "response": {
         "status": 401,
@@ -576,6 +808,33 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions/{schedule:guid}/order",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/00000003-0000-4000-8000-000000000001/order",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.checkout.create"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
         }
       }
     },
@@ -587,7 +846,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/00000003-0000-4000-8000-000000000001/order",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.checkout.create"
       },
       "response": {
         "status": 404,
@@ -605,7 +865,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/00000003-0000-4000-8000-000000000001/order",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.checkout.create"
       },
       "response": {
         "status": 401,
@@ -631,7 +892,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/00000003-0000-4000-8000-000000000001/order",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.checkout.create"
       },
       "response": {
         "status": 401,
@@ -657,7 +919,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/00000003-0000-4000-8000-000000000001/order",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.checkout.create"
       },
       "response": {
         "status": 401,
@@ -704,13 +967,41 @@
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions/{schedule:guid}/resolve",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/00000003-0000-4000-8000-000000000001/resolve",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.capacity-reduction.resolve"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-reductions/{schedule:guid}/resolve",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/00000003-0000-4000-8000-000000000001/resolve",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.capacity-reduction.resolve"
       },
       "response": {
         "status": 404,
@@ -728,7 +1019,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/00000003-0000-4000-8000-000000000001/resolve",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.capacity-reduction.resolve"
       },
       "response": {
         "status": 401,
@@ -754,7 +1046,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/00000003-0000-4000-8000-000000000001/resolve",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.capacity-reduction.resolve"
       },
       "response": {
         "status": 401,
@@ -780,7 +1073,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-reductions/00000003-0000-4000-8000-000000000001/resolve",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.capacity-reduction.resolve"
       },
       "response": {
         "status": 401,

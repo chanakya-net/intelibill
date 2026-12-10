@@ -29,13 +29,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/refund-requests",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/refund-requests",
+        "contentType": null,
+        "body": null,
+        "action": "billing.refund-request.list"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/refund-requests",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/refund-requests",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.refund-request.list"
       },
       "response": {
         "status": 404,
@@ -53,7 +81,8 @@
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/refund-requests?after=abc",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.refund-request.list"
       },
       "response": {
         "status": 400,
@@ -92,13 +121,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/refund-requests/after/{after:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/refund-requests/after/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.refund-request.list"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/refund-requests/after/{after:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/refund-requests/after/00000002-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.refund-request.list"
       },
       "response": {
         "status": 404,
@@ -137,13 +194,41 @@
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/refund-requests",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/refund-requests",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.refund-request.create"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/refund-requests",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/refund-requests",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.refund-request.create"
       },
       "response": {
         "status": 404,
@@ -161,7 +246,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/refund-requests",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.refund-request.create"
       },
       "response": {
         "status": 401,
@@ -187,7 +273,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/refund-requests",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.refund-request.create"
       },
       "response": {
         "status": 401,
@@ -213,7 +300,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/refund-requests",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.refund-request.create"
       },
       "response": {
         "status": 401,

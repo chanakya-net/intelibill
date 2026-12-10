@@ -29,13 +29,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions",
+        "contentType": null,
+        "body": null,
+        "action": "licensing.account-status.read"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "licensing.account-status.read"
       },
       "response": {
         "status": 404,
@@ -74,13 +102,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/after/{after:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/after/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "licensing.account-status.read"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/after/{after:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/after/00000002-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "licensing.account-status.read"
       },
       "response": {
         "status": 404,
@@ -119,13 +175,45 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/shops/{shop:guid}/status",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/shops/00000001-0000-4000-8000-000000000001/status",
+        "contentType": null,
+        "body": null,
+        "action": "licensing.shop-status.read"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "schemaVersion": 1,
+          "shopId": "{guid1}",
+          "evaluatedAt": "2026-11-14T12:00:30+00:00",
+          "state": "PendingActivation",
+          "term": null,
+          "accountId": null,
+          "observeOnly": true,
+          "entitlementSynchronization": "NotAvailable",
+          "paymentVerification": "NotAvailable",
+          "synchronization": null
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/shops/{shop:guid}/status",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/shops/malformed/status",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "licensing.shop-status.read"
       },
       "response": {
         "status": 404,

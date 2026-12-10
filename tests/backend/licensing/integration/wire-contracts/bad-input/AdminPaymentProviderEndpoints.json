@@ -20,6 +20,38 @@
     },
     {
       "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/payment-routing",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/payment-routing",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "schemaVersion": 1,
+          "accountId": "{guid1}",
+          "orderId": "{guid2}",
+          "attemptId": null,
+          "original": null,
+          "currentSelection": {
+            "revision": 0,
+            "profileId": null,
+            "pin": null
+          },
+          "recoveryAvailable": false,
+          "blocker": null
+        }
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/payment-routing",
       "case": "malformed-route-value",
       "caller": "provider-owner",
       "request": {
@@ -55,6 +87,46 @@
       }
     },
     {
+      "route": "GET /api/admin/payment-providers",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/payment-providers",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "schemaVersion": 1,
+          "selection": {
+            "revision": 0,
+            "profileId": null,
+            "pin": null
+          },
+          "available": false,
+          "profiles": [
+            {
+              "id": "legacy-simulator",
+              "pin": {
+                "providerId": "development-simulator",
+                "providerAccountId": "local-simulator",
+                "environment": "Development",
+                "configurationVersion": "development-simulator/1"
+              },
+              "available": true,
+              "blocker": null
+            }
+          ]
+        }
+      }
+    },
+    {
       "route": "GET /api/admin/payment-providers/operations/{key:guid}",
       "case": "anonymous",
       "caller": "anonymous",
@@ -70,6 +142,32 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/payment-providers/operations/{key:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/payment-providers/operations/00000001-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "PaymentProvider.OperationMissing",
+          "title": "No selection was recorded for this operation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        }
       }
     },
     {
@@ -106,6 +204,32 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/payment-providers/selection",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/payment-providers/selection",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "PaymentProvider.Invalid",
+          "title": "A configured profile, operation key, revision and reason are required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
       }
     },
     {

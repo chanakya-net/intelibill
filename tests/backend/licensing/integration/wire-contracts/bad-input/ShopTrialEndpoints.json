@@ -29,13 +29,42 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/shops/{shop:guid}/trial",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/shops/00000001-0000-4000-8000-000000000001/trial",
+        "contentType": null,
+        "body": null,
+        "action": "licensing.shop-trial.preview"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "shopId": "{guid1}",
+          "policy": null,
+          "eligible": false,
+          "reason": "AffiliationRequired",
+          "evaluatedAt": "2026-11-14T12:00:30+00:00",
+          "prospectiveEnd": "2026-11-28T12:00:30+00:00",
+          "activeMembers": null
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/shops/{shop:guid}/trial",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/shops/malformed/trial",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "licensing.shop-trial.preview"
       },
       "response": {
         "status": 404,

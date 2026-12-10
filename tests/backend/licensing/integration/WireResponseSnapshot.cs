@@ -30,10 +30,13 @@ internal sealed partial class WireResponseSnapshot
 
     private readonly Dictionary<string, string> _guids = new(StringComparer.OrdinalIgnoreCase);
 
-    internal static async Task<JsonObject> CaptureAsync(HttpResponseMessage response)
+    /// <summary>Applied to a JSON body before normalisation, to remove what a route itself leaves unordered or volatile.</summary>
+    internal Action<JsonNode>? Stabilize { get; init; }
+
+    internal static async Task<JsonObject> CaptureAsync(HttpResponseMessage response, Action<JsonNode>? stabilize = null)
     {
         var body = await response.Content.ReadAsByteArrayAsync();
-        return new WireResponseSnapshot().Capture(response, body);
+        return new WireResponseSnapshot { Stabilize = stabilize }.Capture(response, body);
     }
 
     internal JsonObject Capture(HttpResponseMessage response, byte[] body)
@@ -67,7 +70,10 @@ internal sealed partial class WireResponseSnapshot
         {
             try
             {
-                return Normalize(JsonNode.Parse(body), propertyName: null);
+                var parsed = JsonNode.Parse(body);
+                if (parsed is not null)
+                    Stabilize?.Invoke(parsed);
+                return Normalize(parsed, propertyName: null);
             }
             catch (JsonException)
             {

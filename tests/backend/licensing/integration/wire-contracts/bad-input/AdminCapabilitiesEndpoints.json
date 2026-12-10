@@ -20,6 +20,40 @@
     },
     {
       "route": "GET /api/admin/users",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/users",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "items": [
+            {
+              "id": "{guid1}",
+              "email": "MFA-ENROLLMENT.OWNER@EXAMPLE.TEST",
+              "version": "{row-version}",
+              "capabilities": [
+                "platform-owner"
+              ],
+              "mfaEnrolled": true,
+              "disabled": false,
+              "isCurrent": true
+            }
+          ],
+          "nextCursor": null
+        }
+      }
+    },
+    {
+      "route": "GET /api/admin/users",
       "case": "bad-query-cursor",
       "caller": "provider-owner",
       "request": {
@@ -52,6 +86,32 @@
           "cache-control": "no-store"
         },
         "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Admin.CapabilityUpdateInvalid",
+          "title": "Select valid grants and a reason, then confirm the change.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
       }
     },
     {

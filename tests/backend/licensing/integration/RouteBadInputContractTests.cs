@@ -19,9 +19,9 @@ public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture databa
     [Fact]
     public async Task Every_business_route_answers_bad_input_as_recorded()
     {
+        var groups = WireContractFiles.Updating ? await RecordedCasesAsync() : await ReadCasesAsync();
         await using var host = await StartAsync();
 
-        var groups = WireContractFiles.Updating ? RecordedCases(host.Api) : await ReadCasesAsync();
         var differences = new List<string>();
         foreach (var (group, cases) in groups)
         {
@@ -58,11 +58,35 @@ public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture databa
             pair => Assert.Contains("malformed-json", pair.Value));
     }
 
+    // Answers whose order or row version PostgreSQL decides: audit events recorded in the same instant, and the
+    // administrator row version (xmin). Everything else in them is compared as recorded.
+    private static readonly Dictionary<string, Action<JsonNode>> VolatileAnswers = new(StringComparer.Ordinal)
+    {
+        ["GET /api/admin/users"] = body =>
+        {
+            foreach (var item in body["items"]?.AsArray() ?? [])
+                item!["version"] = "{row-version}";
+        },
+        ["GET /api/admin/audit"] = body =>
+        {
+            if (body["items"] is not JsonArray items)
+                return;
+            var ordered = items.Select(item => item!.DeepClone())
+                .OrderBy(item => item["occurredAt"]?.ToJsonString(), StringComparer.Ordinal)
+                .ThenBy(item => item["action"]?.ToJsonString(), StringComparer.Ordinal)
+                .ToArray();
+            items.Clear();
+            foreach (var item in ordered)
+                items.Add(item);
+        },
+    };
+
     private static async Task<IEnumerable<string>> ReplayAsync(WireContractCallers callers, JsonObject item)
     {
         var name = $"{item["route"]} [{item["case"]}]";
         using var response = await callers.SendAsync(item["request"]!.AsObject(), item["caller"]!.GetValue<string>());
-        var actual = await WireResponseSnapshot.CaptureAsync(response);
+        var actual = await WireResponseSnapshot.CaptureAsync(response,
+            VolatileAnswers.GetValueOrDefault(item["route"]!.GetValue<string>()));
         if (WireContractFiles.Updating)
         {
             item["response"] = actual;
@@ -72,16 +96,20 @@ public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture databa
         return WireContractFiles.Difference(name, item["response"], actual) is { } difference ? [difference] : [];
     }
 
-    private static List<(string Group, List<JsonObject> Cases)> RecordedCases(LicensingApiFactory api)
+    // Built and probed on a host of its own, so probing leaves no state behind for the recorded replay.
+    private async Task<List<(string Group, List<JsonObject> Cases)>> RecordedCasesAsync()
     {
         foreach (var stale in WireContractFiles.List(Folder))
             File.Delete(WireContractFiles.PathOf(stale));
-        return RouteBadInputCases.Build(api.Services.GetRequiredService<EndpointDataSource>())
+        await using var probe = await StartAsync();
+        var groups = RouteBadInputCases.Build(probe.Api.Services.GetRequiredService<EndpointDataSource>())
             .GroupBy(item => item.Group, StringComparer.Ordinal)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
             .Select(group => (group.Key, group.Select(item => item.Case)
                 .OrderBy(item => item["route"]!.GetValue<string>(), StringComparer.Ordinal).ToList()))
             .ToList();
+        await DelegatedActionDiscovery.AssignAsync(probe.Callers, groups.SelectMany(group => group.Item2));
+        return groups;
     }
 
     private static async Task<List<(string Group, List<JsonObject> Cases)>> ReadCasesAsync()

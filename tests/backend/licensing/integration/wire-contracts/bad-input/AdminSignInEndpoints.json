@@ -19,6 +19,36 @@
       }
     },
     {
+      "route": "GET /api/admin/auth/session",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/auth/session",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": {
+          "capabilities": [
+            "platform-owner",
+            "admin.access.manage",
+            "admin.invitations.manage",
+            "admin.audit.identity.read",
+            "admin.recovery.review"
+          ],
+          "adminId": "{guid1}",
+          "sessionId": "{guid2}",
+          "accessExpiresAt": "2026-11-14T12:15:30.0000000+00:00"
+        }
+      }
+    },
+    {
       "route": "GET /api/admin/auth/sign-in/context",
       "case": "anonymous",
       "caller": "anonymous",

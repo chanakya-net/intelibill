@@ -29,13 +29,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/coverage-transfer-shops/{shop:guid}/{transfer:guid}/owner",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/coverage-transfer-shops/00000002-0000-4000-8000-000000000001/00000003-0000-4000-8000-000000000001/owner",
+        "contentType": null,
+        "body": null,
+        "action": "billing.coverage-transfer.owner-read"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Coverage.TransferNotFound",
+          "title": "The coverage transfer request could not be found.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/coverage-transfer-shops/{shop:guid}/{transfer:guid}/owner",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/coverage-transfer-shops/00000002-0000-4000-8000-000000000001/00000003-0000-4000-8000-000000000001/owner",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.coverage-transfer.owner-read"
       },
       "response": {
         "status": 404,
@@ -74,13 +102,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/coverage-transfers",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers",
+        "contentType": null,
+        "body": null,
+        "action": "billing.coverage-transfer.list"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/coverage-transfers",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/coverage-transfers",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.coverage-transfer.list"
       },
       "response": {
         "status": 404,
@@ -119,13 +175,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/coverage-transfers/{transfer:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.coverage-transfer.read"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/coverage-transfers/{transfer:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/coverage-transfers/00000002-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.coverage-transfer.read"
       },
       "response": {
         "status": 404,
@@ -164,13 +248,33 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/coverage-transfers/{transfer:guid}/consents/{purpose}/operations/{key:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers/00000002-0000-4000-8000-000000000001/consents/fixture/operations/00000004-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.account.create"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/coverage-transfers/{transfer:guid}/consents/{purpose}/operations/{key:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/coverage-transfers/00000002-0000-4000-8000-000000000001/consents/fixture/operations/00000004-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.account.create"
       },
       "response": {
         "status": 404,
@@ -209,13 +313,41 @@
     },
     {
       "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/coverage-transfers/operations/{key:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-transfers/operations/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.coverage-transfer.recover"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/coverage-transfers/operations/{key:guid}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "GET",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/coverage-transfers/operations/00000003-0000-4000-8000-000000000001",
         "contentType": null,
-        "body": null
+        "body": null,
+        "action": "billing.coverage-transfer.recover"
       },
       "response": {
         "status": 404,
@@ -254,13 +386,33 @@
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/coverage-transfers/{transfer:guid}/consents/{purpose}/{decision}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers/00000002-0000-4000-8000-000000000001/consents/fixture/fixture",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.account.create"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/coverage-transfers/{transfer:guid}/consents/{purpose}/{decision}",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/coverage-transfers/00000002-0000-4000-8000-000000000001/consents/fixture/fixture",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.account.create"
       },
       "response": {
         "status": 404,
@@ -278,7 +430,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers/00000002-0000-4000-8000-000000000001/consents/fixture/fixture",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.account.create"
       },
       "response": {
         "status": 404,
@@ -296,7 +449,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers/00000002-0000-4000-8000-000000000001/consents/fixture/fixture",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.account.create"
       },
       "response": {
         "status": 404,
@@ -314,7 +468,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers/00000002-0000-4000-8000-000000000001/consents/fixture/fixture",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.account.create"
       },
       "response": {
         "status": 404,
@@ -348,6 +503,33 @@
           "traceId": "{traceId}",
           "errors": null,
           "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/coverage-transfers",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-transfers",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.coverage-transfer.request"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
         }
       }
     },
@@ -359,7 +541,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/coverage-transfers",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.coverage-transfer.request"
       },
       "response": {
         "status": 404,
@@ -377,7 +560,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-transfers",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.coverage-transfer.request"
       },
       "response": {
         "status": 401,
@@ -403,7 +587,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-transfers",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.coverage-transfer.request"
       },
       "response": {
         "status": 401,
@@ -429,7 +614,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-transfers",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.coverage-transfer.request"
       },
       "response": {
         "status": 401,
@@ -476,13 +662,41 @@
     },
     {
       "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/coverage-transfers/preview",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-transfers/preview",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.coverage-transfer.preview"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/coverage-transfers/preview",
       "case": "malformed-route-value",
       "caller": "merchant-delegation",
       "request": {
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/coverage-transfers/preview",
         "contentType": "application/json",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.coverage-transfer.preview"
       },
       "response": {
         "status": 404,
@@ -500,7 +714,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-transfers/preview",
         "contentType": "application/json",
-        "body": ""
+        "body": "",
+        "action": "billing.coverage-transfer.preview"
       },
       "response": {
         "status": 401,
@@ -526,7 +741,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-transfers/preview",
         "contentType": "application/json",
-        "body": "{\"broken\":"
+        "body": "{\"broken\":",
+        "action": "billing.coverage-transfer.preview"
       },
       "response": {
         "status": 401,
@@ -552,7 +768,8 @@
         "method": "POST",
         "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/coverage-transfers/preview",
         "contentType": "text/plain",
-        "body": "{}"
+        "body": "{}",
+        "action": "billing.coverage-transfer.preview"
       },
       "response": {
         "status": 401,
