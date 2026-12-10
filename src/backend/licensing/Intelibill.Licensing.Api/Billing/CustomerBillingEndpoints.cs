@@ -43,7 +43,6 @@ internal static class CustomerBillingEndpoints
                 }, context.Response);
                 await next(context);
             }));
-        app.MapCustomerBillingAccounts(Delegation);
         app.MapCustomerCatalogue(Delegation);
         app.MapBillingInvitations(Delegation);
         app.MapBillingMembers(Delegation);
