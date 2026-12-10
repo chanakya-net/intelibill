@@ -1,3 +1,4 @@
+using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Bootstrap;
 using Intelibill.Licensing.Application.Audit;
@@ -11,23 +12,17 @@ internal static class AdminAuditEndpoints
         app.MapGet("/api/admin/audit", ReadAsync).RequireAuthorization(ProviderSessions.AuditPolicy)
             .WithMetadata(new AuditDenial(BootstrapAuditAction.AuditReadDenied));
 
-    private static async Task<IResult> ReadAsync(HttpContext context, ReadAdminAuditQueryHandler query, IAdminAuditStore store)
+    private static async Task<IResult> ReadAsync(HttpContext context, ReadAdminAuditQueryHandler query)
     {
         var actor = ProviderSessions.ToActor(context.User)!;
         var parameters = context.Request.Query;
-        if (parameters.TryGetValue("scope", out var scope)
-            && (scope.Count != 1 || scope[0] != ReadAdminAuditQueryHandler.IdentityScope))
-        {
-            await store.DeniedAsync(actor.AdminId, BootstrapAuditAction.AuditReadDenied, AuditReason.ScopeUnavailable,
-                context.RequestAborted);
-            return BootstrapHttp.Problem(context, 403, "Admin.AccessDenied", "Provider access is unavailable.");
-        }
-
-        var page = await query.ReadAsync(actor.AdminId, Filter("action"), Filter("fromUtc"), Filter("toUtc"),
+        var scope = parameters.TryGetValue("scope", out var named) ? named.ToArray() : null;
+        var page = await query.ReadAsync(actor.AdminId, scope, Filter("action"), Filter("fromUtc"), Filter("toUtc"),
             Filter("pageSize"), Filter("cursor"), context.RequestAborted);
-        return page.IsError
-            ? BootstrapHttp.Problem(context, 400, page.FirstError.Code, page.FirstError.Description)
-            : Results.Ok(page.Value);
+        if (!page.IsError)
+            return Results.Ok(page.Value);
+        var status = page.FirstError.Type == ErrorType.Forbidden ? 403 : 400;
+        return BootstrapHttp.Problem(context, status, page.FirstError.Code, page.FirstError.Description);
 
         string? Filter(string name) => parameters.TryGetValue(name, out var value) ? value.ToString() : null;
     }
