@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Domain.Policies;
@@ -183,7 +184,7 @@ internal sealed partial class NotificationJobReader(
                 WHERE account_id = {accountId} AND id = {cursorId}
                 """).ToListAsync(ct);
             if (found is not [var value])
-                return NotificationErrors.InvalidCursor;
+                return Errors.Notifications.InvalidCursor;
             cursorDue = value;
         }
 

@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Payments;
 
 namespace Intelibill.Licensing.Application.Refunds;
@@ -14,6 +15,6 @@ public sealed class RecoverRefundApprovalQueryHandler(IManualPaymentStore admins
             async (_, token) =>
                 await store.FindAsync(account, operationKey, token) is { Receipt: var receipt }
                 && receipt.RefundRequestId == request && receipt.AdminId == caller.AdminId
-                    ? receipt : RefundApprovalErrors.OperationMissing, ct);
+                    ? receipt : Errors.Refund.OperationNotFound, ct);
     }
 }

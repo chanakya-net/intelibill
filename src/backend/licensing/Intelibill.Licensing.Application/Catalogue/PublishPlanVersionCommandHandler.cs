@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.Catalogue;
@@ -25,7 +26,7 @@ public sealed class PublishPlanVersionCommandHandler(ICatalogueDraftStore drafts
         var previous = await store.LockPublishedPlanAsync(planId, token);
         if (await operation.AuthorizeAsync(caller, token) is { } expired) return expired;
         var snapshot = PlanPublicationSnapshots.Snapshot(approval, prepared, plan, draft, trial);
-        if (snapshot.IsError || snapshot.Value.Json != prepared.Snapshot) return CataloguePublicationErrors.Conflict;
+        if (snapshot.IsError || snapshot.Value.Json != prepared.Snapshot) return Errors.Catalogue.PublicationConflict;
         var now = clock.Time.GetUtcNow();
         previous?.RetireFor(draft!, caller.AdminId, now);
         await store.FlushAsync(token);

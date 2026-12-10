@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.AdminIdentities;
@@ -16,6 +17,6 @@ public sealed class RevokeAdminDeviceSessionCommandHandler(IAdminSessionStore se
             _ => null,
         };
         return code is { } selected ? sessions.RevokeDeviceAsync(caller, targetId, selected, token)
-            : Task.FromResult<ErrorOr<Success>>(AdminDeviceSessionErrors.ReasonRequired);
+            : Task.FromResult<ErrorOr<Success>>(Errors.Admin.SessionReasonRequired);
     }
 }

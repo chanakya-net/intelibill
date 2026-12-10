@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.AdminIdentities;
 
@@ -14,11 +15,11 @@ internal static class InvitationAuthority
     {
         ArgumentNullException.ThrowIfNull(actor);
         if (!actor.HasRecentMfa(clock.GetUtcNow()))
-            return InvitationErrors.RecentMfaRequired;
+            return Errors.Admin.InvitationRecentMfaRequired;
 
         var origin = await store.FindOwnerOriginAsync(actor.AdminId, cancellationToken);
         return origin is null
-            ? InvitationErrors.AccessDenied
+            ? Errors.Admin.InvitationAccessDenied
             : origin;
     }
 }

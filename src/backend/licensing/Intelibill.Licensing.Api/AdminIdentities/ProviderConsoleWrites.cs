@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Api.AdminIdentities;
 
@@ -33,7 +34,7 @@ internal static class ProviderConsoleWrites
         where T : class
     {
         if (ProviderSessions.ReadCaller(context.User) is not { } caller)
-            return (null, null, LicensingProblems.Problem(context, AdminRefreshErrors.SessionEnded));
+            return (null, null, LicensingProblems.Problem(context, Errors.Admin.SessionEnded));
         if (context.Request.ContentLength > maxRequestBytes) return (caller, null, TooLarge(context));
         var buffer = new byte[maxRequestBytes + 1];
         var length = 0;

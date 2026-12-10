@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Shared.Contracts.V1;
@@ -25,7 +26,7 @@ public sealed class ApplyShopTrialConsentCommandHandler(ITrialStore store, ITria
         {
             return replay.EventId == consent.EventId && replay.Digest == proof.Digest
                 ? new ShopTrialDeliveryResultV1(replay.EventId, replay.Status, replay.Reason)
-                : ShopTrialErrors.PayloadMismatch;
+                : Errors.Trial.PayloadMismatch;
         }
 
         var policy = await policies.ReadAsync(null, ct);

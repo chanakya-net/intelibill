@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Grants;
 
@@ -18,7 +19,7 @@ public sealed record GrantShopCoverage(Guid ShopId, bool Affiliated, bool GrantO
 public static class ComplimentaryGrantShopPolicy
 {
     public static Error? Check(IReadOnlyList<GrantShopCoverage> shops, int named) =>
-        shops.Count != named || shops.Any(shop => !shop.Affiliated) ? ComplimentaryGrantErrors.ShopNotAffiliated
-        : shops.Any(shop => shop.GrantOverlaps || shop.CourtesyBridgeInFlight) ? ComplimentaryGrantErrors.Overlap
+        shops.Count != named || shops.Any(shop => !shop.Affiliated) ? Errors.Grant.ShopNotAffiliated
+        : shops.Any(shop => shop.GrantOverlaps || shop.CourtesyBridgeInFlight) ? Errors.Grant.Overlap
         : null;
 }

@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Licensing.Domain.Policies;
 
@@ -19,7 +20,7 @@ public sealed class SaveTrialPolicyDraftCommandHandler(ICatalogueDraftStore stor
             if (request is not { ExpectedVersion: >= 0 and var expected }
                 || !CatalogueAuthority.ValidSource(expected, request.SourceVersionId, request.SourceExpectedVersion)
                 || !CatalogueAuthority.ValidTarget(expected, request.ExpectedDraftVersionId))
-                return CatalogueErrors.DraftInvalid;
+                return Errors.Catalogue.DraftInvalid;
             var facts = new TrialPolicyFacts(request.ActiveMemberCap, request.MaxConcurrentTrialShops,
                 request.TrialTermsVersion);
             if (CatalogueAuthority.ToError(CatalogueDraftRules.Check(facts)) is { } invalid) return invalid;
@@ -29,12 +30,12 @@ public sealed class SaveTrialPolicyDraftCommandHandler(ICatalogueDraftStore stor
             var now = clock.GetUtcNow();
             if (expected == 0)
             {
-                if (draft is not null) return CatalogueErrors.VersionConflict;
+                if (draft is not null) return Errors.Catalogue.DraftVersionConflict;
                 var number = await store.NextTrialVersionNumberAsync(ct);
                 var source = request.SourceVersionId is { } id ? await store.ReadTrialSourceAsync(id, ct) : null;
                 if (number > 1 && (source is null || source.Revision != request.SourceExpectedVersion)
                     || number == 1 && request.SourceVersionId is not null)
-                    return CatalogueErrors.VersionConflict;
+                    return Errors.Catalogue.DraftVersionConflict;
                 draft = source is null
                     ? TrialPolicyVersion.Draft(Guid.CreateVersion7(now), facts, caller.AdminId, now, approval.DraftSource)
                     : source.Successor(Guid.CreateVersion7(now), number, facts, caller.AdminId, now);
@@ -42,9 +43,9 @@ public sealed class SaveTrialPolicyDraftCommandHandler(ICatalogueDraftStore stor
             }
             else
             {
-                if (draft is null) return CatalogueErrors.DraftNotFound;
+                if (draft is null) return Errors.Catalogue.DraftNotFound;
                 if (!CatalogueAuthority.Targets(draft.Id, draft.Revision, request.ExpectedDraftVersionId, expected))
-                    return CatalogueErrors.VersionConflict;
+                    return Errors.Catalogue.DraftVersionConflict;
                 draft.Revise(facts, caller.AdminId, now);
             }
             store.Add(CatalogueDraftChange.For(draft));

@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Restrictions;
@@ -12,7 +13,7 @@ public sealed class ReadOwnerClosureProposalQueryHandler(IBillingDelegationAcces
         var (proof, account, shop, affiliation) = message;
         return access.ExecuteAsync<OwnerClosureProposalV1>(proof, async (scope, token) =>
         {
-            if (account == Guid.Empty || shop == Guid.Empty || affiliation == Guid.Empty) return ShopClosureErrors.ProposalUnavailable;
+            if (account == Guid.Empty || shop == Guid.Empty || affiliation == Guid.Empty) return Errors.Closure.ProposalUnavailable;
             await scope.UseAccountAsync(account, token);
             return await views.ReadOwnerProposalAsync(account, shop, affiliation, null, token);
         }, ct);

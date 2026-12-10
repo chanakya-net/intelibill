@@ -4,13 +4,6 @@ using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.BillingAccounts;
 
-public static class BillingOwnershipTransferErrors
-{
-    public static Error Invalid => Error.Validation("Billing.OwnershipTransferInvalid", "Review and confirm the transfer details.");
-    public static Error Missing => Error.NotFound("Billing.OwnershipTransferMissing", "This ownership transfer is unavailable.");
-    public static Error Stale => Error.Conflict("Billing.OwnershipTransferConflict", "The billing authority or transfer has changed.");
-}
-
 public interface IBillingOwnershipTransferStore
 {
     Task<ErrorOr<BillingOwnershipAcknowledgementV1>> IssueAsync(VerifiedBillingDelegation proof, Guid account,

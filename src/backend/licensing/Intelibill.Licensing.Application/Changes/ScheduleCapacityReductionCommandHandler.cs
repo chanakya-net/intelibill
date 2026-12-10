@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Shared.Contracts.V1;
@@ -18,27 +19,27 @@ public sealed class ScheduleCapacityReductionCommandHandler(IBillingDelegationAc
         var (proof, account, term, request) = message;
         return access.ExecuteAsync<ReductionScheduleCreation>(proof, async (_, token) =>
         {
-            if (!request.IsValid()) return CapacityReductionErrors.Invalid;
+            if (!request.IsValid()) return Errors.Billing.CapacityReductionInvalid;
             var hash = CapacityReductionsV1.ScheduleHash(term, request);
             if (await store.FindScheduleByOperationAsync(account, request.OperationKey, token) is { } prior)
                 return prior.ActorId == proof.ActorId && prior.RequestHash == hash && prior.Schedule.TermId == term
-                    ? new ReductionScheduleCreation(prior.Schedule, false) : BillingAccountErrors.PayloadMismatch;
+                    ? new ReductionScheduleCreation(prior.Schedule, false) : Errors.Billing.OperationPayloadMismatch;
 
             if (await store.FindPreviewAsync(account, term, request.PreviewId, token) is not { } preview)
-                return CapacityReductionErrors.NotFound;
+                return Errors.Billing.CapacityReductionNotFound;
             if (preview.SnapshotHash != request.PreviewSnapshotHash ||
                 preview.CustomerTermsVersion != request.CustomerTermsVersion ||
                 preview.RefundPolicyVersion != request.RefundPolicyVersion)
-                return CapacityReductionErrors.SourceChanged;
+                return Errors.Billing.CapacityReductionSourceChanged;
 
             var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
-            if (now < preview.CreatedAt) return CapacityReductionErrors.SourceChanged;
-            if (now >= preview.ExpiresAt) return CapacityReductionErrors.Expired;
+            if (now < preview.CreatedAt) return Errors.Billing.CapacityReductionSourceChanged;
+            if (now >= preview.ExpiresAt) return Errors.Billing.CapacityReductionExpired;
 
             var source = await quotes.SourceAsync(account, term, now, token);
             if (ScheduledChangeValidator.ValidateSource(source, now) is { } sourceError) return sourceError;
             if (await store.FindActiveScheduleAsync(account, term, token) is not null)
-                return CapacityReductionErrors.AlreadyScheduled;
+                return Errors.Billing.CapacityReductionAlreadyScheduled;
 
             var previewShops = await store.PreviewShopsMapAsync(account, preview.PreviewId, token);
             var live = await observer.ObserveAsync(account, term, source!.Shops, token);
@@ -52,13 +53,13 @@ public sealed class ScheduleCapacityReductionCommandHandler(IBillingDelegationAc
             var retained = new HashSet<Guid>(request.RetainedShopIds);
             var schedule = BuildSchedule(preview, live.Value, request.RetainedShopIds, now);
             if (!CapacityReductionEvidence.ScheduleIsComplete(schedule, preview, source.Shops, retained, live.Value))
-                return CapacityReductionErrors.SourceChanged;
+                return Errors.Billing.CapacityReductionSourceChanged;
             return await store.SaveScheduleAsync(schedule, source, live.Value, retained, expectedRev,
                 proof.ActorId, request.OperationKey, hash, proof.ReplayId, token) switch
             {
                 ReductionScheduleWrite.Saved => new ReductionScheduleCreation(schedule, true),
-                ReductionScheduleWrite.AlreadyScheduled => CapacityReductionErrors.AlreadyScheduled,
-                _ => CapacityReductionErrors.SourceChanged,
+                ReductionScheduleWrite.AlreadyScheduled => Errors.Billing.CapacityReductionAlreadyScheduled,
+                _ => Errors.Billing.CapacityReductionSourceChanged,
             };
         }, ct);
     }

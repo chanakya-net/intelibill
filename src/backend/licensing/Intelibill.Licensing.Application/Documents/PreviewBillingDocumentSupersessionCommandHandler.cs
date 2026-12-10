@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Payments;
 
 namespace Intelibill.Licensing.Application.Documents;
@@ -16,17 +17,17 @@ public sealed class PreviewBillingDocumentSupersessionCommandHandler(IManualPaym
         return authority.InManualScopeAsync<BillingDocumentSupersessionPreview>(caller, account, order, false, false,
             async (_, token) =>
             {
-                if (metadata is null) return BillingDocumentErrors.Invalid;
+                if (metadata is null) return Errors.BillingDocument.Invalid;
                 if (BillingDocumentRules.MetadataRefusal(metadata, clock.Time.GetUtcNow()) is { } refusal)
                     return refusal;
-                if (!metadataValidator.Validate(metadata).IsValid) return BillingDocumentErrors.Invalid;
+                if (!metadataValidator.Validate(metadata).IsValid) return Errors.BillingDocument.Invalid;
                 var accepted = await BillingDocumentRules.AcceptedOrderAsync(orders, account, order, token);
-                if (accepted is null) return BillingDocumentErrors.OrderNotFound;
+                if (accepted is null) return Errors.BillingDocument.OrderNotFound;
                 var predecessor = await documents.FindVersionAsync(account, order, predecessorId, token);
-                if (predecessor is null) return BillingDocumentErrors.PredecessorNotFound;
+                if (predecessor is null) return Errors.BillingDocument.PredecessorNotFound;
                 var latest = await documents.FindLatestAsync(account, order, token);
                 if (latest is null || latest.VersionId != predecessor.VersionId)
-                    return BillingDocumentErrors.PredecessorStale;
+                    return Errors.BillingDocument.PredecessorStale;
                 var confirmations = await documents.CountConfirmationsAsync(account, order, token);
                 var digest = BillingDocumentRules.SupersedePreviewDigest(account, order, accepted, predecessor, metadata);
                 return new BillingDocumentSupersessionPreview(account, order, accepted, confirmations,

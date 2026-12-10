@@ -1,6 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
-using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Coverage;
@@ -35,5 +35,5 @@ public static class CoverageTransferApprovals
 {
     public static ErrorOr<StoredTransferApproval> Replay(StoredTransferApproval prior, AdminSessionCaller caller,
         Guid transfer, string hash) => prior.Actor == caller.AdminId && prior.Hash == hash && prior.Approval.TransferId == transfer
-        ? prior : BillingAccountErrors.PayloadMismatch;
+        ? prior : Errors.Billing.OperationPayloadMismatch;
 }

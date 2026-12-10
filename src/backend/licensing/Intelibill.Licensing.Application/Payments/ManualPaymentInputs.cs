@@ -1,5 +1,6 @@
 using ErrorOr;
 using FluentValidation;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Payments;
@@ -15,13 +16,13 @@ public sealed class ManualPaymentInputs(ICheckoutOrderStore orders, IManualPayme
         Guid account, Guid order, ConfirmManualPayment? command, CancellationToken ct)
     {
         if (command is null || !validator.Validate(command).IsValid || command.ReceivedAt > clock.Time.GetUtcNow())
-            return ManualPaymentErrors.Invalid;
-        if (await AcceptedOrderAsync(account, order, ct) is not { } quote) return ManualPaymentErrors.Missing;
+            return Errors.ManualPayment.Invalid;
+        if (await AcceptedOrderAsync(account, order, ct) is not { } quote) return Errors.ManualPayment.OrderNotFound;
         if (quote.Revision != command.ExpectedRevision || quote.SnapshotHash != command.SnapshotHash)
-            return CheckoutOrderErrors.Changed;
-        if (quote.AmountPaise != command.AmountPaise || quote.Currency != command.Currency) return ManualPaymentErrors.Invalid;
-        if (evidence.Account is not { } receiving) return ManualPaymentErrors.Unavailable;
-        if (evidence.ReferenceDigest(command) is not { } digest) return ManualPaymentErrors.Invalid;
+            return Errors.Billing.CheckoutSourceChanged;
+        if (quote.AmountPaise != command.AmountPaise || quote.Currency != command.Currency) return Errors.ManualPayment.Invalid;
+        if (evidence.Account is not { } receiving) return Errors.ManualPayment.Unavailable;
+        if (evidence.ReferenceDigest(command) is not { } digest) return Errors.ManualPayment.Invalid;
         return (quote, receiving, digest);
     }
 

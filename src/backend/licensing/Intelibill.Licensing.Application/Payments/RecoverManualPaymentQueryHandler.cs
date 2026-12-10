@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Payments;
 
@@ -12,7 +13,7 @@ public sealed class RecoverManualPaymentQueryHandler(IManualPaymentStore store)
         {
             var prior = await store.FindManualAsync(account, key, true, token);
             return prior is not null && prior.OrderId == order && prior.Receipt.AdminId == caller.AdminId
-                ? prior.Receipt : ManualPaymentErrors.OperationMissing;
+                ? prior.Receipt : Errors.ManualPayment.OperationNotFound;
         }, ct);
     }
 }

@@ -3,6 +3,7 @@ using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Security;
@@ -161,7 +162,7 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
     }
 
     private IResult Invalid() =>
-        LicensingProblems.MerchantProblem(HttpContext, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
+        LicensingProblems.MerchantProblem(HttpContext, StatusCodes.Status401Unauthorized, Errors.Billing.DelegationInvalid);
 
     private IResult Respond<T>(ErrorOr<T> result) =>
         result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Json(result.Value);

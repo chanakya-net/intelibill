@@ -11,12 +11,3 @@ public interface IBillingAccountDelegationAuthority
     /// </summary>
     Task<ErrorOr<Success>> AuthorizeAsync(Guid accountId, Guid actorId, string action, CancellationToken cancellationToken);
 }
-
-public static class BillingDelegationErrors
-{
-    public static Error Invalid => Error.Unauthorized("Billing.DelegationInvalid", "The billing delegation is invalid.");
-    public static Error Replayed => Error.Unauthorized("Billing.DelegationReplayed", "The billing delegation has already been used.");
-    public static Error Denied => Error.Forbidden("Billing.AccountAccessDenied", "Billing account access was denied.");
-    public static Error MembershipUnavailable => Error.Failure("Billing.MembershipUnavailable", "Billing membership is unavailable.");
-    public static Error StorageUnavailable => Error.Failure("Billing.DelegationUnavailable", "Billing access is temporarily unavailable.");
-}

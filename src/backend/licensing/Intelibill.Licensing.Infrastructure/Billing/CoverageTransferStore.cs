@@ -1,5 +1,5 @@
 using ErrorOr;
-using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -27,7 +27,7 @@ internal sealed partial class CoverageTransferStore(
         if (facts.IsError) return facts.Errors;
         var f = facts.Value;
         if (query.CutoverAt is { } cutover && (cutover <= now || cutover >= f.PaidThroughAt))
-            return CoverageTransferErrors.Invalid;
+            return Errors.Coverage.TransferInvalid;
         return new CoverageTransferPreviewV1(source, query.DestinationAccountId, term, f.Shop.ShopId, f.Shop.Name,
             f.Shop.RequestId, f.PaidThroughAt, f.Owner.Revision, f.PreviewDigest, query.Treatment, query.CutoverAt,
             f.Permits.OutstandingCount, f.Permits.ValidUntil, f.Permits.LastContactAt, now, true,
@@ -42,8 +42,8 @@ internal sealed partial class CoverageTransferStore(
         var hash = CheckoutOrdersV1.Digest("coverage-transfer-request/1", source, term, command with { Reason = reason });
         if (await LookupRequestAsync(source, actor, command.OperationKey, ct) is { } prior)
         {
-            if (!prior.Matches(await OwnerAsync(source, actor, ct))) return CoverageTransferErrors.AuthorityChanged;
-            return prior.Hash == hash ? await ViewAsync(prior.Id, source, actor, now, ct) : BillingAccountErrors.PayloadMismatch;
+            if (!prior.Matches(await OwnerAsync(source, actor, ct))) return Errors.Coverage.TransferAuthorityChanged;
+            return prior.Hash == hash ? await ViewAsync(prior.Id, source, actor, now, ct) : Errors.Billing.OperationPayloadMismatch;
         }
 
         var facts = await ReadSourceAsync(source, term, actor, command.DestinationAccountId, command.ShopId, now, ct);
@@ -51,11 +51,11 @@ internal sealed partial class CoverageTransferStore(
         var f = facts.Value;
         if (f.Shop.RequestId != command.ExpectedSourceAffiliationId || f.PaidThroughAt != command.ExpectedSourcePaidThroughAt ||
             f.Owner.Revision != command.ExpectedSourceOwnerRevision || f.PreviewDigest != command.ExpectedEvidenceDigest)
-            return CoverageTransferErrors.Changed;
+            return Errors.Coverage.TransferChanged;
         if (command.CutoverAt is { } cutover && (cutover <= now || cutover >= f.PaidThroughAt))
-            return CoverageTransferErrors.Invalid;
+            return Errors.Coverage.TransferInvalid;
         var expires = Expiry(now, command.CutoverAt, f.PaidThroughAt);
-        if (expires <= now) return CoverageTransferErrors.Changed;
+        if (expires <= now) return Errors.Coverage.TransferChanged;
 
         await RetireObsoleteAsync(source, command.ShopId, now, ct);
         var id = Guid.NewGuid();
@@ -63,7 +63,7 @@ internal sealed partial class CoverageTransferStore(
         var digest = CoverageTransfersV1.TermsDigest(id, revision, source, command.DestinationAccountId, command.ShopId,
             f.Shop.RequestId, term, command.Treatment, command.CutoverAt, f.PaidThroughAt, f.PreviewDigest, f.PermitDigest, expires);
         var inserted = await InsertAsync(id, revision, source, term, actor, command, reason, hash, digest, f, now, expires, ct);
-        if (inserted != 1) return CoverageTransferErrors.Conflict;
+        if (inserted != 1) return Errors.Coverage.TransferConflict;
         await db.Database.ExecuteSqlAsync($"SELECT public.coverage_transfer_freeze_evidence({id})", ct);
         return await ViewAsync(id, source, actor, now, ct);
     }
@@ -71,10 +71,10 @@ internal sealed partial class CoverageTransferStore(
     public async Task<ErrorOr<CoverageTransferV1>> RecoverAsync(Guid source, Guid term, Guid actor, Guid key, CancellationToken ct)
     {
         if (await LookupRequestAsync(source, actor, key, ct) is not { } prior || prior.TermId != term)
-            return CoverageTransferErrors.NotFound;
+            return Errors.Coverage.TransferNotFound;
         return prior.Matches(await OwnerAsync(source, actor, ct))
             ? await ViewAsync(prior.Id, source, actor, EntitlementSnapshotsV1.Instant(clock), ct)
-            : CoverageTransferErrors.AuthorityChanged;
+            : Errors.Coverage.TransferAuthorityChanged;
     }
 
     // Seven days, never past the proposed cutover or the source's paid-through boundary. Half-open: gone at the instant.
@@ -88,15 +88,15 @@ internal sealed partial class CoverageTransferStore(
     private async Task<ErrorOr<SourceFacts>> ReadSourceAsync(Guid source, Guid term, Guid actor, Guid destination,
         Guid shopId, DateTimeOffset now, CancellationToken ct)
     {
-        if (await OwnerAsync(source, actor, ct) is not { } owner) return CoverageTransferErrors.PurposeDenied;
+        if (await OwnerAsync(source, actor, ct) is not { } owner) return Errors.Coverage.TransferPurposeDenied;
         var exists = await db.Database.SqlQuery<bool>(
             $"""SELECT public.coverage_transfer_account_exists({destination}) AS "Value" """).SingleAsync(ct);
-        if (!exists) return CoverageTransferErrors.Invalid;
+        if (!exists) return Errors.Coverage.TransferInvalid;
         var live = await terms.SourceAsync(source, term, now, ct);
         if (live is not { Basis: "Paid", Suspended: false, Closed: false, Superseded: false } || now >= live.EndsAt)
-            return CoverageTransferErrors.NotFound;
+            return Errors.Coverage.TransferNotFound;
         if (live.Shops.SingleOrDefault(s => s.ShopId == shopId) is not { } shop)
-            return CoverageTransferErrors.Changed;
+            return Errors.Coverage.TransferChanged;
 
         var row = await db.Database.SqlQuery<Frozen>($"""
             SELECT public.term_effective_paid_through({source}, {term}) AS paid_through_at,
@@ -106,7 +106,7 @@ internal sealed partial class CoverageTransferStore(
                 (SELECT name FROM public.billing_accounts WHERE id = {source}) AS source_name
             """).SingleAsync(ct);
         if (row.PaidThroughAt is not { } paidThrough || paidThrough <= now || row.SourceName is null || row.FundingDigest is null)
-            return CoverageTransferErrors.NotFound;
+            return Errors.Coverage.TransferNotFound;
         var permits = await db.Database.SqlQuery<PermitObservation>($"""
             SELECT max(valid_until) FILTER (WHERE valid_until > {now}) AS valid_until, max(observed_at) AS last_contact_at,
                 (count(*) FILTER (WHERE valid_until > {now}))::int AS outstanding_count

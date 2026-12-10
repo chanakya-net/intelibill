@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Coverage;
@@ -15,7 +16,7 @@ public sealed class RequestCoverageReplacementExceptionCommandHandler(
         return access.ExecuteAsync<CoverageReplacementExceptionV1>(proof,
             (scope, token) => IsValidRequest(command)
                 ? store.RequestAsync(account, term, scope.ActorId, command, token)
-                : Task.FromResult<ErrorOr<CoverageReplacementExceptionV1>>(CoverageReplacementExceptionErrors.Invalid), ct);
+                : Task.FromResult<ErrorOr<CoverageReplacementExceptionV1>>(Errors.Coverage.ExceptionInvalid), ct);
     }
 
     private static bool IsValidRequest(RequestCoverageReplacementExceptionV1 c) =>

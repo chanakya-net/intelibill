@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Payments;
 
@@ -15,7 +16,7 @@ public sealed partial class ReconcilePaymentOperation
             {
                 var attempt = await store.FindAttemptAsync(account, id, false, token);
                 if (attempt is null || attempt.ProviderOrderReference != lease.OrderReference)
-                    return CheckoutPaymentErrors.Missing;
+                    return Errors.Billing.PaymentNotFound;
                 return (attempt, await store.FindVerifiedPaymentReferenceAsync(id, token));
             },
             ct);
@@ -38,7 +39,7 @@ public sealed partial class ReconcilePaymentOperation
             if (result.IsError)
                 return result.Errors;
             if (!await inbox.FinishAsync(lease, result.Value, now, token))
-                return CheckoutPaymentErrors.Busy;
+                return Errors.Billing.PaymentStorageBusy;
             if (result.Value.Outcome is GatewayInboxOutcome.Fulfilled or GatewayInboxOutcome.VerifiedNeedsReview
                 or GatewayInboxOutcome.AlreadyVerified || result.Value.Failure == GatewayInboxFailure.DifferentPayment)
                 await pending.CompleteAsync(token);

@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.BillingAccounts;
@@ -11,10 +12,10 @@ public sealed class EditBillingMemberNameCommandHandler(IBillingDelegationAccess
     {
         var (delegation, request) = message;
         if (!BillingInvitationsV1.TryNormalizeDisplayName(request.DisplayName, out var name))
-            return Task.FromResult<ErrorOr<BillingMemberV1>>(BillingDelegationErrors.Invalid);
+            return Task.FromResult<ErrorOr<BillingMemberV1>>(Errors.Billing.DelegationInvalid);
 
         return access.ExecuteAsync<BillingMemberV1>(delegation, async (scope, ct) =>
             await store.EditOwnNameAsync(delegation.AccountId!.Value, scope.ActorId, name, ct) is { } row
-                ? row : BillingDelegationErrors.Denied, cancellationToken);
+                ? row : Errors.Billing.AccountAccessDenied, cancellationToken);
     }
 }

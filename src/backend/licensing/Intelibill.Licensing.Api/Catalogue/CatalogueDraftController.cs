@@ -1,8 +1,8 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Http;
-using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Catalogue;
+using Intelibill.Licensing.Application.Common.Errors;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
@@ -22,7 +22,7 @@ public sealed class CatalogueDraftController(IMessageBus bus, AdminSignInHttp ht
     public async Task<IResult> ListPlansAsync([FromQuery] Guid? cursor)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
-            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new ListPlanDraftsQuery(caller, cursor);
         var result = await bus.InvokeAsync<ErrorOr<PlanPage>>(query, HttpContext.RequestAborted);
         return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
@@ -46,7 +46,7 @@ public sealed class CatalogueDraftController(IMessageBus bus, AdminSignInHttp ht
     public async Task<IResult> GetTrialAsync()
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
-            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new ReadTrialPolicyDraftQuery(caller);
         var result = await bus.InvokeAsync<ErrorOr<TrialDraftEnvelope>>(query, HttpContext.RequestAborted);
         return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);

@@ -26,8 +26,3 @@ public interface IAdminSignInBudget
 {
     Task<DateTimeOffset?> TakeAsync(string accountSubject, DateTimeOffset now, CancellationToken cancellationToken);
 }
-
-public static class AdminSignInErrors
-{
-    public static Error Refused => Error.Unauthorized("Admin.InvalidSignIn", "The sign-in details could not be verified.");
-}

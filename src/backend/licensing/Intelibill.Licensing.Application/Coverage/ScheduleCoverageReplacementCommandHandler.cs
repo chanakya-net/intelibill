@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Coverage;
@@ -18,6 +19,6 @@ public sealed class ScheduleCoverageReplacementCommandHandler(IBillingDelegation
                 (command.ObservedPermitDeadline is null || EntitlementSnapshotsV1.IsInstant(command.ObservedPermitDeadline.Value)) &&
                 command.AcknowledgedRenewal && command.AcknowledgedPermitWait && command.AcknowledgedShopSelection
                 ? store.ScheduleAsync(account, term, scope.ActorId, command, token)
-                : Task.FromResult<ErrorOr<CoverageReplacementV1>>(CoverageReplacementErrors.Invalid), ct);
+                : Task.FromResult<ErrorOr<CoverageReplacementV1>>(Errors.Coverage.ReplacementInvalid), ct);
     }
 }

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Domain.ValueObjects;
 using Intelibill.Shared.Contracts.V1;
@@ -17,7 +18,7 @@ public sealed class SubscriptionCancellationDetails(IScheduledSubscriptionChange
         bool commercial, bool savedOnly, CancellationToken ct)
     {
         var row = await store.ReadTermAsync(account, term, ct);
-        if (row is null) return SubscriptionCancellationErrors.Missing;
+        if (row is null) return Errors.Billing.CancellationNotFound;
         if (SubscriptionStatusProjection.ActiveCancellation(row) is { } saved
             && SubscriptionStatusProjection.ToFacts(row).Evidence == TermEvidenceState.Complete)
         {
@@ -25,9 +26,9 @@ public sealed class SubscriptionCancellationDetails(IScheduledSubscriptionChange
             return Detail(row, saved.Version, saved.ChangeId, commercial, null, saved.ShopHash, saved.ShopCount, frozen);
         }
 
-        if (savedOnly) return SubscriptionCancellationErrors.Missing;
+        if (savedOnly) return Errors.Billing.CancellationNotFound;
         var source = await ReadSourceAsync(row, SubscriptionStatusProjection.EvaluationInstant(clock), ct);
-        if (source is null) return SubscriptionCancellationErrors.Conflict;
+        if (source is null) return Errors.Billing.CancellationConflict;
         var page = source.Shops.Where(shop => after is null || shop.ShopId.CompareTo(after.Value) > 0)
             .Take(SubscriptionCancellationsV1.PageSize + 1).Select(shop => new CancellationShopV1(shop.ShopId, shop.ShopName))
             .ToArray();

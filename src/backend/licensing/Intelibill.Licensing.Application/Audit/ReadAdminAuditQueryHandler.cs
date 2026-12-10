@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.Audit;
@@ -15,12 +16,12 @@ public sealed class ReadAdminAuditQueryHandler(IAdminAuditStore store)
         if (scope is not null && (scope.Count != 1 || scope[0] != AdminAuditScope.IdentityScope))
         {
             await store.DeniedAsync(actor, BootstrapAuditAction.AuditReadDenied, AuditReason.ScopeUnavailable, token);
-            return AdminAuditErrors.ScopeUnavailable;
+            return Errors.Admin.AccessDenied;
         }
 
         var filters = AdminAuditFilters.Parse(action, fromUtc, toUtc, pageSize, cursor);
         return filters is null
-            ? AdminAuditErrors.InvalidFilter
+            ? Errors.Admin.AuditInvalidFilter
             : await ReadPageAsync(actor, filters, token);
     }
 

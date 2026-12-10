@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Coverage;
@@ -14,6 +15,6 @@ public sealed class AssignCoverageSlotCommandHandler(IBillingDelegationAccess ac
             (scope, token) => command.OperationKey != Guid.Empty && command.ShopId != Guid.Empty &&
                 command.AcknowledgedSharedEnd && command.AcknowledgedNoNewFee && command.ObservedCapacity > 0
                 ? store.RequestAsync(account, term, scope.ActorId, command, token)
-                : Task.FromResult<ErrorOr<CoverageSlotAssignmentV1>>(CoverageSlotErrors.Invalid), ct);
+                : Task.FromResult<ErrorOr<CoverageSlotAssignmentV1>>(Errors.Coverage.SlotInvalid), ct);
     }
 }

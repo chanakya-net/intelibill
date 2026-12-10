@@ -1,6 +1,7 @@
 using System.Globalization;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 
 namespace Intelibill.Licensing.Application.Reporting;
@@ -37,7 +38,7 @@ public sealed class ReadFinanceAttentionQueryHandler(
 
         if (!grant.Value.Partitions.Contains(ReportingPartitions.Finance))
         {
-            return MoneyReportErrors.FinanceDenied;
+            return Errors.Reporting.FinanceDenied;
         }
 
         var selection = FinanceAttentionSelection.Parse(request);
@@ -55,7 +56,7 @@ public sealed class ReadFinanceAttentionQueryHandler(
         var targetPolicy = targets.Policy.Read();
         if (cursor.Value is { } priorPolicy && !priorPolicy.MatchesPolicy(targetPolicy))
         {
-            return ReportingErrors.Restart;
+            return Errors.Reporting.Restart;
         }
 
         var evaluatedAt = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
@@ -74,7 +75,7 @@ public sealed class ReadFinanceAttentionQueryHandler(
 
         if (cursor.Value is { } prior && !string.Equals(prior.Fence, read.Value.Fence, StringComparison.Ordinal))
         {
-            return ReportingErrors.Restart;
+            return Errors.Reporting.Restart;
         }
 
         var rows = await reader.ReadPageAsync(filter, cursor.Value?.Last, selection.Value.Limit + 1, ct);
@@ -86,7 +87,7 @@ public sealed class ReadFinanceAttentionQueryHandler(
         // A session that ended while the query waited never receives the finance rows it gathered.
         if (clocks.Session.GetUtcNow() >= grant.Value.Deadline)
         {
-            return AdminRefreshErrors.SessionEnded;
+            return Errors.Admin.SessionEnded;
         }
 
         return Build(filter, selection.Value.Limit, read.Value, rows.Value);

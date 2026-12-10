@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 
 namespace Intelibill.Licensing.Application.Restrictions;
@@ -22,8 +23,8 @@ public sealed class PreviewReopeningCommandHandler(IClosureStore closures, ISusp
             authority = await ReopeningAuthority.AuthorizeAsync(scope, clocks.Session, caller, false, token);
             if (authority.IsError) return authority.Errors;
             var target = await closures.ReadReopeningTargetAsync(account, closure, shop, token);
-            if (target is null) return ReopeningErrors.Missing;
-            if (target.Reopened) return ReopeningErrors.Reopened;
+            if (target is null) return Errors.Reopening.NotFound;
+            if (target.Reopened) return Errors.Reopening.AlreadyReopened;
             var impact = await ReopeningImpacts.ReadAsync(scope, terms, suspensions, clocks.Status, account, target, token);
             return impact with { OwnerConsents = await closures.ListOwnerConsentsAsync(account, closure, shop, token) };
         }, ct);

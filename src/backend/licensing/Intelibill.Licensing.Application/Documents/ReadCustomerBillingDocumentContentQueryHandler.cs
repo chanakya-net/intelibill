@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Shared.Contracts.V1;
 
@@ -15,7 +16,7 @@ public sealed class ReadCustomerBillingDocumentContentQueryHandler(IBillingDeleg
         var (proof, account, order, version) = message;
         return access.ExecuteAsync<BillingDocumentContent>(proof, async (_, token) =>
             await orders.MayAccessOrderAsync(account, order, proof.ActorId, token)
-                ? await ReadContentAsync(account, order, version, token) : BillingDelegationErrors.Denied, ct);
+                ? await ReadContentAsync(account, order, version, token) : Errors.Billing.AccountAccessDenied, ct);
     }
 
     private async Task<ErrorOr<BillingDocumentContent>> ReadContentAsync(Guid account, Guid order, Guid version,
@@ -23,9 +24,9 @@ public sealed class ReadCustomerBillingDocumentContentQueryHandler(IBillingDeleg
     {
         var stored = await documents.FindContentAsync(account, order, version, ct);
         if (stored is null)
-            return BillingDocumentErrors.Missing;
+            return Errors.Billing.DocumentNotFound;
         if (!MatchesIntegrity(stored, account, order, version))
-            return BillingDocumentErrors.IntegrityFailed;
+            return Errors.Billing.DocumentIntegrityFailed;
         return new BillingDocumentContent(stored.View.VersionId, stored.View.Sha256, stored.Content);
     }
 

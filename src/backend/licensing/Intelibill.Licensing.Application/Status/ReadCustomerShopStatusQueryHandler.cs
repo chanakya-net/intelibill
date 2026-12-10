@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Shared.Contracts.V1;
 
@@ -23,7 +24,7 @@ public sealed class ReadCustomerShopStatusQueryHandler(
     {
         var (delegation, shop) = message;
         if (delegation.AccountId is not null || delegation.Action != SubscriptionStatusV1.ShopRead || shop == Guid.Empty)
-            return Task.FromResult<ErrorOr<ShopSubscriptionStatusV1>>(BillingDelegationErrors.Invalid);
+            return Task.FromResult<ErrorOr<ShopSubscriptionStatusV1>>(Errors.Billing.DelegationInvalid);
 
         return access.ExecuteAsync<ShopSubscriptionStatusV1>(delegation, async (scope, token) =>
         {

@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Catalogue;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +22,7 @@ public sealed class BillingChangeStampReader(LicensingDbContext db, ICataloguePu
             proof.Action != BillingChangeStampsV1.Action(proof.AccountId) ||
             proof.Path != BillingChangeStampsV1.Path(proof.AccountId) || now < proof.IssuedAt || now >= proof.ExpiresAt ||
             proof.ExpiresAt - proof.IssuedAt > TimeSpan.FromSeconds(BillingChangeStampsV1.LifetimeSeconds))
-            return BillingDelegationErrors.Invalid;
+            return Errors.Billing.DelegationInvalid;
 
         try
         {
@@ -41,15 +42,15 @@ public sealed class BillingChangeStampReader(LicensingDbContext db, ICataloguePu
             var memberships = proof.AccountId is null ? await db.Database.SqlQuery<Guid?>($"""
                 SELECT stamp AS "Value" FROM public.billing_actor_change_versions WHERE actor_id={proof.ActorId}
                 """).SingleOrDefaultAsync(ct) ?? Guid.Empty : (Guid?)null;
-            if (proof.AccountId.HasValue && stamp is null) return BillingDelegationErrors.Denied;
-            if (clock.GetUtcNow() >= proof.ExpiresAt) return BillingDelegationErrors.Invalid;
+            if (proof.AccountId.HasValue && stamp is null) return Errors.Billing.AccountAccessDenied;
+            if (clock.GetUtcNow() >= proof.ExpiresAt) return Errors.Billing.DelegationInvalid;
             await tx.CommitAsync(ct);
             return new BillingChangeStampsV1(catalogue, stamp?.ToString("N"), memberships?.ToString("N"));
         }
         catch (Exception error) when (error is NpgsqlException or TimeoutException)
         {
             ct.ThrowIfCancellationRequested();
-            return BillingDelegationErrors.StorageUnavailable;
+            return Errors.Billing.DelegationUnavailable;
         }
     }
 

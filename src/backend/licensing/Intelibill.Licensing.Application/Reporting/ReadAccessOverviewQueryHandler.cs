@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Shared.Contracts.V1;
 
@@ -25,13 +26,13 @@ public sealed class ReadAccessOverviewQueryHandler(ISubscriptionStatusStore stor
             var cursor = ReportingCursor.Decode(cursors.Protector, after, Kind, account, shop);
             if (!ReportingReadScope.ValidPage(account, shop, limit) || cursor.IsError
                 || cursor.Value is { Fingerprint: null or "" } or { LastShop: null })
-                return ReportingErrors.InvalidPage;
-            if (cursor.Value is { } prior && !prior.SameView(partitions.Value)) return ReportingErrors.Restart;
+                return Errors.Reporting.InvalidPage;
+            if (cursor.Value is { } prior && !prior.SameView(partitions.Value)) return Errors.Reporting.Restart;
             await store.UseAccountAsync(account, token);
-            if (!await reader.AccountExistsAsync(account, token)) return ReportingErrors.NotFound;
+            if (!await reader.AccountExistsAsync(account, token)) return Errors.Reporting.NotFound;
             var roster = await reader.ReadRosterAsync(account, shop, cursor.Value?.LastShop, limit + 1, token);
-            if (roster is null) return ReportingErrors.NotFound;
-            if (cursor.Value is { } seen && seen.Fingerprint != roster.Fingerprint) return ReportingErrors.Restart;
+            if (roster is null) return Errors.Reporting.NotFound;
+            if (cursor.Value is { } seen && seen.Fingerprint != roster.Fingerprint) return Errors.Reporting.Restart;
             return await BuildAsync(new(account, shop, partitions.Value, limit, roster), token);
         }, ct);
     }

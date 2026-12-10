@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Coverage;
@@ -12,7 +13,7 @@ public sealed class PreviewCustomerCoverageTransferQueryHandler(IBillingDelegati
         var (proof, source, term, query) = message;
         return access.ExecuteAsync<CoverageTransferPreviewV1>(proof, (scope, token) => IsValid(source, query)
             ? store.PreviewAsync(source, term, scope.ActorId, query, token)
-            : Task.FromResult<ErrorOr<CoverageTransferPreviewV1>>(CoverageTransferErrors.Invalid), ct);
+            : Task.FromResult<ErrorOr<CoverageTransferPreviewV1>>(Errors.Coverage.TransferInvalid), ct);
     }
 
     private static bool IsValid(Guid source, PreviewCoverageTransferV1 q) =>

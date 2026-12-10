@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Payments;
 
@@ -23,11 +24,11 @@ public sealed class ConfirmManualPaymentCommandHandler(IManualPaymentStore store
     private async Task<ErrorOr<ManualPaymentOutcome>> ConfirmLockedAsync(AdminSessionCaller caller, Guid account,
         Guid order, ConfirmManualPayment? command, DateTimeOffset mfa, CancellationToken ct)
     {
-        if (command is null || command.OperationKey == Guid.Empty) return ManualPaymentErrors.Invalid;
+        if (command is null || command.OperationKey == Guid.Empty) return Errors.ManualPayment.Invalid;
         if (await store.FindManualAsync(account, command.OperationKey, true, ct) is { } prior)
         {
             if (prior.OrderId != order || prior.Receipt.AdminId != caller.AdminId || !evidence.Matches(account, prior, command))
-                return ManualPaymentErrors.PayloadMismatch;
+                return Errors.ManualPayment.PayloadMismatch;
             if (prior.Receipt.ReviewReason == "RestorationPending")
             {
                 await store.UseManualReceiptAsync(prior.Receipt.ReceiptId, ct);
@@ -37,7 +38,7 @@ public sealed class ConfirmManualPaymentCommandHandler(IManualPaymentStore store
             }
             return new ManualPaymentOutcome(prior.Receipt, false);
         }
-        if (!command.Verified) return ManualPaymentErrors.Invalid;
+        if (!command.Verified) return Errors.ManualPayment.Invalid;
         var input = await inputs.ValidateAsync(account, order, command, ct);
         if (input.IsError) return input.Errors;
 
@@ -68,7 +69,7 @@ public sealed class ConfirmManualPaymentCommandHandler(IManualPaymentStore store
         await confirmations.IssueAsync(account, order, null, id, receipt.VerifiedAt, ct);
         var issued = await store.FindManualAsync(account, id, false, ct);
         return issued is null
-            ? ManualPaymentErrors.Missing
+            ? Errors.ManualPayment.OrderNotFound
             : new ManualPaymentOutcome(receipt with { Reference = issued.Receipt.Reference }, true);
     }
 }

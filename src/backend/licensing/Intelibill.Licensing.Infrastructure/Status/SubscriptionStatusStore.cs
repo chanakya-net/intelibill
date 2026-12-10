@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using System.Data;
 using ErrorOr;
@@ -52,7 +53,7 @@ internal sealed partial class SubscriptionStatusStore(LicensingDbContext db, ILo
         {
             ct.ThrowIfCancellationRequested();
             LogUnavailable(logger, exception.GetType().Name);
-            return SubscriptionStatusErrors.Unavailable;
+            return Errors.Status.Unavailable;
         }
     }
 

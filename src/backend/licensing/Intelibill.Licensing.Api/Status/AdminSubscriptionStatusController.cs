@@ -1,7 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Http;
-using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Shared.Contracts.V1;
@@ -23,7 +23,7 @@ public sealed class AdminSubscriptionStatusController(IMessageBus bus) : Control
     public async Task<IResult> ReadAccountAsync([FromRoute] Guid account, [FromQuery] Guid? after)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
-            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new ReadAccountStatusQuery(caller, account, after);
         // No timeout argument: a local InvokeAsync applies none, so the request token alone can end the read.
         return Respond(await bus.InvokeAsync<ErrorOr<AccountSubscriptionStatusV1>>(query, HttpContext.RequestAborted));
@@ -34,7 +34,7 @@ public sealed class AdminSubscriptionStatusController(IMessageBus bus) : Control
     {
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
-            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new ReadAccountClosuresQuery(caller, account);
         return Respond(await bus.InvokeAsync<ErrorOr<ProviderClosureV1[]>>(query, HttpContext.RequestAborted));
     }
@@ -45,7 +45,7 @@ public sealed class AdminSubscriptionStatusController(IMessageBus bus) : Control
     {
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
-            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new ReadDevicePermitsQuery(caller, account, shop, after);
         return Respond(await bus.InvokeAsync<ErrorOr<AccountDevicePermits>>(query, HttpContext.RequestAborted));
     }
@@ -54,7 +54,7 @@ public sealed class AdminSubscriptionStatusController(IMessageBus bus) : Control
     public async Task<IResult> ReadCancellationAsync([FromRoute] Guid account, [FromRoute] Guid term, [FromQuery] Guid? after)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
-            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new ReadSubscriptionCancellationQuery(caller, account, term, after);
         return Respond(await bus.InvokeAsync<ErrorOr<SubscriptionCancellationDetailV1>>(query, HttpContext.RequestAborted));
     }
@@ -63,7 +63,7 @@ public sealed class AdminSubscriptionStatusController(IMessageBus bus) : Control
     public async Task<IResult> ReadShopAsync([FromRoute] Guid account, [FromRoute] Guid shop)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
-            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new ReadShopStatusQuery(caller, account, shop);
         return Respond(await bus.InvokeAsync<ErrorOr<ShopSubscriptionStatusV1>>(query, HttpContext.RequestAborted));
     }

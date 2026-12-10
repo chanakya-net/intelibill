@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Payments;
 
@@ -10,6 +11,6 @@ public sealed class RecoverPaymentProviderSelectionQueryHandler(IPaymentProvider
         var (caller, key) = message;
         return store.InAuthorityAsync<PaymentProviderSelectionReceipt>(caller, true, async (_, token) =>
             await store.OperationAsync(key, token) is { Receipt: var prior } && prior.AdminId == caller.AdminId
-                ? prior : PaymentProviderErrors.Missing, ct);
+                ? prior : Errors.PaymentProvider.OperationMissing, ct);
     }
 }

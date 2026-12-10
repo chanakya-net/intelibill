@@ -1,16 +1,5 @@
-using ErrorOr;
 
 namespace Intelibill.Licensing.Application.Payments;
-
-public static class PaymentFulfilmentErrors
-{
-    public static Error CoverageInvalid => Error.Conflict("Payment.FulfilmentCoverageInvalid",
-        "A shop in this order can no longer be covered by the paid term.");
-    public static Error TrialChanged => Error.Conflict("Payment.FulfilmentTrialChanged",
-        "A trial this order converts changed after the order was accepted.");
-    public static Error EvidenceIncomplete => Error.Conflict("Payment.FulfilmentEvidenceIncomplete",
-        "The paid term does not match its order and payment evidence.");
-}
 
 /// <summary>The fulfilment row as written, with the paid term, order and shop links it must agree with.</summary>
 public sealed record FulfilledPaymentFacts(

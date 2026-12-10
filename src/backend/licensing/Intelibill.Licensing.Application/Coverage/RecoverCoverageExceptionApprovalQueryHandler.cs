@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 
 namespace Intelibill.Licensing.Application.Coverage;
@@ -20,12 +21,12 @@ public sealed class RecoverCoverageExceptionApprovalQueryHandler(ICoverageReplac
                 is { Error: { } denied })
                 return denied;
             if (account == Guid.Empty || exceptionId == Guid.Empty || operationKey == Guid.Empty)
-                return CoverageReplacementExceptionErrors.NotFound;
+                return Errors.Coverage.ExceptionNotFound;
             await store.EnterAdminAsync(caller.AdminId, caller.SessionId, account, token);
             var now = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
             var prior = await store.FindApprovalByKeyAsync(account, operationKey, now, token);
             return prior is not null && prior.AdminId == caller.AdminId && prior.ExceptionId == exceptionId
-                ? prior.View : CoverageReplacementExceptionErrors.NotFound;
+                ? prior.View : Errors.Coverage.ExceptionNotFound;
         }, ct);
     }
 }

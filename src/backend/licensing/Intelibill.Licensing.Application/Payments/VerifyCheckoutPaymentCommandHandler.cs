@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Payments;
@@ -23,11 +24,11 @@ public sealed class VerifyCheckoutPaymentCommandHandler(
         var claimed = await access.ExecuteAsync<(StoredPaymentAttempt Attempt, bool Verified)>(proof, async (_, token) =>
         {
             if (!await status.MayAccessOrderAsync(account, order, proof.ActorId, token))
-                return BillingDelegationErrors.Denied;
+                return Errors.Billing.AccountAccessDenied;
             if (!request.IsValid())
-                return CheckoutPaymentErrors.Invalid;
+                return Errors.Billing.CheckoutPaymentRequestInvalid;
             if (await store.FindAttemptAsync(account, attemptId, false, token) is not { } attempt || attempt.OrderId != order)
-                return CheckoutPaymentErrors.Missing;
+                return Errors.Billing.PaymentNotFound;
             await store.UseAttemptAsync(attemptId, token);
             var verified = await store.HasVerifiedPaymentAsync(attemptId, token);
             // A browser claim makes the attempt uncertain. A proof-free recheck does not: reconciliation records

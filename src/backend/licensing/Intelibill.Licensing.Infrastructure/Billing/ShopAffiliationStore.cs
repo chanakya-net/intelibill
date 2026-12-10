@@ -1,7 +1,7 @@
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Entitlements;
 using ErrorOr;
 using Intelibill.Licensing.Infrastructure.Restrictions;
-using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -23,7 +23,7 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
         {
             var existing = await ReadAsync(account, prior, ct);
             return existing?.ShopId == request.ShopId && existing.Term?.TermId == request.TermId
-                ? existing : BillingAccountErrors.PayloadMismatch;
+                ? existing : Errors.Billing.OperationPayloadMismatch;
         }
 
         var now = Now;
@@ -43,7 +43,7 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
             WHERE a.id = {account} AND m.merchant_user_id = {actor} AND m.status = 1
             """, ct);
         if (inserted != 1 || await ReadAsync(account, id, ct) is not { } created)
-            return BillingDelegationErrors.Denied;
+            return Errors.Billing.AccountAccessDenied;
         await BillingChangeVersions.AccountAsync(db, account, ct);
         return created;
     }
@@ -54,7 +54,7 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
             SELECT name AS "Value" FROM public.billing_accounts WHERE id = {account}
             """).SingleOrDefaultAsync(ct);
         if (name is null)
-            return BillingDelegationErrors.Denied;
+            return Errors.Billing.AccountAccessDenied;
         var now = Now;
         var terms = await db.Database.SqlQuery<SubscriptionCoverageV1>($"""
             SELECT t.term_id, CASE WHEN i.capacity>1 THEN 'Grouped' ELSE t.mode END AS mode,

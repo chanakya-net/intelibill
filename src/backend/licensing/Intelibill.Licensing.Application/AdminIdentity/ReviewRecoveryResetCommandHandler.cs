@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Audit;
 using Intelibill.Licensing.Application.Bootstrap;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.AdminIdentities;
@@ -35,7 +36,7 @@ public sealed class ReviewRecoveryResetCommandHandler(IAdminRecoveryStore store,
         var session = await store.LockReviewerSessionAsync(caller, token);
         var now = clock.Time.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now))
-            return Deny(caller, now, AuditReason.ScopeUnavailable, AdminRefreshErrors.SessionEnded);
+            return Deny(caller, now, AuditReason.ScopeUnavailable, Errors.Admin.SessionEnded);
         if (!new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now))
             return Deny(caller, now, AuditReason.RecentMfaRequired, AdminRecoveryRules.RecentMfaRequired);
         if (reviewer is not { DeactivatedAt: null, MfaEnrolledAt: not null, IsPlatformOwner: true })

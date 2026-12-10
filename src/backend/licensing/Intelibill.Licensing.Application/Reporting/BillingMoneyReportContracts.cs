@@ -71,11 +71,3 @@ public interface IBillingMoneyReportReader
     Task<ErrorOr<IReadOnlyList<MoneyFactRow>>> ReadPageAsync(MoneyReportFilter filter, MoneyFactKey? after, int take,
         CancellationToken ct);
 }
-
-public static class MoneyReportErrors
-{
-    public static Error FinanceDenied => Error.Forbidden("Reporting.FinanceDenied",
-        "Only Billing administrators can read the money report.");
-    public static Error InvalidFilter => Error.Validation("Reporting.InvalidFilter",
-        "Choose an offset-qualified from and to (from before to, at most 366 days), a supported currency and a valid account.");
-}

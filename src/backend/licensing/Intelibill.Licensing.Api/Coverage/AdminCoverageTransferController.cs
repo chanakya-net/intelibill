@@ -2,6 +2,7 @@ using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Coverage;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,7 +25,7 @@ public sealed class AdminCoverageTransferController(IMessageBus bus, AdminSignIn
     public async Task<IResult> ListAsync([FromRoute] Guid account)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
-            return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new ListCoverageTransfersQuery(caller, account);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<TransferSummary[]>>(query, HttpContext.RequestAborted));
     }
@@ -35,7 +36,7 @@ public sealed class AdminCoverageTransferController(IMessageBus bus, AdminSignIn
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await ProviderConsoleWrites.ReadAsync<TransferApprovalRequest>(HttpContext, 8192);
         if (body.Refusal is not null) return body.Refusal;
-        if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+        if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
         var command = new ApproveCoverageTransferCommand(body.Caller!, account, transferId, body.Value);
         // The approval and the preview ignore the request token, as these routes always did: a confirmed approval
         // completes even if the client disconnects, and a preview confirms nothing.
@@ -50,7 +51,7 @@ public sealed class AdminCoverageTransferController(IMessageBus bus, AdminSignIn
         [FromRoute] Guid operationKey)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
-            return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new RecoverCoverageTransferApprovalQuery(caller, account, transferId, operationKey);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<TransferApproval>>(query, HttpContext.RequestAborted));
     }
@@ -60,7 +61,7 @@ public sealed class AdminCoverageTransferController(IMessageBus bus, AdminSignIn
     {
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
-            return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return Problem(HttpContext, Errors.Admin.SessionEnded);
         var command = new PreviewCoverageTransferCommand(caller, account, transferId);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<TransferReview>>(command, CancellationToken.None));
     }

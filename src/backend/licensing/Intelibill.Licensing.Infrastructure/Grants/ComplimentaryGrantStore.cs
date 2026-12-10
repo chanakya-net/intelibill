@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Entitlements;
 using System.Data;
@@ -35,18 +36,18 @@ internal sealed partial class ComplimentaryGrantStore(LicensingDbContext db, ILo
         }
         catch (Exception error) when (SqlState(error) is PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected)
         {
-            return ComplimentaryGrantErrors.Busy;
+            return Errors.Grant.Busy;
         }
         catch (Exception error) when (SqlState(error) is PostgresErrorCodes.UniqueViolation)
         {
             // A competing confirmation committed first; the caller previews again (or replays its own key).
-            return ComplimentaryGrantErrors.VersionConflict;
+            return Errors.Grant.VersionConflict;
         }
         catch (Exception error) when (error is NpgsqlException or TimeoutException or InvalidOperationException { InnerException: NpgsqlException })
         {
             ct.ThrowIfCancellationRequested();
             LogUnavailable(logger, SqlState(error) ?? error.GetType().Name);
-            return ComplimentaryGrantErrors.Unavailable;
+            return Errors.Grant.Unavailable;
         }
     }
 

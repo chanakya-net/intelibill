@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Shared.Contracts.V1;
 
@@ -19,9 +20,9 @@ public sealed class CreateBillingAccountCommandHandler(
     {
         var (delegation, request) = message;
         if (request.OperationKey == Guid.Empty)
-            return BillingAccountErrors.OperationKeyInvalid;
+            return Errors.Billing.OperationKeyInvalid;
         if (BillingAccountRules.NormalizeName(request.Name) is not { } name)
-            return BillingAccountErrors.NameInvalid;
+            return Errors.Billing.AccountNameInvalid;
 
         return await access.ExecuteAsync(delegation,
             (scope, token) => CreateAsync(scope, request.OperationKey, name, token), cancellationToken);
@@ -39,9 +40,9 @@ public sealed class CreateBillingAccountCommandHandler(
 
         var existing = await store.FindAsync(accountId, scope.ActorId, cancellationToken);
         if (existing is null || existing.CreatedByMerchantUserId != scope.ActorId)
-            return BillingDelegationErrors.Denied;
+            return Errors.Billing.AccountAccessDenied;
         if (!existing.CreationRequestHash.AsSpan().SequenceEqual(hash))
-            return BillingAccountErrors.PayloadMismatch;
+            return Errors.Billing.OperationPayloadMismatch;
 
         return new CreatedBillingAccount(ToContract(existing), created);
     }

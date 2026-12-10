@@ -1,5 +1,6 @@
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Unit.Tests;
@@ -42,7 +43,7 @@ public sealed class CreateBillingAccountHandlerTests
             CancellationToken.None);
 
         Assert.True(conflict.IsError);
-        Assert.Equal(BillingAccountErrors.PayloadMismatch.Code, conflict.FirstError.Code);
+        Assert.Equal(Errors.Billing.OperationPayloadMismatch.Code, conflict.FirstError.Code);
         Assert.Equal(1, store.Inserts);
         Assert.Equal("Fixture Traders", Assert.Single(store.Accounts).Name);
     }
@@ -57,7 +58,7 @@ public sealed class CreateBillingAccountHandlerTests
             CancellationToken.None);
 
         Assert.True(result.IsError);
-        Assert.Equal(BillingAccountErrors.OperationKeyInvalid.Code, result.FirstError.Code);
+        Assert.Equal(Errors.Billing.OperationKeyInvalid.Code, result.FirstError.Code);
         Assert.Empty(store.Accounts);
     }
 

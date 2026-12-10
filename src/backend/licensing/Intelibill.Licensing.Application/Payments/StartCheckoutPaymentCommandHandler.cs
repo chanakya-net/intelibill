@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Payments;
@@ -40,31 +41,31 @@ public sealed class StartCheckoutPaymentCommandHandler(
         Guid order, StartCheckoutPaymentV1 request, CancellationToken ct)
     {
         if (!request.IsValid())
-            return CheckoutPaymentErrors.Invalid;
+            return Errors.Billing.CheckoutPaymentRequestInvalid;
         if (await orders.FindAsync(account, order, false, ct) is not { Quote: var quote })
-            return CheckoutOrderErrors.Missing;
+            return Errors.Billing.CheckoutNotFound;
         if (!await orders.MayAccessQuoteAsync(quote, proof.ActorId, ct))
-            return BillingDelegationErrors.Denied;
+            return Errors.Billing.AccountAccessDenied;
         var hash = CheckoutPaymentsV1.StartHash(order, request);
         if (await store.FindAttemptAsync(account, request.OperationKey, true, ct) is { } prior)
             return prior.ActorId == proof.ActorId && prior.RequestHash == hash && prior.OrderId == order
-                ? (prior, false) : BillingAccountErrors.PayloadMismatch;
+                ? (prior, false) : Errors.Billing.OperationPayloadMismatch;
         var refusal = await RefuseAsync(account, quote, request, ct);
         if (refusal is { } error)
             return error;
         var selected = await selection.SelectedAsync(true, ct);
         if (selected.Pin is not { } pin || gateways.ForPin(pin) is not { } gateway || gateway.Pin != pin)
-            return CheckoutPaymentErrors.Unavailable;
+            return Errors.Billing.PaymentUnavailable;
         if (quote.Increase is { } change && (change.RoutingRevision != selected.Revision ||
             change.PinHash != Subscriptions.CapacityChangeQuoteFactory.PinHash(pin)))
-            return CheckoutOrderErrors.Changed;
+            return Errors.Billing.CheckoutSourceChanged;
         // An amount the provider cannot take is refused before an attempt row would make the quote unrecoverable.
         if (!gateway.SupportsAmount(quote.AmountPaise, quote.Currency))
-            return CheckoutPaymentErrors.Unsupported;
+            return Errors.Billing.PaymentUnsupported;
 
         var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
         if (now >= quote.ExpiresAt || !CheckoutRenewalPolicy.WindowOpen(quote, now))
-            return CheckoutOrderErrors.Expired;
+            return Errors.Billing.CheckoutExpired;
         var attempt = new NewPaymentAttempt(Guid.NewGuid(), account, order, request.OperationKey, hash, proof.ReplayId,
             gateway.Pin, quote.AmountPaise, quote.Currency, quote.SnapshotHash, now, selected.Revision > 0 ? selected.Revision : null);
         await store.InsertAttemptAsync(attempt, ct);
@@ -78,18 +79,18 @@ public sealed class StartCheckoutPaymentCommandHandler(
         CancellationToken ct)
     {
         if (quote.Acceptance is null)
-            return CheckoutPaymentErrors.NotAccepted;
+            return Errors.Billing.PaymentNotAccepted;
         if (quote.Revision != request.ExpectedRevision || quote.SnapshotHash != request.SnapshotHash)
-            return CheckoutOrderErrors.Changed;
+            return Errors.Billing.CheckoutSourceChanged;
         if (await store.ManualVerifiedAtAsync(account, quote.OrderId, ct) is not null ||
             await store.FindOrderAttemptAsync(account, quote.OrderId, ct) is not null ||
             await store.HasOverlappingPaymentAsync(account, quote.OrderId, ct))
-            return CheckoutPaymentErrors.AlreadyStarted;
+            return Errors.Billing.PaymentAlreadyStarted;
         if (!CheckoutPaymentStatusReader.Startable(quote))
-            return CheckoutPaymentErrors.Unsupported;
+            return Errors.Billing.PaymentUnsupported;
         var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
         if (!await CheckoutRenewalPolicy.SourceIsCurrentAsync(orders, quote, now, ct))
-            return CheckoutOrderErrors.Changed;
+            return Errors.Billing.CheckoutSourceChanged;
         return null;
     }
 

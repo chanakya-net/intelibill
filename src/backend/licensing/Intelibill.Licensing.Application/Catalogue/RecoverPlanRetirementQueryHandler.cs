@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Catalogue;
 
@@ -13,7 +14,7 @@ public sealed class RecoverPlanRetirementQueryHandler(ICatalogueDraftStore draft
             if (await CatalogueAuthority.EnterAsync(drafts, caller, clock.Time, ct, recentMfa: true) is { } denied)
                 return denied;
             var previous = await store.ReadRetirementAsync(caller.AdminId, key, ct);
-            return previous is null ? CatalogueRetirementErrors.Missing : PlanRetirementViews.View(previous);
+            return previous is null ? Errors.Catalogue.RetirementNotFound : PlanRetirementViews.View(previous);
         }, token);
     }
 }

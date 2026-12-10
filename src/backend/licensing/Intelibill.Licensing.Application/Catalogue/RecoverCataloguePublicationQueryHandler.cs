@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Catalogue;
 
@@ -19,7 +20,7 @@ public sealed class RecoverCataloguePublicationQueryHandler(ICatalogueDraftStore
             var prepared = await store.ReadPreparationAsync(caller.AdminId, key, ct);
             if (prepared is null)
             {
-                return CataloguePublicationErrors.Missing;
+                return Errors.Catalogue.OperationNotFound;
             }
 
             return await CataloguePublicationOperation.ReadViewAsync(store, prepared, ct);

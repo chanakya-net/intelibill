@@ -2,6 +2,7 @@ using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Trials;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,7 +28,7 @@ public sealed class TrialExtensionController(IMessageBus bus, AdminSignInHttp ht
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await ProviderConsoleWrites.ReadAsync<TrialExtensionDraftV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
-        if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+        if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
         var command = new PreviewTrialExtensionCommand(body.Caller!, account, shop, body.Value);
         // Previews and extensions ignore the request token, as these routes always did: a confirmed extension completes
         // even if the client disconnects, and a preview confirms nothing.
@@ -40,7 +41,7 @@ public sealed class TrialExtensionController(IMessageBus bus, AdminSignInHttp ht
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await ProviderConsoleWrites.ReadAsync<ConfirmTrialExtensionV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
-        if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+        if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
         var command = new ExtendTrialCommand(body.Caller!, account, shop, body.Value);
         var result = await bus.InvokeAsync<ErrorOr<TrialExtensionOutcome>>(command, CancellationToken.None);
         if (result.IsError) return Problem(HttpContext, result.FirstError);
@@ -52,7 +53,7 @@ public sealed class TrialExtensionController(IMessageBus bus, AdminSignInHttp ht
     public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid shop, [FromRoute] Guid operationKey)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
-            return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new RecoverTrialExtensionQuery(caller, account, shop, operationKey);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<TrialExtensionResultV1>>(query, HttpContext.RequestAborted));
     }

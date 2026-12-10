@@ -1,6 +1,6 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Infrastructure.Restrictions;
-using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
@@ -21,7 +21,7 @@ internal sealed partial class ShopAffiliationStore
         catch (Exception error) when (error is NpgsqlException or TimeoutException)
         {
             ct.ThrowIfCancellationRequested();
-            return BillingDelegationErrors.StorageUnavailable;
+            return Errors.Billing.DelegationUnavailable;
         }
     }
 
@@ -40,7 +40,7 @@ internal sealed partial class ShopAffiliationStore
         await BillingAccountLock.TakeAsync(db, decision.AccountId, ct);
         var authorized = await LockRequesterAsync(decision.AccountId, request, ct);
         if (Now >= expiresAt || !await ConsumeDeliveryAsync(decision.AccountId, replayId, expiresAt, ct) || Now >= expiresAt)
-            return BillingDelegationErrors.Replayed;
+            return Errors.Billing.DelegationReplayed;
 
         var result = await ApplyOnceAsync(decision, digest, authorized, ct);
         if (result.IsError)

@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using System.Text.Json;
 using ErrorOr;
@@ -40,7 +41,7 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
         catch (Exception error) when (error is NpgsqlException or TimeoutException or DbUpdateException)
         {
             ct.ThrowIfCancellationRequested();
-            return CheckoutPaymentErrors.Busy;
+            return Errors.Billing.PaymentStorageBusy;
         }
     }
 
@@ -48,12 +49,12 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
     {
         var now = clock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now) ||
-            actor is not { DeactivatedAt: null, MfaEnrolledAt: not null }) return AdminRefreshErrors.SessionEnded;
+            actor is not { DeactivatedAt: null, MfaEnrolledAt: not null }) return Errors.Admin.SessionEnded;
         var grants = actor.Capabilities;
         if (selection ? !actor.IsPlatformOwner : (grants & (AdminCapability.PlatformOwner | AdminCapability.Billing | AdminCapability.Support)) == 0)
-            return PaymentProviderErrors.Denied;
+            return Errors.PaymentProvider.Denied;
         return selection && !new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now)
-            ? PaymentProviderErrors.RecentMfa : null;
+            ? Errors.PaymentProvider.RecentMfaRequired : null;
     }
 
     public Task ScopeOrderAsync(Guid account, Guid order, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""

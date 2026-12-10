@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 
 namespace Intelibill.Licensing.Application.Grants;
@@ -21,7 +22,7 @@ public sealed class PreviewComplimentaryGrantCommandHandler(IComplimentaryGrantS
             var facts = draft is null ? null
                 : ComplimentaryGrantFacts.From(draft.ShopIds, draft.StartsAt, draft.EndsAt, draft.MemberAllowance,
                     draft.Reason, draft.PaymentOrderId);
-            if (account == Guid.Empty || facts is null) return ComplimentaryGrantErrors.Invalid;
+            if (account == Guid.Empty || facts is null) return Errors.Grant.Invalid;
 
             await store.EnterAsync(caller.AdminId, account, token);
             var instant = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);

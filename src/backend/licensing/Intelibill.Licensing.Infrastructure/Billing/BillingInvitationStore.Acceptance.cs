@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
-using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Licensing.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -16,12 +16,12 @@ internal sealed partial class BillingInvitationStore
         var row = await AuthorizeInviteeAsync(scope, invitationId, ct);
         var now = Now();
         if (now >= delegationExpiry)
-            return BillingDelegationErrors.Invalid;
+            return Errors.Billing.DelegationInvalid;
         if (row is null || !row.IsPendingAt(now))
-            return BillingInvitationErrors.Unavailable;
+            return Errors.Billing.InvitationUnavailable;
 
         var token = secrets.Read(row.AccountId, invitationId, scope.ActorId, row.SealedProof!);
-        return token is null ? BillingDelegationErrors.StorageUnavailable : new BillingInvitationProofV1(token, row.Revision);
+        return token is null ? Errors.Billing.DelegationUnavailable : new BillingInvitationProofV1(token, row.Revision);
     }
 
     public async Task<ErrorOr<BillingAccountV1>> AcceptAsync(IBillingDelegationScope scope, Guid invitationId, Guid requestId,
@@ -29,16 +29,16 @@ internal sealed partial class BillingInvitationStore
     {
         var row = await AuthorizeInviteeAsync(scope, invitationId, ct);
         if (row is null)
-            return BillingInvitationErrors.Unavailable;
+            return Errors.Billing.InvitationUnavailable;
 
         row = await LockPendingAsync(invitationId, scope.ActorId, ct);
         var now = Now();
         if (now >= delegationExpiry)
-            return BillingDelegationErrors.Invalid;
+            return Errors.Billing.DelegationInvalid;
         if (row is null || !row.IsPendingAt(now) || row.Revision != request.ExpectedInvitationRevision ||
             !CryptographicOperations.FixedTimeEquals(row.ProofHash,
                 BillingInvitationSecrets.Hash(row.AccountId, invitationId, scope.ActorId, request.Token)))
-            return BillingInvitationErrors.Unavailable;
+            return Errors.Billing.InvitationUnavailable;
 
         return await GrantManagerAsync(invitationId, row, scope.ActorId, requestId, now, request.DisplayName, ct);
     }
@@ -85,7 +85,7 @@ internal sealed partial class BillingInvitationStore
                 accepted_member_id = {member}, sealed_proof = NULL WHERE id = {invitationId} AND revision = {row.Revision}
             """, ct);
         if (changed != 1)
-            return BillingInvitationErrors.Unavailable;
+            return Errors.Billing.InvitationUnavailable;
 
         var created = await ReferenceInsert.RunAsync(db, "billing_account_members", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_account_members
@@ -94,7 +94,7 @@ internal sealed partial class BillingInvitationStore
             ON CONFLICT (account_id, merchant_user_id) WHERE status = 1 DO NOTHING
             """, ct), ct);
         if (created != 1)
-            return BillingInvitationErrors.Unavailable;
+            return Errors.Billing.InvitationUnavailable;
 
         if (displayName is not null)
             await SaveDisplayNameAsync(row.AccountId, member, displayName, ct);
@@ -103,7 +103,7 @@ internal sealed partial class BillingInvitationStore
         await BillingChangeVersions.AccountAsync(db, row.AccountId, ct);
         await BillingChangeVersions.ActorAsync(db, actor, ct);
         var account = await accounts.FindAsync(row.AccountId, actor, ct);
-        return account is null ? BillingDelegationErrors.StorageUnavailable
+        return account is null ? Errors.Billing.DelegationUnavailable
             : new BillingAccountV1(row.AccountId, account.Name, MerchantBillingDelegationV1.ManagerRole, account.CreatedAt, account.Reference);
     }
 

@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Shared.Contracts.V1;
 
@@ -22,11 +23,11 @@ public sealed class RevokeBillingContactByOwnerCommandHandler(
             || accountId == Guid.Empty
             || contactId == Guid.Empty)
         {
-            return Task.FromResult<ErrorOr<BillingContactV1>>(BillingDelegationErrors.Invalid);
+            return Task.FromResult<ErrorOr<BillingContactV1>>(Errors.Billing.DelegationInvalid);
         }
 
         if (request.OperationKey == Guid.Empty)
-            return Task.FromResult<ErrorOr<BillingContactV1>>(NotificationErrors.ContactInvalid);
+            return Task.FromResult<ErrorOr<BillingContactV1>>(Errors.Notifications.ContactInvalid);
 
         return access.ExecuteAsync(
             delegation,

@@ -2,6 +2,7 @@ using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Licensing.Application.Catalogue;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Licensing.Domain.Policies;
@@ -21,11 +22,11 @@ public sealed class PreviewCapacityReductionCommandHandler(IBillingDelegationAcc
         var (proof, account, term, request) = message;
         return access.ExecuteAsync<ReductionPreviewCreation>(proof, async (_, token) =>
         {
-            if (!request.IsValid()) return CapacityReductionErrors.Invalid;
+            if (!request.IsValid()) return Errors.Billing.CapacityReductionInvalid;
             var hash = CapacityReductionsV1.PreviewCreateHash(term, request);
             if (await store.FindPreviewByOperationAsync(account, request.OperationKey, token) is { } prior)
                 return prior.ActorId == proof.ActorId && prior.RequestHash == hash && prior.Preview.TermId == term
-                    ? new ReductionPreviewCreation(prior.Preview, false) : BillingAccountErrors.PayloadMismatch;
+                    ? new ReductionPreviewCreation(prior.Preview, false) : Errors.Billing.OperationPayloadMismatch;
 
             var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
             var source = await quotes.SourceAsync(account, term, now, token);
@@ -38,12 +39,12 @@ public sealed class PreviewCapacityReductionCommandHandler(IBillingDelegationAcc
 
             var observed = await observer.ObserveAsync(account, term, source!.Shops, token);
             if (observed.IsError) return observed.Errors;
-            if (!MatchesSourceAffiliations(source, observed.Value)) return CapacityReductionErrors.SourceChanged;
+            if (!MatchesSourceAffiliations(source, observed.Value)) return Errors.Billing.CapacityReductionSourceChanged;
 
             var preview = BuildPreview(account, source, target.Value, observed.Value, now);
             if (!CapacityReductionEvidence.PreviewIsComplete(preview, source) || !await store.SavePreviewAsync(preview, source,
                     observed.Value, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token))
-                return CapacityReductionErrors.SourceChanged;
+                return Errors.Billing.CapacityReductionSourceChanged;
             return new ReductionPreviewCreation(preview, true);
         }, ct);
     }

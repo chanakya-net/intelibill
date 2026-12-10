@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Restrictions;
@@ -14,13 +15,13 @@ public sealed class ReadAccountClosureQueryHandler(IBillingDelegationAccess acce
         return access.ExecuteAsync<AccountClosureStateV1>(proof, async (scope, token) =>
         {
             var revision = await store.BillingOwnerRevisionAsync(account, scope.ActorId, token);
-            if (revision is null) return BillingDelegationErrors.Denied;
+            if (revision is null) return Errors.Billing.AccountAccessDenied;
             var closed = await store.ReadAccountClosureAsync(account, token);
             if (closed is not null)
                 return new AccountClosureStateV1(null, closed);
             var proposal = await store.ProposalAsync(account, null, clock.Time.GetUtcNow(), token);
             return proposal is not null && proposal.ActorId == scope.ActorId && proposal.BillingRevision == revision
-                ? new AccountClosureStateV1(await views.ViewAsync(proposal, token), null) : ShopClosureErrors.ProposalUnavailable;
+                ? new AccountClosureStateV1(await views.ViewAsync(proposal, token), null) : Errors.Closure.ProposalUnavailable;
         }, ct);
     }
 }

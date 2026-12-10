@@ -2,6 +2,7 @@ using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
@@ -22,10 +23,10 @@ public sealed class AdminSessionController(AdminSignInHttp http, AdminAccessToke
     [Authorize(Policy = ProviderSessions.DevicePolicy)]
     public async Task<IResult> ListAsync()
     {
-        if (ProviderSessions.ReadCaller(User) is not { } caller) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+        if (ProviderSessions.ReadCaller(User) is not { } caller) return Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = Request.Query;
         if (query.Any(pair => (pair.Key != "pageSize" && pair.Key != "cursor") || pair.Value.Count != 1))
-            return Problem(HttpContext, AdminDeviceSessionErrors.InvalidQuery);
+            return Problem(HttpContext, Errors.Admin.SessionQuery);
         var list = new ListAdminDeviceSessionsQuery(caller, query["pageSize"].FirstOrDefault(), query["cursor"].FirstOrDefault());
         var result = await bus.InvokeAsync<ErrorOr<AdminDeviceSessionPage>>(list, HttpContext.RequestAborted);
         return result.IsError ? Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
@@ -37,7 +38,7 @@ public sealed class AdminSessionController(AdminSignInHttp http, AdminAccessToke
     {
         var origin = await http.ReadOriginAsync(HttpContext);
         if (origin is null || !http.AcceptsMutation(HttpContext, origin)) return InvitationRequestGate.Refused(HttpContext);
-        if (ProviderSessions.ReadCaller(User) is not { } caller) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+        if (ProviderSessions.ReadCaller(User) is not { } caller) return Problem(HttpContext, Errors.Admin.SessionEnded);
         if (Request.ContentLength > MaxRevokeBytes)
             return LicensingProblems.Problem(HttpContext, 413, "Admin.RequestTooLarge", "The request is too large.");
         if (HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)

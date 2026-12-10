@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 
 namespace Intelibill.Licensing.Application.Restrictions;
@@ -18,8 +19,8 @@ public sealed class PreviewSuspensionReleaseCommandHandler(ISuspensionStore stor
             await scope.UseAccountAsync(account, token);
             await store.LockAccountAsync(account, token);
             var saved = await store.ReadAsync(account, id, token);
-            if (saved is null) return SuspensionErrors.Missing;
-            if (await store.ReadReleaseAsync(account, id, token) is not null) return SuspensionErrors.Conflict;
+            if (saved is null) return Errors.Suspension.NotFound;
+            if (await store.ReadReleaseAsync(account, id, token) is not null) return Errors.Suspension.VersionConflict;
             return await SuspensionReleaseImpacts.ReadAsync(store, terms, scope, clocks.Status, saved, token);
         }, ct);
     }

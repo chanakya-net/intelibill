@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.BillingAccounts;
@@ -13,7 +14,7 @@ public sealed class IssueBillingOwnershipTransferCommandHandler(IBillingDelegati
         var (proof, account, request) = message;
         return request.OperationKey == Guid.Empty || request.ExpectedVersion < 1 || !request.ConfirmTransfer
             || !IsDigest(request.RequestSha256) || BillingOwnershipTransfersV1.NormalizeReason(request.Reason) is not { } reason
-            ? Task.FromResult<ErrorOr<BillingOwnershipAcknowledgementV1>>(BillingOwnershipTransferErrors.Invalid)
+            ? Task.FromResult<ErrorOr<BillingOwnershipAcknowledgementV1>>(Errors.Billing.OwnershipTransferInvalid)
             : access.ExecuteAsync(proof, (_, token) => store.IssueAsync(proof, account, request with { Reason = reason }, token), ct);
     }
 

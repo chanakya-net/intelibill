@@ -135,7 +135,7 @@ anything else is mapped outside a controller.
   reader (`IBillingChangeStampReader`, `IEntitlementMerchantEvents`, `IShopRegistrationInbox`,
   `IRegisteredShopLookup`).
   A handler whose old call answered null turns it into a catalogue error the controller maps back to the same
-  answer (`ShopRegistrationErrors.Conflict`, a bare 409).
+  answer (`Errors.ShopRegistration.Conflict`, a bare 409).
 - **Splitting a handler class**: a plain handler with several operations becomes one handler per message. What the
   operations shared moves, unchanged, to an internal static class (`CoverageAdminAuthority`, `SuspensionImpacts`,
   `LicenseNoticeProjections`, `AdminRecoveryProofs`, `AdminPasswordCheck`, `BootstrapEnrollments`,

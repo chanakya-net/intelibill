@@ -1,5 +1,6 @@
 using System.Globalization;
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Domain.Policies;
@@ -35,18 +36,18 @@ internal sealed partial class PaymentStore
             await RecordFreshStartAsync(f, ct);
         await SavePaidTermAsync(f, ct);
         if (f.PlanSwitch is { } plan && !await RecordSwitchCreditsAsync(f, plan.CreditPaise, ct))
-            return PaymentFulfilmentErrors.EvidenceIncomplete;
+            return Errors.Payment.FulfilmentEvidenceIncomplete;
         if (f.Fresh?.Kind == "TrialConversion" && !await RecordTrialConversionsAsync(f, ct))
-            return PaymentFulfilmentErrors.TrialChanged;
+            return Errors.Payment.FulfilmentTrialChanged;
         var replacement = f.Replacement is { } change ? await ApplyReplacementAsync(f, change.ReplacementId, ct) : null;
         if (!await LinkShopsAsync(f, replacement, ct))
-            return PaymentFulfilmentErrors.CoverageInvalid;
+            return Errors.Payment.FulfilmentCoverageInvalid;
         if (f.Attempt is { } attempt)
             await AppendEventAsync(attempt, PaymentEventKinds.OrderFulfilled, null, f.At, ct);
         await db.Database.ExecuteSqlRawAsync("SET CONSTRAINTS ALL IMMEDIATE", ct);
         var evidence = await PaymentFulfilmentEvidenceReader.ReadAsync(db, f.AccountId, f.OrderId, ct);
         if (evidence is null || !PaymentFulfilmentCompletenessPolicy.Complete(evidence))
-            return PaymentFulfilmentErrors.EvidenceIncomplete;
+            return Errors.Payment.FulfilmentEvidenceIncomplete;
         await PublishAsync(f, ct);
         return Result.Success;
     }

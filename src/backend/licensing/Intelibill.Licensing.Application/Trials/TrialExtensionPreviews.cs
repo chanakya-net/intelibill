@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Licensing.Domain.ValueObjects;
@@ -16,21 +17,21 @@ internal static class TrialExtensionPreviews
         TrialExtensionFacts facts, CancellationToken ct)
     {
         var affiliation = await store.ReadShopAsync(account, shop, ct);
-        if (affiliation is null) return TrialExtensionErrors.TrialNotFound;
+        if (affiliation is null) return Errors.TrialExtension.TrialNotFound;
         var trialBase = await store.ReadBaseAsync(account, shop, ct);
-        if (trialBase is null) return TrialExtensionErrors.TrialNotFound;
-        if (trialBase.Converted) return TrialExtensionErrors.NotEligible;
+        if (trialBase is null) return Errors.TrialExtension.TrialNotFound;
+        if (trialBase.Converted) return Errors.TrialExtension.NotEligible;
         var coverage = await reader.ReadShopAsync(shop, ct);
         if (coverage is null || coverage.AccountId != account || coverage.Term is not { Trial: { } trial } term
             || term.TermId != trialBase.TermId)
-            return TrialExtensionErrors.TrialNotFound;
+            return Errors.TrialExtension.TrialNotFound;
         if (term.AccountId != account || !trialBase.Unpaid
             || SubscriptionStatusProjection.ToFacts(term).Evidence != TermEvidenceState.Complete)
-            return TrialExtensionErrors.NotEligible;
+            return Errors.TrialExtension.NotEligible;
 
         var at = SubscriptionStatusProjection.EvaluationInstant(lifecycleClock);
         var currentEnd = trialBase.CurrentEndsAt;
-        if (!TrialExtensionPolicy.ValidEnd(facts.EndsAt, currentEnd, at)) return TrialExtensionErrors.EndNotLater;
+        if (!TrialExtensionPolicy.ValidEnd(facts.EndsAt, currentEnd, at)) return Errors.TrialExtension.EndNotLater;
         var window = new TrialInterval(currentEnd > at ? currentEnd : at, facts.EndsAt);
         var overlaps = await store.ReadOverlapsAsync(account, shop, window, ct);
         var capReached = !TrialEligibilityPolicy.HasCapacity(

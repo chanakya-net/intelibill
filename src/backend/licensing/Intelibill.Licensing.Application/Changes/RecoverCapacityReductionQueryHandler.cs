@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Changes;
@@ -13,6 +14,6 @@ public sealed class RecoverCapacityReductionQueryHandler(IBillingDelegationAcces
         return access.ExecuteAsync<ScheduledCapacityReductionV1>(proof, async (_, token) =>
             await store.FindScheduleByOperationAsync(account, operationKey, token) is { } stored &&
             stored.ActorId == proof.ActorId && stored.Schedule.TermId == term
-                ? stored.Schedule : CapacityReductionErrors.NotFound, ct);
+                ? stored.Schedule : Errors.Billing.CapacityReductionNotFound, ct);
     }
 }

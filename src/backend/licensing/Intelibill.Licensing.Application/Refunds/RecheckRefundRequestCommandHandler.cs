@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Payments;
 
 namespace Intelibill.Licensing.Application.Refunds;
@@ -14,6 +15,6 @@ public sealed class RecheckRefundRequestCommandHandler(IManualPaymentStore admin
         return admins.InManualScopeAsync<bool>(caller, account, Guid.Empty, recentMfa: true, lockAccount: true,
             async (_, token) => await store.ScheduleLookupAsync(account, request,
                 BillingAccountRules.StorageInstant(clocks.Lifecycle.GetUtcNow()), simulated, token)
-                ? true : RefundApprovalErrors.RequestMissing, ct);
+                ? true : Errors.Refund.RequestNotFound, ct);
     }
 }

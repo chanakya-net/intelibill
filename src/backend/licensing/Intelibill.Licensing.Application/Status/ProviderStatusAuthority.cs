@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.Status;
@@ -22,8 +23,8 @@ internal static class ProviderStatusAuthority
         var now = sessionClock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
-            return AdminRefreshErrors.SessionEnded;
-        if ((actor.Capabilities & Readers) == 0) return SubscriptionStatusErrors.ProviderDenied;
+            return Errors.Admin.SessionEnded;
+        if ((actor.Capabilities & Readers) == 0) return Errors.Status.AccessDenied;
         return (actor.Capabilities & Commercial) != 0;
     }
 }

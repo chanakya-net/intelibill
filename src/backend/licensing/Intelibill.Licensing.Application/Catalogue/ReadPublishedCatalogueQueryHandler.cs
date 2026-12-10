@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Catalogue;
@@ -15,7 +16,7 @@ public sealed class ReadPublishedCatalogueQueryHandler(
         var (delegation, after) = message;
         if (delegation is not { Action: PublishedCatalogueV1.Read, AccountId: null }
             || delegation.Path != PublishedCatalogueV1.ReadPath(after) || after == Guid.Empty)
-            return Task.FromResult<ErrorOr<PublishedCatalogueV1>>(BillingDelegationErrors.Invalid);
+            return Task.FromResult<ErrorOr<PublishedCatalogueV1>>(Errors.Billing.DelegationInvalid);
 
         return access.ExecuteAsync<PublishedCatalogueV1>(delegation, async (_, ct) =>
         {

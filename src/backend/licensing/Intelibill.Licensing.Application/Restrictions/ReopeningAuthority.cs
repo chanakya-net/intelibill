@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Domain.Entities;
 
@@ -18,10 +19,10 @@ internal static class ReopeningAuthority
         var now = sessionClock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now) ||
             actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
-            return AdminRefreshErrors.SessionEnded;
-        if (!actor.Capabilities.HasFlag(AdminCapability.LicensingManager)) return ReopeningErrors.Denied;
+            return Errors.Admin.SessionEnded;
+        if (!actor.Capabilities.HasFlag(AdminCapability.LicensingManager)) return Errors.Reopening.AccessDenied;
         if (recentMfa && !new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now))
-            return ReopeningErrors.RecentMfa;
+            return Errors.Reopening.RecentMfaRequired;
         return session.MfaVerifiedAt;
     }
 }

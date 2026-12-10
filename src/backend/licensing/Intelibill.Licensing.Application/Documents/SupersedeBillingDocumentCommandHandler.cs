@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Shared.Contracts.V1;
 
@@ -26,25 +27,25 @@ public sealed class SupersedeBillingDocumentCommandHandler(IManualPaymentStore a
     {
         var now = clock.Time.GetUtcNow();
         if (BillingDocumentRules.MetadataRefusal(command, now) is { } refusal) return refusal;
-        if (!supersedeValidator.Validate(command).IsValid) return BillingDocumentErrors.Invalid;
-        if (!PdfStructure.HasEnvelope(bytes)) return BillingDocumentErrors.ContentInvalid;
+        if (!supersedeValidator.Validate(command).IsValid) return Errors.BillingDocument.Invalid;
+        if (!PdfStructure.HasEnvelope(bytes)) return Errors.BillingDocument.ContentInvalid;
         if (bytes.Length != command.ByteLength || command.FileName != partFileName
             || Convert.ToHexStringLower(SHA256.HashData(bytes)) != command.Sha256)
-            return BillingDocumentErrors.ContentMismatch;
+            return Errors.BillingDocument.ContentMismatch;
 
         var hash = PayloadHash(account, order, predecessorId, command);
         var existing = await documents.FindOperationAsync(account, command.OperationKey, ct);
         if (existing is not null) return Replay(existing, caller, order, predecessorId, hash);
 
         var accepted = await BillingDocumentRules.AcceptedOrderAsync(orders, account, order, ct);
-        if (accepted is null) return BillingDocumentErrors.OrderNotFound;
+        if (accepted is null) return Errors.BillingDocument.OrderNotFound;
         var predecessor = await documents.FindVersionAsync(account, order, predecessorId, ct);
-        if (predecessor is null) return BillingDocumentErrors.PredecessorNotFound;
+        if (predecessor is null) return Errors.BillingDocument.PredecessorNotFound;
         var latest = await documents.FindLatestAsync(account, order, ct);
         if (latest is null || latest.VersionId != predecessor.VersionId)
-            return BillingDocumentErrors.PredecessorStale;
+            return Errors.BillingDocument.PredecessorStale;
         if (command.PreviewDigest != BillingDocumentRules.SupersedePreviewDigest(account, order, accepted, predecessor, command))
-            return BillingDocumentErrors.PreviewStale;
+            return Errors.BillingDocument.PreviewStale;
 
         var view = new BillingDocumentVersionView(account, order, predecessor.DocumentId, Guid.NewGuid(),
             predecessor.Version + 1, predecessor.VersionId, command.Kind, command.FileName, command.MediaType,
@@ -57,7 +58,7 @@ public sealed class SupersedeBillingDocumentCommandHandler(IManualPaymentStore a
         }
         existing = await documents.FindOperationAsync(account, command.OperationKey, ct);
         return existing is null
-            ? BillingDocumentErrors.PredecessorStale
+            ? Errors.BillingDocument.PredecessorStale
             : Replay(existing, caller, order, predecessorId, hash);
     }
 
@@ -66,7 +67,7 @@ public sealed class SupersedeBillingDocumentCommandHandler(IManualPaymentStore a
         saved.View.OrderId == order && saved.View.SupersedesVersionId == predecessorId
             && saved.View.UploadedBy == caller.AdminId && saved.PayloadHash == hash
             ? new BillingDocumentUpload(saved.View, false)
-            : BillingDocumentErrors.PayloadMismatch;
+            : Errors.BillingDocument.PayloadMismatch;
 
     private static string PayloadHash(Guid account, Guid order, Guid predecessorId, SupersedeBillingDocument command) =>
         CheckoutOrdersV1.Digest(BillingDocumentsV1.Policy, "supersede", account, order, predecessorId,

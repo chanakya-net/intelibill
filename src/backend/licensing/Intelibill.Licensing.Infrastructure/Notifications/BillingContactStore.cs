@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
@@ -45,7 +46,7 @@ internal sealed partial class BillingContactStore(
             return replay.Value;
 
         if (await HasActiveConflictAsync(accountId, destinationHash, request.MerchantUserId, ct))
-            return NotificationErrors.ContactConflict;
+            return Errors.Notifications.ContactConflict;
 
         return await InsertApprovedContactAsync(
             accountId,
@@ -74,7 +75,7 @@ internal sealed partial class BillingContactStore(
                 WHERE account_id = {accountId} AND id = {cursorId}
                 """).ToListAsync(ct);
             if (found is not [var value])
-                return NotificationErrors.InvalidCursor;
+                return Errors.Notifications.InvalidCursor;
             cursorApprovedAt = value;
         }
 
@@ -121,12 +122,12 @@ internal sealed partial class BillingContactStore(
         if (existingOp.ActorId != ownerActorId
             || !CryptographicOperations.FixedTimeEquals(existingOp.PayloadHash, payloadHash))
         {
-            return NotificationErrors.ContactOperationMismatch;
+            return Errors.Notifications.ContactOperationMismatch;
         }
 
         var existingContact = await ReadContactForAccountAsync(accountId, existingOp.ContactId, ct);
         return existingContact is null
-            ? NotificationErrors.ContactNotFound
+            ? Errors.Notifications.ContactNotFound
             : ToContract(existingContact);
     }
 

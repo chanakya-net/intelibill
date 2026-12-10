@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Domain.Entities;
 
@@ -28,12 +29,12 @@ public sealed class ReadDevicePermitsQueryHandler(ISubscriptionStatusStore store
         {
             var cursor = ParseCursor(after);
             if (account == Guid.Empty || shop == Guid.Empty || after is not null && cursor is null)
-                return SubscriptionStatusErrors.ShopNotCovered;
+                return Errors.Status.ShopNotFound;
             if (await AuthorizeAsync(caller, token) is { } refusal) return refusal;
             await store.UseAccountAsync(account, token);
             var evaluatedAt = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
             var page = await reader.ReadAsync(account, shop, evaluatedAt, cursor, PageSize + 1, token);
-            if (page is null) return SubscriptionStatusErrors.ShopNotCovered;
+            if (page is null) return Errors.Status.ShopNotFound;
             var devices = page.Devices.Take(PageSize).Select(row => Project(row, evaluatedAt)).ToList();
             var next = page.Devices.Count > PageSize ? $"{devices[^1].ShopId:D}.{devices[^1].DeviceRef}" : null;
             return new AccountDevicePermits(account, evaluatedAt, QueuesUnknown, page.ObservedSince, devices, next);
@@ -61,7 +62,7 @@ public sealed class ReadDevicePermitsQueryHandler(ISubscriptionStatusStore store
         var now = clocks.Session.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
-            return AdminRefreshErrors.SessionEnded;
+            return Errors.Admin.SessionEnded;
         return (actor.Capabilities & Readers) == 0 ? Denied : null;
     }
 }

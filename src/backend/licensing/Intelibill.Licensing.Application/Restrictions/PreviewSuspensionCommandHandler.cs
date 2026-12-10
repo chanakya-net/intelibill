@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 
 namespace Intelibill.Licensing.Application.Restrictions;
@@ -16,7 +17,7 @@ public sealed class PreviewSuspensionCommandHandler(ISuspensionStore store, ISub
                 recentMfa: false, token);
             if (authority.IsError) return authority.Errors;
             await transactions.UseAccountAsync(account, token);
-            if (selection is not { IsValid: true }) return SuspensionErrors.Invalid;
+            if (selection is not { IsValid: true }) return Errors.Suspension.Invalid;
             await store.LockAccountAsync(account, token);
             return await SuspensionImpacts.ReadAsync(store, account, selection, token);
         }, ct);

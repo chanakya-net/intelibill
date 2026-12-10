@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Shared.Contracts.V1;
 
@@ -14,7 +15,7 @@ public sealed class ListCustomerBillingDocumentsQueryHandler(IBillingDelegationA
         var (proof, account, order, beforeVersion) = message;
         return access.ExecuteAsync<BillingDocumentListV1>(proof, async (_, token) =>
             await orders.MayAccessOrderAsync(account, order, proof.ActorId, token)
-                ? await ReadListAsync(account, order, beforeVersion, token) : BillingDelegationErrors.Denied, ct);
+                ? await ReadListAsync(account, order, beforeVersion, token) : Errors.Billing.AccountAccessDenied, ct);
     }
 
     private async Task<ErrorOr<BillingDocumentListV1>> ReadListAsync(Guid account, Guid order, int? beforeVersion,
@@ -23,7 +24,7 @@ public sealed class ListCustomerBillingDocumentsQueryHandler(IBillingDelegationA
         if (beforeVersion is <= 1)
             return Error.Validation("BillingDocument.Invalid", "The version cursor must be greater than one.");
         if (await orders.FindAsync(account, order, false, ct) is null)
-            return BillingDocumentErrors.Missing;
+            return Errors.Billing.DocumentNotFound;
         var rows = await documents.ListAsync(account, order, beforeVersion, BillingDocumentsV1.PageSize, ct);
         var mapped = rows.Select(ToContract).ToArray();
         return new BillingDocumentListV1(account, order, mapped);

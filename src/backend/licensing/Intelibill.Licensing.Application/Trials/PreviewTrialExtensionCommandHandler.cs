@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using static Intelibill.Licensing.Application.Trials.TrialExtensionFacts;
 
@@ -19,7 +20,7 @@ public sealed class PreviewTrialExtensionCommandHandler(ITrialExtensionStore sto
             if (await TrialExtensionAuthority.AuthorizeAsync(store, clocks.Session, caller, false, token) is { } denied)
                 return denied;
             if (draft is null || Parse(draft.EndsAt, draft.Reason, draft.ReviewReference) is not { } facts)
-                return TrialExtensionErrors.Invalid;
+                return Errors.TrialExtension.Invalid;
 
             await store.EnterAsync(caller.AdminId, account, token);
             await store.LockAccountAsync(account, token);

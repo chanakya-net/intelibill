@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
@@ -26,16 +27,16 @@ internal sealed partial class BillingOwnershipTransferStore(LicensingDbContext d
                 {BillingOwnershipTransfersV1.Policy}, {now}, {now + Lifetime}) AS "Value"
             """).SingleAsync(ct);
         if (Now >= proof.ExpiresAt)
-            return BillingDelegationErrors.Invalid;
+            return Errors.Billing.DelegationInvalid;
         if (!saved)
-            return BillingOwnershipTransferErrors.Stale;
+            return Errors.Billing.OwnershipTransferConflict;
 
         var previous = await db.Database.SqlQuery<byte[]>($"""
             SELECT request_hash AS "Value" FROM public.billing_ownership_proposals
             WHERE account_id = {account} AND owner_actor_id = {proof.ActorId} AND operation_key = {request.OperationKey}
             """).SingleOrDefaultAsync(ct);
         if (previous is null || !CryptographicOperations.FixedTimeEquals(previous, hash))
-            return BillingAccountErrors.PayloadMismatch;
+            return Errors.Billing.OperationPayloadMismatch;
 
         await SaveSenderLabelAsync(transfer, ct);
         var recipient = await db.Database.SqlQuery<Guid?>($"""
@@ -67,7 +68,7 @@ internal sealed partial class BillingOwnershipTransferStore(LicensingDbContext d
 
     public async Task<ErrorOr<BillingOwnershipProposalV1>> PreviewAsync(Guid transfer, CancellationToken ct) =>
         await Proposals(Now).SingleOrDefaultAsync(row => row.TransferId == transfer, ct) is { } row
-            ? row : BillingOwnershipTransferErrors.Missing;
+            ? row : Errors.Billing.OwnershipTransferMissing;
 
     private IQueryable<BillingOwnershipProposalV1> Proposals(DateTimeOffset now) =>
         db.Database.SqlQuery<BillingOwnershipProposalV1>($"""
@@ -85,6 +86,6 @@ internal sealed partial class BillingOwnershipTransferStore(LicensingDbContext d
             SELECT EXISTS (SELECT FROM public.billing_ownership_proposals
                 WHERE owner_actor_id = nullif(current_setting('app.billing_actor_id', true), '')::uuid
                   AND operation_key = {key}) AS "Value"
-            """).SingleAsync(ct) ? new BillingOwnershipAcknowledgementV1(key) : BillingOwnershipTransferErrors.Missing;
+            """).SingleAsync(ct) ? new BillingOwnershipAcknowledgementV1(key) : Errors.Billing.OwnershipTransferMissing;
 
 }

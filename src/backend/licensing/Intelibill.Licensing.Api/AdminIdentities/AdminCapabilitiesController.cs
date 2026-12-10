@@ -3,6 +3,7 @@ using ErrorOr;
 using Intelibill.Licensing.Api.Audit;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
@@ -26,7 +27,7 @@ public sealed class AdminCapabilitiesController(IMessageBus bus, AdminSignInHttp
     public async Task<IResult> ListAsync([FromQuery] Guid? cursor)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
-            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new ListAdminCapabilitiesQuery(caller, cursor);
         var result = await bus.InvokeAsync<ErrorOr<AdminCapabilitiesPage>>(query, HttpContext.RequestAborted);
         return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);

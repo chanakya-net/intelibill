@@ -1,5 +1,5 @@
 using ErrorOr;
-using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 
 namespace Intelibill.Licensing.Application.Reporting;
@@ -21,16 +21,16 @@ public sealed class ReadBillingDescriptorsQueryHandler(ISubscriptionStatusStore 
             if (grant.IsError)
                 return grant.Errors;
             if (request is null)
-                return ReportingErrors.InvalidPage;
+                return Errors.Reporting.InvalidPage;
             if ((BillingLookupPages.Required(request.Purpose) & grant.Value.Capabilities) == 0)
-                return ReportingErrors.Denied;
+                return Errors.Reporting.AccessDenied;
             if (request.Targets is not { Length: <= 100 } targets ||
                 targets.Any(row => row is null || row.AccountId == Guid.Empty || row.OrderId == Guid.Empty))
-                return ReportingErrors.InvalidPage;
+                return Errors.Reporting.InvalidPage;
             var items = await reader.DescriptorsAsync(caller, request, clock.Time.GetUtcNow(), token);
             return sessionClock.GetUtcNow() < grant.Value.Deadline
                 ? new BillingDescriptorPage(items)
-                : AdminRefreshErrors.SessionEnded;
+                : Errors.Admin.SessionEnded;
         }, ct);
     }
 }

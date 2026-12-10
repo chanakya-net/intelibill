@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Payments;
 
@@ -12,7 +13,7 @@ public sealed class ReadManualPaymentEvidenceQueryHandler(IManualPaymentStore st
             async (_, token) =>
             {
                 var stored = await store.FindManualAsync(account, receipt, false, token);
-                return stored?.OrderId == order ? evidence.Read(account, stored) : ManualPaymentErrors.OperationMissing;
+                return stored?.OrderId == order ? evidence.Read(account, stored) : Errors.ManualPayment.OperationNotFound;
             }, ct);
     }
 }

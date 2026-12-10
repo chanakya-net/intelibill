@@ -1,5 +1,5 @@
 using ErrorOr;
-using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Shared.Contracts.V1;
 
@@ -22,14 +22,14 @@ public sealed class ReadProviderBillingLookupQueryHandler(ISubscriptionStatusSto
             if (grant.IsError)
                 return grant.Errors;
             if (request is null)
-                return ReportingErrors.InvalidPage;
+                return Errors.Reporting.InvalidPage;
             var allowed = BillingLookupPages.Required(request.Purpose);
             if ((allowed & grant.Value.Capabilities) == 0)
-                return ReportingErrors.Denied;
+                return Errors.Reporting.AccessDenied;
             var scope = new BillingLookupScope(kind, request.Purpose!, account, caller.AdminId, caller.SessionId, true,
                 (int)grant.Value.Capabilities);
             var page = await BillingLookupPages.ReadAsync(reader, cursors.Protector, clock, scope, request, token);
-            return sessionClock.GetUtcNow() < grant.Value.Deadline ? page : AdminRefreshErrors.SessionEnded;
+            return sessionClock.GetUtcNow() < grant.Value.Deadline ? page : Errors.Admin.SessionEnded;
         }, ct);
     }
 }

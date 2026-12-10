@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 
 namespace Intelibill.Licensing.Application.Restrictions;
@@ -17,7 +18,7 @@ public sealed class ReadSuspensionQueryHandler(ISuspensionStore store, ISubscrip
             if (authority.IsError) return authority.Errors;
             await transactions.UseAccountAsync(account, token);
             return await store.ReadAsync(account, id, token) is { } saved
-                ? await SuspensionStatuses.ReadAsync(store, saved, token) : SuspensionErrors.Missing;
+                ? await SuspensionStatuses.ReadAsync(store, saved, token) : Errors.Suspension.NotFound;
         }, ct);
     }
 }

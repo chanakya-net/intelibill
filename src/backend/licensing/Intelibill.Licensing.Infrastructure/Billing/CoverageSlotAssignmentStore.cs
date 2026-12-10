@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Licensing.Infrastructure.Restrictions;
@@ -22,7 +23,7 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
         var prior = await ByKeyAsync(account, actor, command.OperationKey, ct);
         if (prior is not null)
             return prior.TermId == term && prior.ShopId == command.ShopId && prior.Capacity == command.ObservedCapacity
-                && prior.CoverageEndsAt == command.ObservedPaidThrough ? prior : BillingAccountErrors.PayloadMismatch;
+                && prior.CoverageEndsAt == command.ObservedPaidThrough ? prior : Errors.Billing.OperationPayloadMismatch;
         var now = Now;
         var source = await SourceAsync(account, term, now, ct);
         if (source is null) return Error.Conflict("Coverage.SlotTermUnsupported");
@@ -55,7 +56,7 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
     public async Task<ErrorOr<CoverageSlotTermV1>> ReadAsync(Guid account, Guid term, int page, CancellationToken ct)
     {
         const int size = CoverageSlotsV1.PageSize;
-        if (page is < 1 or > int.MaxValue / size) return CoverageSlotErrors.Invalid;
+        if (page is < 1 or > int.MaxValue / size) return Errors.Coverage.SlotInvalid;
         var offset = (page - 1) * size;
         var now = Now;
         var source = await SourceAsync(account, term, now, ct);

@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 
 namespace Intelibill.Licensing.Application.Reporting;
@@ -43,7 +44,7 @@ public sealed class ReadAccessAttentionQueryHandler(
         if (selection.Value.Kind is { } requestedKind
             && !grant.Value.AllowedKinds.Contains(requestedKind, StringComparer.Ordinal))
         {
-            return ReportingErrors.Denied;
+            return Errors.Reporting.AccessDenied;
         }
 
         var cursor = AccessAttentionCursor.Decode(cursors.Protector, request.After, caller, selection.Value);
@@ -54,7 +55,7 @@ public sealed class ReadAccessAttentionQueryHandler(
 
         if (cursor.Value is { } priorGrant && priorGrant.Capabilities != (int)grant.Value.Capabilities)
         {
-            return ReportingErrors.Restart;
+            return Errors.Reporting.Restart;
         }
 
         var evaluatedAt = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
@@ -75,7 +76,7 @@ public sealed class ReadAccessAttentionQueryHandler(
 
         if (cursor.Value is { } prior && !string.Equals(prior.Fence, read.Value.Fence, StringComparison.Ordinal))
         {
-            return ReportingErrors.Restart;
+            return Errors.Reporting.Restart;
         }
 
         var rows = await reader.ReadPageAsync(filter, cursor.Value?.Last, selection.Value.Limit + 1, ct);
@@ -86,7 +87,7 @@ public sealed class ReadAccessAttentionQueryHandler(
 
         if (clocks.Session.GetUtcNow() >= grant.Value.Deadline)
         {
-            return AdminRefreshErrors.SessionEnded;
+            return Errors.Admin.SessionEnded;
         }
 
         return Build(grant.Value, filter, selection.Value.Limit, read.Value, rows.Value);

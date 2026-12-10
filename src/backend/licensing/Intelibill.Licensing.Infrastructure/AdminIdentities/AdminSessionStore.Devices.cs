@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
@@ -14,7 +15,7 @@ internal sealed partial class AdminSessionStore
         await using var transaction = await context.Database.BeginTransactionAsync(token);
         await context.SetLockTimeoutAsync(LockWait.Brief, token);
         var scope = await LockDevicesAsync(caller, caller.SessionId, token);
-        if (scope.Caller is null) return AdminRefreshErrors.SessionEnded;
+        if (scope.Caller is null) return Errors.Admin.SessionEnded;
         var rows = await ReadLiveDevicesAsync(caller, scope.Now, pageSize, seek, token);
         context.Add(audit.Create(BootstrapAuditAction.DeviceSessionsInspected, scope.Now,
             AuditActor.Administrator, AuditReason.DeviceSessionsInspected, caller.AdminId));
@@ -45,7 +46,7 @@ internal sealed partial class AdminSessionStore
         await using var transaction = await context.Database.BeginTransactionAsync(token);
         await context.SetLockTimeoutAsync(LockWait.Brief, token);
         var scope = await LockDevicesAsync(caller, targetId, token);
-        if (scope.Caller is null) return AdminRefreshErrors.SessionEnded;
+        if (scope.Caller is null) return Errors.Admin.SessionEnded;
 
         var outcome = await RevokeLockedDeviceAsync(caller, scope, reason, token);
         await context.SaveChangesAsync(token);
@@ -69,9 +70,9 @@ internal sealed partial class AdminSessionStore
         AuditReason reason, CancellationToken token)
     {
         if (scope.Target is null)
-            return Denied(caller, scope.Now, AuditReason.ScopeUnavailable, AdminDeviceSessionErrors.TargetUnavailable);
+            return Denied(caller, scope.Now, AuditReason.ScopeUnavailable, Errors.Admin.SessionNotFound);
         if (scope.Target.Id != caller.SessionId && !new ProviderActor(caller.AdminId, scope.Caller!.MfaVerifiedAt).HasRecentMfa(scope.Now))
-            return Denied(caller, scope.Now, AuditReason.RecentMfaRequired, AdminDeviceSessionErrors.RecentMfaRequired);
+            return Denied(caller, scope.Now, AuditReason.RecentMfaRequired, Errors.Admin.DeviceSessionRecentMfaRequired);
         await AdminSessionRevocation.StageAsync(context, audit, scope.Target, scope.Now,
             BootstrapAuditAction.DeviceSessionRevoked, reason, token);
         return Result.Success;

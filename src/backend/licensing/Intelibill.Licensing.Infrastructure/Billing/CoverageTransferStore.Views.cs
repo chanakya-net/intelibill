@@ -1,5 +1,5 @@
 using ErrorOr;
-using Intelibill.Licensing.Application.Coverage;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
 using static Intelibill.Shared.Contracts.V1.CoverageTransfersV1;
@@ -40,7 +40,7 @@ internal sealed partial class CoverageTransferStore
             $"SELECT set_config('app.coverage_transfer_id', {transfer.ToString("D")}, true)", ct);
         var now = EntitlementSnapshotsV1.Instant(clock);
         if (await ProposalAsync(transfer, now, ct) is not { } p || p.SourceAccountId != source || p.ShopId != shop)
-            return CoverageTransferErrors.NotFound;
+            return Errors.Coverage.TransferNotFound;
         return new CoverageTransferOwnerTermsV1(
             Project(p, await ConsentsAsync(transfer, ct), viewerAccount: null, viewer: null, null), p.SourceAffiliationId);
     }
@@ -50,7 +50,7 @@ internal sealed partial class CoverageTransferStore
         CancellationToken ct)
     {
         if (await ProposalAsync(transfer, now, ct) is not { } p || (p.SourceAccountId != account && p.DestinationAccountId != account))
-            return CoverageTransferErrors.NotFound;
+            return Errors.Coverage.TransferNotFound;
         var owner = await OwnerAsync(account, actor, ct);
         var ownName = account == p.DestinationAccountId
             ? await db.Database.SqlQuery<string>(

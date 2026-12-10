@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 
 namespace Intelibill.Licensing.Application.Reporting;
@@ -17,8 +18,8 @@ public sealed class FinanceRevisionQuery(ISubscriptionStatusStore store, IBillin
             if (grant.IsError)
                 return grant.Errors;
             if (!grant.Value.Partitions.Contains(ReportingPartitions.Finance))
-                return MoneyReportErrors.FinanceDenied;
+                return Errors.Reporting.FinanceDenied;
             var revision = await reader.FinanceRevisionAsync(caller, token);
-            return sessionClock.GetUtcNow() < grant.Value.Deadline ? revision : AdminRefreshErrors.SessionEnded;
+            return sessionClock.GetUtcNow() < grant.Value.Deadline ? revision : Errors.Admin.SessionEnded;
         }, ct);
 }

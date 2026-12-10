@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using System.Data;
 using System.Text.Json;
@@ -31,17 +32,17 @@ internal sealed partial class CoverageReplacementExceptionStore
         }
         catch (Exception error) when (SqlState(error) is PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected)
         {
-            return CoverageReplacementExceptionErrors.Busy;
+            return Errors.Coverage.ExceptionBusy;
         }
         catch (Exception error) when (SqlState(error) is PostgresErrorCodes.UniqueViolation)
         {
-            return CoverageReplacementExceptionErrors.Changed;
+            return Errors.Coverage.ExceptionChanged;
         }
         catch (Exception error) when (error is NpgsqlException or TimeoutException or InvalidOperationException { InnerException: NpgsqlException })
         {
             ct.ThrowIfCancellationRequested();
             LogUnavailable(logger, SqlState(error) ?? error.GetType().Name);
-            return CoverageReplacementExceptionErrors.Unavailable;
+            return Errors.Coverage.ExceptionUnavailable;
         }
     }
 
@@ -109,7 +110,7 @@ internal sealed partial class CoverageReplacementExceptionStore
             FROM public.coverage_replacement_exceptions e
             WHERE e.account_id = {account} AND e.exception_id = {exceptionId}
             """).SingleOrDefaultAsync(ct);
-        if (row is null) return CoverageReplacementExceptionErrors.NotFound;
+        if (row is null) return Errors.Coverage.ExceptionNotFound;
 
         var live = await ReadAdminLiveContextAsync(account, row, now, ct);
         var approval = await ReadLatestApprovalAsync(account, exceptionId, now, ct);
@@ -209,7 +210,7 @@ internal sealed partial class CoverageReplacementExceptionStore
             SET state = 'Preparing', approved_at = {decidedAt}
             WHERE account_id = {account} AND exception_id = {exceptionId} AND state = 'ReadyForReview'
             """, ct);
-        if (updated != 1) return CoverageReplacementExceptionErrors.Changed;
+        if (updated != 1) return Errors.Coverage.ExceptionChanged;
 
         return (await FindApprovalByKeyAsync(account, request.OperationKey, decidedAt, ct))!.View;
     }

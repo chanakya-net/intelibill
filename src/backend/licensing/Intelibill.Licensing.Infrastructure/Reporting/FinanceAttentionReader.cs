@@ -1,5 +1,5 @@
 using ErrorOr;
-using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Reporting;
 using Intelibill.Licensing.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -84,7 +84,7 @@ internal sealed class FinanceAttentionReader(LicensingDbContext db) : IFinanceAt
         }
         catch (PostgresException error) when (error.SqlState == PostgresErrorCodes.InsufficientPrivilege)
         {
-            return AdminRefreshErrors.SessionEnded;
+            return Errors.Admin.SessionEnded;
         }
     }
 

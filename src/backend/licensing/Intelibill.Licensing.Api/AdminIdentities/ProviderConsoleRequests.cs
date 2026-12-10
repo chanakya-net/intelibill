@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Api.AdminIdentities;
 
@@ -18,7 +19,7 @@ internal static class ProviderConsoleRequests
     }
 
     internal static IResult SessionEnded(HttpContext context) =>
-        LicensingProblems.Problem(context, AdminRefreshErrors.SessionEnded);
+        LicensingProblems.Problem(context, Errors.Admin.SessionEnded);
 
     internal static IResult Respond<T>(HttpContext context, ErrorOr<T> result, int status = 200)
     {

@@ -3,6 +3,7 @@ using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Payments;
 
@@ -28,19 +29,21 @@ public sealed class SelectPaymentProviderCommandHandler(IPaymentProviderRoutingS
                 OperationKey: var key, ExpectedRevision: >= 0, ProfileId.Length: > 0 and <= 80, Reason.Length: >= 3 and <= 255,
             }
             || key == Guid.Empty || request.Reason.Trim().Length < 3)
-            return PaymentProviderErrors.Invalid;
+            return Errors.PaymentProvider.Invalid;
         var hash = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request)));
         var previous = await store.LockSelectionAsync(ct);
         if (await store.OperationAsync(key, ct) is { } prior)
             return prior.RequestHash == hash && prior.Receipt.AdminId == caller.AdminId
                 ? prior.Receipt
-                : BillingAccountErrors.PayloadMismatch;
-        if (previous.Revision != request.ExpectedRevision) return PaymentProviderErrors.Changed;
+                : Errors.Billing.OperationPayloadMismatch;
+        if (previous.Revision != request.ExpectedRevision) return Errors.PaymentProvider.Changed;
         var matches = registry.Profiles().Where(p => p.Id == request.ProfileId).ToArray();
         if (matches is not [{ Available: true } profile] || gateways.ForPin(profile.Pin) is null)
-            return PaymentProviderErrors.Unavailable;
+            return Errors.PaymentProvider.ConfigurationUnavailable;
         var receipt = new PaymentProviderSelectionReceipt(1, key, caller.AdminId, mfa,
             BillingAccountRules.StorageInstant(clock.Time.GetUtcNow()), previous.Revision + 1, profile.Id, profile.Pin);
-        return await store.SaveAsync(previous, hash, request.Reason, receipt, ct) ? receipt : PaymentProviderErrors.Unavailable;
+        return await store.SaveAsync(previous, hash, request.Reason, receipt, ct)
+            ? receipt
+            : Errors.PaymentProvider.ConfigurationUnavailable;
     }
 }

@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Restrictions;
@@ -19,7 +20,7 @@ public sealed class ClosureMerchantConsent(IMerchantClosureValidation merchant, 
         var result = await merchant.CheckAsync(request, ct);
         if (clock.Time.GetUtcNow() >= deadline
             || (recovering && result.IsError && result.FirstError.Code == ShopClosuresV1.ReviewChangedCode))
-            return ShopClosureErrors.MerchantUnavailable;
+            return Errors.Closure.MerchantUnavailable;
         return result;
     }
 }

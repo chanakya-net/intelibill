@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Licensing.Domain.Policies;
@@ -19,31 +20,31 @@ public sealed class CreateCapacityReductionOrderCommandHandler(IBillingDelegatio
         return access.ExecuteAsync<CheckoutQuoteV1>(proof, async (_, token) =>
         {
             if (!await store.IsLiveOwnerAsync(account, proof.ActorId, token))
-                return BillingDelegationErrors.Denied;
-            if (!request.IsValid()) return CheckoutOrderErrors.Invalid;
+                return Errors.Billing.AccountAccessDenied;
+            if (!request.IsValid()) return Errors.Billing.CheckoutInvalid;
             if (await store.FindScheduleAsync(account, term, scheduleId, token) is not { Schedule: var schedule })
-                return CapacityReductionErrors.NotFound;
+                return Errors.Billing.CapacityReductionNotFound;
             if (schedule.SnapshotHash != request.SnapshotHash)
-                return CheckoutOrderErrors.Changed;
+                return Errors.Billing.CheckoutSourceChanged;
 
             var hash = CheckoutOrdersV1.Digest(CapacityReductionsV1.Policy, "order", term, scheduleId, request.SnapshotHash);
             if (await orders.FindAsync(account, request.OperationKey, true, token) is { } reused)
                 return reused.ActorId == proof.ActorId && reused.RequestHash == hash
-                    ? reused.Quote : BillingAccountErrors.PayloadMismatch;
+                    ? reused.Quote : Errors.Billing.OperationPayloadMismatch;
             if (schedule.State != "Scheduled")
-                return CapacityReductionErrors.AlreadyFunded;
+                return Errors.Billing.CapacityReductionAlreadyFunded;
 
             var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
             if (await store.FindReusableOrderAsync(account, scheduleId, now, token) is { } existingOrderId &&
                 await orders.FindAsync(account, existingOrderId, false, token) is { } prior)
                 return prior.ActorId == proof.ActorId && prior.RequestHash == hash
-                    ? prior.Quote : BillingAccountErrors.PayloadMismatch;
+                    ? prior.Quote : Errors.Billing.OperationPayloadMismatch;
 
             var source = await quotes.SourceAsync(account, term, now, token);
             if (ScheduledChangeValidator.ValidateSource(source, now) is { } sourceError)
-                return sourceError == CapacityReductionErrors.SourceChanged ? CheckoutOrderErrors.Changed : sourceError;
+                return sourceError == Errors.Billing.CapacityReductionSourceChanged ? Errors.Billing.CheckoutSourceChanged : sourceError;
             if (source!.Hash() != schedule.SourceHash || source.Suspended != schedule.SuspensionDisclosed)
-                return CheckoutOrderErrors.Changed;
+                return Errors.Billing.CheckoutSourceChanged;
 
             var frozenShops = await store.ScheduleShopsAsync(account, scheduleId, token);
             var live = await observer.ObserveAsync(account, term, source.Shops, token);
@@ -52,18 +53,18 @@ public sealed class CreateCapacityReductionOrderCommandHandler(IBillingDelegatio
             if (drift is { } driftError) return driftError;
 
             var checkoutSource = await orders.SourceAsync(account, term, [], token);
-            if (checkoutSource?.Prior is not { } priorTerm) return CheckoutOrderErrors.Changed;
+            if (checkoutSource?.Prior is not { } priorTerm) return Errors.Billing.CheckoutSourceChanged;
             // A retained shop is ordered only under the affiliation the schedule froze for it.
             var retainedSet = frozenShops.Where(s => s.Retained).Select(s => (s.ShopId, s.AffiliationRequestId)).ToHashSet();
             var retainedCheckoutShops = checkoutSource.Shops.Where(s => retainedSet.Contains((s.ShopId, s.RequestId))).ToArray();
-            if (retainedCheckoutShops.Length != schedule.RetainedShopCount) return CheckoutOrderErrors.Changed;
+            if (retainedCheckoutShops.Length != schedule.RetainedShopCount) return Errors.Billing.CheckoutSourceChanged;
 
             var order = BuildOrder(schedule, checkoutSource, priorTerm, now);
             var orderSource = new CheckoutSource(retainedCheckoutShops, priorTerm);
             if (!await orders.SaveAsync(order, orderSource, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token))
-                return CheckoutOrderErrors.Changed;
+                return Errors.Billing.CheckoutSourceChanged;
             var saved = await orders.FindAsync(account, order.OrderId, false, token);
-            return saved is null ? CheckoutOrderErrors.Changed : saved.Quote;
+            return saved is null ? Errors.Billing.CheckoutSourceChanged : saved.Quote;
         }, ct);
     }
 

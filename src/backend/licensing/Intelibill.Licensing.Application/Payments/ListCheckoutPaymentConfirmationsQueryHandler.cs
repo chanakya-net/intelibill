@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Payments;
@@ -13,6 +14,6 @@ public sealed class ListCheckoutPaymentConfirmationsQueryHandler(IBillingDelegat
         var (proof, account, order, after) = message;
         return access.ExecuteAsync<PaymentConfirmationV1[]>(proof, async (_, token) =>
             await orders.MayAccessOrderAsync(account, order, proof.ActorId, token)
-                ? await reads.ListAsync(account, order, after, token) : BillingDelegationErrors.Denied, ct);
+                ? await reads.ListAsync(account, order, after, token) : Errors.Billing.AccountAccessDenied, ct);
     }
 }

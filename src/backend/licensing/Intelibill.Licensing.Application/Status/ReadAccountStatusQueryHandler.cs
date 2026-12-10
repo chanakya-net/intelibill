@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Status;
@@ -16,7 +17,7 @@ public sealed class ReadAccountStatusQueryHandler(ISubscriptionStatusStore store
         var (statusClock, sessionClock) = clocks;
         return store.InProviderTransactionAsync<AccountSubscriptionStatusV1>(async token =>
         {
-            if (account == Guid.Empty || after == Guid.Empty) return SubscriptionStatusErrors.ShopNotCovered;
+            if (account == Guid.Empty || after == Guid.Empty) return Errors.Status.ShopNotFound;
             var grant = await ProviderStatusAuthority.LockAndAuthorizeAsync(store, sessionClock, caller, token);
             if (grant.IsError) return grant.Errors;
             await store.UseAccountAsync(account, token);

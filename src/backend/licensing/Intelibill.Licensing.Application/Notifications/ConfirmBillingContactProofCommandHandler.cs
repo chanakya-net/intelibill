@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Shared.Contracts.V1;
 
@@ -20,7 +21,7 @@ public sealed class ConfirmBillingContactProofCommandHandler(IBillingContactStor
             || !BillingContactEmailRule.IsValidEmail(request.VerifiedEmail)
             || string.IsNullOrWhiteSpace(request.ProofToken))
         {
-            return Task.FromResult<ErrorOr<BillingContactV1>>(NotificationErrors.ContactInvalid);
+            return Task.FromResult<ErrorOr<BillingContactV1>>(Errors.Notifications.ContactInvalid);
         }
 
         return store.ConfirmStandaloneProofAsync(

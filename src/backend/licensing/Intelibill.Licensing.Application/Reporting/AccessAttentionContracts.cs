@@ -265,10 +265,3 @@ public interface IAccessAttentionReader
         int take,
         CancellationToken ct);
 }
-
-public static class AccessAttentionErrors
-{
-    public static Error InvalidFilter => Error.Validation(
-        "Reporting.InvalidAccessAttentionFilter",
-        "Choose a supported access attention filter, valid identifiers and bounded duration windows.");
-}

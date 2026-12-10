@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 
 namespace Intelibill.Licensing.Application.Grants;
@@ -26,7 +27,7 @@ public sealed class GrantComplimentaryAccessCommandHandler(IComplimentaryGrantSt
         if (await ComplimentaryGrantAuthority.AuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token) is { } denied)
             return denied;
         var facts = Validate(account, request);
-        if (facts is null) return ComplimentaryGrantErrors.Invalid;
+        if (facts is null) return Errors.Grant.Invalid;
         var digest = ComplimentaryGrantSource.Digest(account, request!.OperationKey, facts, request.ExpectedVersion, request.SourceHash!);
 
         await store.EnterAsync(caller.AdminId, account, token);
@@ -37,14 +38,14 @@ public sealed class GrantComplimentaryAccessCommandHandler(IComplimentaryGrantSt
         if (await store.ReadAsync(account, request.OperationKey, token) is { } previous)
             return previous.AdminId == caller.AdminId && previous.PayloadDigest == digest
                 ? new ComplimentaryGrantOutcome(ComplimentaryGrantSource.Result(previous), Created: false)
-                : ComplimentaryGrantErrors.PayloadMismatch;
+                : Errors.Grant.PayloadMismatch;
 
         // A preview made before any later grant is stale, whatever else changed since.
-        if (await store.ReadRevisionAsync(account, token) != request.ExpectedVersion) return ComplimentaryGrantErrors.VersionConflict;
+        if (await store.ReadRevisionAsync(account, token) != request.ExpectedVersion) return Errors.Grant.VersionConflict;
         var source = await ComplimentaryGrantSource.ReadAsync(store, reader, account, facts, Instant(), token);
         if (source.IsError) return source.Errors;
         if (source.Value.Revision != request.ExpectedVersion || source.Value.Hash != request.SourceHash)
-            return ComplimentaryGrantErrors.VersionConflict;
+            return Errors.Grant.VersionConflict;
         var coverage = await store.ReadShopCoverageAsync(account, source.Value.Shops, facts.StartsAt, facts.EndsAt, null, token);
         if (ComplimentaryGrantShopPolicy.Check(coverage, facts.ShopIds.Length) is { } refused) return refused;
 

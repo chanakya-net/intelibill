@@ -1,7 +1,7 @@
 using System.Net.Http.Headers;
 using ErrorOr;
 using Intelibill.Licensing.Api.Http;
-using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Infrastructure.Billing;
 using Intelibill.Shared.Contracts.V1;
@@ -27,7 +27,7 @@ public sealed class ShopAffiliationDeliveryController(IShopAffiliationDeliveryVe
             || await SignedJsonBody.ReadAsync<ShopAffiliationDecisionV1>(Request, proof.Digest,
                 ShopAffiliationDeliveryV1.MaximumBodyBytes, ct) is not { } decision
             || !IsValid(decision))
-            return LicensingProblems.MerchantProblem(HttpContext, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
+            return LicensingProblems.MerchantProblem(HttpContext, StatusCodes.Status401Unauthorized, Errors.Billing.DelegationInvalid);
 
         var result = await bus.InvokeAsync<ErrorOr<ShopAffiliationAcknowledgementV1>>(
             new ApplyShopAffiliationDecisionCommand(decision, proof), ct);

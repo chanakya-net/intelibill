@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Subscriptions;
@@ -14,7 +15,7 @@ public sealed class RecoverSubscriptionCancellationQueryHandler(IBillingDelegati
         {
             var receipt = await store.FindReceiptAsync(account, key, token);
             return receipt is { Kind: CancellationReceipt.ScheduleKind } && receipt.ActorId == proof.ActorId
-                && receipt.TermId == term ? receipt.Scheduled(account, key) : SubscriptionCancellationErrors.Missing;
+                && receipt.TermId == term ? receipt.Scheduled(account, key) : Errors.Billing.CancellationNotFound;
         }, ct);
     }
 }

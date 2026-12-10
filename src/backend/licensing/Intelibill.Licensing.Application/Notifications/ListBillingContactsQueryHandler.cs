@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Notifications;
@@ -17,7 +18,7 @@ public sealed class ListBillingContactsQueryHandler(IBillingDelegationAccess acc
             || accountId == Guid.Empty
             || after == Guid.Empty)
         {
-            return Task.FromResult<ErrorOr<BillingContactsPageV1>>(BillingDelegationErrors.Invalid);
+            return Task.FromResult<ErrorOr<BillingContactsPageV1>>(Errors.Billing.DelegationInvalid);
         }
 
         return access.ExecuteAsync(

@@ -1,7 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
-using Intelibill.Licensing.Application.Payments;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Reporting;
@@ -20,9 +20,9 @@ public sealed class ReadMerchantOrderLookupQueryHandler(IBillingDelegationAccess
         {
             if (input.SessionId == Guid.Empty || input.Request is not { Purpose: null or "history" } ||
                 proof.AccountId is not { } account)
-                return CheckoutOrderErrors.Invalid;
+                return Errors.Billing.CheckoutInvalid;
             var membership = await accounts.FindAsync(account, proof.ActorId, token);
-            if (membership is null) return CheckoutOrderErrors.Missing;
+            if (membership is null) return Errors.Billing.CheckoutNotFound;
             var scope = new BillingLookupScope("orders", "history", account, proof.ActorId, input.SessionId, false,
                 (int)membership.Role);
             return await BillingLookupPages.ReadAsync(reader, cursors.Protector, clock, scope, input.Request, token);

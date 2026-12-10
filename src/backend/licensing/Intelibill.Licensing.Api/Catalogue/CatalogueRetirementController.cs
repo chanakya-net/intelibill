@@ -3,6 +3,7 @@ using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Catalogue;
+using Intelibill.Licensing.Application.Common.Errors;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
@@ -28,7 +29,7 @@ public sealed class CatalogueRetirementController(IMessageBus bus, AdminSignInHt
         if (body.Refusal is not null) return body.Refusal;
         var caller = body.Caller!;
         if (!MatchesSession(HttpContext, caller))
-            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
         var command = new RetirePlanVersionCommand(caller, planId, versionId, body.Value);
         // The retirement completes even if the client disconnects, so a confirmed change is never half-applied: it
         // ignores the request token.
@@ -39,7 +40,7 @@ public sealed class CatalogueRetirementController(IMessageBus bus, AdminSignInHt
     public async Task<IResult> RecoverAsync([FromRoute] Guid operationKey)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
-            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new RecoverPlanRetirementQuery(caller, operationKey);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<PlanRetirementView>>(query, HttpContext.RequestAborted));
     }

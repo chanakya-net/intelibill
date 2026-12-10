@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 
 namespace Intelibill.Licensing.Application.Reporting;
@@ -26,14 +27,14 @@ public sealed class ReadAccountTimelineQueryHandler(ISubscriptionStatusStore sto
             var cursor = ReportingCursor.Decode(cursors.Protector, after, Kind, account, shop);
             if (!ReportingReadScope.ValidPage(account, shop, limit) || cursor.IsError ||
                 cursor.Value is { FenceAt: null } or { FenceKey: null } or { FenceCount: null } or { LastAt: null } or { LastKey: null })
-                return ReportingErrors.InvalidPage;
-            if (cursor.Value is { } prior && !prior.SameView(partitions.Value)) return ReportingErrors.Restart;
+                return Errors.Reporting.InvalidPage;
+            if (cursor.Value is { } prior && !prior.SameView(partitions.Value)) return Errors.Reporting.Restart;
             await store.UseAccountAsync(account, token);
-            if (!await reader.AccountExistsAsync(account, token)) return ReportingErrors.NotFound;
+            if (!await reader.AccountExistsAsync(account, token)) return Errors.Reporting.NotFound;
             if (shop is { } named && await reader.ReadRosterAsync(account, named, null, 1, token) is null)
-                return ReportingErrors.NotFound;
+                return Errors.Reporting.NotFound;
             var read = await reader.ReadTimelineAsync(Query(account, shop, partitions.Value, cursor.Value, limit), token);
-            if (cursor.Value is { } seen && seen.FenceCount != read.FenceCount) return ReportingErrors.Restart;
+            if (cursor.Value is { } seen && seen.FenceCount != read.FenceCount) return Errors.Reporting.Restart;
             return Build(account, shop, partitions.Value, limit, cursor.Value, read);
         }, ct);
     }

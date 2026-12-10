@@ -85,11 +85,3 @@ public interface ISubscriptionStatusStore
     /// <summary>Fences live authority for a read-only transaction without serializing other readers.</summary>
     Task<(AdminIdentity? Actor, AdminSession? Session)> LockProviderForReadAsync(AdminSessionCaller caller, CancellationToken ct);
 }
-
-public static class SubscriptionStatusErrors
-{
-    public static Error ShopNotCovered => Error.NotFound("Status.ShopNotFound", "No status exists for that shop in this account.");
-    public static Error ProviderDenied => Error.Forbidden("Status.AccessDenied",
-        "Only Support, Billing or Licensing Manager administrators can read access status.");
-    public static Error Unavailable => Error.Failure("Status.Unavailable", "Access status is temporarily unavailable.");
-}

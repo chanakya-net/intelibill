@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using ErrorOr;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Restrictions;
@@ -49,18 +48,6 @@ public sealed record SuspensionReleaseStatus(Guid Id, long Version, DateTimeOffs
     string Propagation, IReadOnlyList<SuspensionDelivery> Shops);
 
 public sealed record SuspensionOutcome(SuspensionStatus Status, bool Created);
-
-public static class SuspensionErrors
-{
-    public static readonly Error Invalid = Error.Validation("Suspension.Invalid", "Select a scope and mode, and complete the suspension details.");
-    public static readonly Error InvalidRelease = Error.Validation("Suspension.InvalidRelease", "Enter a reason and confirm the current release preview.");
-    public static readonly Error Denied = Error.Forbidden("Suspension.AccessDenied");
-    public static readonly Error RecentMfa = Error.Forbidden("Suspension.RecentMfaRequired", "Sign in again with MFA before changing a suspension.");
-    public static readonly Error Missing = Error.NotFound("Suspension.NotFound");
-    public static readonly Error Conflict = Error.Conflict("Suspension.VersionConflict", "The selected scope or its impact changed. Preview it again.");
-    public static readonly Error AlreadySuspended = Error.Conflict("Suspension.AlreadySuspended", "This scope already has a saved suspension.");
-    public static readonly Error PayloadMismatch = Error.Conflict("Suspension.PayloadMismatch");
-}
 
 internal static class SuspensionInput
 {

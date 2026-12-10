@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Restrictions;
@@ -16,9 +17,9 @@ public sealed class ClosureProposalViews(IClosureStore store, ApplicationClock c
         var proposal = await store.ProposalAsync(account, id, now, ct);
         var target = proposal?.Targets.SingleOrDefault(row => row.ShopId == shop && row.AffiliationRequestId == affiliation);
         if (proposal is null || target is null || proposal.ExpiresAt <= now || await store.AccountClosedAsync(account, ct))
-            return ShopClosureErrors.ProposalUnavailable;
+            return Errors.Closure.ProposalUnavailable;
         if ((await store.TargetsAsync(account, shop, ct)).SingleOrDefault() != target)
-            return ShopClosureErrors.Stale;
+            return Errors.Closure.ReviewChanged;
         var notices = await store.ReadNoticesAsync(account, proposal.Id, ct);
         return new OwnerClosureProposalV1(proposal.Id, account, proposal.ScopeDigest, proposal.ExpiresAt, proposal.Targets.Length,
             target, notices.Contains(shop));

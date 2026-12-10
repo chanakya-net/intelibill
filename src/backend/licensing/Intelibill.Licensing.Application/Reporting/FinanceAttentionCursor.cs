@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Reporting;
 
@@ -70,7 +71,7 @@ public sealed record FinanceAttentionCursor(
             && cursor.Session == caller.SessionId
             && cursor.Account == selection.Account
             && string.Equals(cursor.Kind, selection.Kind, StringComparison.Ordinal);
-        return valid ? cursor : ReportingErrors.InvalidPage;
+        return valid ? cursor : Errors.Reporting.InvalidPage;
     }
 }
 
@@ -87,7 +88,7 @@ public sealed record FinanceAttentionSelection(
         {
             if (!Guid.TryParseExact(text, "D", out var parsed) || parsed == Guid.Empty)
             {
-                return FinanceAttentionErrors.InvalidFilter;
+                return Errors.Reporting.InvalidAttentionFilter;
             }
 
             account = parsed;
@@ -98,7 +99,7 @@ public sealed record FinanceAttentionSelection(
         {
             if (!FinanceAttentionKinds.All.Contains(rawKind, StringComparer.Ordinal))
             {
-                return FinanceAttentionErrors.InvalidFilter;
+                return Errors.Reporting.InvalidAttentionFilter;
             }
 
             kind = rawKind;
@@ -109,7 +110,7 @@ public sealed record FinanceAttentionSelection(
             && (!int.TryParse(size, NumberStyles.None, CultureInfo.InvariantCulture, out limit)
                 || limit is < 1 or > ReportingPartitions.MaxPageSize))
         {
-            return ReportingErrors.InvalidPage;
+            return Errors.Reporting.InvalidPage;
         }
 
         return new FinanceAttentionSelection(account, kind, limit);

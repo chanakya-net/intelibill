@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.BillingAccounts;
@@ -24,7 +25,7 @@ public sealed class ListBillingAccountsQueryHandler(IBillingDelegationAccess acc
             await scope.UseAccountAsync(id, cancellationToken);
             // A membership the actor can see must name an account it can read; anything else fails closed.
             if (await store.FindAsync(id, scope.ActorId, cancellationToken) is not { } account)
-                return BillingDelegationErrors.StorageUnavailable;
+                return Errors.Billing.DelegationUnavailable;
             accounts.Add(CreateBillingAccountCommandHandler.ToContract(account));
         }
         return new BillingAccountListV1([.. accounts],

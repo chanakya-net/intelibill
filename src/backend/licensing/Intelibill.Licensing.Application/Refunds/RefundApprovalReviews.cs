@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Refunds;
@@ -21,11 +22,11 @@ public sealed class RefundApprovalReviews(IRefundApprovalStore store, RefundAppr
         // A reviewed preview that no longer matches is stale before any amount or treatment judgement.
         var digest = access is null ? null : RefundAccessPolicy.Digest(source, target, access, amount, ledger);
         if (expectedVersion is { } version && (version != ledger.Revision || digest != expectedDigest))
-            return RefundApprovalErrors.PreviewStale;
-        if (access is null) return RefundApprovalErrors.TreatmentUnavailable;
+            return Errors.Refund.PreviewStale;
+        if (access is null) return Errors.Refund.AccessTreatmentUnavailable;
 
         var remaining = source.PaymentAmountPaise - ledger.OccupiedPaise;
-        if (amount > source.RequestedAmountPaise || amount > remaining) return RefundApprovalErrors.AmountExceeds(remaining);
+        if (amount > source.RequestedAmountPaise || amount > remaining) return Errors.Refund.AmountExceedsRemaining(remaining);
         return new RefundApprovalPreview(source.AccountId, source.RefundRequestId, source.OrderId, source.ConfirmationId,
             RefundRequestsV1.Requested, source.PaymentAmountPaise, source.RequestedAmountPaise, ledger.OccupiedPaise,
             remaining, amount, remaining - amount, source.Currency, source.AttemptId is null ? "Manual" : "Online",

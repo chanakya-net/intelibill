@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 
 namespace Intelibill.Licensing.Application.Coverage;
@@ -16,7 +17,7 @@ public sealed class PreviewCoverageExceptionCommandHandler(ICoverageReplacementE
             if (await CoverageAdminAuthority.AuthorizeAsync(store, clocks.Session, caller, recentMfa: false, token)
                 is { Error: { } denied })
                 return denied;
-            if (account == Guid.Empty || exceptionId == Guid.Empty) return CoverageReplacementExceptionErrors.Invalid;
+            if (account == Guid.Empty || exceptionId == Guid.Empty) return Errors.Coverage.ExceptionInvalid;
             await store.EnterAdminAsync(caller.AdminId, caller.SessionId, account, token);
             var now = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
             return await store.PreviewAdminAsync(account, exceptionId, now, token);

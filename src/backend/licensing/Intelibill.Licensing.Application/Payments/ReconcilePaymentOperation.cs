@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Payments;
@@ -30,7 +31,7 @@ public sealed partial class ReconcilePaymentOperation(
             {
                 var attempt = await store.FindAttemptAsync(lease.AccountId, lease.AttemptId, false, token);
                 if (attempt is null)
-                    return CheckoutPaymentErrors.Missing;
+                    return Errors.Billing.PaymentNotFound;
                 return (attempt, await store.HasVerifiedPaymentAsync(lease.AttemptId, token));
             }, ct);
         return loaded.IsError ? loaded.Errors : await ReconcileAsync(loaded.Value.Attempt, loaded.Value.Verified, lease, Claim.None, ct);
@@ -107,13 +108,13 @@ public sealed partial class ReconcilePaymentOperation(
 
         var stored = await store.FindAttemptAsync(attempt.AccountId, attempt.AttemptId, false, ct);
         if (stored is null)
-            return CheckoutPaymentErrors.Missing;
+            return Errors.Billing.PaymentNotFound;
 
         if (observed.Session is { } found && stored.ProviderOrderReference is null)
         {
             var now = BillingAccountRules.StorageInstant(clock.GetUtcNow());
             if (!await store.RecordSessionAsync(stored, found, now, ct))
-                return CheckoutPaymentErrors.Busy;
+                return Errors.Billing.PaymentStorageBusy;
             await store.AppendEventAsync(stored, PaymentEventKinds.SessionRecorded, null, now, ct);
             stored = stored with { ProviderOrderReference = found.ProviderOrderReference };
         }

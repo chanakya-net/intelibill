@@ -4,6 +4,7 @@ using Intelibill.Licensing.Api.Bootstrap;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Catalogue;
+using Intelibill.Licensing.Application.Common.Errors;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
@@ -46,7 +47,7 @@ public sealed class CataloguePublicationController(IMessageBus bus, AdminSignInH
     public async Task<IResult> ReadHistoryAsync([FromQuery] Guid? after)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
-            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new ReadCatalogueHistoryQuery(caller, after);
         var page = await bus.InvokeAsync<ErrorOr<CatalogueHistoryPage>>(query, HttpContext.RequestAborted);
         return page.IsError ? LicensingProblems.Problem(HttpContext, page.FirstError) : Results.Ok(page.Value);
@@ -56,7 +57,7 @@ public sealed class CataloguePublicationController(IMessageBus bus, AdminSignInH
     public async Task<IResult> RecoverAsync([FromRoute] Guid operationKey)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
-            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new RecoverCataloguePublicationQuery(caller, operationKey);
         return Respond(await bus.InvokeAsync<ErrorOr<CataloguePublicationView>>(query, HttpContext.RequestAborted));
     }

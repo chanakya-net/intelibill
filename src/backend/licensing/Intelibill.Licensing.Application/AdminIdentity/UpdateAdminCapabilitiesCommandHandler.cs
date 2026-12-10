@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Audit;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.AdminIdentities;
@@ -33,24 +34,24 @@ public sealed class UpdateAdminCapabilitiesCommandHandler(IAdminCapabilitiesStor
     {
         if (request is not { Confirmed: true, ExpectedVersion: > 0 }
             || !AdminCapabilityNames.TryParse(request.Capabilities, out var grants)
-            || AdminCapabilityErrors.ParseReason(request.Reason) is not { } reason)
+            || AdminCapabilityReasons.ParseReason(request.Reason) is not { } reason)
             return AdminCapabilityAccess.Deny(store, audit, caller, now,
-                (AdminCapabilityErrors.Invalid, AuditReason.RequestRejected));
+                (Errors.Admin.CapabilityUpdateInvalid, AuditReason.RequestRejected));
         if (target is not { DeactivatedAt: null })
             return AdminCapabilityAccess.Deny(store, audit, caller, now,
-                (AdminCapabilityErrors.TargetUnavailable, AuditReason.ScopeUnavailable));
+                (Errors.Admin.CapabilityTargetUnavailable, AuditReason.ScopeUnavailable));
         if (target.Version != request.ExpectedVersion)
             return AdminCapabilityAccess.Deny(store, audit, caller, now,
-                (AdminCapabilityErrors.VersionConflict, AuditReason.RequestRejected));
+                (Errors.Admin.CapabilityVersionConflict, AuditReason.RequestRejected));
         if (target.Capabilities == grants && !request.Disable) return AdminCapabilityAccess.ToRow(target, caller.AdminId);
 
         var owner = grants.HasFlag(AdminCapability.PlatformOwner);
         if (owner && !target.IsPlatformOwner && (target.MfaEnrolledAt is null || request.Disable))
             return AdminCapabilityAccess.Deny(store, audit, caller, now,
-                (AdminCapabilityErrors.OwnerNeedsMfa, AuditReason.RequestRejected));
+                (Errors.Admin.OwnerRequiresMfa, AuditReason.RequestRejected));
         if (target.IsPlatformOwner && (!owner || request.Disable) && !await store.HasOtherRecoverableOwnerAsync(target.Id, token))
             return AdminCapabilityAccess.Deny(store, audit, caller, now,
-                (AdminCapabilityErrors.LastOwner, AuditReason.LastRecoverableOwner));
+                (Errors.Admin.CapabilityLastRecoverableOwner, AuditReason.LastRecoverableOwner));
 
         var sessions = await store.LockTargetSessionsAsync(target.Id, token);
         now = clock.Time.GetUtcNow();
@@ -71,9 +72,9 @@ public sealed class UpdateAdminCapabilitiesCommandHandler(IAdminCapabilitiesStor
         AdminSessionCaller caller, AdminSession session, DateTimeOffset now)
     {
         if (now >= caller.AccessExpiresAt || !session.IsLiveAt(now))
-            return (AdminRefreshErrors.SessionEnded, AuditReason.ScopeUnavailable);
+            return (Errors.Admin.SessionEnded, AuditReason.ScopeUnavailable);
         if (!new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now))
-            return (AdminCapabilityErrors.RecentMfa, AuditReason.RecentMfaRequired);
+            return (Errors.Admin.CapabilityRecentMfaRequired, AuditReason.RecentMfaRequired);
         return null;
     }
 

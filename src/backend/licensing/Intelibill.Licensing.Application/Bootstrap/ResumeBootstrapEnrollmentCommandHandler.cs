@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Audit;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.Bootstrap;
@@ -19,10 +20,10 @@ public sealed class ResumeBootstrapEnrollmentCommandHandler(IBootstrapStore stor
         {
             var normalized = BootstrapValidation.NormalizeEmail(email);
             if (state.OwnerId is not { } ownerId || !string.Equals(state.AdminOrigin, origin, StringComparison.Ordinal))
-                return BootstrapErrors.ResumeRefused;
+                return Errors.Bootstrap.ResumeRefused;
 
             var owner = await store.LockPendingOwnerAsync(ownerId, token);
-            if (owner is null) return BootstrapErrors.ResumeRefused;
+            if (owner is null) return Errors.Bootstrap.ResumeRefused;
 
             // Verify against the same stored hash for every well-formed password so email
             // mismatches do not expose the enrolled address through a cheap path.
@@ -32,7 +33,7 @@ public sealed class ResumeBootstrapEnrollmentCommandHandler(IBootstrapStore stor
             {
                 store.Add(audit.Create(BootstrapAuditAction.ResumeRefused, now, AuditActor.Unauthenticated,
                     AuditReason.EnrollmentProofInvalid, ownerId));
-                return BootstrapErrors.ResumeRefused;
+                return Errors.Bootstrap.ResumeRefused;
             }
 
             await store.RevokeEnrollmentAsync(ownerId, now, token);

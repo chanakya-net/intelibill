@@ -1,6 +1,6 @@
 using System.Globalization;
 using ErrorOr;
-using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 
 namespace Intelibill.Licensing.Application.Reporting;
@@ -26,7 +26,7 @@ public sealed class ReadMoneyReportQueryHandler(ISubscriptionStatusStore store, 
         {
             var grant = await ReportingReadScope.AuthorizeUntilAsync(store, clocks.Session, caller, token);
             if (grant.IsError) return grant.Errors;
-            if (!grant.Value.Partitions.Contains(ReportingPartitions.Finance)) return MoneyReportErrors.FinanceDenied;
+            if (!grant.Value.Partitions.Contains(ReportingPartitions.Finance)) return Errors.Reporting.FinanceDenied;
             var selection = MoneyReportSelection.Parse(request);
             if (selection.IsError) return selection.Errors;
             var cursor = BillingMoneyReportCursor.Decode(cursors.Protector, request.After, caller, selection.Value);
@@ -36,11 +36,11 @@ public sealed class ReadMoneyReportQueryHandler(ISubscriptionStatusStore store, 
                 cursor.Value?.Cutoff ?? SubscriptionStatusProjection.EvaluationInstant(clocks.Status));
             var read = await reader.ReadSelectionAsync(filter, token);
             if (read.IsError) return read.Errors;
-            if (cursor.Value is { } prior && prior.Fence != read.Value.Fence) return ReportingErrors.Restart;
+            if (cursor.Value is { } prior && prior.Fence != read.Value.Fence) return Errors.Reporting.Restart;
             var rows = await reader.ReadPageAsync(filter, cursor.Value?.Last, s.Limit + 1, token);
             if (rows.IsError) return rows.Errors;
             // A session that ended while the read waited never receives the finance facts it gathered.
-            if (clocks.Session.GetUtcNow() >= grant.Value.Deadline) return AdminRefreshErrors.SessionEnded;
+            if (clocks.Session.GetUtcNow() >= grant.Value.Deadline) return Errors.Admin.SessionEnded;
             return Build(filter, s.Limit, read.Value, rows.Value);
         }, ct);
     }

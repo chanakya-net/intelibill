@@ -2,6 +2,7 @@ using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Restrictions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -91,7 +92,7 @@ public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) 
         || Guid.TryParse(header.ToString(), out var sessionId) && sessionId == caller.SessionId;
 
     private static IResult InvalidSession(HttpContext context) =>
-        LicensingProblems.Problem(context, AdminRefreshErrors.SessionEnded);
+        LicensingProblems.Problem(context, Errors.Admin.SessionEnded);
 
     private static IResult Respond<T>(HttpContext context, ErrorOr<T> result, int status = 200)
     {

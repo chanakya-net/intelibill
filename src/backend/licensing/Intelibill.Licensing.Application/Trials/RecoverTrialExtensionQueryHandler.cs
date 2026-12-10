@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 
 namespace Intelibill.Licensing.Application.Trials;
@@ -16,7 +17,7 @@ public sealed class RecoverTrialExtensionQueryHandler(ITrialExtensionStore store
             await store.EnterAsync(caller.AdminId, account, token);
             var receipt = await store.ReadAsync(account, operationKey, token);
             return receipt is not null && receipt.AdminId == caller.AdminId && receipt.Result.ShopId == shop
-                ? receipt.Result : TrialExtensionErrors.OperationNotFound;
+                ? receipt.Result : Errors.TrialExtension.OperationNotFound;
         }, ct);
     }
 }

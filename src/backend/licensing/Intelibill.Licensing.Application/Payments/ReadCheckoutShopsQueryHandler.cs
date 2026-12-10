@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Payments;
@@ -13,14 +14,14 @@ public sealed class ReadCheckoutShopsQueryHandler(IBillingDelegationAccess acces
         return access.ExecuteAsync<CheckoutShopPageV1>(proof, async (_, token) =>
         {
             if (after == Guid.Empty)
-                return CheckoutOrderErrors.Invalid;
+                return Errors.Billing.CheckoutInvalid;
             if (order is { } id)
             {
                 var retained = await store.FindAsync(account, id, false, token);
                 if (retained is null)
-                    return CheckoutOrderErrors.Missing;
+                    return Errors.Billing.CheckoutNotFound;
                 if (!await store.MayAccessQuoteAsync(retained.Quote, proof.ActorId, token))
-                    return BillingDelegationErrors.Denied;
+                    return Errors.Billing.AccountAccessDenied;
             }
             return await store.PageAsync(account, order, after, token);
         }, ct);

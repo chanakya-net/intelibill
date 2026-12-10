@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Shared.Contracts.V1;
@@ -16,29 +17,29 @@ public sealed class ResolveCapacityReductionCommandHandler(IBillingDelegationAcc
         var (proof, account, term, scheduleId, request) = message;
         return access.ExecuteAsync<ScheduledCapacityReductionV1>(proof, async (_, token) =>
         {
-            if (!request.IsValid()) return CapacityReductionErrors.Invalid;
+            if (!request.IsValid()) return Errors.Billing.CapacityReductionInvalid;
             var hash = CapacityReductionsV1.ResolveHash(term, scheduleId, request);
             if (await store.FindResolutionByOperationAsync(account, request.OperationKey, token) is { } prior)
             {
                 if (prior.ActorId != proof.ActorId || prior.ScheduleId != scheduleId || prior.RequestHash != hash)
-                    return BillingAccountErrors.PayloadMismatch;
+                    return Errors.Billing.OperationPayloadMismatch;
                 return (await store.FindScheduleAsync(account, term, scheduleId, token)) is { Schedule: var replay }
-                    ? replay : CapacityReductionErrors.NotFound;
+                    ? replay : Errors.Billing.CapacityReductionNotFound;
             }
 
             if (await store.FindScheduleAsync(account, term, scheduleId, token) is not { Schedule: var schedule })
-                return CapacityReductionErrors.NotFound;
+                return Errors.Billing.CapacityReductionNotFound;
             if (schedule.SnapshotHash != request.SnapshotHash || schedule.ResolutionGeneration != request.ExpectedGeneration)
-                return CapacityReductionErrors.SourceChanged;
+                return Errors.Billing.CapacityReductionSourceChanged;
             if (schedule.State != "NeedsResolution")
-                return CapacityReductionErrors.SourceChanged;
+                return Errors.Billing.CapacityReductionSourceChanged;
 
             var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
             var source = await quotes.SourceAsync(account, term, now, token);
             if (source is not { CompleteEvidence: true, Superseded: false, Closed: false, CancellationRevision: var rev } ||
                 rev % 2 != 0 || source.Hash() != schedule.SourceHash || source.Suspended != schedule.SuspensionDisclosed ||
                 now >= schedule.RenewalEndsAt)
-                return CapacityReductionErrors.SourceChanged;
+                return Errors.Billing.CapacityReductionSourceChanged;
 
             var frozenShops = await store.ScheduleShopsAsync(account, scheduleId, token);
             var live = await observer.ObserveAsync(account, term, source.Shops, token);
@@ -47,7 +48,7 @@ public sealed class ResolveCapacityReductionCommandHandler(IBillingDelegationAcc
 
             var queued = await store.ResolveAndQueueAsync(schedule, frozenShops, live.Value, proof.ActorId,
                 request.OperationKey, hash, proof.ReplayId, now, token);
-            if (!queued) return CapacityReductionErrors.SourceChanged;
+            if (!queued) return Errors.Billing.CapacityReductionSourceChanged;
             return (await store.FindScheduleAsync(account, term, scheduleId, token))!.Schedule;
         }, ct);
     }

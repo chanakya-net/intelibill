@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Licensing.Domain.Policies;
 
@@ -28,13 +29,13 @@ public sealed class SavePlanDraftCommandHandler(ICatalogueDraftStore store, Appl
                 if (plan is null && request!.SourceVersionId is null)
                     return Create(planId, kind, facts, caller.AdminId, now);
                 if (plan is null || draft is not null || request!.SourceVersionId is not { } sourceId)
-                    return CatalogueErrors.VersionConflict;
+                    return Errors.Catalogue.DraftVersionConflict;
                 return await CreateSuccessorAsync(plan, kind, facts, sourceId, request.SourceExpectedVersion, caller, ct);
             }
-            if (plan is null || draft is null) return CatalogueErrors.DraftNotFound;
-            if (plan.Kind != kind) return CatalogueErrors.KindFixed;
+            if (plan is null || draft is null) return Errors.Catalogue.DraftNotFound;
+            if (plan.Kind != kind) return Errors.Catalogue.PlanKindFixed;
             if (!CatalogueAuthority.Targets(draft.Id, draft.Revision, request!.ExpectedDraftVersionId, expected))
-                return CatalogueErrors.VersionConflict;
+                return Errors.Catalogue.DraftVersionConflict;
             draft.Revise(facts, caller.AdminId, now);
             store.Add(CatalogueDraftChange.For(draft));
             return new PlanDraftSaved(CatalogueDraftViews.ToItem(plan, draft), Created: false);
@@ -44,9 +45,9 @@ public sealed class SavePlanDraftCommandHandler(ICatalogueDraftStore store, Appl
     private async Task<ErrorOr<PlanDraftSaved>> CreateSuccessorAsync(Plan plan, PlanKind kind, PlanDraftFacts facts,
         Guid sourceId, int? sourceExpectedVersion, AdminSessionCaller caller, CancellationToken token)
     {
-        if (plan.Kind != kind) return CatalogueErrors.KindFixed;
+        if (plan.Kind != kind) return Errors.Catalogue.PlanKindFixed;
         var source = await store.ReadPlanSourceAsync(plan.Id, sourceId, token);
-        if (source is null || source.Revision != sourceExpectedVersion) return CatalogueErrors.VersionConflict;
+        if (source is null || source.Revision != sourceExpectedVersion) return Errors.Catalogue.DraftVersionConflict;
         var number = await store.NextPlanVersionNumberAsync(plan.Id, token);
         var now = clock.GetUtcNow();
         var draft = source.Successor(Guid.CreateVersion7(now), number, facts, caller.AdminId, now);
@@ -72,7 +73,7 @@ public sealed class SavePlanDraftCommandHandler(ICatalogueDraftStore store, Appl
             || CatalogueDraftViews.ParseKind(request.Kind) is not { } kind
             || !CatalogueAuthority.ValidSource(expected, request.SourceVersionId, request.SourceExpectedVersion)
             || !CatalogueAuthority.ValidTarget(expected, request.ExpectedDraftVersionId))
-            return CatalogueErrors.DraftInvalid;
+            return Errors.Catalogue.DraftInvalid;
         var facts = new PlanDraftFacts(request.Name ?? string.Empty, request.MonthlyPricePaise,
             request.AnnualPricePaise, request.IncludedShops, request.MembersPerShop, request.ExtraShopsOffered,
             request.ExtraShopMonthlyPricePaise, request.ExtraShopAnnualPricePaise, request.CustomerTermsVersion,

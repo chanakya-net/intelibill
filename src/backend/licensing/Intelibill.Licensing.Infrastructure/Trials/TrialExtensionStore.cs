@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Entitlements;
 using System.Data;
@@ -30,17 +31,17 @@ internal sealed partial class TrialExtensionStore(LicensingDbContext db, ILogger
         }
         catch (Exception error) when (SqlState(error) is PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected)
         {
-            return TrialExtensionErrors.Busy;
+            return Errors.TrialExtension.Busy;
         }
         catch (Exception error) when (SqlState(error) is PostgresErrorCodes.UniqueViolation)
         {
-            return TrialExtensionErrors.VersionConflict;
+            return Errors.TrialExtension.VersionConflict;
         }
         catch (Exception error) when (error is NpgsqlException or TimeoutException or InvalidOperationException { InnerException: NpgsqlException })
         {
             ct.ThrowIfCancellationRequested();
             LogUnavailable(logger, SqlState(error) ?? error.GetType().Name);
-            return TrialExtensionErrors.Unavailable;
+            return Errors.TrialExtension.Unavailable;
         }
     }
 

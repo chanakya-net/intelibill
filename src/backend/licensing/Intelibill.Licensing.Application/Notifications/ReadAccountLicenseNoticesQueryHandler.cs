@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Shared.Contracts.V1;
@@ -24,7 +25,7 @@ public sealed class ReadAccountLicenseNoticesQueryHandler(
             || accountId == Guid.Empty
             || after == Guid.Empty)
         {
-            return Task.FromResult<ErrorOr<AccountLicenseNoticesV1>>(BillingDelegationErrors.Invalid);
+            return Task.FromResult<ErrorOr<AccountLicenseNoticesV1>>(Errors.Billing.DelegationInvalid);
         }
 
         // Delegation transaction already locks active Owner/Manager membership FOR SHARE.

@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Payments;
 
@@ -12,7 +13,7 @@ public sealed class RecoverPaymentReviewDecisionQueryHandler(IPaymentReviewDecis
         {
             var decision = await reviews.FindDecisionAsync(account, key, true, token);
             return decision is { } prior && prior.CaseId == id && prior.AdminId == caller.AdminId
-                ? prior : PaymentReviewErrors.OperationMissing;
+                ? prior : Errors.PaymentReview.OperationNotFound;
         }, ct);
     }
 }

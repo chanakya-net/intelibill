@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Shared.Contracts.V1;
@@ -27,7 +28,7 @@ public sealed class ReadProviderLicenseNoticesQueryHandler(
         return statusStore.InProviderTransactionAsync<ProviderNotificationsPageV1>(async token =>
         {
             if (accountId == Guid.Empty || after == Guid.Empty)
-                return NotificationErrors.InvalidCursor;
+                return Errors.Notifications.InvalidCursor;
 
             var grant = await AuthorizeProviderAsync(caller, token);
             if (grant.IsError)
@@ -68,11 +69,11 @@ public sealed class ReadProviderLicenseNoticesQueryHandler(
             || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
         {
-            return AdminRefreshErrors.SessionEnded;
+            return Errors.Admin.SessionEnded;
         }
 
         if ((actor.Capabilities & Readers) == 0)
-            return SubscriptionStatusErrors.ProviderDenied;
+            return Errors.Status.AccessDenied;
 
         return (actor.Capabilities & CommercialReaders) != 0;
     }

@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Payments;
 
 namespace Intelibill.Licensing.Application.Documents;
@@ -14,7 +15,7 @@ public sealed class RecoverBillingDocumentUploadQueryHandler(IManualPaymentStore
             {
                 var saved = await documents.FindOperationAsync(account, operationKey, token);
                 return saved?.View is { } view && view.UploadedBy == caller.AdminId && view.OrderId == order
-                    ? view : BillingDocumentErrors.OperationNotFound;
+                    ? view : Errors.BillingDocument.OperationNotFound;
             }, ct);
     }
 }

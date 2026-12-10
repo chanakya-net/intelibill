@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Status;
@@ -18,7 +19,7 @@ public sealed class ReadCustomerAccountStatusQueryHandler(
     {
         var (delegation, account, after) = message;
         if (delegation.AccountId != account || delegation.Action != SubscriptionStatusV1.AccountRead || after == Guid.Empty)
-            return Task.FromResult<ErrorOr<AccountSubscriptionStatusV1>>(BillingDelegationErrors.Invalid);
+            return Task.FromResult<ErrorOr<AccountSubscriptionStatusV1>>(Errors.Billing.DelegationInvalid);
 
         // The delegation transaction already holds the actor's live Owner/Manager membership FOR SHARE.
         return access.ExecuteAsync<AccountSubscriptionStatusV1>(delegation, async (_, token) =>

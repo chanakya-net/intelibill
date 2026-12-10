@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Domain.Entities;
 
@@ -18,12 +19,12 @@ internal static class SuspensionAuthority
         var now = sessionClock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now) ||
             actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
-            return AdminRefreshErrors.SessionEnded;
+            return Errors.Admin.SessionEnded;
         if (!actor.Capabilities.HasFlag(AdminCapability.SecurityAdministrator) &&
             (write || !actor.Capabilities.HasFlag(AdminCapability.Support)))
-            return SuspensionErrors.Denied;
+            return Errors.Suspension.AccessDenied;
         if (recentMfa && !new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now))
-            return SuspensionErrors.RecentMfa;
+            return Errors.Suspension.RecentMfaRequired;
         return session.MfaVerifiedAt;
     }
 }

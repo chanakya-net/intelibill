@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Coverage;
@@ -18,6 +19,6 @@ public sealed class DecideCoverageTransferConsentCommandHandler(IBillingDelegati
             token => store.CounterpartyAsync(account, transfer, token),
             (scope, token) => decision.IsValid()
                 ? store.DecideAsync(account, scope.ActorId, transfer, purpose, kind, decision, token)
-                : Task.FromResult<ErrorOr<CoverageTransferV1>>(CoverageTransferErrors.Invalid), ct);
+                : Task.FromResult<ErrorOr<CoverageTransferV1>>(Errors.Coverage.TransferInvalid), ct);
     }
 }

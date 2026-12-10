@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Domain.Policies;
@@ -29,7 +30,7 @@ public sealed class ReadShopLicenseNoticesQueryHandler(
             || shopId == Guid.Empty
             || after == Guid.Empty)
         {
-            return Task.FromResult<ErrorOr<ShopLicenseNoticesV1>>(BillingDelegationErrors.Invalid);
+            return Task.FromResult<ErrorOr<ShopLicenseNoticesV1>>(Errors.Billing.DelegationInvalid);
         }
 
         return access.ExecuteAsync<ShopLicenseNoticesV1>(

@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Licensing.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,6 @@ internal sealed class BillingAccountMembershipAuthority(LicensingDbContext db) :
             """).ToListAsync(cancellationToken);
         return roles is [var role] && BillingAccountRules.Allows((BillingAccountRole)role, action)
             ? Result.Success
-            : BillingDelegationErrors.Denied;
+            : Errors.Billing.AccountAccessDenied;
     }
 }

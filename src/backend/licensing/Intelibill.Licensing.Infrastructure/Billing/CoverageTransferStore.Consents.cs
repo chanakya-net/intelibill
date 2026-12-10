@@ -1,6 +1,5 @@
 using ErrorOr;
-using Intelibill.Licensing.Application.BillingAccounts;
-using Intelibill.Licensing.Application.Coverage;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
 using static Intelibill.Shared.Contracts.V1.CoverageTransfersV1;
@@ -13,19 +12,19 @@ internal sealed partial class CoverageTransferStore
         string kind, CoverageTransferDecisionV1 d, CancellationToken ct)
     {
         var now = EntitlementSnapshotsV1.Instant(clock);
-        if (await ProposalAsync(transfer, now, ct) is not { } p) return CoverageTransferErrors.NotFound;
+        if (await ProposalAsync(transfer, now, ct) is not { } p) return Errors.Coverage.TransferNotFound;
         if (account != (purpose == SourceBillingOwner ? p.SourceAccountId : p.DestinationAccountId) ||
             await OwnerAsync(account, actor, ct) is not { } owner)
-            return CoverageTransferErrors.PurposeDenied;
+            return Errors.Coverage.TransferPurposeDenied;
 
         var hash = DecisionHash(transfer, purpose, kind, d);
         if (await LookupDecisionAsync(account, actor, d.OperationKey, ct) is { } prior)
             return Replay(prior, hash, owner) ?? await ViewAsync(transfer, account, actor, now, ct);
 
-        if (p.ApprovalState is "Consuming" or "PendingActivation" or "Applied" or "NeedsReview") return CoverageTransferErrors.Changed;
+        if (p.ApprovalState is "Consuming" or "PendingActivation" or "Applied" or "NeedsReview") return Errors.Coverage.TransferChanged;
         if (d.ExpectedProposalRevision != p.ProposalRevision || d.ExpectedTermsDigest != p.TermsDigest ||
             d.ExpectedAuthorityRevision != owner.Revision)
-            return CoverageTransferErrors.Changed;
+            return Errors.Coverage.TransferChanged;
         var status = Status(purpose, await ConsentsAsync(transfer, ct));
         var generation = Generation(kind, status, p.Blocker);
         if (generation.IsError) return generation.Errors;
@@ -41,7 +40,7 @@ internal sealed partial class CoverageTransferStore
                 {p.ProposalRevision}, {p.TermsDigest}, {d.OperationKey}, {hash}, {now})
             ON CONFLICT DO NOTHING
             """, ct);
-        return inserted == 1 ? await ViewAsync(transfer, account, actor, now, ct) : CoverageTransferErrors.ConsentInvalid;
+        return inserted == 1 ? await ViewAsync(transfer, account, actor, now, ct) : Errors.Coverage.TransferConsentInvalid;
     }
 
     public async Task<ErrorOr<CoverageTransferV1>> RecoverDecisionAsync(Guid account, Guid actor, Guid transfer,
@@ -49,11 +48,11 @@ internal sealed partial class CoverageTransferStore
     {
         if (await LookupDecisionAsync(account, actor, key, ct) is not { } prior || prior.TransferId != transfer ||
             prior.Purpose != purpose)
-            return CoverageTransferErrors.NotFound;
+            return Errors.Coverage.TransferNotFound;
         return await OwnerAsync(account, actor, ct) is { } owner && owner.Id == prior.MemberId &&
             owner.Revision == prior.AuthorityRevision
             ? await ViewAsync(transfer, account, actor, EntitlementSnapshotsV1.Instant(clock), ct)
-            : CoverageTransferErrors.AuthorityChanged;
+            : Errors.Coverage.TransferAuthorityChanged;
     }
 
     /// <summary>
@@ -84,16 +83,16 @@ internal sealed partial class CoverageTransferStore
     // An identical retry returns the original receipt even after progress advanced, but only to the exact authority
     // that made it: an owner who lost and regained the role holds a new membership revision and must decide afresh.
     private static Error? Replay(PriorDecision prior, string hash, LiveOwner owner) =>
-        prior.Hash != hash ? BillingAccountErrors.PayloadMismatch
-        : prior.MemberId != owner.Id || prior.AuthorityRevision != owner.Revision ? CoverageTransferErrors.AuthorityChanged
+        prior.Hash != hash ? Errors.Billing.OperationPayloadMismatch
+        : prior.MemberId != owner.Id || prior.AuthorityRevision != owner.Revision ? Errors.Coverage.TransferAuthorityChanged
         : null;
 
     private static ErrorOr<int> Generation(string kind, CoverageTransferConsentStatusV1 status, string? blocker) => kind switch
     {
-        Accepted when blocker is not null => CoverageTransferErrors.Changed,
+        Accepted when blocker is not null => Errors.Coverage.TransferChanged,
         Accepted when status.Status is AwaitingConsent or Revoked or Stale => status.Generation + 1,
         Revoked when status.Status is Accepted or Stale => status.Generation,
-        _ => CoverageTransferErrors.ConsentInvalid,
+        _ => Errors.Coverage.TransferConsentInvalid,
     };
 
     private static string DecisionHash(Guid transfer, string purpose, string kind, CoverageTransferDecisionV1 d) =>

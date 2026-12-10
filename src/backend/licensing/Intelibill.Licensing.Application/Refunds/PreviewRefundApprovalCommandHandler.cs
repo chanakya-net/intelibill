@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Shared.Contracts.V1;
 
@@ -20,10 +21,10 @@ public sealed class PreviewRefundApprovalCommandHandler(IManualPaymentStore admi
             {
                 if (command is null || command.AmountPaise is <= 0 or > CheckoutOrdersV1.MaxPaise
                     || !RefundApprovalRules.HasDates(command.Treatment, command.EffectiveAt))
-                    return RefundApprovalErrors.Invalid;
+                    return Errors.Refund.ApprovalInvalid;
                 if (await store.SourceAsync(account, request, token) is not { } source)
-                    return RefundApprovalErrors.RequestMissing;
-                if (source.Decided) return RefundApprovalErrors.AlreadyDecided;
+                    return Errors.Refund.RequestNotFound;
+                if (source.Decided) return Errors.Refund.AlreadyDecided;
                 return await reviews.ReviewAsync(source, command.AmountPaise, command.Treatment!, command.EffectiveAt, token);
             }, ct);
     }

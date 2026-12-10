@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Coverage;
@@ -28,7 +29,7 @@ public sealed class ApproveCoverageTransferCommandHandler(ICoverageTransferAppro
         if (request is not { AcknowledgedAllocation: true, AcknowledgedHistoricalBillsStay: true,
                 AcknowledgedPermitsAndUnknownQueues: true } || request.OperationKey == Guid.Empty ||
             CoverageTransfersV1.NormalizeReason(request.Reason) is not { } reason)
-            return CoverageTransferErrors.Invalid;
+            return Errors.Coverage.TransferInvalid;
         request = request with { Reason = reason };
         var hash = CheckoutOrdersV1.Digest("coverage-transfer-approval/1", source, transfer, request);
         var prior = await InScopeAsync<StoredTransferApproval?>(caller, source, true,
@@ -40,18 +41,18 @@ public sealed class ApproveCoverageTransferCommandHandler(ICoverageTransferAppro
         var p = preview.Value;
         if (p.Blocker is not null || p.ReviewDigest != request.ExpectedReviewDigest || p.Treatment != request.Treatment ||
             p.CutoverAt != request.CutoverAt || p.SourcePaidThroughAt != request.PaidThroughAt)
-            return CoverageTransferErrors.Changed;
+            return Errors.Coverage.TransferChanged;
         var check = await authority.CheckForReviewAsync(transfer, p.ProposalRevision, p.TermsDigest, ct);
         if (check.Outcome == CoverageTransferReviewOutcome.Unavailable)
-            return CoverageTransferErrors.AuthorityUnavailable;
+            return Errors.Coverage.TransferAuthorityUnavailable;
         if (check.Observation is not { MerchantProof: not null, ProofDeadline: { } deadline } observation)
-            return CoverageTransferErrors.Changed;
+            return Errors.Coverage.TransferChanged;
         return await InScopeAsync<StoredTransferApproval>(caller, source, true, async token =>
         {
             var auth = await CoverageAdminAuthority.AuthorizeAsync(transactions, clock.Time, caller, true, token);
             if (auth.Error is { } denied) return denied;
             var decision = await store.DecideAsync(caller, p, observation, request, hash, auth.MfaVerifiedAt!.Value, token);
-            if (clock.Time.GetUtcNow() >= deadline) return CoverageTransferErrors.Changed;
+            if (clock.Time.GetUtcNow() >= deadline) return Errors.Coverage.TransferChanged;
             return decision;
         }, ct);
     }

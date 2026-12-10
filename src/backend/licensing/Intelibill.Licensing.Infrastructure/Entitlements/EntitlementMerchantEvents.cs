@@ -1,6 +1,6 @@
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
-using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Entitlements;
 using Intelibill.Licensing.Infrastructure.Billing;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -50,7 +50,7 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
     public Task<ErrorOr<Success>> TransferReceiptAsync(TransferReceiptV1 r, byte[] body, VerifiedServiceAssertion proof,
         CancellationToken ct) =>
         !r.IsValid()
-            ? Task.FromResult<ErrorOr<Success>>(CoverageTransferErrors.ReceiptInvalid)
+            ? Task.FromResult<ErrorOr<Success>>(Errors.Coverage.TransferReceiptInvalid)
             : InEventAsync(r.SourceAccountId,r.EventId,CoverageTransferApprovalsV1.Receipt,body,proof,
                 token => applications.ReceiveAsync(r,token),ct,r.DestinationAccountId);
 
@@ -84,7 +84,7 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
             c.TermId == Guid.Empty || c.ShopId == Guid.Empty || c.AffiliationRequestId == Guid.Empty || c.ActorId == Guid.Empty ||
             c.MembershipId == Guid.Empty || c.AuthorityVersion < 0 || c.ActiveMembers < 1 || c.MemberAllowance < 1 ||
             !EntitlementSnapshotsV1.IsDigest(c.SeatHash) || !EntitlementSnapshotsV1.IsInstant(c.RecordedAt))
-            return Task.FromResult<ErrorOr<Success>>(CoverageReplacementErrors.Invalid);
+            return Task.FromResult<ErrorOr<Success>>(Errors.Coverage.ReplacementInvalid);
         return InEventAsync(c.AccountId, c.EventId, CoverageReplacementsV1.Kind, body, proof,
             token => replacements.ApplyAsync(c, token), ct);
     }
@@ -96,7 +96,7 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
             c.TermId == Guid.Empty || c.ShopId == Guid.Empty || c.AffiliationRequestId == Guid.Empty || c.ActorId == Guid.Empty ||
             c.MembershipId == Guid.Empty || c.AuthorityVersion < 0 || c.ActiveMembers < 1 || c.MemberAllowance < 1 ||
             !EntitlementSnapshotsV1.IsDigest(c.SeatHash) || !EntitlementSnapshotsV1.IsInstant(c.AcceptedAt))
-            return Task.FromResult<ErrorOr<Success>>(CoverageSlotErrors.Invalid);
+            return Task.FromResult<ErrorOr<Success>>(Errors.Coverage.SlotInvalid);
         return InEventAsync(c.AccountId, c.EventId, CoverageSlotsV1.Kind, body, proof, token => slots.ApplyAsync(c, token), ct);
     }
 

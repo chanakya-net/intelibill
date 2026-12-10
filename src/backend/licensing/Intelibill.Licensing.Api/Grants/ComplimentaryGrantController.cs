@@ -2,6 +2,7 @@ using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Grants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,7 +28,7 @@ public sealed class ComplimentaryGrantController(IMessageBus bus, AdminSignInHtt
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await ProviderConsoleWrites.ReadAsync<ComplimentaryGrantDraftV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
-        if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+        if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
         var command = new PreviewComplimentaryGrantCommand(body.Caller!, account, body.Value);
         // Previews and grants ignore the request token, as these routes always did: a confirmed grant completes even if
         // the client disconnects, and a preview confirms nothing.
@@ -40,7 +41,7 @@ public sealed class ComplimentaryGrantController(IMessageBus bus, AdminSignInHtt
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await ProviderConsoleWrites.ReadAsync<ConfirmComplimentaryGrantV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
-        if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+        if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
         var command = new GrantComplimentaryAccessCommand(body.Caller!, account, body.Value);
         var result = await bus.InvokeAsync<ErrorOr<ComplimentaryGrantOutcome>>(command, CancellationToken.None);
         if (result.IsError) return Problem(HttpContext, result.FirstError);
@@ -52,7 +53,7 @@ public sealed class ComplimentaryGrantController(IMessageBus bus, AdminSignInHtt
     public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid operationKey)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
-            return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new RecoverComplimentaryGrantQuery(caller, account, operationKey);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ComplimentaryGrantResultV1>>(query, HttpContext.RequestAborted));
     }

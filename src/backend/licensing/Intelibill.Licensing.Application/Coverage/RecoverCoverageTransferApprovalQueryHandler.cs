@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Coverage;
 
@@ -20,7 +21,7 @@ public sealed class RecoverCoverageTransferApprovalQueryHandler(ICoverageTransfe
             await transactions.EnterAdminAsync(caller.AdminId, caller.SessionId, source, token);
             ErrorOr<TransferApproval> result = await store.LookupAsync(source, key, token) is { } prior
                 && prior.Actor == caller.AdminId && prior.Approval.TransferId == transfer
-                    ? prior.Approval : CoverageTransferErrors.NotFound;
+                    ? prior.Approval : Errors.Coverage.TransferNotFound;
             if ((await CoverageAdminAuthority.AuthorizeAsync(transactions, clock.Time, caller, true, token)).Error
                 is { } ended)
                 return ended;

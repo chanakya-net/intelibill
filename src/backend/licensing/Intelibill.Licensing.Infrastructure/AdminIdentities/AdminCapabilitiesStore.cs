@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Audit;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Licensing.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +22,7 @@ internal sealed class AdminCapabilitiesStore(LicensingDbContext context, IAdminR
         catch (Exception exception) when ((exception as PostgresException
             ?? exception.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
         {
-            return AdminCapabilityErrors.Busy;
+            return Errors.Admin.CapabilitiesBusy;
         }
     }
 

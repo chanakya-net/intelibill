@@ -1,19 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
-using ErrorOr;
 using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.BillingAccounts;
-
-public static class BillingAccountErrors
-{
-    public static Error NameInvalid => Error.Validation("Billing.AccountNameInvalid",
-        $"Enter a billing account name of 1 to {MerchantBillingDelegationV1.MaximumAccountNameLength} characters.");
-    public static Error OperationKeyInvalid => Error.Validation("Billing.OperationKeyInvalid", "The operation key is invalid.");
-    public static Error PayloadMismatch => Error.Conflict("Billing.OperationPayloadMismatch",
-        "This operation key was already used with different details.");
-}
 
 public static class BillingAccountRules
 {

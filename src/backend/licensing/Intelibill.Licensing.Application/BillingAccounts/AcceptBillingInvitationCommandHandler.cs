@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.BillingAccounts;
@@ -13,7 +14,7 @@ public sealed class AcceptBillingInvitationCommandHandler(IBillingDelegationAcce
         if (request.ExpectedInvitationRevision != 1 || request.Token is not { Length: BillingInvitationsV1.TokenLength }
             || !request.Token.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')
             || !BillingInvitationsV1.TryNormalizeDisplayName(request.DisplayName, out var name))
-            return Task.FromResult<ErrorOr<BillingAccountV1>>(BillingInvitationErrors.Unavailable);
+            return Task.FromResult<ErrorOr<BillingAccountV1>>(Errors.Billing.InvitationUnavailable);
 
         return access.ExecuteAsync(delegation, (scope, ct) => store.AcceptAsync(scope, invitationId, delegation.RequestId,
             request with { DisplayName = name }, delegation.ExpiresAt, ct), cancellationToken);

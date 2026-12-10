@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Registrations;
 using Intelibill.Licensing.Application.Reporting;
 using Intelibill.Licensing.Application.Status;
@@ -19,10 +20,10 @@ public sealed class RegisteredShopLookup(LicensingDbContext db, ISubscriptionSta
         WithReaderAsync<RegisteredShopPage>(caller, async token =>
         {
             if (request is null || request.Query?.Length > 100 || request.Query?.Any(char.IsControl) == true
-                || request.After is { Length: 0 or > 2048 }) return ShopRegistrationErrors.InvalidLookup;
+                || request.After is { Length: 0 or > 2048 }) return Errors.ShopRegistration.InvalidLookup;
             var filter = request.Query?.Trim() ?? "";
             var cursor = Decode(caller, filter, request.After);
-            if (request.After is not null && cursor is null) return ShopRegistrationErrors.InvalidLookup;
+            if (request.After is not null && cursor is null) return Errors.ShopRegistration.InvalidLookup;
             return await FetchAsync(caller, filter, cursor, token);
         }, ct);
 
@@ -38,15 +39,15 @@ public sealed class RegisteredShopLookup(LicensingDbContext db, ISubscriptionSta
             var now = clock.GetUtcNow();
             if (actor is not { DeactivatedAt: null, MfaEnrolledAt: not null } || session is null
                 || !session.IsLiveAt(now) || caller.AccessExpiresAt <= now)
-                return AdminRefreshErrors.SessionEnded;
-            if (!actor.Capabilities.HasFlag(AdminCapability.ShopRegistrationsRead)) return ShopRegistrationErrors.AccessDenied;
+                return Errors.Admin.SessionEnded;
+            if (!actor.Capabilities.HasFlag(AdminCapability.ShopRegistrationsRead)) return Errors.ShopRegistration.AccessDenied;
             await db.Database.ExecuteSqlAsync($"""
                 SELECT set_config('app.registration_reader',{caller.AdminId.ToString("D")},true),
                     set_config('app.registration_session',{caller.SessionId.ToString("D")},true)
                 """, token);
             var result = await read(token);
             var finishedAt = clock.GetUtcNow();
-            return session.IsLiveAt(finishedAt) && finishedAt < caller.AccessExpiresAt ? result : AdminRefreshErrors.SessionEnded;
+            return session.IsLiveAt(finishedAt) && finishedAt < caller.AccessExpiresAt ? result : Errors.Admin.SessionEnded;
         }, ct);
 
     private async Task<RegisteredShopPage> FetchAsync(AdminSessionCaller caller, string filter, Cursor? after, CancellationToken ct)

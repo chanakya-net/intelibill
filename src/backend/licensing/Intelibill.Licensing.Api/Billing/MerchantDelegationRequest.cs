@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Http.Features;
 
@@ -58,7 +59,7 @@ internal static class MerchantDelegationRequest
 
     /// <summary>The answer to a request its verified assertion does not describe.</summary>
     internal static IResult Invalid(HttpContext context) =>
-        LicensingProblems.MerchantProblem(context, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
+        LicensingProblems.MerchantProblem(context, StatusCodes.Status401Unauthorized, Errors.Billing.DelegationInvalid);
 
     /// <summary>A handler's answer: its value as JSON with <paramref name="status"/>, or its first error.</summary>
     internal static IResult Respond<T>(HttpContext context, ErrorOr<T> result, int status = StatusCodes.Status200OK) =>

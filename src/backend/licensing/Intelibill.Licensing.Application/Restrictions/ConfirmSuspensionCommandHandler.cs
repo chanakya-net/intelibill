@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Shared.Contracts.V1;
 
@@ -20,7 +21,7 @@ public sealed class ConfirmSuspensionCommandHandler(ISuspensionStore store, ISub
             var authority = await AuthorizeAsync(caller, token);
             if (authority.IsError) return authority.Errors;
             await transactions.UseAccountAsync(account, token);
-            if (command is null || !SuspensionInput.Valid(command)) return SuspensionErrors.Invalid;
+            if (command is null || !SuspensionInput.Valid(command)) return Errors.Suspension.Invalid;
             await store.LockAccountAsync(account, token);
             authority = await AuthorizeAsync(caller, token);
             if (authority.IsError) return authority.Errors;
@@ -35,17 +36,17 @@ public sealed class ConfirmSuspensionCommandHandler(ISuspensionStore store, ISub
         if (await store.ReadOperationAsync(account, command.OperationKey, ct) is { } prior)
             return prior.ActorId == caller.AdminId && prior.PayloadDigest == digest
                 ? new SuspensionOutcome(await SuspensionStatuses.ReadAsync(store, prior, ct), false)
-                : SuspensionErrors.PayloadMismatch;
+                : Errors.Suspension.PayloadMismatch;
 
         var impact = await SuspensionImpacts.ReadAsync(store, account, new(command.Scope, command.ShopId), ct);
         if (impact.IsError) return impact.Errors;
         if (impact.Value.Version != command.ExpectedVersion || impact.Value.ImpactDigest != command.ImpactDigest)
-            return SuspensionErrors.Conflict;
-        if (impact.Value.AlreadySuspended) return SuspensionErrors.AlreadySuspended;
+            return Errors.Suspension.VersionConflict;
+        if (impact.Value.AlreadySuspended) return Errors.Suspension.AlreadySuspended;
 
         var now = EntitlementSnapshotsV1.Instant(clocks.Status);
         var effective = command.EffectiveAt?.ToUniversalTime() ?? now;
-        if (effective < now) return SuspensionErrors.Invalid;
+        if (effective < now) return Errors.Suspension.Invalid;
         var saved = new SavedSuspension(Guid.NewGuid(), account, command.ShopId, impact.Value.Version + 1, command.Mode!,
             effective, command.CustomerExplanation!.Trim(), command.InternalReason!.Trim(), command.ReviewReference!.Trim(),
             caller.AdminId, caller.SessionId, now, command.OperationKey, digest);

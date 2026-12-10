@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Shared.Contracts.V1;
@@ -14,10 +15,10 @@ internal static class BillingDocumentRules
 
     internal static Error? MetadataRefusal(BillingDocumentMetadata value, DateTimeOffset now)
     {
-        if (value.ByteLength > BillingDocumentMetadataValidator.MaxBytes) return BillingDocumentErrors.TooLarge;
-        if (value.MediaType != BillingDocumentMetadataValidator.PdfMediaType) return BillingDocumentErrors.MediaType;
+        if (value.ByteLength > BillingDocumentMetadataValidator.MaxBytes) return Errors.BillingDocument.TooLarge;
+        if (value.MediaType != BillingDocumentMetadataValidator.PdfMediaType) return Errors.BillingDocument.MediaTypeUnsupported;
         return value.IssuedOn > DateOnly.FromDateTime(BillingCalendar.LocalStart(now))
-            ? BillingDocumentErrors.Invalid : null;
+            ? Errors.BillingDocument.Invalid : null;
     }
 
     internal static async Task<BillingDocumentOrder?> AcceptedOrderAsync(ICheckoutOrderStore orders, Guid account, Guid order,

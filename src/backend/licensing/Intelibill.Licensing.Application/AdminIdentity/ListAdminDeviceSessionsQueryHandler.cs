@@ -1,5 +1,6 @@
 using System.Globalization;
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.AdminIdentities;
 
@@ -12,10 +13,10 @@ public sealed class ListAdminDeviceSessionsQueryHandler(IAdminSessionStore sessi
         var pageSize = 25;
         if (size is not null && (!int.TryParse(size, NumberStyles.None, CultureInfo.InvariantCulture, out pageSize)
             || pageSize is < 1 or > 100))
-            return Task.FromResult<ErrorOr<AdminDeviceSessionPage>>(AdminDeviceSessionErrors.InvalidQuery);
+            return Task.FromResult<ErrorOr<AdminDeviceSessionPage>>(Errors.Admin.SessionQuery);
         var seek = cursor is null ? null : AdminDeviceSessionSeek.Parse(cursor);
         return cursor is not null && seek is null
-            ? Task.FromResult<ErrorOr<AdminDeviceSessionPage>>(AdminDeviceSessionErrors.InvalidQuery)
+            ? Task.FromResult<ErrorOr<AdminDeviceSessionPage>>(Errors.Admin.SessionQuery)
             : sessions.ListDevicesAsync(caller, pageSize, seek, token);
     }
 }

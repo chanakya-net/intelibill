@@ -2,22 +2,12 @@ using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Licensing.Application.Catalogue;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Subscriptions;
-
-public static class CapacityChangeQuoteErrors
-{
-    public static Error Invalid => Error.Validation(CapacityChangeQuotesV1.Invalid,
-        "Choose a published package that increases capacity without reducing the member allowance.");
-    public static Error Missing => Error.NotFound(CapacityChangeQuotesV1.NotFound, "The subscription term or quote was not found.");
-    public static Error Changed => Error.Conflict(CapacityChangeQuotesV1.SourceChanged,
-        "The subscription term changed. Review its current capacity and paid-through date.");
-    public static Error Review => Error.Conflict(CapacityChangeQuotesV1.NeedsReview,
-        "This subscription's recorded evidence needs provider review before a change can be quoted.");
-}
 
 public sealed record CapacityChangeQuoteCreation(CapacityChangeQuoteV1 Quote, bool Created);
 
@@ -35,11 +25,11 @@ public sealed class CreateCapacityChangeQuoteCommandHandler(IBillingDelegationAc
         return access.ExecuteAsync<CapacityChangeQuoteCreation>(proof, async (_, token) =>
         {
             if (!request.IsValid())
-                return CapacityChangeQuoteErrors.Invalid;
+                return Errors.Billing.CapacityChangeInvalid;
             var hash = CapacityChangeQuotesV1.CreateHash(term, request);
             if (await store.FindAsync(account, request.OperationKey, token) is { } prior)
                 return prior.ActorId == proof.ActorId && prior.RequestHash == hash && prior.Quote.TermId == term
-                    ? new CapacityChangeQuoteCreation(prior.Quote, false) : BillingAccountErrors.PayloadMismatch;
+                    ? new CapacityChangeQuoteCreation(prior.Quote, false) : Errors.Billing.OperationPayloadMismatch;
 
             var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
             var source = await store.SourceAsync(account, term, now, token);
@@ -47,30 +37,30 @@ public sealed class CreateCapacityChangeQuoteCommandHandler(IBillingDelegationAc
             if (refusal is { } error)
                 return error;
             if (await TargetAsync(proof, request.TargetPlanVersionId, token) is not { } offer)
-                return CapacityChangeQuoteErrors.Invalid;
+                return Errors.Billing.CapacityChangeInvalid;
             var built = await BuildAsync(account, source!, offer, request, now, token);
             if (built.IsError)
                 return built.Errors;
             var (quote, pin, revision) = built.Value;
             if (!await store.SaveAsync(quote, source!, pin, revision, proof.ActorId, request.OperationKey, hash, proof.ReplayId,
                     token))
-                return CapacityChangeQuoteErrors.Changed;
+                return Errors.Billing.CapacityChangeSourceChanged;
             var saved = await store.FindAsync(account, request.OperationKey, token);
-            return saved is null ? BillingDelegationErrors.StorageUnavailable : new CapacityChangeQuoteCreation(saved.Quote, true);
+            return saved is null ? Errors.Billing.DelegationUnavailable : new CapacityChangeQuoteCreation(saved.Quote, true);
         }, ct);
     }
 
     private static Error? Refuse(CapacityChangeSource? source, CreateCapacityChangeQuoteV1 request)
     {
         if (source is null)
-            return CapacityChangeQuoteErrors.Missing;
+            return Errors.Billing.CapacityChangeNotFound;
         if (source.Superseded || source.Capacity != request.ObservedCapacity || source.EndsAt != request.ObservedPaidThrough)
-            return CapacityChangeQuoteErrors.Changed;
+            return Errors.Billing.CapacityChangeSourceChanged;
         if (!source.CompleteEvidence || source.Closed || source.Shops.Length is 0 || source.Shops.Length > source.Capacity ||
             source.Shops.Any(s => s.Name.Length is 0 or > CheckoutOrdersV1.MaxShopName))
-            return CapacityChangeQuoteErrors.Review;
+            return Errors.Billing.CapacityChangeNeedsReview;
         return source.Trial || source is { MemberAllowance: > 0, PricePaise: >= 0, Currency: "INR", PlanVersionId: not null }
-            ? null : CapacityChangeQuoteErrors.Review;
+            ? null : Errors.Billing.CapacityChangeNeedsReview;
     }
 
     private async Task<PublishedPlanTermsV1?> TargetAsync(VerifiedBillingDelegation proof, Guid version, CancellationToken ct) =>
@@ -91,17 +81,17 @@ public sealed class CreateCapacityChangeQuoteCommandHandler(IBillingDelegationAc
             ? request.TargetCapacity >= source.Capacity && offer.MembersPerShop >= priorAllowance
             : CapacityChangeQuotePolicy.IsIncrease(source.Capacity, request.TargetCapacity, priorAllowance, offer.MembersPerShop);
         if (target is null || offer.Currency != "INR" || !grows)
-            return CapacityChangeQuoteErrors.Invalid;
+            return Errors.Billing.CapacityChangeInvalid;
 
         var timing = CapacityChangeQuotePolicy.Timing(source.StartsAt, source.EndsAt, now, source.Trial, GraceEligible(source));
         if (timing == CapacityChangeTiming.NotStarted)
-            return CapacityChangeQuoteErrors.Changed;
+            return Errors.Billing.CapacityChangeSourceChanged;
         var draft = new CapacityChangeDraft(account, source, offer, period, request.TargetCapacity, target.Value, now);
         if (CapacityChangeQuotePolicy.ForTiming(timing) is { } deferred)
             return (CapacityChangeQuoteFactory.Build(draft, deferred, null), null, null);
         if (source.PricePaise is not { } purchased || ProrationPolicy.Prorate(new(purchased, target.Value, source.StartsAt,
                 source.EndsAt, now)) is not { } proration)
-            return CapacityChangeQuoteErrors.Review;
+            return Errors.Billing.CapacityChangeNeedsReview;
 
         var (decision, pin, revision) = await ProviderAsync(proration, ct);
         return (CapacityChangeQuoteFactory.Build(draft, CapacityChangeQuotePolicy.ForCharge(proration, decision), proration),

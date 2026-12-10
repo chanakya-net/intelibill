@@ -1,3 +1,5 @@
+using Intelibill.Licensing.Application.Common.Errors;
+
 namespace Intelibill.Licensing.Application.Payments;
 
 /// <summary>Only capture notifications trigger independent verification. Other notifications are retained as evidence.</summary>
@@ -16,7 +18,7 @@ public sealed class ProcessGatewayInboxOperation(IGatewayInboxStore inbox, Recon
         if (!reconciled.IsError)
             return reconciled.Value;
 
-        var failure = reconciled.FirstError == CheckoutPaymentErrors.Busy
+        var failure = reconciled.FirstError == Errors.Billing.PaymentStorageBusy
             ? GatewayInboxFailure.Busy : GatewayInboxFailure.Unavailable;
         return await FinishAsync(lease, GatewayInboxResolution.Retry(failure), ct);
     }

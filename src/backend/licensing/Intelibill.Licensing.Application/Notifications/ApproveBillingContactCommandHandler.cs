@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Shared.Contracts.V1;
 
@@ -22,11 +23,11 @@ public sealed class ApproveBillingContactCommandHandler(
             || delegation.Action != LicenseNoticesV1.ContactApprove
             || accountId == Guid.Empty)
         {
-            return BillingDelegationErrors.Invalid;
+            return Errors.Billing.DelegationInvalid;
         }
 
         if (!IsValidApproveRequest(request))
-            return NotificationErrors.ContactInvalid;
+            return Errors.Notifications.ContactInvalid;
 
         return await access.ExecuteAsync(
             delegation,

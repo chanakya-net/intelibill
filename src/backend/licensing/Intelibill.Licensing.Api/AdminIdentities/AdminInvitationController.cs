@@ -5,6 +5,7 @@ using Intelibill.Licensing.Api.Bootstrap;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Bootstrap;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
@@ -96,7 +97,7 @@ public sealed partial class AdminInvitationController(IMessageBus bus, Invitatio
 
     private static async Task<IResult> RefuseAuthorityAsync(HttpContext context, Error error)
     {
-        await AuditRefusalAsync(context, error.Code == InvitationErrors.RecentMfaRequired.Code
+        await AuditRefusalAsync(context, error.Code == Errors.Admin.InvitationRecentMfaRequired.Code
             ? AuditReason.RecentMfaRequired : AuditReason.CapabilityRequired);
         return Problem(context, error);
     }
@@ -108,7 +109,7 @@ public sealed partial class AdminInvitationController(IMessageBus bus, Invitatio
     {
         var actor = ProviderSessions.ToActor(User);
         return actor is null
-            ? InvitationErrors.AccessDenied
+            ? Errors.Admin.InvitationAccessDenied
             : await bus.InvokeAsync<ErrorOr<string>>(new AuthorizeInvitationManagementQuery(actor), HttpContext.RequestAborted);
     }
 

@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.Grants;
@@ -17,10 +18,10 @@ internal static class ComplimentaryGrantAuthority
         var now = sessionClock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
-            return AdminRefreshErrors.SessionEnded;
-        if (!actor.Capabilities.HasFlag(AdminCapability.LicensingManager)) return ComplimentaryGrantErrors.AccessDenied;
+            return Errors.Admin.SessionEnded;
+        if (!actor.Capabilities.HasFlag(AdminCapability.LicensingManager)) return Errors.Grant.AccessDenied;
         if (recentMfa && !new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now))
-            return ComplimentaryGrantErrors.RecentMfa;
+            return Errors.Grant.RecentMfaRequired;
         return null;
     }
 }

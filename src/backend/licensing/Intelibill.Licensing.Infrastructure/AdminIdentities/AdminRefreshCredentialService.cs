@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Audit;
 using System.Security.Cryptography;
@@ -28,10 +29,10 @@ internal sealed class AdminRefreshCredentialService(LicensingDbContext context, 
 
     public async Task<ErrorOr<AdminSessionGrant>> RotateAsync(string? presented, CancellationToken cancellationToken)
     {
-        if (!IsCredential(presented)) return AdminRefreshErrors.SessionEnded;
+        if (!IsCredential(presented)) return Errors.Admin.SessionEnded;
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var locked = await LockCredentialAsync(Digest(presented!), cancellationToken);
-        if (locked is null) return AdminRefreshErrors.SessionEnded;
+        if (locked is null) return Errors.Admin.SessionEnded;
 
         var result = Decide(locked.Admin, locked.Session, locked.Credential, clock.GetUtcNow());
         await context.SaveChangesAsync(cancellationToken);
@@ -81,10 +82,10 @@ internal sealed class AdminRefreshCredentialService(LicensingDbContext context, 
         if (credential.IsConsumed)
         {
             RevokeForReuse(session, now);
-            return AdminRefreshErrors.SessionEnded;
+            return Errors.Admin.SessionEnded;
         }
         if (admin.DeactivatedAt is not null || admin.MfaEnrolledAt is null || !session.IsLiveAt(now) || credential.ExpiresAt <= now)
-            return AdminRefreshErrors.SessionEnded;
+            return Errors.Admin.SessionEnded;
 
         credential.Consume(now);
         session.Touch(now);

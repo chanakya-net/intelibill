@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.Catalogue;
@@ -21,7 +22,7 @@ public sealed class PublishTrialPolicyVersionCommandHandler(ICatalogueDraftStore
         var previous = await store.LockPublishedTrialAsync(token);
         if (await operation.AuthorizeAsync(caller, token) is { } expired) return expired;
         var snapshot = TrialPolicyPublicationSnapshots.Snapshot(approval, draft, prepared);
-        if (snapshot.IsError || snapshot.Value != prepared.Snapshot) return CataloguePublicationErrors.Conflict;
+        if (snapshot.IsError || snapshot.Value != prepared.Snapshot) return Errors.Catalogue.PublicationConflict;
         var now = clock.Time.GetUtcNow();
         previous?.RetireFor(draft!, caller.AdminId, now);
         await store.FlushAsync(token);

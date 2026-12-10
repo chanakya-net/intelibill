@@ -2,6 +2,7 @@ using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Restrictions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,7 +28,7 @@ public sealed class ReopeningController(IMessageBus bus, AdminSignInHttp http) :
         var body = await ProviderConsoleWrites.ReadAsync<PreviewRequest>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!))
-            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
         var command = new PreviewReopeningCommand(body.Caller!, account, closure, shop);
         var result = await bus.InvokeAsync<ErrorOr<ReopeningImpact>>(command, HttpContext.RequestAborted);
         if (result.IsError) return LicensingProblems.Problem(HttpContext, result.FirstError);
@@ -42,7 +43,7 @@ public sealed class ReopeningController(IMessageBus bus, AdminSignInHttp http) :
         var body = await ProviderConsoleWrites.ReadAsync<ReviewReopeningCommand>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!))
-            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
         var command = new ConfirmReopeningCommand(body.Caller!, account, closure, shop, body.Value);
         // The review completes even if the client disconnects, so a confirmed change is never half-applied: it ignores
         // the request token.

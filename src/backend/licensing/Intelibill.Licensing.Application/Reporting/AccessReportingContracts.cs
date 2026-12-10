@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using ErrorOr;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Reporting;
@@ -109,13 +108,3 @@ public sealed record TimelineCommercialV1(
     long? PricePaise,
     string? Currency,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RefundRequestId);
-
-public static class ReportingErrors
-{
-    public static Error Denied => Error.Forbidden("Reporting.AccessDenied",
-        "Only Support, Billing, Licensing Manager or Security administrators can read access reporting.");
-    public static Error NotFound => Error.NotFound("Reporting.NotFound", "No access reporting exists for that account or shop.");
-    public static Error InvalidPage => Error.Validation("Reporting.InvalidPage", "Choose a page size from 1 to 100 and a valid cursor.");
-    public static Error Restart => Error.Conflict("Reporting.Restart",
-        "The visible history changed since the first page. Start again from the first page.");
-}

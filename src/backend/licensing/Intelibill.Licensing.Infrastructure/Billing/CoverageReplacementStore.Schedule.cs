@@ -1,6 +1,6 @@
 using ErrorOr;
-using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Licensing.Application.Changes;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,7 +18,7 @@ internal sealed partial class CoverageReplacementStore
         var previous = await LookupAsync(account, actor, command.OperationKey, ct);
         if (previous is not null)
             return previous.Hash == hash ? await Rows(account, now).SingleAsync(r => r.ReplacementId == previous.Id, ct)
-                : BillingAccountErrors.PayloadMismatch;
+                : Errors.Billing.OperationPayloadMismatch;
         var source = await terms.SourceAsync(account, term, now, ct);
         if (source is null || ScheduledChangeValidator.ValidateSource(source, now, command.ObservedCapacity,
                 command.ObservedMemberAllowance, command.ObservedEffectiveAt) is not null) return Changed;

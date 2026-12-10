@@ -20,8 +20,3 @@ public interface IAdminRefreshCredentials
     /// <summary>Ends the presented family and reports whether the credential identified one.</summary>
     Task<bool> EndAsync(string? presented, CancellationToken cancellationToken);
 }
-
-public static class AdminRefreshErrors
-{
-    public static Error SessionEnded => Error.Unauthorized("Admin.SessionEnded", "The provider session has ended.");
-}

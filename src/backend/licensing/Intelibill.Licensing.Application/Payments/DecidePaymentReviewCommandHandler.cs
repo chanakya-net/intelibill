@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Payments;
 
@@ -22,14 +23,14 @@ public sealed partial class DecidePaymentReviewCommandHandler(IPaymentReviewDeci
         ReviewPaymentCommand? command, DateTimeOffset mfa, CancellationToken ct)
     {
         if (command is null || !Valid(command))
-            return PaymentReviewErrors.Invalid;
+            return Errors.PaymentReview.InvalidDecision;
         if (await reviews.FindDecisionAsync(account, command.OperationKey, true, ct) is { } prior)
             return prior.CaseId == id && prior.AdminId == caller.AdminId && await reviews.SameDecisionAsync(account, prior, command, ct)
-                ? new PaymentReviewOutcome(prior, false) : PaymentReviewErrors.PayloadMismatch;
+                ? new PaymentReviewOutcome(prior, false) : Errors.PaymentReview.OperationPayloadMismatch;
         if (await reviews.FindCaseAsync(account, id, ct) is not { } review)
-            return PaymentReviewErrors.Missing;
+            return Errors.PaymentReview.CaseNotFound;
         if (command.ExpectedVersion != 0 || await reviews.FindDecisionAsync(account, id, false, ct) is not null)
-            return PaymentReviewErrors.Stale;
+            return Errors.PaymentReview.CaseVersionConflict;
 
         var disposition = command.Action == "ReferForRefundReview" ? "RefundReviewPending" : "NoAccessDecisionRecorded";
         var decision = new PaymentReviewDecision(review.CaseId, command.OperationKey, 1, command.Action, disposition,

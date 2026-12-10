@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Audit;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.AdminIdentities;
@@ -15,8 +16,8 @@ internal static class AdminCapabilityAccess
     {
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
-            return (AdminRefreshErrors.SessionEnded, AuditReason.ScopeUnavailable);
-        if (!actor.IsPlatformOwner) return (AdminCapabilityErrors.AccessDenied, AuditReason.CapabilityRequired);
+            return (Errors.Admin.SessionEnded, AuditReason.ScopeUnavailable);
+        if (!actor.IsPlatformOwner) return (Errors.Admin.CapabilityAccessDenied, AuditReason.CapabilityRequired);
         return null;
     }
 
