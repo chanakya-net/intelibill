@@ -63,7 +63,7 @@ internal static partial class InvitationEndpoints
 
     private static async Task<IResult> RefuseAuthorityAsync(HttpContext context, Error error)
     {
-        await AuditRefusalAsync(context, error.Code == "Admin.RecentMfaRequired"
+        await AuditRefusalAsync(context, error.Code == InvitationErrors.RecentMfaRequired.Code
             ? AuditReason.RecentMfaRequired : AuditReason.CapabilityRequired);
         return Problem(context, error);
     }
@@ -99,7 +99,7 @@ internal static partial class InvitationEndpoints
     {
         var actor = ProviderSessions.ToActor(context.User);
         return actor is null
-            ? Error.Forbidden("Admin.AccessDenied", "You cannot manage administrator invitations.")
+            ? InvitationErrors.AccessDenied
             : await handler.AuthorizeAsync(actor, context.RequestAborted);
     }
 

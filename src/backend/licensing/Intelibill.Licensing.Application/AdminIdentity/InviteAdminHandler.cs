@@ -17,11 +17,11 @@ public sealed class InviteAdminHandler(
     {
         ArgumentNullException.ThrowIfNull(actor);
         if (!actor.HasRecentMfa(clock.GetUtcNow()))
-            return Error.Forbidden("Admin.RecentMfaRequired", "Verify your authenticator again to manage administrators.");
+            return InvitationErrors.RecentMfaRequired;
 
         var origin = await store.FindOwnerOriginAsync(actor.AdminId, cancellationToken);
         return origin is null
-            ? Error.Forbidden("Admin.AccessDenied", "You cannot manage administrator invitations.")
+            ? InvitationErrors.AccessDenied
             : origin;
     }
 
@@ -33,7 +33,7 @@ public sealed class InviteAdminHandler(
 
         var normalized = BootstrapValidation.NormalizeEmail(email);
         if (normalized is null)
-            return Error.Validation("Invitation.InvalidEmail", "Enter the administrator's email address.");
+            return InvitationErrors.InvalidEmail;
 
         var secret = secrets.CreateInvitation();
         var issued = await store.InTransactionAsync(token => IssueAsync(actor, normalized, secret.Digest, token), cancellationToken);
@@ -46,7 +46,7 @@ public sealed class InviteAdminHandler(
 
         // Nobody received the token, so retiring the row only removes an unusable invitation.
         await store.RetireUndeliveredAsync(invitation.Id, actor.AdminId, clock.GetUtcNow(), CancellationToken.None);
-        return Error.Failure("Invitation.DeliveryUnavailable", "The invitation email could not be sent. Try again later.");
+        return InvitationErrors.DeliveryUnavailable;
     }
 
     private async Task<ErrorOr<AdminInvitation>> IssueAsync(
@@ -58,13 +58,13 @@ public sealed class InviteAdminHandler(
         await store.LockEmailAsync(email, cancellationToken);
         var now = clock.GetUtcNow();
         if (owner is not { IsPlatformOwner: true, MfaEnrolledAt: not null, DeactivatedAt: null })
-            return Error.Forbidden("Admin.AccessDenied", "You cannot manage administrator invitations.");
+            return InvitationErrors.AccessDenied;
         if (caller is not null && (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)))
             return AdminRefreshErrors.SessionEnded;
         if (!(actor with { MfaVerifiedAt = session?.MfaVerifiedAt ?? actor.MfaVerifiedAt }).HasRecentMfa(now))
-            return Error.Forbidden("Admin.RecentMfaRequired", "Verify your authenticator again to manage administrators.");
+            return InvitationErrors.RecentMfaRequired;
         if (await store.AdminExistsAsync(email, cancellationToken))
-            return Error.Conflict("Invitation.AlreadyAdmin", "This email already belongs to an administrator.");
+            return InvitationErrors.AlreadyAdmin;
 
         var superseded = await store.SupersedeOpenAsync(email, now, cancellationToken);
         var invitation = new AdminInvitation(Guid.NewGuid(), email, digest, actor.AdminId, now, now + AdminInvitation.Lifetime);

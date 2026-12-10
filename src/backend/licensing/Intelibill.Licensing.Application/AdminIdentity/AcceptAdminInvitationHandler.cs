@@ -14,19 +14,15 @@ public sealed class AcceptAdminInvitationHandler(IAdminInvitationStore store, IB
 {
     private static readonly TimeSpan EnrollmentLifetime = TimeSpan.FromMinutes(15);
 
-    private static Error Invalid => Error.Validation("Invitation.Invalid", "Check the invitation link, your email and the password requirements.");
-
-    private static Error Unavailable => Error.Conflict("Invitation.Unavailable", "This invitation has expired or has already been used.");
-
     public async Task<ErrorOr<EnrollmentGrant>> AcceptAsync(
         string? token, string? email, string? password, CancellationToken cancellationToken)
     {
         if (!BootstrapValidation.IsInvitationValid(token) || !BootstrapValidation.IsPasswordValid(password))
-            return Invalid;
+            return InvitationErrors.Invalid;
 
         var digest = secrets.HashInvitation(token!);
         var invitedEmail = await store.FindInvitedEmailAsync(digest, cancellationToken);
-        if (invitedEmail is null) return Invalid;
+        if (invitedEmail is null) return InvitationErrors.Invalid;
 
         // Hash before taking locks; the clock is read again under the lock.
         var passwordHash = secrets.HashPassword(password!);
@@ -36,14 +32,14 @@ public sealed class AcceptAdminInvitationHandler(IAdminInvitationStore store, IB
             await store.LockEmailAsync(invitedEmail, transaction);
             var invitation = await store.LockInvitationAsync(digest, transaction);
             var now = clock.GetUtcNow();
-            if (invitation is null || !invitation.IsOpen(now)) return Unavailable;
+            if (invitation is null || !invitation.IsOpen(now)) return InvitationErrors.Unavailable;
             if (!string.Equals(claimed, invitation.Email, StringComparison.Ordinal))
             {
                 await RecordMismatchAsync(invitation, now, transaction);
-                return Invalid;
+                return InvitationErrors.Invalid;
             }
 
-            if (await store.AdminExistsAsync(invitation.Email, transaction)) return Unavailable;
+            if (await store.AdminExistsAsync(invitation.Email, transaction)) return InvitationErrors.Unavailable;
             return await EnrollAsync(invitation, passwordHash, now, transaction);
         }, cancellationToken);
     }
