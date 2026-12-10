@@ -130,6 +130,7 @@ internal sealed class MerchantHost(NpgsqlConnectionStringBuilder runtime, bool m
             foreach (var worker in workers)
                 services.Remove(worker);
         });
+        builder.ConfigureTestServices(HostProbes.ConfigureHandlerLoading);
         HostProbes.Install(builder, Sink, Spans);
     }
 

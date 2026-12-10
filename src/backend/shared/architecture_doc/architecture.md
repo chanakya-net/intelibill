@@ -168,6 +168,10 @@ Credentials and locks:
 
 ## Testing
 
+Consumer test factories may compile handlers when no generated-code run was requested. Both merchant and
+licensing factories apply that test-only setting; deployed hosts still require generated handlers outside
+Development, and the source-only process probe checks that refusal independently.
+
 Compatibility is tested through the consumers, in `tests/backend/shared/`. Both projects start the
 real merchant and licensing hosts:
 

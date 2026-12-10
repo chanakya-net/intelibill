@@ -39,6 +39,10 @@ dotnet test tests/backend/shared/SafeDiagnosticsConsumerRegressionTests   # Shar
 dotnet test tests/backend/shared/SharedSecurityConsumerRegressionTests   # Shared.Security / Contracts: hashing, tokens, boundaries
 ```
 
+Consumer test factories compile handlers at run time in cold builds, including under Testing. Set
+`INTEGRATION_TEST_PREGENERATED_HANDLERS=1` only when the API assemblies were built with generated handlers.
+This test-only override does not change the production host's missing-handler refusal.
+
 The merchant API unit tests (`Logging/` and `Middleware/ExceptionHandlingMiddlewareTests.cs` in
 `Intelibill.Api.Unit.Tests`) also cover `Shared.Web` types.
 
