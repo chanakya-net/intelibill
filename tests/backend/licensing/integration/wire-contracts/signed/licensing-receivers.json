@@ -1,0 +1,1120 @@
+{
+  "/internal/licensing/v1/customer/affiliation-decisions unsigned": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/customer/affiliation-decisions",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": null
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store",
+        "content-type": "application/problem+json"
+      },
+      "body": "{\"status\":401,\"code\":\"Billing.DelegationInvalid\",\"title\":\"The billing delegation is invalid.\",\"traceId\":\"{traceId}\",\"errors\":null,\"type\":\"https://httpstatuses.com/401\"}",
+      "bodySha256": "310de6b1a2e0c468606c4112ca4611a17e9568c47deddfc10af3f9ea6fbf42cb"
+    }
+  },
+  "/internal/licensing/v1/customer/shop-trial-consents unsigned": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/customer/shop-trial-consents",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": null
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store",
+        "content-type": "application/problem+json"
+      },
+      "body": "{\"status\":401,\"code\":\"Billing.DelegationInvalid\",\"title\":\"The billing delegation is invalid.\",\"traceId\":\"{traceId}\",\"errors\":null,\"type\":\"https://httpstatuses.com/401\"}",
+      "bodySha256": "310de6b1a2e0c468606c4112ca4611a17e9568c47deddfc10af3f9ea6fbf42cb"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/acknowledgement signed": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/acknowledgement",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/acknowledgement",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/acknowledgement signed-for-another-path": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/acknowledgement",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/acknowledgement-other",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/acknowledgement unsigned": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/acknowledgement",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": null
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/capacity-reduction signed": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/capacity-reduction",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/capacity-reduction",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/capacity-reduction signed-for-another-path": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/capacity-reduction",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/capacity-reduction-other",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/capacity-reduction unsigned": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/capacity-reduction",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": null
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/capacity-reservation signed": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/capacity-reservation",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/capacity-reservation",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/capacity-reservation signed-for-another-path": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/capacity-reservation",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/capacity-reservation-other",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/capacity-reservation unsigned": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/capacity-reservation",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": null
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-replacement-consent signed": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-replacement-consent",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/coverage-replacement-consent",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-replacement-consent signed-for-another-path": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-replacement-consent",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/coverage-replacement-consent-other",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-replacement-consent unsigned": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-replacement-consent",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": null
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-replacement-exception-consent signed": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-replacement-exception-consent",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/coverage-replacement-exception-consent",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-replacement-exception-consent signed-for-another-path": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-replacement-exception-consent",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/coverage-replacement-exception-consent-other",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-replacement-exception-consent unsigned": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-replacement-exception-consent",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": null
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-replacement-exception-receipt signed": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-replacement-exception-receipt",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/coverage-replacement-exception-receipt",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-replacement-exception-receipt signed-for-another-path": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-replacement-exception-receipt",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/coverage-replacement-exception-receipt-other",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-replacement-exception-receipt unsigned": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-replacement-exception-receipt",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": null
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-slot-consent signed": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-slot-consent",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/coverage-slot-consent",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-slot-consent signed-for-another-path": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-slot-consent",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/coverage-slot-consent-other",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-slot-consent unsigned": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-slot-consent",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": null
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-transfer-consent signed": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-transfer-consent",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/coverage-transfer-consent",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-transfer-consent signed-for-another-path": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-transfer-consent",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/coverage-transfer-consent-other",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-transfer-consent unsigned": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-transfer-consent",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": null
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-transfer-receipt signed": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-transfer-receipt",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/coverage-transfer-receipt",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-transfer-receipt signed-for-another-path": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-transfer-receipt",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/coverage-transfer-receipt-other",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-transfer-receipt unsigned": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-transfer-receipt",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": null
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/device-observation signed": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/device-observation",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/device-observation",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/device-observation signed-for-another-path": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/device-observation",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/device-observation-other",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/device-observation unsigned": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/device-observation",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": null
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/reconciliation signed": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/reconciliation",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/reconciliation",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/reconciliation signed-for-another-path": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/reconciliation",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-entitlement-merchant-event+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-entitlements",
+          "aud": "intelibill-licensing-entitlements",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/merchant-events/reconciliation-other",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/reconciliation unsigned": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/reconciliation",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": null
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/shop-registrations signed": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/shop-registrations",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-shop-registration+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-registration",
+          "aud": "intelibill-licensing-registration",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/shop-registrations",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/shop-registrations signed-for-another-path": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/shop-registrations",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": {
+        "header": {
+          "alg": "RS256",
+          "typ": "intelibill-shop-registration+jwt",
+          "kid": "fixture-merchant"
+        },
+        "claims": {
+          "v": 1,
+          "iss": "intelibill-merchant-registration",
+          "aud": "intelibill-licensing-registration",
+          "jti": "{jti}",
+          "iat": "{iat}",
+          "nbf": "{nbf}",
+          "exp": "{exp}",
+          "method": "POST",
+          "path": "/internal/licensing/v1/shop-registrations-other",
+          "body_sha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72"
+        }
+      }
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "/internal/licensing/v1/shop-registrations unsigned": {
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/shop-registrations",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1}",
+      "bodySha256": "0e9561cfb83d50990a103b3896fe249a11fe27fa28985448187f93ec12116d72",
+      "assertion": null
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

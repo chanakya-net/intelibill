@@ -60,12 +60,12 @@ internal static class WireContractFiles
 }
 
 /// <summary>
-/// Named golden answers for one scenario class, kept in <c>wire-contracts/scenarios/&lt;name&gt;.json</c>. Each test
-/// records its answers in order; the file is written once, when the class finishes in update mode.
+/// Named golden answers for one scenario class, kept in <c>wire-contracts/&lt;folder&gt;/&lt;name&gt;.json</c>. Each
+/// test records its answers in order; the file is written once, when the class finishes in update mode.
 /// </summary>
-internal sealed class ScenarioGoldens(string name) : IAsyncDisposable
+internal sealed class ScenarioGoldens(string name, string folder = "scenarios") : IAsyncDisposable
 {
-    private readonly string _relative = Path.Combine("scenarios", name + ".json");
+    private readonly string _relative = Path.Combine(folder, name + ".json");
     private readonly SortedDictionary<string, JsonNode?> _recorded = new(StringComparer.Ordinal);
     private JsonObject? _expected;
 

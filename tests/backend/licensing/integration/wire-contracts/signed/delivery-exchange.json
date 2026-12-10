@@ -1,0 +1,32 @@
+{
+  "trial-affiliation-delivery": {
+    "exchanges": [
+      {
+        "path": "/internal/licensing/v1/entitlements",
+        "requestHeaders": [
+          "Authorization"
+        ],
+        "requestBody": "{\"schemaVersion\":1,\"policyVersion\":\"entitlement-projection/1\",\"eventId\":\"{guid1}\",\"accountId\":\"{guid2}\",\"shopId\":\"{guid3}\",\"affiliationRequestId\":\"{guid4}\",\"account\":{\"revision\":1,\"upstreamVerifiedAt\":\"2027-02-10T00:00:00.123456+00:00\",\"restriction\":\"Unrestricted\",\"releasedRevision\":null},\"shop\":{\"revision\":1,\"upstreamVerifiedAt\":\"2027-02-10T00:00:00.123456+00:00\",\"state\":\"PendingActivation\",\"termId\":null,\"basis\":null,\"startsAt\":null,\"accessEndsAt\":null,\"nextBoundary\":null,\"shopCapacity\":null,\"memberAllowance\":null}}",
+        "status": 200,
+        "responseHeaders": {
+          "cache-control": "no-store",
+          "content-length": "477",
+          "content-type": "application/json"
+        },
+        "responseBody": "{\"schemaVersion\":1,\"eventId\":\"{guid1}\",\"digest\":\"{sha256:1.request}\",\"accountId\":\"{guid2}\",\"shopId\":\"{guid3}\",\"affiliationRequestId\":\"{guid4}\",\"accountRevision\":1,\"shopRevision\":1,\"appliedAccountRevision\":1,\"appliedShopRevision\":1,\"outcome\":\"Applied\",\"disposition\":\"Applied\",\"appliedAt\":\"{wall-clock}\"}"
+      },
+      {
+        "path": "/internal/licensing/v1/merchant-events/acknowledgement",
+        "requestHeaders": [
+          "Authorization"
+        ],
+        "requestBody": "{\"schemaVersion\":1,\"eventId\":\"{guid1}\",\"digest\":\"{sha256:1.request}\",\"accountId\":\"{guid2}\",\"shopId\":\"{guid3}\",\"affiliationRequestId\":\"{guid4}\",\"accountRevision\":1,\"shopRevision\":1,\"appliedAccountRevision\":1,\"appliedShopRevision\":1,\"outcome\":\"Applied\",\"disposition\":\"Applied\",\"appliedAt\":\"{wall-clock}\"}",
+        "status": 204,
+        "responseHeaders": {
+          "cache-control": "no-store"
+        },
+        "responseBody": ""
+      }
+    ]
+  }
+}
