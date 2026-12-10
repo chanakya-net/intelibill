@@ -5,6 +5,7 @@ using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Coverage;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Coverage;
 
@@ -15,8 +16,7 @@ namespace Intelibill.Licensing.Api.Coverage;
 /// </summary>
 [Route("api/admin/accounts/{account:guid}/coverage-transfers")]
 [Authorize(Policy = ProviderSessions.GrantPolicy)]
-public sealed class AdminCoverageTransferController(AdminSignInHttp http, ApproveCoverageTransferHandler handler)
-    : ControllerBase
+public sealed class AdminCoverageTransferController(IMessageBus bus, AdminSignInHttp http) : ControllerBase
 {
     private const string SessionHeader = "X-Admin-Session";
 
@@ -25,7 +25,8 @@ public sealed class AdminCoverageTransferController(AdminSignInHttp http, Approv
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
             return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(HttpContext, await handler.ListAsync(caller, account, HttpContext.RequestAborted));
+        var query = new ListCoverageTransfersQuery(caller, account);
+        return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<TransferSummary[]>>(query, HttpContext.RequestAborted));
     }
 
     [HttpPost("{transferId:guid}/approve")]
@@ -35,7 +36,10 @@ public sealed class AdminCoverageTransferController(AdminSignInHttp http, Approv
         var body = await CatalogueDraftEndpoints.ReadAsync<TransferApprovalRequest>(HttpContext, 8192);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        var result = await handler.ApproveAsync(body.Caller!, account, transferId, body.Value, CancellationToken.None);
+        var command = new ApproveCoverageTransferCommand(body.Caller!, account, transferId, body.Value);
+        // The approval and the preview ran to completion behind Minimal API whatever the client did: they still ignore
+        // the request token.
+        var result = await bus.InvokeAsync<ErrorOr<StoredTransferApproval>>(command, CancellationToken.None);
         if (result.IsError) return Problem(HttpContext, result.FirstError);
         Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value.Approval, statusCode: result.Value.Created ? 201 : 200);
@@ -47,8 +51,8 @@ public sealed class AdminCoverageTransferController(AdminSignInHttp http, Approv
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
             return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(HttpContext,
-            await handler.RecoverAsync(caller, account, transferId, operationKey, HttpContext.RequestAborted));
+        var query = new RecoverCoverageTransferApprovalQuery(caller, account, transferId, operationKey);
+        return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<TransferApproval>>(query, HttpContext.RequestAborted));
     }
 
     [HttpPost("{transferId:guid}/preview")]
@@ -57,7 +61,8 @@ public sealed class AdminCoverageTransferController(AdminSignInHttp http, Approv
         if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
             return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(HttpContext, await handler.PreviewAsync(caller, account, transferId, CancellationToken.None));
+        var command = new PreviewCoverageTransferCommand(caller, account, transferId);
+        return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<TransferReview>>(command, CancellationToken.None));
     }
 
     private static bool MatchesSession(HttpContext context, AdminSessionCaller caller) =>

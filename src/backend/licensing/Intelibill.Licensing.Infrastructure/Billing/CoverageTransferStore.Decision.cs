@@ -32,7 +32,7 @@ internal sealed partial class CoverageTransferStore
     {
         var locked = await EvaluateInTransactionAsync(p.TransferId, p.ProposalRevision, p.TermsDigest, observation.MerchantProof, ct);
         if (await LookupAsync(p.SourceAccountId, request.OperationKey, ct) is { } prior)
-            return ApproveCoverageTransferHandler.Replay(prior, caller, p.TransferId, hash);
+            return ApproveCoverageTransferCommandHandler.Replay(prior, caller, p.TransferId, hash);
         if (locked.Observation is not { } current || !current.Consents.SequenceEqual(observation.Consents))
             return CoverageTransferErrors.Changed;
         var fresh = await ReviewAsync(p.SourceAccountId, p.TransferId, ct);
