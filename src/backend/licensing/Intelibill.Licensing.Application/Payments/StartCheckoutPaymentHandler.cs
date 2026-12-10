@@ -50,7 +50,7 @@ public sealed class StartCheckoutPaymentHandler(IBillingDelegationAccess access,
         if (selected.Pin is not { } pin || gateways.ForPin(pin) is not { } gateway || gateway.Pin != pin)
             return CheckoutPaymentErrors.Unavailable;
         if (quote.Increase is { } change && (change.RoutingRevision != selected.Revision ||
-            change.PinHash != Subscriptions.ConvertCapacityQuoteHandler.PinHash(pin)))
+            change.PinHash != Subscriptions.CapacityChangeQuoteFactory.PinHash(pin)))
             return CheckoutOrderErrors.Changed;
         // An amount the provider cannot take is refused before an attempt row would make the quote unrecoverable.
         if (!gateway.SupportsAmount(quote.AmountPaise, quote.Currency))

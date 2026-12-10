@@ -1,4 +1,5 @@
 using System.Globalization;
+using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Shared.Contracts.V1;
 
@@ -26,4 +27,8 @@ internal static class CapacityChangeQuoteFactory
             s.EndsAt > d.Now && s.EndsAt < expires ? s.EndsAt : expires, d.Offer.DevelopmentFixture || s.DevelopmentFixture, string.Empty);
         return quote with { SnapshotHash = CapacityChangeQuotesV1.SnapshotHash(quote) };
     }
+
+    /// <summary>The digest of the provider pin a payable quote froze, which its order and payment attempts must match.</summary>
+    internal static string PinHash(PaymentProviderPin pin) =>
+        CheckoutOrdersV1.Digest(pin.ProviderId, pin.ProviderAccountId, pin.Environment, pin.ConfigurationVersion);
 }

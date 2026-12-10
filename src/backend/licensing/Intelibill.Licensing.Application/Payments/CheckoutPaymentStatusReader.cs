@@ -51,7 +51,7 @@ public sealed class CheckoutPaymentStatusReader(ICheckoutOrderStore orders, IPay
         if (selected.Pin is not { } pin || gateways.ForPin(pin) is not { } gateway ||
             !gateway.SupportsAmount(quote.AmountPaise, quote.Currency)) return false;
         if (quote.Increase is { } change && (change.RoutingRevision != selected.Revision ||
-            change.PinHash != Subscriptions.ConvertCapacityQuoteHandler.PinHash(pin))) return false;
+            change.PinHash != Subscriptions.CapacityChangeQuoteFactory.PinHash(pin))) return false;
         return Startable(quote) && now < quote.ExpiresAt && CheckoutRenewalPolicy.WindowOpen(quote, now) &&
             await CheckoutRenewalPolicy.SourceIsCurrentAsync(orders, quote, now, ct);
     }

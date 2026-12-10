@@ -45,9 +45,6 @@ public sealed class ConvertCapacityQuoteHandler(IBillingDelegationAccess access,
             return saved is null ? CheckoutOrderErrors.Changed : saved.Quote;
         }, ct);
 
-    internal static string PinHash(PaymentProviderPin pin) =>
-        CheckoutOrdersV1.Digest(pin.ProviderId, pin.ProviderAccountId, pin.Environment, pin.ConfigurationVersion);
-
     private static CheckoutQuoteV1 Build(CapacityChangeQuoteV1 q, CheckoutSource source, PublishedPlanTermsV1 offer,
         PaymentProviderPin pin, long revision)
     {
@@ -56,7 +53,7 @@ public sealed class ConvertCapacityQuoteHandler(IBillingDelegationAccess access,
             source.Hash(), q.AmountPaise!.Value, q.Currency, q.PriceBasis, offer.CustomerTermsVersion, offer.RefundPolicyVersion,
             q.BillingTimeZone, q.CalendarVersion, RenewalPolicy.Version, CapacityIncreaseOrderV1.Rule, q.IntervalStartsAt,
             q.PaidThrough, 0, q.AnchorLocal!, q.Ordinal!.Value, q.CreatedAt, q.ExpiresAt, q.DevelopmentFixture, "",
-            Increase: new(q.SnapshotHash, PinHash(pin), revision, source.Prior!.CapacityRevision));
+            Increase: new(q.SnapshotHash, CapacityChangeQuoteFactory.PinHash(pin), revision, source.Prior!.CapacityRevision));
         return order with { SnapshotHash = CheckoutOrdersV1.SnapshotHash(order) };
     }
 }
