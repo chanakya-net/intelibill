@@ -1,0 +1,51 @@
+{
+  "duplicate": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "forged": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "over the limit": {
+    "status": 413,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "over the limit without a length": {
+    "status": 413,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "storage unavailable": {
+    "status": 503,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "stored": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "unknown provider": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  }
+}

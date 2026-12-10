@@ -112,7 +112,7 @@ public sealed partial class ProviderPaymentsContractTests(LicensingPostgreSqlFix
         }
     }
 
-    private static JsonNode? Scrub(JsonNode? node)
+    internal static JsonNode? Scrub(JsonNode? node)
     {
         switch (node)
         {

@@ -33,10 +33,10 @@ internal sealed class DelegatedCalls : IDisposable
     /// <summary>
     /// Runs one merchant action and matches licensing's answer to each delegated call it made. Signed deliveries can also
     /// arrive from the merchant's background workers at any time, so they count only for the step that drains them,
-    /// and only once.
+    /// and only once. <paramref name="scrub"/> replaces what an answer leaves fresh per run outside its JSON values.
     /// </summary>
     internal async Task<DelegatedStep> StepAsync(ScenarioGoldens goldens, string caseName,
-        Func<Task<HttpResponseMessage>> call, bool delivery = false)
+        Func<Task<HttpResponseMessage>> call, bool delivery = false, Func<JsonObject, JsonObject>? scrub = null)
     {
         Take();
         using var response = await call();
@@ -48,10 +48,11 @@ internal sealed class DelegatedCalls : IDisposable
         for (var index = 0; index < calls.Length; index++)
         {
             var name = calls.Length == 1 ? caseName : $"{caseName} #{index + 1}";
-            await goldens.MatchAsync(name, calls[index].Answer);
+            await goldens.MatchAsync(name, scrub is null ? calls[index].Answer : scrub(calls[index].Answer));
         }
 
-        return new DelegatedStep(text.Length == 0 ? default : JsonElement.Parse(text), calls);
+        var json = response.Content.Headers.ContentType?.MediaType?.Contains("json", StringComparison.OrdinalIgnoreCase) == true;
+        return new DelegatedStep(text.Length == 0 || !json ? default : JsonElement.Parse(text), calls);
     }
 
     public void Dispose() => _transport.AfterCommit = null;
