@@ -53,8 +53,9 @@ cannot be met, give the reason in the PR description; never exceed a limit silen
 - **Check a result for failure before reading its value** (`IsError` before `.Value`), including results
   of domain factories. Reading the value of a failed result throws.
 - Errors are results, not exceptions: no `throw` for an expected business refusal.
-- Licensing has no central catalogue yet. Until it does, put a new code in its feature's `*Errors` class
-  (as `CheckoutOrderErrors` does), not inline, and reuse an existing code for the same failure.
+- Each backend's catalogue is a partial `Errors` class in its Application layer, one nested class per code
+  group (licensing: `Common/Errors/`). Licensing's older codes with several messages are listed in
+  `LicensingErrorCatalogueTests`; never add one.
 
 ## 4. Database
 

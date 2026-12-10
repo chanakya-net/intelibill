@@ -34,7 +34,7 @@ Boundaries with the merchant API:
 | Project | References | Holds |
 | --- | --- | --- |
 | `Intelibill.Licensing.Domain` | none | Entities and pure policies (billing calendar, proration, grace, renewal, quotes, subscription access) |
-| `Intelibill.Licensing.Application` | Domain, `Shared.Contracts`, `Shared.Security` (the verified service assertion type) | Wolverine message handlers, the operations workers and handlers call (`*Operation`), validators, store and gateway ports, error definitions (no central catalogue yet) |
+| `Intelibill.Licensing.Application` | Domain, `Shared.Contracts`, `Shared.Security` (the verified service assertion type) | Wolverine message handlers, the operations workers and handlers call (`*Operation`), validators, store and gateway ports, the error catalogue (`Common/Errors/`) |
 | `Intelibill.Licensing.Infrastructure` | Domain, Application, `Shared.Web`, `Shared.Security` | `LicensingDbContext`, migrations, PostgreSQL stores, gateway adapters, entitlement transport, background workers |
 | `Intelibill.Licensing.Api` | Application, Infrastructure, `Shared.Web` | MVC controllers, the SignalR hub maps (`Realtime/`), authentication and policies, request gates, the `bootstrap-admin` command |
 
@@ -220,6 +220,13 @@ confirmation.
   secret values.
 - **References**: accounts, orders, payments and receipts get permanent readable references (ACC, ORD, PAY,
   MAN, RCT), allocated under uniqueness constraints and frozen at issuance with the labels they describe.
+- **Errors**: every expected refusal is a member of the partial `Errors` catalogue in Licensing.Application, one
+  nested class per code group, so code `Group.Name` is `Errors.Group.Name`; Infrastructure and Api use the same
+  members. Twelve codes answer with more than one message, as they did before the catalogue: each message has its
+  own member, and `LicensingErrorCatalogueTests` lists them with the reason and checks one kind, one message and
+  one definition for every other code. The codes of the merchant's signed events and receipts have no description,
+  because their receivers answer a bare status. The HTTP gates' own refusals (request too large, throttled,
+  refused origin or CSRF proof, sign-in unavailable) are written as problem answers in the Api, not catalogue errors.
 
 A plan switch freezes both package prices, the old paid interval and the unused credit in the accepted quote.
 The payment and confirmation use the balance due. The successor records its full package value for future proration.
