@@ -111,7 +111,6 @@ public sealed class Program
         app.MapControllers();
         app.MapFinanceUpdates();
         app.MapAdminManualPayments();
-        app.MapAdminPaymentConfirmations();
         app.MapAdminRefundRequests();
         app.MapAdminBillingDocuments();
         app.MapGatewayWebhooks();
