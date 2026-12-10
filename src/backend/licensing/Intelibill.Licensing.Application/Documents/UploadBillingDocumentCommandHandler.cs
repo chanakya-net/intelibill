@@ -6,52 +6,24 @@ using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Documents;
 
-public sealed class UploadBillingDocumentHandler(IManualPaymentStore authority, ICheckoutOrderStore orders,
-    IBillingDocumentStore documents, BillingDocumentMetadataValidator metadataValidator,
-    UploadBillingDocumentValidator uploadValidator, TimeProvider clock)
+/// <summary>
+/// Attaches the first billing document to an accepted order under live payment authority and recent MFA. The bytes must
+/// be the PDF the reviewed preview described; an exact replay answers with the saved version.
+/// </summary>
+public sealed class UploadBillingDocumentCommandHandler(IManualPaymentStore authority, ICheckoutOrderStore orders,
+    IBillingDocumentStore documents, UploadBillingDocumentValidator uploadValidator, CheckoutClock clock)
 {
-    public Task<ErrorOr<BillingDocumentList>> ReadAsync(AdminSessionCaller caller, Guid account, Guid order,
-        CancellationToken ct, int? beforeVersion = null) =>
-        authority.InManualScopeAsync<BillingDocumentList>(caller, account, order, false, false, async (_, token) =>
-        {
-            if (beforeVersion is <= 1) return BillingDocumentErrors.Invalid;
-            var accepted = await BillingDocumentRules.AcceptedOrderAsync(orders, account, order, token);
-            if (accepted is null) return BillingDocumentErrors.OrderNotFound;
-            return new BillingDocumentList(account, order, accepted, await documents.CountConfirmationsAsync(account, order, token),
-                await documents.ListAsync(account, order, beforeVersion, BillingDocumentsV1.PageSize, token));
-        }, ct);
-
-    public Task<ErrorOr<BillingDocumentPreview>> PreviewAsync(AdminSessionCaller caller, Guid account, Guid order,
-        BillingDocumentMetadata? metadata, CancellationToken ct) =>
-        authority.InManualScopeAsync<BillingDocumentPreview>(caller, account, order, false, false, async (_, token) =>
-        {
-            if (metadata is null) return BillingDocumentErrors.Invalid;
-            if (BillingDocumentRules.MetadataRefusal(metadata, clock.GetUtcNow()) is { } refusal) return refusal;
-            if (!metadataValidator.Validate(metadata).IsValid) return BillingDocumentErrors.Invalid;
-            var accepted = await BillingDocumentRules.AcceptedOrderAsync(orders, account, order, token);
-            if (accepted is null) return BillingDocumentErrors.OrderNotFound;
-            return new BillingDocumentPreview(account, order, accepted, await documents.CountConfirmationsAsync(account, order, token),
-                metadata, BillingDocumentRules.UploadPreviewDigest(account, order, accepted, metadata));
-        }, ct);
-
-    public Task<ErrorOr<BillingDocumentUpload>> UploadAsync(AdminSessionCaller caller, Guid account, Guid order,
-        UploadBillingDocument command, string? partFileName, byte[] bytes, CancellationToken ct) =>
-        authority.InManualScopeAsync<BillingDocumentUpload>(caller, account, order, true, true, (mfa, token) =>
+    public Task<ErrorOr<BillingDocumentUpload>> Handle(UploadBillingDocumentCommand message, CancellationToken ct)
+    {
+        var (caller, account, order, command, partFileName, bytes) = message;
+        return authority.InManualScopeAsync<BillingDocumentUpload>(caller, account, order, true, true, (mfa, token) =>
             SaveAsync(caller, account, order, command, partFileName, bytes, mfa, token), ct);
-
-    public Task<ErrorOr<BillingDocumentVersionView>> RecoverAsync(AdminSessionCaller caller, Guid account, Guid order,
-        Guid operationKey, CancellationToken ct) =>
-        authority.InManualScopeAsync<BillingDocumentVersionView>(caller, account, order, true, false, async (_, token) =>
-        {
-            var saved = await documents.FindOperationAsync(account, operationKey, token);
-            return saved?.View is { } view && view.UploadedBy == caller.AdminId && view.OrderId == order
-                ? view : BillingDocumentErrors.OperationNotFound;
-        }, ct);
+    }
 
     private async Task<ErrorOr<BillingDocumentUpload>> SaveAsync(AdminSessionCaller caller, Guid account, Guid order,
         UploadBillingDocument command, string? partFileName, byte[] bytes, DateTimeOffset mfa, CancellationToken ct)
     {
-        var now = clock.GetUtcNow();
+        var now = clock.Time.GetUtcNow();
         if (BillingDocumentRules.MetadataRefusal(command, now) is { } refusal) return refusal;
         if (!uploadValidator.Validate(command).IsValid) return BillingDocumentErrors.Invalid;
         if (!PdfStructure.HasEnvelope(bytes)) return BillingDocumentErrors.ContentInvalid;

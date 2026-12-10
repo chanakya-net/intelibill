@@ -42,8 +42,6 @@ internal static class CheckoutRegistration
             provider.GetRequiredService<BillingDocumentMetadataValidator>()));
         services.AddScoped(provider => new SupersedeBillingDocumentValidator(
             provider.GetRequiredService<SupersedeBillingDocumentMetadataValidator>()));
-        services.AddScoped(provider => ActivatorUtilities.CreateInstance<UploadBillingDocumentHandler>(provider, CheckoutClock(provider)));
-        services.AddScoped(provider => ActivatorUtilities.CreateInstance<SupersedeBillingDocumentHandler>(provider, CheckoutClock(provider)));
     }
 
     private static void AddRefundRequests(this IServiceCollection services)

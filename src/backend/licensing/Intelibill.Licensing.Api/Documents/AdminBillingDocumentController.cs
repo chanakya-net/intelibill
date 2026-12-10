@@ -5,6 +5,7 @@ using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Application.Documents;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 using static Intelibill.Licensing.Api.Payments.AdminManualPaymentEndpoints;
 
 namespace Intelibill.Licensing.Api.Documents;
@@ -17,19 +18,20 @@ namespace Intelibill.Licensing.Api.Documents;
 /// </summary>
 [Route("api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents")]
 [Authorize(Policy = ProviderSessions.PaymentPolicy)]
-public sealed class AdminBillingDocumentController(UploadBillingDocumentHandler uploads,
-    SupersedeBillingDocumentHandler corrections, AdminSignInHttp http) : ControllerBase
+public sealed class AdminBillingDocumentController(IMessageBus bus, AdminSignInHttp http) : ControllerBase
 {
     [HttpGet]
     public async Task<IResult> ReadAsync([FromRoute] Guid account, [FromRoute] Guid order) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await uploads.ReadAsync(caller, account, order, HttpContext.RequestAborted))
+            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<BillingDocumentList>>(
+                new ReadBillingDocumentsQuery(caller, account, order, null), HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 
     [HttpGet("before/{beforeVersion:int}")]
     public async Task<IResult> ReadBeforeAsync([FromRoute] Guid account, [FromRoute] Guid order, [FromRoute] int beforeVersion) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await uploads.ReadAsync(caller, account, order, HttpContext.RequestAborted, beforeVersion))
+            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<BillingDocumentList>>(
+                new ReadBillingDocumentsQuery(caller, account, order, beforeVersion), HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 
     [HttpPost("preview")]
@@ -40,7 +42,8 @@ public sealed class AdminBillingDocumentController(UploadBillingDocumentHandler 
         var body = await CatalogueDraftEndpoints.ReadAsync<BillingDocumentMetadata>(HttpContext,
             BillingDocumentMultipart.CommandLimit);
         if (body.Refusal is not null) return body.Refusal;
-        var preview = await uploads.PreviewAsync(caller, account, order, body.Value, HttpContext.RequestAborted);
+        var preview = await bus.InvokeAsync<ErrorOr<BillingDocumentPreview>>(
+            new PreviewBillingDocumentUploadCommand(caller, account, order, body.Value), HttpContext.RequestAborted);
         return preview.IsError ? Problem(HttpContext, preview.FirstError) : Respond(HttpContext, preview);
     }
 
@@ -54,7 +57,8 @@ public sealed class AdminBillingDocumentController(UploadBillingDocumentHandler 
         var input = body.Value;
         // A started upload ran to completion behind Minimal API whatever the client did: it still ignores the request
         // token.
-        var result = await uploads.UploadAsync(caller, account, order, input.Command, input.FileName, input.Content,
+        var result = await bus.InvokeAsync<ErrorOr<BillingDocumentUpload>>(
+            new UploadBillingDocumentCommand(caller, account, order, input.Command, input.FileName, input.Content),
             CancellationToken.None);
         return result.IsError ? Problem(HttpContext, result.FirstError)
             : Respond<BillingDocumentVersionView>(HttpContext, result.Value.Document, result.Value.Created ? 201 : 200);
@@ -69,7 +73,9 @@ public sealed class AdminBillingDocumentController(UploadBillingDocumentHandler 
         var body = await CatalogueDraftEndpoints.ReadAsync<SupersedeBillingDocumentMetadata>(HttpContext,
             BillingDocumentMultipart.SupersedeCommandLimit);
         if (body.Refusal is not null) return body.Refusal;
-        var preview = await corrections.PreviewAsync(caller, account, order, predecessor, body.Value, HttpContext.RequestAborted);
+        var preview = await bus.InvokeAsync<ErrorOr<BillingDocumentSupersessionPreview>>(
+            new PreviewBillingDocumentSupersessionCommand(caller, account, order, predecessor, body.Value),
+            HttpContext.RequestAborted);
         return preview.IsError ? Problem(HttpContext, preview.FirstError) : Respond(HttpContext, preview);
     }
 
@@ -83,8 +89,10 @@ public sealed class AdminBillingDocumentController(UploadBillingDocumentHandler 
         var input = body.Value;
         // A started correction ran to completion behind Minimal API whatever the client did: it still ignores the
         // request token.
-        var result = await corrections.SupersedeAsync(caller, account, order, predecessor, input.Command, input.FileName,
-            input.Content, CancellationToken.None);
+        var result = await bus.InvokeAsync<ErrorOr<BillingDocumentUpload>>(
+            new SupersedeBillingDocumentCommand(caller, account, order, predecessor, input.Command, input.FileName,
+                input.Content),
+            CancellationToken.None);
         return result.IsError ? Problem(HttpContext, result.FirstError)
             : Respond<BillingDocumentVersionView>(HttpContext, result.Value.Document, result.Value.Created ? 201 : 200);
     }
@@ -92,7 +100,8 @@ public sealed class AdminBillingDocumentController(UploadBillingDocumentHandler 
     [HttpGet("operations/{operationKey:guid}")]
     public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid order, [FromRoute] Guid operationKey) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await uploads.RecoverAsync(caller, account, order, operationKey, HttpContext.RequestAborted))
+            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<BillingDocumentVersionView>>(
+                new RecoverBillingDocumentUploadQuery(caller, account, order, operationKey), HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 
     // Size and media type refusals keep their own statuses; every other refusal answers as the catalogue maps it.

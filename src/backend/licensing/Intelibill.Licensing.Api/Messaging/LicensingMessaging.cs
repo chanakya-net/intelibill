@@ -7,6 +7,7 @@ using Intelibill.Licensing.Application.Bootstrap;
 using Intelibill.Licensing.Application.Catalogue;
 using Intelibill.Licensing.Application.Changes;
 using Intelibill.Licensing.Application.Coverage;
+using Intelibill.Licensing.Application.Documents;
 using Intelibill.Licensing.Application.Grants;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Application.Payments;
@@ -204,6 +205,12 @@ internal static class LicensingMessaging
         typeof(PreviewRefundApprovalCommandHandler),
         typeof(ApproveRefundCommandHandler),
         typeof(RecoverRefundApprovalQueryHandler),
+        typeof(ReadBillingDocumentsQueryHandler),
+        typeof(PreviewBillingDocumentUploadCommandHandler),
+        typeof(UploadBillingDocumentCommandHandler),
+        typeof(RecoverBillingDocumentUploadQueryHandler),
+        typeof(PreviewBillingDocumentSupersessionCommandHandler),
+        typeof(SupersedeBillingDocumentCommandHandler),
     ];
 
     /// <summary>
