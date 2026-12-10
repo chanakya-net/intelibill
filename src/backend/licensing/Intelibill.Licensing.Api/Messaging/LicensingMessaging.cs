@@ -7,6 +7,7 @@ using Intelibill.Licensing.Application.Bootstrap;
 using Intelibill.Licensing.Application.Catalogue;
 using Intelibill.Licensing.Application.Changes;
 using Intelibill.Licensing.Application.Coverage;
+using Intelibill.Licensing.Application.Entitlements;
 using Intelibill.Licensing.Application.Grants;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Application.Reporting;
@@ -183,6 +184,17 @@ internal static class LicensingMessaging
         typeof(ReadOwnerClosureProposalQueryHandler),
         typeof(RecordOwnerClosureNoticeCommandHandler),
         typeof(ApplyShopAffiliationDecisionCommandHandler),
+        typeof(RecordCoverageTransferReceiptCommandHandler),
+        typeof(RecordCoverageTransferConsentCommandHandler),
+        typeof(RecordCoverageExceptionConsentCommandHandler),
+        typeof(RecordCoverageExceptionReceiptCommandHandler),
+        typeof(RecordReplacementConsentCommandHandler),
+        typeof(RecordCoverageSlotConsentCommandHandler),
+        typeof(RecordCapacityReceiptCommandHandler),
+        typeof(RecordReductionReceiptCommandHandler),
+        typeof(AcknowledgeEntitlementSnapshotCommandHandler),
+        typeof(ReconcileEntitlementSnapshotCommandHandler),
+        typeof(RecordDeviceObservationCommandHandler),
     ];
 
     /// <summary>
