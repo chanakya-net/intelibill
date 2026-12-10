@@ -15,9 +15,10 @@ public sealed class UpdateAdminCapabilitiesCommandHandler(IAdminCapabilitiesStor
             var (actor, _) = await store.LockIdentitiesAsync(caller.AdminId, caller.AdminId, ct);
             var session = await store.LockSessionAsync(caller, ct);
             var now = clock.GetUtcNow();
-            if (CheckAuthority(caller, actor, session, now) is { } error) return Deny(caller, now, error);
+            if (AdminCapabilityAccess.CheckAuthority(caller, actor, session, now) is { } error)
+                return AdminCapabilityAccess.Deny(store, audit, caller, now, error);
             var rows = await store.ListAsync(after, PageSize + 1, ct);
-            var items = rows.Take(PageSize).Select(row => ToRow(row, caller.AdminId)).ToArray();
+            var items = rows.Take(PageSize).Select(row => AdminCapabilityAccess.ToRow(row, caller.AdminId)).ToArray();
             store.Add(audit.Create(BootstrapAuditAction.AdminCapabilitiesInspected, now, AuditActor.Administrator,
                 AuditReason.AdminCapabilitiesInspected, caller.AdminId));
             return new AdminCapabilitiesPage(items, rows.Count > PageSize ? items[^1].Id : null);
@@ -31,8 +32,10 @@ public sealed class UpdateAdminCapabilitiesCommandHandler(IAdminCapabilitiesStor
             var (actor, target) = await store.LockIdentitiesAsync(caller.AdminId, targetId, ct);
             var session = await store.LockSessionAsync(caller, ct);
             var now = clock.GetUtcNow();
-            if (CheckAuthority(caller, actor, session, now) is { } error) return Deny(caller, now, error);
-            if (CheckMutationSession(caller, session!, now) is { } refusal) return Deny(caller, now, refusal);
+            if (AdminCapabilityAccess.CheckAuthority(caller, actor, session, now) is { } error)
+                return AdminCapabilityAccess.Deny(store, audit, caller, now, error);
+            if (CheckMutationSession(caller, session!, now) is { } refusal)
+                return AdminCapabilityAccess.Deny(store, audit, caller, now, refusal);
             return await ChangeLockedAsync(caller, session!, target, request, now, ct);
         }, token);
 
@@ -42,22 +45,28 @@ public sealed class UpdateAdminCapabilitiesCommandHandler(IAdminCapabilitiesStor
         if (request is not { Confirmed: true, ExpectedVersion: > 0 }
             || !AdminCapabilityNames.TryParse(request.Capabilities, out var grants)
             || AdminCapabilityErrors.ParseReason(request.Reason) is not { } reason)
-            return Deny(caller, now, (AdminCapabilityErrors.Invalid, AuditReason.RequestRejected));
+            return AdminCapabilityAccess.Deny(store, audit, caller, now,
+                (AdminCapabilityErrors.Invalid, AuditReason.RequestRejected));
         if (target is not { DeactivatedAt: null })
-            return Deny(caller, now, (AdminCapabilityErrors.TargetUnavailable, AuditReason.ScopeUnavailable));
+            return AdminCapabilityAccess.Deny(store, audit, caller, now,
+                (AdminCapabilityErrors.TargetUnavailable, AuditReason.ScopeUnavailable));
         if (target.Version != request.ExpectedVersion)
-            return Deny(caller, now, (AdminCapabilityErrors.VersionConflict, AuditReason.RequestRejected));
-        if (target.Capabilities == grants && !request.Disable) return ToRow(target, caller.AdminId);
+            return AdminCapabilityAccess.Deny(store, audit, caller, now,
+                (AdminCapabilityErrors.VersionConflict, AuditReason.RequestRejected));
+        if (target.Capabilities == grants && !request.Disable) return AdminCapabilityAccess.ToRow(target, caller.AdminId);
 
         var owner = grants.HasFlag(AdminCapability.PlatformOwner);
         if (owner && !target.IsPlatformOwner && (target.MfaEnrolledAt is null || request.Disable))
-            return Deny(caller, now, (AdminCapabilityErrors.OwnerNeedsMfa, AuditReason.RequestRejected));
+            return AdminCapabilityAccess.Deny(store, audit, caller, now,
+                (AdminCapabilityErrors.OwnerNeedsMfa, AuditReason.RequestRejected));
         if (target.IsPlatformOwner && (!owner || request.Disable) && !await store.HasOtherRecoverableOwnerAsync(target.Id, token))
-            return Deny(caller, now, (AdminCapabilityErrors.LastOwner, AuditReason.LastRecoverableOwner));
+            return AdminCapabilityAccess.Deny(store, audit, caller, now,
+                (AdminCapabilityErrors.LastOwner, AuditReason.LastRecoverableOwner));
 
         var sessions = await store.LockTargetSessionsAsync(target.Id, token);
         now = clock.GetUtcNow();
-        if (CheckMutationSession(caller, session, now) is { } refusal) return Deny(caller, now, refusal);
+        if (CheckMutationSession(caller, session, now) is { } refusal)
+            return AdminCapabilityAccess.Deny(store, audit, caller, now, refusal);
 
         var before = Reference(target);
         target.UpdateCapabilities(grants, request.Disable, now);
@@ -66,17 +75,7 @@ public sealed class UpdateAdminCapabilitiesCommandHandler(IAdminCapabilitiesStor
         var action = request.Disable ? BootstrapAuditAction.AdminDisabled : BootstrapAuditAction.AdminCapabilitiesChanged;
         store.Add(audit.Create(action, now, AuditActor.Administrator, reason, caller.AdminId,
             before: before, after: Reference(target)));
-        return ToRow(target, caller.AdminId);
-    }
-
-    private static (Error Error, AuditReason Reason)? CheckAuthority(
-        AdminSessionCaller caller, AdminIdentity? actor, AdminSession? session, DateTimeOffset now)
-    {
-        if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
-            || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
-            return (AdminRefreshErrors.SessionEnded, AuditReason.ScopeUnavailable);
-        if (!actor.IsPlatformOwner) return (AdminCapabilityErrors.AccessDenied, AuditReason.CapabilityRequired);
-        return null;
+        return AdminCapabilityAccess.ToRow(target, caller.AdminId);
     }
 
     private static (Error Error, AuditReason Reason)? CheckMutationSession(
@@ -88,16 +87,6 @@ public sealed class UpdateAdminCapabilitiesCommandHandler(IAdminCapabilitiesStor
             return (AdminCapabilityErrors.RecentMfa, AuditReason.RecentMfaRequired);
         return null;
     }
-
-    private Error Deny(AdminSessionCaller caller, DateTimeOffset now, (Error Error, AuditReason Reason) refusal)
-    {
-        store.Add(audit.Create(BootstrapAuditAction.AdminCapabilitiesDenied, now, AuditActor.Administrator,
-            refusal.Reason, caller.AdminId));
-        return refusal.Error;
-    }
-
-    private static AdminCapabilitiesRow ToRow(AdminIdentity admin, Guid actorId) => new(admin.Id, admin.Email,
-        admin.Version, AdminCapabilityNames.ToNames(admin.Capabilities), admin.MfaEnrolledAt is not null, admin.DeactivatedAt is not null, admin.Id == actorId);
 
     private static AuditReference Reference(AdminIdentity admin) =>
         new(AuditTarget.Administrator, admin.Id,
