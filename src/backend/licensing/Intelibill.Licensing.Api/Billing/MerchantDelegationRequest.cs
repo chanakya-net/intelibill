@@ -25,20 +25,38 @@ internal static class MerchantDelegationRequest
     }
 
     /// <summary>
-    /// The verified assertion of a bodiless read: it names this account (or none, for an actor-scoped read), this
-    /// action, GET and this path, and the digest of an empty body, and the request carries no body.
+    /// The verified assertion when it names this account (or none, for an actor-scoped call) and binds this request's
+    /// action, method and path. A write still reads its body through <see cref="ReadBoundBodyAsync{T}"/>.
     /// </summary>
-    internal static VerifiedBillingDelegation? ReadProof(HttpContext context, Guid? account, string action, string path)
-    {
-        var proof = context.Features.Get<VerifiedBillingDelegation>();
-        var request = context.Request;
-        return proof is not null && proof.AccountId == account
-            && MatchesBinding(request, proof, action, HttpMethods.Get, path)
-            && proof.BodySha256 == MerchantBillingDelegationV1.EmptyBodySha256
-            && context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody != true
-            && request.ContentLength is null or 0 && !request.Headers.ContainsKey("Transfer-Encoding")
+    internal static VerifiedBillingDelegation? Bind(HttpContext context, Guid? account, string action, string method,
+        string path) =>
+        context.Features.Get<VerifiedBillingDelegation>() is { } proof && proof.AccountId == account
+            && MatchesBinding(context.Request, proof, action, method, path)
             ? proof : null;
-    }
+
+    /// <summary>
+    /// <see cref="Bind"/> for a bodiless call: the assertion also names the digest of an empty body, and the request
+    /// carries no body.
+    /// </summary>
+    internal static VerifiedBillingDelegation? BindEmpty(HttpContext context, Guid? account, string action,
+        string method, string path) =>
+        Bind(context, account, action, method, path) is { BodySha256: MerchantBillingDelegationV1.EmptyBodySha256 } proof
+            && HasNoBody(context)
+            ? proof : null;
+
+    /// <summary>The verified assertion of a bodiless read: <see cref="BindEmpty"/> for GET.</summary>
+    internal static VerifiedBillingDelegation? ReadProof(HttpContext context, Guid? account, string action, string path) =>
+        BindEmpty(context, account, action, HttpMethods.Get, path);
+
+    /// <summary>The request has no body and announces none.</summary>
+    internal static bool HasNoBody(HttpContext context) =>
+        context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody != true
+        && context.Request.ContentLength is null or 0
+        && !context.Request.Headers.ContainsKey("Transfer-Encoding");
+
+    /// <summary>The answer to a request its verified assertion does not describe.</summary>
+    internal static IResult Invalid(HttpContext context) =>
+        CustomerBillingEndpoints.Problem(context, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
 
     /// <summary>The bounded JSON body whose exact bytes the delegation's digest names, or null.</summary>
     internal static async Task<T?> ReadBoundBodyAsync<T>(HttpRequest request,

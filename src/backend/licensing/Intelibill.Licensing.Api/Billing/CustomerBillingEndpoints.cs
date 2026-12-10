@@ -12,7 +12,6 @@ using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Web.PublicErrors;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http.Features;
 
 namespace Intelibill.Licensing.Api.Billing;
 
@@ -44,8 +43,6 @@ internal static class CustomerBillingEndpoints
                 }, context.Response);
                 await next(context);
             }));
-        app.MapGet(MerchantBillingDelegationV1.InternalPrefix + "/accounts/{accountId:guid}/access", GetAccessAsync)
-            .RequireAuthorization(Delegation);
         app.MapCustomerBillingAccounts(Delegation);
         app.MapCustomerCatalogue(Delegation);
         app.MapBillingInvitations(Delegation);
@@ -69,21 +66,6 @@ internal static class CustomerBillingEndpoints
         app.MapCustomerRefundRequests(Delegation);
     }
 
-    private static async Task<IResult> GetAccessAsync(
-        HttpContext context, Guid accountId, IBillingDelegationAccess access, CancellationToken cancellationToken)
-    {
-        var request = context.Request;
-        var delegation = context.Features.Get<VerifiedBillingDelegation>();
-        if (delegation is null || !MatchesRequest(request, accountId, delegation))
-            return Problem(context, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
-
-        var result = await access.AuthorizeAsync(delegation, cancellationToken);
-        if (!result.IsError)
-            return Results.Ok(result.Value);
-
-        return Failure(context, result.FirstError);
-    }
-
     internal static IResult Failure(HttpContext context, Error error)
     {
         var status = error.Type switch
@@ -97,14 +79,6 @@ internal static class CustomerBillingEndpoints
         };
         return Problem(context, status, error);
     }
-
-    private static bool MatchesRequest(HttpRequest request, Guid accountId, VerifiedBillingDelegation delegation) =>
-        accountId == delegation.AccountId &&
-        MerchantDelegationRequest.MatchesBinding(request, delegation, MerchantBillingDelegationV1.ReadAccount, HttpMethods.Get,
-            MerchantBillingDelegationV1.AccountAccessPath(accountId)) &&
-        request.HttpContext.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody != true &&
-        request.ContentLength is null or 0 && !request.Headers.ContainsKey("Transfer-Encoding") &&
-        delegation.BodySha256 == MerchantBillingDelegationV1.EmptyBodySha256;
 
     internal static IResult Problem(HttpContext context, int status, Error error) =>
         Results.Json(new PublicError(status, error.Code, error.Description, SafeTraceId.Resolve(context)),
