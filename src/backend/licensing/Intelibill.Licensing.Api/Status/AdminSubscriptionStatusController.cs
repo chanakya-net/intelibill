@@ -17,10 +17,7 @@ namespace Intelibill.Licensing.Api.Status;
 /// </summary>
 [Route("api/admin/accounts/{account:guid}")]
 [Authorize(Policy = ProviderSessions.StatusPolicy)]
-public sealed class AdminSubscriptionStatusController(
-    IMessageBus bus,
-    ReadProviderStatusHandler status,
-    ReadDevicePermitsQueryHandler devicePermits) : ControllerBase
+public sealed class AdminSubscriptionStatusController(IMessageBus bus) : ControllerBase
 {
     [HttpGet("status")]
     public async Task<IResult> ReadAccountAsync([FromRoute] Guid account, [FromQuery] Guid? after)
@@ -38,7 +35,8 @@ public sealed class AdminSubscriptionStatusController(
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(await status.ReadClosuresAsync(caller, account, HttpContext.RequestAborted));
+        var query = new ReadAccountClosuresQuery(caller, account);
+        return Respond(await bus.InvokeAsync<ErrorOr<ProviderClosureV1[]>>(query, HttpContext.RequestAborted));
     }
 
     /// <summary>Observed device contact and known offline permission; Support, Licensing Manager or Security only.</summary>
@@ -48,7 +46,8 @@ public sealed class AdminSubscriptionStatusController(
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(await devicePermits.ReadAsync(caller, account, shop, after, HttpContext.RequestAborted));
+        var query = new ReadDevicePermitsQuery(caller, account, shop, after);
+        return Respond(await bus.InvokeAsync<ErrorOr<AccountDevicePermits>>(query, HttpContext.RequestAborted));
     }
 
     [HttpGet("subscriptions/{term:guid}/cancellation")]
@@ -56,7 +55,8 @@ public sealed class AdminSubscriptionStatusController(
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(await status.ReadCancellationAsync(caller, account, term, after, HttpContext.RequestAborted));
+        var query = new ReadSubscriptionCancellationQuery(caller, account, term, after);
+        return Respond(await bus.InvokeAsync<ErrorOr<SubscriptionCancellationDetailV1>>(query, HttpContext.RequestAborted));
     }
 
     [HttpGet("shops/{shop:guid}/status")]
@@ -64,7 +64,8 @@ public sealed class AdminSubscriptionStatusController(
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(await status.ReadShopAsync(caller, account, shop, HttpContext.RequestAborted));
+        var query = new ReadShopStatusQuery(caller, account, shop);
+        return Respond(await bus.InvokeAsync<ErrorOr<ShopSubscriptionStatusV1>>(query, HttpContext.RequestAborted));
     }
 
     private IResult Respond<T>(ErrorOr<T> result)

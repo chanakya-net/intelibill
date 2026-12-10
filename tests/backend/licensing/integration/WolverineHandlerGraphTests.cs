@@ -16,7 +16,14 @@ namespace Intelibill.Licensing.Integration.Tests;
 public sealed partial class WolverineHandlerGraphTests
 {
     /// <summary>Every handler licensing controllers dispatch to, by full name.</summary>
-    private static readonly string[] Expected = ["Intelibill.Licensing.Application.Status.ReadAccountStatusQueryHandler"];
+    private static readonly string[] Expected =
+    [
+        "Intelibill.Licensing.Application.Coverage.ReadDevicePermitsQueryHandler",
+        "Intelibill.Licensing.Application.Status.ReadAccountClosuresQueryHandler",
+        "Intelibill.Licensing.Application.Status.ReadAccountStatusQueryHandler",
+        "Intelibill.Licensing.Application.Status.ReadShopStatusQueryHandler",
+        "Intelibill.Licensing.Application.Status.ReadSubscriptionCancellationQueryHandler",
+    ];
 
     [Fact]
     public async Task The_registered_handlers_are_exactly_the_listed_ones()

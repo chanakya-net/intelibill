@@ -38,10 +38,5 @@ internal static class SubscriptionStatusRegistration
         // Wolverine builds dispatched handlers itself from their constructor; this is how they get the right clocks.
         services.AddScoped(provider => new SubscriptionStatusClocks(
             provider.GetRequiredKeyedService<TimeProvider>(ClockKey), provider.GetRequiredService<TimeProvider>()));
-        services.AddScoped(provider => new ReadProviderStatusHandler(
-            provider.GetRequiredService<ISubscriptionStatusStore>(), provider.GetRequiredService<ISubscriptionAccessFactsReader>(),
-            provider.GetRequiredKeyedService<TimeProvider>(ClockKey), provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<IEntitlementSynchronizationReader>(), provider.GetRequiredService<ScheduleCancellationHandler>(),
-            provider.GetRequiredService<IClosureStore>()));
     }
 }

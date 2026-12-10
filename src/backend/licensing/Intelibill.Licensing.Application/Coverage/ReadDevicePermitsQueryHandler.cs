@@ -11,7 +11,7 @@ namespace Intelibill.Licensing.Application.Coverage;
 /// lock. Only signed merchant observations are read; no merchant business data exists on this side.
 /// </summary>
 public sealed class ReadDevicePermitsQueryHandler(ISubscriptionStatusStore store, IDevicePermitObservationReader reader,
-    TimeProvider statusClock, TimeProvider sessionClock)
+    SubscriptionStatusClocks clocks)
 {
     public const int PageSize = 50;
     public const string QueuesUnknown = "Unknown";
@@ -21,21 +21,24 @@ public sealed class ReadDevicePermitsQueryHandler(ISubscriptionStatusStore store
     public static Error Denied => Error.Forbidden("Status.AccessDenied",
         "Only Support, Licensing Manager or Security administrators can read device permission.");
 
-    public Task<ErrorOr<AccountDevicePermits>> ReadAsync(AdminSessionCaller caller, Guid account, Guid? shop, string? after,
-        CancellationToken ct) => store.InProviderTransactionAsync<AccountDevicePermits>(async token =>
+    public Task<ErrorOr<AccountDevicePermits>> Handle(ReadDevicePermitsQuery query, CancellationToken ct)
     {
-        var cursor = ParseCursor(after);
-        if (account == Guid.Empty || shop == Guid.Empty || after is not null && cursor is null)
-            return SubscriptionStatusErrors.ShopNotCovered;
-        if (await AuthorizeAsync(caller, token) is { } refusal) return refusal;
-        await store.UseAccountAsync(account, token);
-        var evaluatedAt = SubscriptionStatusProjection.EvaluationInstant(statusClock);
-        var page = await reader.ReadAsync(account, shop, evaluatedAt, cursor, PageSize + 1, token);
-        if (page is null) return SubscriptionStatusErrors.ShopNotCovered;
-        var devices = page.Devices.Take(PageSize).Select(row => Project(row, evaluatedAt)).ToList();
-        var next = page.Devices.Count > PageSize ? $"{devices[^1].ShopId:D}.{devices[^1].DeviceRef}" : null;
-        return new AccountDevicePermits(account, evaluatedAt, QueuesUnknown, page.ObservedSince, devices, next);
-    }, ct);
+        var (caller, account, shop, after) = query;
+        return store.InProviderTransactionAsync<AccountDevicePermits>(async token =>
+        {
+            var cursor = ParseCursor(after);
+            if (account == Guid.Empty || shop == Guid.Empty || after is not null && cursor is null)
+                return SubscriptionStatusErrors.ShopNotCovered;
+            if (await AuthorizeAsync(caller, token) is { } refusal) return refusal;
+            await store.UseAccountAsync(account, token);
+            var evaluatedAt = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
+            var page = await reader.ReadAsync(account, shop, evaluatedAt, cursor, PageSize + 1, token);
+            if (page is null) return SubscriptionStatusErrors.ShopNotCovered;
+            var devices = page.Devices.Take(PageSize).Select(row => Project(row, evaluatedAt)).ToList();
+            var next = page.Devices.Count > PageSize ? $"{devices[^1].ShopId:D}.{devices[^1].DeviceRef}" : null;
+            return new AccountDevicePermits(account, evaluatedAt, QueuesUnknown, page.ObservedSince, devices, next);
+        }, ct);
+    }
 
     /// <summary>Half-open: a permit is outstanding strictly before its end.</summary>
     private static DevicePermitStatus Project(DevicePermitRow row, DateTimeOffset evaluatedAt) =>
@@ -55,7 +58,7 @@ public sealed class ReadDevicePermitsQueryHandler(ISubscriptionStatusStore store
     private async Task<Error?> AuthorizeAsync(AdminSessionCaller caller, CancellationToken ct)
     {
         var (actor, session) = await store.LockProviderForReadAsync(caller, ct);
-        var now = sessionClock.GetUtcNow();
+        var now = clocks.Session.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
             return AdminRefreshErrors.SessionEnded;

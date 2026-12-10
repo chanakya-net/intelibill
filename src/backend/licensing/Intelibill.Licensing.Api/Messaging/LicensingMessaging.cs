@@ -1,4 +1,5 @@
 using System.Reflection;
+using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Shared.Web.Messaging;
 using JasperFx;
@@ -19,7 +20,14 @@ internal static class LicensingMessaging
     /// The handlers controllers dispatch to. Conventional discovery stays off until every route is converted, so a
     /// class named <c>*Handler</c> becomes a Wolverine handler only by being listed here.
     /// </summary>
-    internal static readonly Type[] Handlers = [typeof(ReadAccountStatusQueryHandler)];
+    internal static readonly Type[] Handlers =
+    [
+        typeof(ReadAccountStatusQueryHandler),
+        typeof(ReadAccountClosuresQueryHandler),
+        typeof(ReadDevicePermitsQueryHandler),
+        typeof(ReadSubscriptionCancellationQueryHandler),
+        typeof(ReadShopStatusQueryHandler),
+    ];
 
     /// <summary>
     /// Production passes <c>typeof(Program).Assembly</c> and <see cref="Handlers"/>. The parameters exist only so the

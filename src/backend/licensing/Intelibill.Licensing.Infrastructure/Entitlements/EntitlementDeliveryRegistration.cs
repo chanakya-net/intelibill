@@ -42,10 +42,6 @@ internal static class EntitlementDeliveryRegistration
         services.AddScoped<Registrations.RegisteredShopLookup>();
         services.AddScoped<IEntitlementSynchronizationReader, EntitlementSynchronizationReader>();
         services.AddScoped<IDevicePermitObservationReader, DevicePermitObservationReader>();
-        services.AddScoped(provider => new ReadDevicePermitsQueryHandler(provider.GetRequiredService<ISubscriptionStatusStore>(),
-            provider.GetRequiredService<IDevicePermitObservationReader>(),
-            provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
-            provider.GetRequiredService<TimeProvider>()));
         services.AddScoped<Billing.CoverageSlotAssignmentStore>();
         services.AddScoped<CoverageSlotConsentAcknowledgements>();
         services.AddScoped<ReplacementConsentAcknowledgements>();
