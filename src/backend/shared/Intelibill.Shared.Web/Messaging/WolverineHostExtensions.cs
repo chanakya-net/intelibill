@@ -41,9 +41,8 @@ public static class WolverineHostExtensions
         // output directory for [WolverineModule], including the Windows native binaries
         // that QuestPDF and SkiaSharp ship (runtimes/win-*/native/*.dll), and logs a
         // banner for each one it cannot load. Nothing here relies on a discovered
-        // extension — FluentValidation is registered explicitly below and the merchant
-        // host registers HTTP in AddWolverineHttp — so the scan produced noise and
-        // startup delay and no behaviour.
+        // extension — FluentValidation is registered explicitly below — so the scan
+        // produced noise and startup delay and no behaviour.
         services.AddWolverine(ExtensionDiscovery.ManualOnly, opts =>
         {
             // Keep resolving internal validators and repositories from the request scope.
