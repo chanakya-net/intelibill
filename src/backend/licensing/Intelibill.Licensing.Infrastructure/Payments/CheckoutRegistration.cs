@@ -106,6 +106,12 @@ internal static class CheckoutRegistration
         services.AddOptions<ManualReceivingAccountOptions>().BindConfiguration("ManualPayments");
         services.AddScoped<IManualPaymentEvidence, ManualPaymentEvidenceProtector>();
         services.AddScoped<FluentValidation.IValidator<ConfirmManualPayment>, ConfirmManualPaymentValidator>();
+        // Registered by a factory so a dispatched handler locates it from the message's scope instead of Wolverine
+        // constructing it itself.
+        services.AddScoped(provider => new ManualPaymentInputs(provider.GetRequiredService<ICheckoutOrderStore>(),
+            provider.GetRequiredService<IManualPaymentEvidence>(),
+            provider.GetRequiredService<FluentValidation.IValidator<ConfirmManualPayment>>(),
+            provider.GetRequiredService<CheckoutClock>()));
         services.AddScoped(provider => ActivatorUtilities.CreateInstance<ConfirmManualPaymentHandler>(provider, CheckoutClock(provider)));
     }
 

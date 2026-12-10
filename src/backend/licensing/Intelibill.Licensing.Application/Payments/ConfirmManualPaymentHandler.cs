@@ -1,13 +1,11 @@
 using ErrorOr;
-using FluentValidation;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.BillingAccounts;
-using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Payments;
 
-public sealed class ConfirmManualPaymentHandler(IManualPaymentStore store, IPaymentStore payments, ICheckoutOrderStore orders,
-    IManualPaymentEvidence evidence, IValidator<ConfirmManualPayment> validator, FulfilPaidOrderHandler fulfilment,
+public sealed class ConfirmManualPaymentHandler(IManualPaymentStore store, IPaymentStore payments, ManualPaymentInputs inputs,
+    IManualPaymentEvidence evidence, FulfilPaidOrderHandler fulfilment,
     CheckoutPaymentStatusReader status, IPaymentReviewStore reviews, IPaymentConfirmationStore confirmations,
     Changes.ApplyCapacityIncreaseHandler increases, Changes.IScheduledCapacityReductionStore reductions, TimeProvider clock)
 {
@@ -15,10 +13,10 @@ public sealed class ConfirmManualPaymentHandler(IManualPaymentStore store, IPaym
         Guid? after, CancellationToken ct) => store.InManualScopeAsync<ManualPaymentView>(caller, account, order,
         false, false, async (_, token) =>
         {
-            if (await AcceptedOrderAsync(account, order, token) is not { } quote) return ManualPaymentErrors.Missing;
+            if (await inputs.AcceptedOrderAsync(account, order, token) is not { } quote) return ManualPaymentErrors.Missing;
             var payment = await status.ReadAsync(account, order, token);
             if (payment.IsError) return payment.Errors;
-            return new ManualPaymentView(await OrderViewAsync(quote, after, token), evidence.Account, payment.Value,
+            return new ManualPaymentView(await inputs.OrderViewAsync(quote, after, token), evidence.Account, payment.Value,
                 await store.OnlineFundsNeedReviewAsync(account, order, token), await store.ListManualAsync(account, order, token));
         }, ct);
 
@@ -26,11 +24,11 @@ public sealed class ConfirmManualPaymentHandler(IManualPaymentStore store, IPaym
         ConfirmManualPayment? command, CancellationToken ct) => store.InManualScopeAsync<ManualPaymentPreview>(
         caller, account, order, false, true, async (_, token) =>
         {
-            var input = await ValidateAsync(account, order, command, token);
+            var input = await inputs.ValidateAsync(account, order, command, token);
             if (input.IsError) return input.Errors;
             var (quote, receiving, _) = input.Value;
             var decision = await fulfilment.DecideAsync(quote, BillingAccountRules.StorageInstant(command!.ReceivedAt), token);
-            return new ManualPaymentPreview(await OrderViewAsync(quote, null, token), receiving,
+            return new ManualPaymentPreview(await inputs.OrderViewAsync(quote, null, token), receiving,
                 command!.ReceivedAt, decision.Reduction is not null ? "ReductionPending"
                     : decision.Increase is not null ? "CapacityPending" : decision.ReviewReason,
                 decision.Term?.StartsAt, decision.Term?.EndsAt);
@@ -75,7 +73,7 @@ public sealed class ConfirmManualPaymentHandler(IManualPaymentStore store, IPaym
             return new ManualPaymentOutcome(prior.Receipt, false);
         }
         if (!command.Verified) return ManualPaymentErrors.Invalid;
-        var input = await ValidateAsync(account, order, command, ct);
+        var input = await inputs.ValidateAsync(account, order, command, ct);
         if (input.IsError) return input.Errors;
 
         var (quote, receiving, digest) = input.Value;
@@ -105,30 +103,5 @@ public sealed class ConfirmManualPaymentHandler(IManualPaymentStore store, IPaym
         await confirmations.IssueAsync(account, order, null, id, receipt.VerifiedAt, ct);
         var issued = await store.FindManualAsync(account, id, false, ct);
         return issued is null ? ManualPaymentErrors.Missing : new ManualPaymentOutcome(receipt with { Reference = issued.Receipt.Reference }, true);
-    }
-
-    private async Task<ErrorOr<(CheckoutQuoteV1 Quote, ManualReceivingAccount Receiving, string Digest)>> ValidateAsync(
-        Guid account, Guid order, ConfirmManualPayment? command, CancellationToken ct)
-    {
-        if (command is null || !validator.Validate(command).IsValid || command.ReceivedAt > clock.GetUtcNow())
-            return ManualPaymentErrors.Invalid;
-        if (await AcceptedOrderAsync(account, order, ct) is not { } quote) return ManualPaymentErrors.Missing;
-        if (quote.Revision != command.ExpectedRevision || quote.SnapshotHash != command.SnapshotHash)
-            return CheckoutOrderErrors.Changed;
-        if (quote.AmountPaise != command.AmountPaise || quote.Currency != command.Currency) return ManualPaymentErrors.Invalid;
-        if (evidence.Account is not { } receiving) return ManualPaymentErrors.Unavailable;
-        if (evidence.ReferenceDigest(command) is not { } digest) return ManualPaymentErrors.Invalid;
-        return (quote, receiving, digest);
-    }
-
-    private async Task<CheckoutQuoteV1?> AcceptedOrderAsync(Guid account, Guid order, CancellationToken ct) =>
-        (await orders.FindAsync(account, order, false, ct))?.Quote is { Acceptance: { } acceptance } quote &&
-        CheckoutPaymentStatusReader.Startable(quote) && acceptance.AcceptedAt < quote.ExpiresAt ? quote : null;
-
-    private async Task<ManualPaymentOrder> OrderViewAsync(CheckoutQuoteV1 quote, Guid? after, CancellationToken ct)
-    {
-        var shops = await orders.PageAsync(quote.AccountId, quote.OrderId, after, ct);
-        return new(quote.AccountId, quote.OrderId, quote.Revision, quote.SnapshotHash, quote.PlanName, quote.Period,
-            quote.AmountPaise, quote.Currency, quote.Acceptance!.AcceptedAt, quote.ShopCount, shops.Items, shops.NextCursor);
     }
 }
