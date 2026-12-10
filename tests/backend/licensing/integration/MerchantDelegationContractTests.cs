@@ -1,6 +1,5 @@
 using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Intelibill.Domain.Enums;
 using Intelibill.Infrastructure.Billing;
 using Intelibill.Shared.Contracts.V1;
@@ -208,110 +207,14 @@ public sealed class MerchantDelegationContractTests(
     }
 
     /// <summary>Sends a delegated call's exact request again: its single-use proof is answered as a replay.</summary>
-    private async Task ReplayAsync(EntitlementDeliveryFixture fixture, Step step, string caseName)
+    private async Task ReplayAsync(EntitlementDeliveryFixture fixture, DelegatedStep step, string caseName)
     {
         using var request = step.Calls.Single().Request();
         using var response = await fixture.LicensingApi.SendAsync(request);
         await goldens.Store.MatchAsync(caseName, await DelegationAnswers.CaptureAsync(response));
     }
 
-    /// <summary>
-    /// Runs one merchant action and matches licensing's answer to each delegated call it made. Signed deliveries can also
-    /// arrive from the merchant's background workers at any time, so they count only for the step that drains them,
-    /// and only once.
-    /// </summary>
-    private async Task<Step> StepAsync(DelegatedCalls observer, string caseName, Func<Task<HttpResponseMessage>> call,
-        bool delivery = false)
-    {
-        observer.Take();
-        using var response = await call();
-        var text = await response.Content.ReadAsStringAsync();
-        var observed = observer.Take();
-        var firstDelivery = delivery ? observed.FirstOrDefault(item => IsDelivery(item.Route)) : null;
-        var calls = observed.Where(item => !IsDelivery(item.Route) || ReferenceEquals(item, firstDelivery)).ToArray();
-        Assert.True(calls.Length > 0, $"{caseName}: no delegated call ({(int)response.StatusCode} {text})");
-        for (var index = 0; index < calls.Length; index++)
-        {
-            var name = calls.Length == 1 ? caseName : $"{caseName} #{index + 1}";
-            await goldens.Store.MatchAsync(name, calls[index].Answer);
-        }
-
-        return new Step(text.Length == 0 ? default : JsonElement.Parse(text), calls);
-    }
-
-    private static bool IsDelivery(string route) =>
-        route is "POST " + ShopTrialsV1.DeliveryPath or "POST " + ShopAffiliationsV1.DeliveryPath;
-
-    private sealed record Step(JsonElement Body, DelegatedCall[] Calls);
-
-    /// <summary>One merchant-to-licensing delegated call: what licensing answered, and how to send the same request again.</summary>
-    private sealed record DelegatedCall(string Route, JsonObject Answer, JsonObject ExactAnswer, RecordedRequest Recorded)
-    {
-        internal HttpRequestMessage Request() => Recorded.Build();
-    }
-
-    private sealed record RecordedRequest(HttpMethod Method, Uri Uri, (string Name, string[] Values)[] Headers,
-        byte[]? Body, string? ContentType)
-    {
-        internal HttpRequestMessage Build()
-        {
-            var request = new HttpRequestMessage(Method, Uri.PathAndQuery);
-            foreach (var (name, values) in Headers)
-                request.Headers.TryAddWithoutValidation(name, values);
-            if (Body is not null)
-            {
-                request.Content = new ByteArrayContent(Body);
-                if (ContentType is not null)
-                    request.Content.Headers.TryAddWithoutValidation("Content-Type", ContentType);
-            }
-
-            return request;
-        }
-
-        public override string ToString() => "[LOCAL FIXTURE CREDENTIAL]";
-    }
-
-    /// <summary>Licensing's answers to the merchant's delegated calls, observed on the bridge between the two hosts.</summary>
-    private sealed class DelegatedCalls : IDisposable
-    {
-        private readonly EntitlementDeliveryTransport _transport;
-        private readonly Lock _gate = new();
-        private readonly List<DelegatedCall> _calls = [];
-
-        internal DelegatedCalls(EntitlementDeliveryTransport transport)
-        {
-            _transport = transport;
-            transport.AfterCommit = RecordAsync;
-        }
-
-        internal DelegatedCall[] Take()
-        {
-            lock (_gate)
-            {
-                var taken = _calls.ToArray();
-                _calls.Clear();
-                return taken;
-            }
-        }
-
-        public void Dispose() => _transport.AfterCommit = null;
-
-        private async Task RecordAsync(HttpRequestMessage request, HttpResponseMessage response, CancellationToken ct)
-        {
-            var path = request.RequestUri!.AbsolutePath;
-            if (!path.StartsWith(MerchantBillingDelegationV1.InternalPrefix + "/", StringComparison.Ordinal))
-                return;
-            await response.Content.LoadIntoBufferAsync(ct);
-            var route = request.Method.Method + " " + DelegationAnswers.Route(path);
-            var answer = await DelegationAnswers.CaptureAsync(response);
-            answer["request"] = route;
-            var body = request.Content is null ? null : await request.Content.ReadAsByteArrayAsync(ct);
-            var recorded = new RecordedRequest(request.Method, request.RequestUri,
-                [.. request.Headers.Select(header => (header.Key, header.Value.ToArray()))], body,
-                request.Content?.Headers.ContentType?.ToString());
-            var call = new DelegatedCall(route, answer, await DelegationAnswers.ExactAsync(response), recorded);
-            lock (_gate)
-                _calls.Add(call);
-        }
-    }
+    private Task<DelegatedStep> StepAsync(DelegatedCalls observer, string caseName, Func<Task<HttpResponseMessage>> call,
+        bool delivery = false) =>
+        observer.StepAsync(goldens.Store, caseName, call, delivery);
 }
