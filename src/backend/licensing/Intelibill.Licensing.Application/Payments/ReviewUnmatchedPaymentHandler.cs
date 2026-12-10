@@ -5,7 +5,8 @@ using Intelibill.Licensing.Application.BillingAccounts;
 namespace Intelibill.Licensing.Application.Payments;
 
 public sealed partial class ReviewUnmatchedPaymentHandler(IPaymentReviewDecisionStore reviews, ICheckoutOrderStore orders,
-    IPaymentStore payments, FulfilPaidOrderHandler fulfilment, TimeProvider clock, IPaymentReviewStore cases)
+    IPaymentStore payments, FulfilPaidOrderHandler fulfilment, TimeProvider clock, IPaymentReviewStore cases,
+    PaymentReviewRecoveryPreviews previews)
 {
     public Task<ErrorOr<IReadOnlyList<UnmatchedPayment>>> ListAsync(AdminSessionCaller caller, Guid account, Guid? order,
         Guid? after, CancellationToken ct) => cases.ListAsync(caller, account, order, after, ct);
@@ -20,7 +21,7 @@ public sealed partial class ReviewUnmatchedPaymentHandler(IPaymentReviewDecision
                 return PaymentReviewErrors.Missing;
             var decision = await reviews.FindDecisionAsync(account, id, false, token);
             var attempt = review.AttemptId is { } attemptId ? await payments.FindAttemptAsync(account, attemptId, false, token) : null;
-            var preview = decision is null ? await PreviewRecoveryAsync(account, review, quote, attempt, token) : null;
+            var preview = decision is null ? await previews.PreviewAsync(account, review, quote, attempt, token) : null;
             return new PaymentReviewDetail(review, decision?.Version ?? 0, decision, quote,
                 await orders.PageAsync(account, quote.OrderId, after, token),
                 attempt?.Pin.ProviderAccountId ?? review.ReceivingAccountId, attempt?.Pin.Environment ?? review.Environment,

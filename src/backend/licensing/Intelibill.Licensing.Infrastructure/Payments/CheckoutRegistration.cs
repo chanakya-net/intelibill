@@ -93,6 +93,10 @@ internal static class CheckoutRegistration
         services.AddScoped<ReadPaymentConfirmationHandler>();
         services.AddScoped<IPaymentStore>(provider => provider.GetRequiredService<PaymentStore>());
         services.AddScoped<IPaymentReviewDecisionStore>(provider => provider.GetRequiredService<PaymentStore>());
+        // Registered by a factory so a dispatched handler locates it from the message's scope instead of Wolverine
+        // constructing it itself.
+        services.AddScoped(provider => new PaymentReviewRecoveryPreviews(provider.GetRequiredService<IPaymentReviewDecisionStore>(),
+            provider.GetRequiredService<ICheckoutOrderStore>(), provider.GetRequiredService<FulfilPaidOrderHandler>()));
         services.AddScoped(provider => ActivatorUtilities.CreateInstance<ReviewUnmatchedPaymentHandler>(provider, CheckoutClock(provider)));
         services.AddScoped<IPaymentReviewStore>(provider => provider.GetRequiredService<PaymentStore>());
         services.AddScoped<IManualPaymentStore>(provider => provider.GetRequiredService<PaymentStore>());
