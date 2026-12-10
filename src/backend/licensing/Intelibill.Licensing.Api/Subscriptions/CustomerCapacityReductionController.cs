@@ -4,6 +4,7 @@ using Intelibill.Licensing.Application.Changes;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Subscriptions;
 
@@ -15,7 +16,7 @@ namespace Intelibill.Licensing.Api.Subscriptions;
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/subscriptions/{term:guid}/capacity-reductions")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerCapacityReductionController(ScheduleCapacityReductionHandler handler) : ControllerBase
+public sealed class CustomerCapacityReductionController(IMessageBus bus) : ControllerBase
 {
     [HttpPost("previews")]
     public async Task<IResult> PreviewAsync([FromRoute] Guid account, [FromRoute] Guid term)
@@ -27,7 +28,8 @@ public sealed class CustomerCapacityReductionController(ScheduleCapacityReductio
                 Request, proof, CapacityReductionsV1.MaxPreviewCreateBytes, ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        var result = await handler.PreviewAsync(proof, account, term, request, ct);
+        var command = new PreviewCapacityReductionCommand(proof, account, term, request);
+        var result = await bus.InvokeAsync<ErrorOr<ReductionPreviewCreation>>(command, ct);
         return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value.Preview);
     }
 
@@ -52,7 +54,8 @@ public sealed class CustomerCapacityReductionController(ScheduleCapacityReductio
                 Request, proof, CapacityReductionsV1.MaxScheduleBytes, ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        var result = await handler.ScheduleAsync(proof, account, term, request, ct);
+        var command = new ScheduleCapacityReductionCommand(proof, account, term, request);
+        var result = await bus.InvokeAsync<ErrorOr<ReductionScheduleCreation>>(command, ct);
         if (result.IsError)
             return CustomerBillingEndpoints.Failure(HttpContext, result.FirstError);
         var schedule = result.Value.Schedule;
@@ -68,7 +71,8 @@ public sealed class CustomerCapacityReductionController(ScheduleCapacityReductio
             CapacityReductionsV1.BasePath(account, term));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Answer(await handler.ReadAsync(proof, account, term, HttpContext.RequestAborted));
+            : Answer(await bus.InvokeAsync<ErrorOr<ScheduledCapacityReductionV1>>(
+                new ReadCapacityReductionQuery(proof, account, term), HttpContext.RequestAborted));
     }
 
     [HttpGet("operations/{key:guid}")]
@@ -78,7 +82,8 @@ public sealed class CustomerCapacityReductionController(ScheduleCapacityReductio
             CapacityReductionsV1.RecoverPath(account, term, key));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Answer(await handler.RecoverAsync(proof, account, term, key, HttpContext.RequestAborted));
+            : Answer(await bus.InvokeAsync<ErrorOr<ScheduledCapacityReductionV1>>(
+                new RecoverCapacityReductionQuery(proof, account, term, key), HttpContext.RequestAborted));
     }
 
     /// <summary>The first page; a cursor in the query binds as it did, and the proof then refuses the query.</summary>
@@ -102,7 +107,8 @@ public sealed class CustomerCapacityReductionController(ScheduleCapacityReductio
                 Request, proof, CapacityReductionsV1.MaxOrderBytes, ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Answer(await handler.CreateOrderAsync(proof, account, term, schedule, request, ct));
+        var command = new CreateCapacityReductionOrderCommand(proof, account, term, schedule, request);
+        return Answer(await bus.InvokeAsync<ErrorOr<CheckoutQuoteV1>>(command, ct));
     }
 
     [HttpPost("{schedule:guid}/resolve")]
@@ -115,7 +121,8 @@ public sealed class CustomerCapacityReductionController(ScheduleCapacityReductio
                 Request, proof, CapacityReductionsV1.MaxResolveBytes, ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Answer(await handler.ResolveAsync(proof, account, term, schedule, request, ct));
+        var command = new ResolveCapacityReductionCommand(proof, account, term, schedule, request);
+        return Answer(await bus.InvokeAsync<ErrorOr<ScheduledCapacityReductionV1>>(command, ct));
     }
 
     private async Task<IResult> ReadPreviewShopPageAsync(Guid account, Guid term, Guid preview, Guid? after)
@@ -124,7 +131,8 @@ public sealed class CustomerCapacityReductionController(ScheduleCapacityReductio
             CapacityReductionsV1.PreviewShopsPath(account, term, preview, after));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Answer(await handler.PreviewShopsAsync(proof, account, term, preview, after, HttpContext.RequestAborted));
+            : Answer(await bus.InvokeAsync<ErrorOr<CapacityReductionShopPageV1>>(
+                new ReadCapacityReductionPreviewShopsQuery(proof, account, term, preview, after), HttpContext.RequestAborted));
     }
 
     private async Task<IResult> ReadShopPageAsync(Guid account, Guid term, Guid schedule, Guid? after)
@@ -133,7 +141,8 @@ public sealed class CustomerCapacityReductionController(ScheduleCapacityReductio
             CapacityReductionsV1.ShopsPath(account, term, schedule, after));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Answer(await handler.ShopsAsync(proof, account, term, schedule, after, HttpContext.RequestAborted));
+            : Answer(await bus.InvokeAsync<ErrorOr<CapacityReductionShopPageV1>>(
+                new ReadCapacityReductionShopsQuery(proof, account, term, schedule, after), HttpContext.RequestAborted));
     }
 
     private IResult Answer<T>(ErrorOr<T> result) =>

@@ -67,8 +67,6 @@ internal static class CheckoutRegistration
         services.AddScoped<Application.Changes.IMerchantReductionObserver, Subscriptions.MerchantReductionObserver>();
         services.AddScoped<Subscriptions.ScheduledCapacityReductionStore>();
         services.AddScoped<Application.Changes.IScheduledCapacityReductionStore>(p => p.GetRequiredService<Subscriptions.ScheduledCapacityReductionStore>());
-        services.AddScoped(provider => ActivatorUtilities.CreateInstance<Application.Changes.ScheduleCapacityReductionHandler>(
-            provider, CheckoutClock(provider)));
         services.AddScoped<Application.Subscriptions.ICapacityChangeQuoteStore, Subscriptions.CapacityChangeQuoteStore>();
         // Wolverine builds dispatched handlers itself from their constructor; this is how they get the checkout clock.
         services.AddScoped(provider => new Application.Payments.CheckoutClock(CheckoutClock(provider)));

@@ -5,6 +5,7 @@ using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Licensing.Application.Bootstrap;
 using Intelibill.Licensing.Application.Catalogue;
+using Intelibill.Licensing.Application.Changes;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Grants;
 using Intelibill.Licensing.Application.Notifications;
@@ -160,6 +161,14 @@ internal static class LicensingMessaging
         typeof(CreateCapacityChangeQuoteCommandHandler),
         typeof(ConvertCapacityQuoteCommandHandler),
         typeof(ReadCapacityChangeShopsQueryHandler),
+        typeof(PreviewCapacityReductionCommandHandler),
+        typeof(ReadCapacityReductionPreviewShopsQueryHandler),
+        typeof(ScheduleCapacityReductionCommandHandler),
+        typeof(ReadCapacityReductionQueryHandler),
+        typeof(RecoverCapacityReductionQueryHandler),
+        typeof(ReadCapacityReductionShopsQueryHandler),
+        typeof(CreateCapacityReductionOrderCommandHandler),
+        typeof(ResolveCapacityReductionCommandHandler),
     ];
 
     /// <summary>

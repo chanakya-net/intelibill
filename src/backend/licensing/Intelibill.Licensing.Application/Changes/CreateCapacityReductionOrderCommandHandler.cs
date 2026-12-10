@@ -2,17 +2,21 @@ using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Licensing.Application.Payments;
+using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Licensing.Domain.ValueObjects;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Changes;
 
-public sealed partial class ScheduleCapacityReductionHandler
+/// <summary>Converts a scheduled reduction into its renewal checkout order, once the live shops still fit the schedule.</summary>
+public sealed class CreateCapacityReductionOrderCommandHandler(IBillingDelegationAccess access, IScheduledCapacityReductionStore store,
+    ICapacityChangeQuoteStore quotes, ICheckoutOrderStore orders, IMerchantReductionObserver observer, CheckoutClock clock)
 {
-    public Task<ErrorOr<CheckoutQuoteV1>> CreateOrderAsync(VerifiedBillingDelegation proof, Guid account, Guid term,
-        Guid scheduleId, CreateReductionOrderV1 request, CancellationToken ct) =>
-        access.ExecuteAsync<CheckoutQuoteV1>(proof, async (_, token) =>
+    public Task<ErrorOr<CheckoutQuoteV1>> Handle(CreateCapacityReductionOrderCommand message, CancellationToken ct)
+    {
+        var (proof, account, term, scheduleId, request) = message;
+        return access.ExecuteAsync<CheckoutQuoteV1>(proof, async (_, token) =>
         {
             if (!await store.IsLiveOwnerAsync(account, proof.ActorId, token))
                 return BillingDelegationErrors.Denied;
@@ -29,7 +33,7 @@ public sealed partial class ScheduleCapacityReductionHandler
             if (schedule.State != "Scheduled")
                 return CapacityReductionErrors.AlreadyFunded;
 
-            var now = BillingAccountRules.StorageInstant(clock.GetUtcNow());
+            var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
             if (await store.FindReusableOrderAsync(account, scheduleId, now, token) is { } existingOrderId &&
                 await orders.FindAsync(account, existingOrderId, false, token) is { } prior)
                 return prior.ActorId == proof.ActorId && prior.RequestHash == hash
@@ -61,45 +65,7 @@ public sealed partial class ScheduleCapacityReductionHandler
             var saved = await orders.FindAsync(account, order.OrderId, false, token);
             return saved is null ? CheckoutOrderErrors.Changed : saved.Quote;
         }, ct);
-
-    public Task<ErrorOr<ScheduledCapacityReductionV1>> ResolveAsync(VerifiedBillingDelegation proof, Guid account,
-        Guid term, Guid scheduleId, ResolveCapacityReductionV1 request, CancellationToken ct) =>
-        access.ExecuteAsync<ScheduledCapacityReductionV1>(proof, async (_, token) =>
-        {
-            if (!request.IsValid()) return CapacityReductionErrors.Invalid;
-            var hash = CapacityReductionsV1.ResolveHash(term, scheduleId, request);
-            if (await store.FindResolutionByOperationAsync(account, request.OperationKey, token) is { } prior)
-            {
-                if (prior.ActorId != proof.ActorId || prior.ScheduleId != scheduleId || prior.RequestHash != hash)
-                    return BillingAccountErrors.PayloadMismatch;
-                return (await store.FindScheduleAsync(account, term, scheduleId, token)) is { Schedule: var replay }
-                    ? replay : CapacityReductionErrors.NotFound;
-            }
-
-            if (await store.FindScheduleAsync(account, term, scheduleId, token) is not { Schedule: var schedule })
-                return CapacityReductionErrors.NotFound;
-            if (schedule.SnapshotHash != request.SnapshotHash || schedule.ResolutionGeneration != request.ExpectedGeneration)
-                return CapacityReductionErrors.SourceChanged;
-            if (schedule.State != "NeedsResolution")
-                return CapacityReductionErrors.SourceChanged;
-
-            var now = BillingAccountRules.StorageInstant(clock.GetUtcNow());
-            var source = await quotes.SourceAsync(account, term, now, token);
-            if (source is not { CompleteEvidence: true, Superseded: false, Closed: false, CancellationRevision: var rev } ||
-                rev % 2 != 0 || source.Hash() != schedule.SourceHash || source.Suspended != schedule.SuspensionDisclosed ||
-                now >= schedule.RenewalEndsAt)
-                return CapacityReductionErrors.SourceChanged;
-
-            var frozenShops = await store.ScheduleShopsAsync(account, scheduleId, token);
-            var live = await observer.ObserveAsync(account, term, source.Shops, token);
-            if (live.IsError) return live.Errors;
-            if (ScheduledChangeValidator.CheckLiveFit(schedule, frozenShops, live.Value) is { } drift) return drift;
-
-            var queued = await store.ResolveAndQueueAsync(schedule, frozenShops, live.Value, proof.ActorId,
-                request.OperationKey, hash, proof.ReplayId, now, token);
-            if (!queued) return CapacityReductionErrors.SourceChanged;
-            return (await store.FindScheduleAsync(account, term, scheduleId, token))!.Schedule;
-        }, ct);
+    }
 
     private static CheckoutQuoteV1 BuildOrder(ScheduledCapacityReductionV1 s, CheckoutSource fullSource,
         CheckoutRenewalSource prior, DateTimeOffset now)
