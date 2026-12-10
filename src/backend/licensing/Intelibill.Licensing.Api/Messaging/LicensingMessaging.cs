@@ -231,6 +231,12 @@ internal static class LicensingMessaging
         typeof(AcceptCheckoutOrderCommandHandler),
         typeof(ReadCheckoutOrderQueryHandler),
         typeof(ReadCheckoutShopsQueryHandler),
+        typeof(ReadCheckoutPaymentQueryHandler),
+        typeof(ListCheckoutPaymentConfirmationsQueryHandler),
+        typeof(ReadCheckoutPaymentConfirmationDocumentQueryHandler),
+        typeof(StartCheckoutPaymentCommandHandler),
+        typeof(VerifyCheckoutPaymentCommandHandler),
+        typeof(SimulateCheckoutCaptureCommandHandler),
     ];
 
     /// <summary>

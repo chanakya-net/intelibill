@@ -6,6 +6,7 @@ using Intelibill.Licensing.Application.Payments;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Payments;
 
@@ -16,17 +17,13 @@ namespace Intelibill.Licensing.Api.Payments;
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/orders/{order:guid}/payment")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerPaymentController(
-    ReadCheckoutPaymentHandler read,
-    ReadPaymentConfirmationHandler confirmations,
-    StartCheckoutPaymentHandler start,
-    VerifyCheckoutPaymentHandler verify,
-    SimulateCheckoutCaptureHandler simulate) : ControllerBase
+public sealed class CustomerPaymentController(IMessageBus bus) : ControllerBase
 {
     [HttpGet]
     public async Task<IResult> ReadAsync([FromRoute] Guid account, [FromRoute] Guid order) =>
         ReadProof(account, CheckoutPaymentsV1.Read, CheckoutPaymentsV1.PaymentPath(account, order)) is { } proof
-            ? Respond(await read.ReadAsync(proof, account, order, HttpContext.RequestAborted))
+            ? Respond(await bus.InvokeAsync<ErrorOr<CheckoutPaymentV1>>(
+                new ReadCheckoutPaymentQuery(proof, account, order), HttpContext.RequestAborted))
             : Invalid();
 
     /// <summary>The first page; a cursor in the query binds as it did, and the proof then refuses the query.</summary>
@@ -45,7 +42,8 @@ public sealed class CustomerPaymentController(
             CheckoutPaymentsV1.ConfirmationDocumentPath(account, order, id));
         if (proof is null)
             return Invalid();
-        var result = await confirmations.DocumentAsync(proof, account, order, id, HttpContext.RequestAborted);
+        var result = await bus.InvokeAsync<ErrorOr<PaymentConfirmationDocument>>(
+            new ReadCheckoutPaymentConfirmationDocumentQuery(proof, account, order, id), HttpContext.RequestAborted);
         return result.IsError
             ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError)
             : AdminPaymentConfirmationEndpoints.Attachment(HttpContext, result.Value, id);
@@ -60,7 +58,8 @@ public sealed class CustomerPaymentController(
                 Request, proof, CheckoutPaymentsV1.MaxStartBytes, ct) is not { } request)
             return Invalid();
 
-        var result = await start.HandleAsync(proof, account, order, request, ct);
+        var result = await bus.InvokeAsync<ErrorOr<CheckoutPaymentStart>>(
+            new StartCheckoutPaymentCommand(proof, account, order, request), ct);
         return result.IsError
             ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError)
             : Results.Json(result.Value.Payment,
@@ -76,7 +75,8 @@ public sealed class CustomerPaymentController(
                 Request, proof, CheckoutPaymentsV1.MaxVerifyBytes, ct) is not { } request)
             return Invalid();
 
-        return Respond(await verify.HandleAsync(proof, account, order, attempt, request, ct));
+        return Respond(await bus.InvokeAsync<ErrorOr<CheckoutPaymentV1>>(
+            new VerifyCheckoutPaymentCommand(proof, account, order, attempt, request), ct));
     }
 
     // Local-only controls resolve the original simulator pin, independently of the current provider selection.
@@ -90,12 +90,14 @@ public sealed class CustomerPaymentController(
                 Request, proof, CheckoutPaymentsV1.MaxVerifyBytes, ct) is not { } request)
             return Invalid();
 
-        return Respond(await simulate.HandleAsync(proof, account, order, attempt, request, ct));
+        return Respond(await bus.InvokeAsync<ErrorOr<CheckoutPaymentV1>>(
+            new SimulateCheckoutCaptureCommand(proof, account, order, attempt, request), ct));
     }
 
     private async Task<IResult> ListConfirmationsAsync(Guid account, Guid order, Guid? after) =>
         ReadProof(account, CheckoutPaymentsV1.Confirmations, CheckoutPaymentsV1.ConfirmationsPath(account, order, after)) is { } proof
-            ? Respond(await confirmations.ListAsync(proof, account, order, after, HttpContext.RequestAborted))
+            ? Respond(await bus.InvokeAsync<ErrorOr<PaymentConfirmationV1[]>>(
+                new ListCheckoutPaymentConfirmationsQuery(proof, account, order, after), HttpContext.RequestAborted))
             : Invalid();
 
     private VerifiedBillingDelegation? ReadProof(Guid account, string action, string path) =>

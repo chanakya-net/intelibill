@@ -133,7 +133,7 @@ public sealed partial class MoneyReportingTests
     }
 
     /// <summary>
-    /// Persists the exact rows <c>StartCheckoutPaymentHandler.BeginAsync</c> commits before dispatching to the
+    /// Persists the exact rows <c>StartCheckoutPaymentCommandHandler.BeginAsync</c> commits before dispatching to the
     /// gateway, so the pooled test observes a started attempt with no provider session or verification claim.
     /// </summary>
     private static async Task<Guid> RecordStartedAttemptWithoutSessionAsync(

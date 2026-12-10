@@ -12,12 +12,18 @@ public sealed record CheckoutPaymentStart(CheckoutPaymentV1 Payment, bool Create
 /// checkout session with no transaction open, then records the session in a short attempt-scoped transaction.
 /// A replayed key never dispatches again.
 /// </summary>
-public sealed class StartCheckoutPaymentHandler(IBillingDelegationAccess access, ICheckoutOrderStore orders,
-    IPaymentStore store, IPaymentGatewayResolver gateways, CheckoutPaymentStatusReader status, TimeProvider clock, IPaymentProviderSelection selection)
+public sealed class StartCheckoutPaymentCommandHandler(
+    IBillingDelegationAccess access,
+    ICheckoutOrderStore orders,
+    IPaymentStore store,
+    IPaymentGatewayResolver gateways,
+    CheckoutPaymentStatusReader status,
+    CheckoutClock clock,
+    IPaymentProviderSelection selection)
 {
-    public async Task<ErrorOr<CheckoutPaymentStart>> HandleAsync(VerifiedBillingDelegation proof, Guid account, Guid order,
-        StartCheckoutPaymentV1 request, CancellationToken ct)
+    public async Task<ErrorOr<CheckoutPaymentStart>> Handle(StartCheckoutPaymentCommand message, CancellationToken ct)
     {
+        var (proof, account, order, request) = message;
         var begun = await access.ExecuteAsync<(StoredPaymentAttempt Attempt, bool Created)>(proof,
             (_, token) => BeginAsync(proof, account, order, request, token), ct);
         if (begun.IsError)
@@ -56,7 +62,7 @@ public sealed class StartCheckoutPaymentHandler(IBillingDelegationAccess access,
         if (!gateway.SupportsAmount(quote.AmountPaise, quote.Currency))
             return CheckoutPaymentErrors.Unsupported;
 
-        var now = BillingAccountRules.StorageInstant(clock.GetUtcNow());
+        var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
         if (now >= quote.ExpiresAt || !CheckoutRenewalPolicy.WindowOpen(quote, now))
             return CheckoutOrderErrors.Expired;
         var attempt = new NewPaymentAttempt(Guid.NewGuid(), account, order, request.OperationKey, hash, proof.ReplayId,
@@ -81,7 +87,7 @@ public sealed class StartCheckoutPaymentHandler(IBillingDelegationAccess access,
             return CheckoutPaymentErrors.AlreadyStarted;
         if (!CheckoutPaymentStatusReader.Startable(quote))
             return CheckoutPaymentErrors.Unsupported;
-        var now = BillingAccountRules.StorageInstant(clock.GetUtcNow());
+        var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
         if (!await CheckoutRenewalPolicy.SourceIsCurrentAsync(orders, quote, now, ct))
             return CheckoutOrderErrors.Changed;
         return null;
@@ -94,7 +100,7 @@ public sealed class StartCheckoutPaymentHandler(IBillingDelegationAccess access,
             await store.InAttemptScopeAsync<Success>(attempt.AccountId, attempt.AttemptId, true, async token =>
             {
                 await store.RecordRoutingAsync(attempt, PaymentRouting.Blocker(gateways, attempt.Pin),
-                    BillingAccountRules.StorageInstant(clock.GetUtcNow()), token);
+                    BillingAccountRules.StorageInstant(clock.Time.GetUtcNow()), token);
                 return Result.Success;
             }, ct);
             return;
@@ -106,7 +112,7 @@ public sealed class StartCheckoutPaymentHandler(IBillingDelegationAccess access,
             return;
         await store.InAttemptScopeAsync<Success>(attempt.AccountId, attempt.AttemptId, true, async token =>
         {
-            var at = BillingAccountRules.StorageInstant(clock.GetUtcNow());
+            var at = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
             if (await store.RecordSessionAsync(attempt, value, at, token))
                 await store.AppendEventAsync(attempt, PaymentEventKinds.SessionRecorded, null, at, token);
             return Result.Success;

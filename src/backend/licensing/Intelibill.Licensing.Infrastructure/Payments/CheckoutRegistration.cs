@@ -87,7 +87,6 @@ internal static class CheckoutRegistration
         // constructing it itself.
         services.AddScoped(provider => new PaymentConfirmationReads(provider.GetRequiredService<ICheckoutOrderStore>(),
             provider.GetRequiredService<IPaymentConfirmationStore>()));
-        services.AddScoped<ReadPaymentConfirmationHandler>();
         services.AddScoped<IPaymentStore>(provider => provider.GetRequiredService<PaymentStore>());
         services.AddScoped<IPaymentReviewDecisionStore>(provider => provider.GetRequiredService<PaymentStore>());
         // Registered by a factory so a dispatched handler locates it from the message's scope instead of Wolverine
@@ -164,11 +163,6 @@ internal static class CheckoutRegistration
             provider.GetRequiredService<IPendingPaymentAttemptStore>(), provider.GetRequiredService<IPaymentReviewStore>(),
             CheckoutClock(provider),
             provider.GetRequiredKeyedService<TimeProvider>(PendingPaymentAttemptWorker.ClockKey)));
-        services.AddScoped(provider => ActivatorUtilities.CreateInstance<StartCheckoutPaymentHandler>(provider, CheckoutClock(provider)));
-        services.AddScoped(provider => ActivatorUtilities.CreateInstance<VerifyCheckoutPaymentHandler>(provider, CheckoutClock(provider)));
-        services.AddScoped<ReadCheckoutPaymentHandler>();
-        services.AddScoped(provider => ActivatorUtilities.CreateInstance<SimulateCheckoutCaptureHandler>(provider,
-            CheckoutClock(provider)));
     }
 
     private static TimeProvider CheckoutClock(IServiceProvider provider) =>
