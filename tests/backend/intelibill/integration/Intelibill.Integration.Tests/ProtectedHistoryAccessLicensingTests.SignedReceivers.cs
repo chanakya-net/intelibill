@@ -6,6 +6,8 @@ using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Infrastructure.Services.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -76,6 +78,34 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         Assert.Equal(audits.Order(), (await ReadRowsAsync(host,
             "SELECT event_id::text FROM audit_outbox UNION ALL SELECT event_id::text FROM identity_audit_outbox")).Order());
         AssertSignedReceiverMetadata(host);
+    }
+
+    /// <summary>
+    /// A bound parameter or property makes MVC build its value providers before the action, and the form provider reads
+    /// a form body then: a signed receiver must read nothing before its bounded raw-body read and proof check.
+    /// </summary>
+    [Fact]
+    public async Task Signed_receiver_actions_bind_nothing_before_the_raw_body_read()
+    {
+        using var key = RSA.Create(2048);
+        using var host = CreateHost(key);
+        await host.InitializeAsync();
+        var actions = host.Services.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items
+            .OfType<ControllerActionDescriptor>()
+            .ToArray();
+        var receivers = actions
+            .Where(action => ("/" + action.AttributeRouteInfo?.Template?.TrimStart('/')).StartsWith("/internal/", StringComparison.Ordinal))
+            .Select(action => action.ControllerTypeInfo)
+            .ToHashSet();
+
+        var receiverActions = actions.Where(action => receivers.Contains(action.ControllerTypeInfo)).ToArray();
+
+        Assert.Equal(SignedReceiverPaths.Length, receiverActions.Length);
+        foreach (var action in receiverActions)
+        {
+            Assert.True(action.Parameters.Count == 0 && action.BoundProperties.Count == 0,
+                $"{action.DisplayName} binds {action.Parameters.Count} parameters and {action.BoundProperties.Count} properties.");
+        }
     }
 
     private static async Task AssertRefusedByReceiverAsync(HttpClient client, string path)
