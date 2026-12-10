@@ -32,14 +32,11 @@ internal sealed partial class SignedReceiverAnswers : IDisposable
         "/internal/licensing/v1/shop-registrations",
     };
 
-    private readonly EntitlementDeliveryTransport _transport;
-    private readonly Lock _gate = new();
-    private readonly List<SignedCall> _calls = [];
+    private readonly SignedResponseRecorder _calls;
 
     internal SignedReceiverAnswers(EntitlementDeliveryTransport transport)
     {
-        _transport = transport;
-        transport.ResponseObserved += RecordAsync;
+        _calls = new SignedResponseRecorder(transport, Receivers, ExactAsync);
     }
 
     /// <summary>
@@ -48,38 +45,14 @@ internal sealed partial class SignedReceiverAnswers : IDisposable
     /// </summary>
     internal async Task MatchAsync(ScenarioGoldens goldens, HttpClient licensing, string path, Func<byte[], bool>? which = null)
     {
-        SignedCall? call;
-        lock (_gate)
-            call = _calls.FirstOrDefault(item => item.Path == path && (which is null || which(item.Request.Body ?? [])));
-        Assert.True(call is not null, $"{path}: no successful signed call was observed.");
+        var call = _calls.Find(path, which);
         await goldens.MatchAsync($"{path} success", call.Answer);
         using var again = call.Request.Build();
         using var response = await licensing.SendAsync(again);
         await goldens.MatchAsync($"{path} same request again", await ExactAsync(response, call.Request.Body ?? []));
     }
 
-    public void Dispose() => _transport.ResponseObserved -= RecordAsync;
-
-    private async Task RecordAsync(HttpRequestMessage request, HttpResponseMessage response, CancellationToken ct)
-    {
-        var path = request.RequestUri!.AbsolutePath;
-        if (!Receivers.Contains(path) || !response.IsSuccessStatusCode)
-            return;
-        await response.Content.LoadIntoBufferAsync(ct);
-        var body = request.Content is null ? null : await request.Content.ReadAsByteArrayAsync(ct);
-        var recorded = new RecordedDelegatedRequest(request.Method, request.RequestUri,
-            [.. request.Headers.Select(header => (header.Key, header.Value.ToArray()))], body,
-            request.Content?.Headers.ContentType?.ToString());
-        var answer = await ExactAsync(response, body ?? []);
-        answer["request"] = new JsonObject
-        {
-            ["method"] = request.Method.Method,
-            ["path"] = path,
-            ["contentType"] = request.Content?.Headers.ContentType?.ToString(),
-        };
-        lock (_gate)
-            _calls.Add(new SignedCall(path, answer, recorded));
-    }
+    public void Dispose() => _calls.Dispose();
 
     private static async Task<JsonObject> ExactAsync(HttpResponseMessage response, byte[] requestBody)
     {
@@ -100,8 +73,6 @@ internal sealed partial class SignedReceiverAnswers : IDisposable
             ["body"] = snapshot.Text(TraceId().Replace(Instant().Replace(text, "{instant}"), "\"traceId\":\"{traceId}\"")),
         };
     }
-
-    private sealed record SignedCall(string Path, JsonObject Answer, RecordedDelegatedRequest Request);
 
     [GeneratedRegex("(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])")]
     private static partial Regex Digest();

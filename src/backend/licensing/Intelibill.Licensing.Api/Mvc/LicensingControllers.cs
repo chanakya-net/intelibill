@@ -11,7 +11,7 @@ internal static class LicensingControllers
     private const int MinimalApiBodyDepth = 64;
 
     /// <summary>
-    /// MVC for licensing controllers, answering bad input as the Minimal API endpoints did (conversion rule 5): no
+    /// MVC for licensing controllers, answering bad input as the Minimal API endpoints did (the licensing binding-parity contract): no
     /// <c>[ApiController]</c>, values bound by <see cref="MinimalApiValueBinder"/>, binding failures answered by
     /// <see cref="MinimalApiBindingParityFilter"/> and no MVC model validation. Responses are <c>IResult</c>s, so
     /// JSON responses keep the Minimal API serializer options. MVC's own JSON options read <c>[FromBody]</c> only, and

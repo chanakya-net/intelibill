@@ -16,7 +16,10 @@ using Npgsql;
 
 namespace Intelibill.Licensing.Infrastructure.Trials;
 
-internal sealed partial class TrialExtensionStore(LicensingDbContext db, ILogger<TrialExtensionStore> logger, IEntitlementPublisher publisher)
+internal sealed partial class TrialExtensionStore(
+    LicensingDbContext db,
+    ILogger<TrialExtensionStore> logger,
+    IEntitlementPublisher publisher)
     : ITrialExtensionStore
 {
     public async Task<ErrorOr<T>> InTransactionAsync<T>(Func<CancellationToken, Task<ErrorOr<T>>> operation, CancellationToken ct)
@@ -37,7 +40,8 @@ internal sealed partial class TrialExtensionStore(LicensingDbContext db, ILogger
         {
             return Errors.TrialExtension.VersionConflict;
         }
-        catch (Exception error) when (error is NpgsqlException or TimeoutException or InvalidOperationException { InnerException: NpgsqlException })
+        catch (Exception error) when (error is NpgsqlException or TimeoutException
+            or InvalidOperationException { InnerException: NpgsqlException })
         {
             ct.ThrowIfCancellationRequested();
             LogUnavailable(logger, SqlState(error) ?? error.GetType().Name);

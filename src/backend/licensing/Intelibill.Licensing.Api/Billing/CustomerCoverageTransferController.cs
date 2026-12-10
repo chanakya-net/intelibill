@@ -21,13 +21,23 @@ public sealed class CustomerCoverageTransferController(IMessageBus bus) : Contro
     private const string Transfer = "coverage-transfers/{transfer:guid}";
 
     [HttpPost(Requests + "/preview")]
-    public async Task<IResult> PreviewAsync([FromRoute] Guid account, [FromRoute] Guid term)
+    public async Task<IResult> PreviewAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid term)
     {
         var ct = HttpContext.RequestAborted;
-        var proof = MerchantDelegationRequest.Bind(HttpContext, account, CoverageTransfersV1.Preview, HttpMethods.Post,
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            account,
+            CoverageTransfersV1.Preview,
+            HttpMethods.Post,
             CoverageTransfersV1.PreviewPath(account, term));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<PreviewCoverageTransferV1>(
-                Request, proof, CoverageTransfersV1.MaxRequestBytes, ct) is not { } body)
+
+            Request,
+            proof,
+            CoverageTransfersV1.MaxRequestBytes,
+            ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var query = new PreviewCustomerCoverageTransferQuery(proof, account, term, body);
@@ -35,13 +45,23 @@ public sealed class CustomerCoverageTransferController(IMessageBus bus) : Contro
     }
 
     [HttpPost(Requests)]
-    public async Task<IResult> RequestAsync([FromRoute] Guid account, [FromRoute] Guid term)
+    public async Task<IResult> RequestAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid term)
     {
         var ct = HttpContext.RequestAborted;
-        var proof = MerchantDelegationRequest.Bind(HttpContext, account, CoverageTransfersV1.Request, HttpMethods.Post,
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            account,
+            CoverageTransfersV1.Request,
+            HttpMethods.Post,
             CoverageTransfersV1.RequestPath(account, term));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<RequestCoverageTransferV1>(
-                Request, proof, CoverageTransfersV1.MaxRequestBytes, ct) is not { } body)
+
+            Request,
+            proof,
+            CoverageTransfersV1.MaxRequestBytes,
+            ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new RequestCoverageTransferCommand(proof, account, term, body);
@@ -49,49 +69,89 @@ public sealed class CustomerCoverageTransferController(IMessageBus bus) : Contro
     }
 
     [HttpGet(Requests + "/operations/{key:guid}")]
-    public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid term, [FromRoute] Guid key)
+    public async Task<IResult> RecoverAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid term,
+        [FromRoute] Guid key)
     {
-        var proof = MerchantDelegationRequest.BindEmpty(HttpContext, account, CoverageTransfersV1.Recover, HttpMethods.Get,
+        var proof = MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            account,
+            CoverageTransfersV1.Recover,
+            HttpMethods.Get,
             CoverageTransfersV1.RecoverPath(account, term, key));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageTransferV1>>(
-                new RecoverCoverageTransferRequestQuery(proof, account, term, key), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<CoverageTransferV1>>(
+
+                new RecoverCoverageTransferRequestQuery(proof, account, term, key),
+                HttpContext.RequestAborted));
     }
 
     [HttpGet("coverage-transfers")]
     public async Task<IResult> ListAsync([FromRoute] Guid account)
     {
-        var proof = MerchantDelegationRequest.BindEmpty(HttpContext, account, CoverageTransfersV1.List, HttpMethods.Get,
+        var proof = MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            account,
+            CoverageTransfersV1.List,
+            HttpMethods.Get,
             CoverageTransfersV1.ListPath(account));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageTransferListV1>>(
-                new ListCustomerCoverageTransfersQuery(proof, account), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<CoverageTransferListV1>>(
+
+                new ListCustomerCoverageTransfersQuery(proof, account),
+                HttpContext.RequestAborted));
     }
 
     [HttpGet(Transfer)]
-    public async Task<IResult> ReadAsync([FromRoute] Guid account, [FromRoute] Guid transfer)
+    public async Task<IResult> ReadAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid transfer)
     {
-        var proof = MerchantDelegationRequest.BindEmpty(HttpContext, account, CoverageTransfersV1.Read, HttpMethods.Get,
+        var proof = MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            account,
+            CoverageTransfersV1.Read,
+            HttpMethods.Get,
             CoverageTransfersV1.ReadPath(account, transfer));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageTransferV1>>(
-                new ReadCoverageTransferQuery(proof, account, transfer), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<CoverageTransferV1>>(
+
+                new ReadCoverageTransferQuery(proof, account, transfer),
+                HttpContext.RequestAborted));
     }
 
     [HttpPost(Transfer + "/consents/{purpose}/{decision}")]
-    public async Task<IResult> DecideAsync([FromRoute] Guid account, [FromRoute] Guid transfer, [FromRoute] string purpose,
+    public async Task<IResult> DecideAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid transfer,
+        [FromRoute] string purpose,
         [FromRoute] string decision)
     {
         var ct = HttpContext.RequestAborted;
         if (CoverageTransfersV1.BillingPurpose(purpose) is not { } bound || CoverageTransfersV1.Decision(decision) is not { } kind)
             return Results.NotFound();
-        var proof = MerchantDelegationRequest.Bind(HttpContext, account, CoverageTransfersV1.Consent, HttpMethods.Post,
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            account,
+            CoverageTransfersV1.Consent,
+            HttpMethods.Post,
             CoverageTransfersV1.ConsentPath(account, transfer, bound, kind));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<CoverageTransferDecisionV1>(
-                Request, proof, CoverageTransfersV1.MaxRequestBytes, ct) is not { } body)
+
+            Request,
+            proof,
+            CoverageTransfersV1.MaxRequestBytes,
+            ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new DecideCoverageTransferConsentCommand(proof, account, transfer, bound, kind, body);
@@ -99,27 +159,49 @@ public sealed class CustomerCoverageTransferController(IMessageBus bus) : Contro
     }
 
     [HttpGet(Transfer + "/consents/{purpose}/operations/{key:guid}")]
-    public async Task<IResult> RecoverDecisionAsync([FromRoute] Guid account, [FromRoute] Guid transfer,
-        [FromRoute] string purpose, [FromRoute] Guid key)
+    public async Task<IResult> RecoverDecisionAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid transfer,
+        [FromRoute] string purpose,
+        [FromRoute] Guid key)
     {
         if (CoverageTransfersV1.BillingPurpose(purpose) is not { } bound)
             return Results.NotFound();
-        var proof = MerchantDelegationRequest.BindEmpty(HttpContext, account, CoverageTransfersV1.ConsentRecover,
-            HttpMethods.Get, CoverageTransfersV1.ConsentRecoverPath(account, transfer, bound, key));
+        var proof = MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            account,
+            CoverageTransfersV1.ConsentRecover,
+            HttpMethods.Get,
+            CoverageTransfersV1.ConsentRecoverPath(account, transfer, bound, key));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageTransferV1>>(
-                new RecoverCoverageTransferConsentQuery(proof, account, transfer, bound, key), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<CoverageTransferV1>>(
+
+                new RecoverCoverageTransferConsentQuery(proof, account, transfer, bound, key),
+                HttpContext.RequestAborted));
     }
 
     [HttpGet("coverage-transfer-shops/{shop:guid}/{transfer:guid}/owner")]
-    public async Task<IResult> ReadForOwnerAsync([FromRoute] Guid account, [FromRoute] Guid shop, [FromRoute] Guid transfer)
+    public async Task<IResult> ReadForOwnerAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid shop,
+        [FromRoute] Guid transfer)
     {
-        var proof = MerchantDelegationRequest.BindEmpty(HttpContext, null, CoverageTransfersV1.OwnerRead, HttpMethods.Get,
+        var proof = MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            null,
+            CoverageTransfersV1.OwnerRead,
+            HttpMethods.Get,
             CoverageTransfersV1.OwnerPath(account, shop, transfer));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageTransferOwnerTermsV1>>(
-                new ReadCoverageTransferForOwnerQuery(proof, account, shop, transfer), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<CoverageTransferOwnerTermsV1>>(
+
+                new ReadCoverageTransferForOwnerQuery(proof, account, shop, transfer),
+                HttpContext.RequestAborted));
     }
 }

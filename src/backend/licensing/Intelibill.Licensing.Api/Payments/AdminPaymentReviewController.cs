@@ -22,19 +22,29 @@ public sealed class AdminPaymentReviewController(IMessageBus bus, AdminSignInHtt
     [HttpGet]
     public async Task<IResult> ListAsync([FromRoute] Guid account, [FromQuery] Guid? order, [FromQuery] Guid? after) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<IReadOnlyList<UnmatchedPayment>>>(
-                new ListPaymentReviewsQuery(caller, account, order, after), HttpContext.RequestAborted))
+            ? Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<IReadOnlyList<UnmatchedPayment>>>(
+
+                new ListPaymentReviewsQuery(caller, account, order, after),
+                HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 
     [HttpGet("{id:guid}")]
     public async Task<IResult> DetailAsync([FromRoute] Guid account, [FromRoute] Guid id, [FromQuery] Guid? after) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<PaymentReviewDetail>>(
-                new ReadPaymentReviewQuery(caller, account, id, after), HttpContext.RequestAborted))
+            ? Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<PaymentReviewDetail>>(
+
+                new ReadPaymentReviewQuery(caller, account, id, after),
+                HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 
     [HttpPost("{id:guid}/decisions")]
-    public async Task<IResult> DecideAsync([FromRoute] Guid account, [FromRoute] Guid id)
+    public async Task<IResult> DecideAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid id)
     {
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (Caller(HttpContext) is not { } caller)
@@ -44,15 +54,23 @@ public sealed class AdminPaymentReviewController(IMessageBus bus, AdminSignInHtt
         // A started decision completes even if the client disconnects, so a confirmed change is never half-applied: it
         // ignores the request token.
         var result = await bus.InvokeAsync<ErrorOr<PaymentReviewOutcome>>(
-            new DecidePaymentReviewCommand(caller, account, id, body.Value), CancellationToken.None);
-        return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError)
+
+            new DecidePaymentReviewCommand(caller, account, id, body.Value),
+            CancellationToken.None);
+        return result.IsError ? LicensingProblems.Problem(
+            HttpContext,
+            result.FirstError)
             : Respond<PaymentReviewDecision>(HttpContext, result.Value.Decision, result.Value.Created ? 201 : 200);
     }
 
     [HttpGet("{id:guid}/operations/{key:guid}")]
     public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid id, [FromRoute] Guid key) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<PaymentReviewDecision>>(
-                new RecoverPaymentReviewDecisionQuery(caller, account, id, key), HttpContext.RequestAborted))
+            ? Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<PaymentReviewDecision>>(
+
+                new RecoverPaymentReviewDecisionQuery(caller, account, id, key),
+                HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 }

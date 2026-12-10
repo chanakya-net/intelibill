@@ -2,7 +2,7 @@ using ErrorOr;
 
 namespace Intelibill.Licensing.Application.Payments;
 
-/// <summary>Reads one order's attempt routing under live payment authority, scoped to the order's account.</summary>
+/// <summary>Reads an order's attempt routing for a live Owner, Billing or Support administrator within the account scope.</summary>
 public sealed class ReadPaymentRoutingQueryHandler(IPaymentProviderRoutingStore store, IPaymentProviderRegistry registry,
     IPaymentGatewayResolver gateways, IPaymentStore payments)
 {

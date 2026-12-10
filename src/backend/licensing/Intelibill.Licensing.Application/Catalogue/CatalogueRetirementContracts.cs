@@ -1,4 +1,3 @@
-
 namespace Intelibill.Licensing.Application.Catalogue;
 
 public sealed record RetirePlanVersion(Guid OperationKey, int ExpectedVersion, string? Reason, bool Confirmed);

@@ -23,31 +23,39 @@ public sealed class CustomerShopReopeningRequestController(IMessageBus bus) : Co
     public async Task<IResult> ListTargetsAsync([FromRoute] Guid shop)
     {
         var ct = HttpContext.RequestAborted;
-        var proof = MerchantDelegationRequest.Bind(HttpContext, null, ReopeningRequestsV1.Discover, HttpMethods.Post,
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            null,
+            ReopeningRequestsV1.Discover,
+            HttpMethods.Post,
             ReopeningRequestsV1.Path(shop));
         if (proof is null || await ReadRequestAsync(proof, ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var query = new ListShopReopeningChoicesQuery(proof, shop, request);
-        return Answer(await bus.InvokeAsync<ErrorOr<ReopeningChoiceV1[]>>(query, ct));
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ReopeningChoiceV1[]>>(query, ct));
     }
 
     [HttpPost("{closure:guid}")]
-    public async Task<IResult> RecordConsentAsync([FromRoute] Guid shop, [FromRoute] Guid closure)
+    public async Task<IResult> RecordConsentAsync(
+        [FromRoute] Guid shop,
+        [FromRoute] Guid closure)
     {
         var ct = HttpContext.RequestAborted;
-        var proof = MerchantDelegationRequest.Bind(HttpContext, null, ReopeningRequestsV1.Consent, HttpMethods.Post,
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            null,
+            ReopeningRequestsV1.Consent,
+            HttpMethods.Post,
             $"{ReopeningRequestsV1.Path(shop)}/{closure:D}");
         if (proof is null || await ReadRequestAsync(proof, ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new RecordReopeningConsentCommand(proof, shop, closure, request);
-        return Answer(await bus.InvokeAsync<ErrorOr<ReopeningConsentV1>>(command, ct));
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ReopeningConsentV1>>(command, ct));
     }
 
     private Task<ReopeningOwnerRequestV1?> ReadRequestAsync(VerifiedBillingDelegation proof, CancellationToken ct) =>
         MerchantDelegationRequest.ReadBoundBodyAsync<ReopeningOwnerRequestV1>(Request, proof, ShopClosuresV1.BodyLimit, ct);
 
-    private IResult Answer<T>(ErrorOr<T> result) =>
-        result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Json(result.Value);
 }

@@ -26,11 +26,20 @@ public sealed class BillingOwnershipTransferController(IMessageBus bus) : Contro
         var ct = HttpContext.RequestAborted;
         var proof = MerchantDelegationRequest.Bind(HttpContext, accountId, Issue, HttpMethods.Post, IssuePath(accountId));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<IssueBillingOwnershipTransferV1>(
-                Request, proof, IssueBodyBytes, ct) is not { } request)
+
+            Request,
+            proof,
+            IssueBodyBytes,
+            ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new IssueBillingOwnershipTransferCommand(proof, accountId, request);
-        return Respond(await bus.InvokeAsync<ErrorOr<BillingOwnershipAcknowledgementV1>>(command, ct), StatusCodes.Status202Accepted);
+        return MerchantDelegationRequest.Respond(
+            HttpContext,
+            await bus.InvokeAsync<ErrorOr<BillingOwnershipAcknowledgementV1>>(
+            command,
+            ct),
+            StatusCodes.Status202Accepted);
     }
 
     [HttpGet("ownership-transfers")]
@@ -42,8 +51,12 @@ public sealed class BillingOwnershipTransferController(IMessageBus bus) : Contro
     [HttpGet("ownership-transfers/{transfer:guid}")]
     public async Task<IResult> PreviewAsync([FromRoute] Guid transfer) =>
         MerchantDelegationRequest.BindEmpty(HttpContext, null, Preview, HttpMethods.Get, PreviewPath(transfer)) is { } proof
-            ? Respond(await bus.InvokeAsync<ErrorOr<BillingOwnershipProposalV1>>(
-                new PreviewBillingOwnershipTransferQuery(proof, transfer), HttpContext.RequestAborted))
+            ? MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<BillingOwnershipProposalV1>>(
+
+                new PreviewBillingOwnershipTransferQuery(proof, transfer),
+                HttpContext.RequestAborted))
             : MerchantDelegationRequest.Invalid(HttpContext);
 
     [HttpPost("ownership-transfers/{transfer:guid}/accept")]
@@ -52,35 +65,56 @@ public sealed class BillingOwnershipTransferController(IMessageBus bus) : Contro
         var ct = HttpContext.RequestAborted;
         var proof = MerchantDelegationRequest.Bind(HttpContext, null, Accept, HttpMethods.Post, AcceptPath(transfer));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<AcceptBillingOwnershipTransferV1>(
-                Request, proof, AcceptBodyBytes, ct) is not { } request)
+
+            Request,
+            proof,
+            AcceptBodyBytes,
+            ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new AcceptBillingOwnershipTransferCommand(proof, transfer, request);
-        return Respond(await bus.InvokeAsync<ErrorOr<BillingOwnershipOutcomeV1>>(command, ct));
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<BillingOwnershipOutcomeV1>>(command, ct));
     }
 
     [HttpGet("ownership-transfer-operations/{operation}/{key:guid}")]
-    public async Task<IResult> RecoverAsync([FromRoute] string operation, [FromRoute] Guid key)
+    public async Task<IResult> RecoverAsync(
+        [FromRoute] string operation,
+        [FromRoute] Guid key)
     {
         var ct = HttpContext.RequestAborted;
         if (!IsOperation(operation)
-            || MerchantDelegationRequest.BindEmpty(HttpContext, null, Recover, HttpMethods.Get, OperationPath(operation, key))
+            || MerchantDelegationRequest.BindEmpty(
+                HttpContext,
+                null,
+                Recover,
+                HttpMethods.Get,
+                OperationPath(operation, key))
                 is not { } proof)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         return operation == "issue"
-            ? Respond(await bus.InvokeAsync<ErrorOr<BillingOwnershipAcknowledgementV1>>(
-                new RecoverBillingOwnershipIssueQuery(proof, key), ct))
-            : Respond(await bus.InvokeAsync<ErrorOr<BillingOwnershipOutcomeV1>>(
-                new RecoverBillingOwnershipAcceptanceQuery(proof, key), ct));
+            ? MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<BillingOwnershipAcknowledgementV1>>(
+
+                new RecoverBillingOwnershipIssueQuery(proof, key),
+                ct))
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<BillingOwnershipOutcomeV1>>(
+
+                new RecoverBillingOwnershipAcceptanceQuery(proof, key),
+                ct));
     }
 
     private async Task<IResult> ReadInboxPageAsync(Guid? after) =>
         MerchantDelegationRequest.BindEmpty(HttpContext, null, Inbox, HttpMethods.Get, InboxPath(after)) is { } proof
-            ? Respond(await bus.InvokeAsync<ErrorOr<BillingOwnershipInboxV1>>(
-                new ReadBillingOwnershipInboxQuery(proof, after), HttpContext.RequestAborted))
+            ? MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<BillingOwnershipInboxV1>>(
+
+                new ReadBillingOwnershipInboxQuery(proof, after),
+                HttpContext.RequestAborted))
             : MerchantDelegationRequest.Invalid(HttpContext);
 
-    private IResult Respond<T>(ErrorOr<T> result, int status = StatusCodes.Status200OK) =>
-        MerchantDelegationRequest.Respond(HttpContext, result, status);
 }

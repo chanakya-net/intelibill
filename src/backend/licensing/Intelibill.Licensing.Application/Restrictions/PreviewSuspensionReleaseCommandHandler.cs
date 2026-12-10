@@ -13,7 +13,7 @@ public sealed class PreviewSuspensionReleaseCommandHandler(ISuspensionStore stor
         var (caller, account, id) = command;
         return scope.InProviderTransactionAsync<ReleaseImpact>(async token =>
         {
-            var authority = await SuspensionAuthority.AuthorizeAsync(scope, clocks.Session, caller, write: true,
+            var authority = await SuspensionAuthority.LockProviderAndAuthorizeAsync(scope, clocks.Session, caller, write: true,
                 recentMfa: false, token);
             if (authority.IsError) return authority.Errors;
             await scope.UseAccountAsync(account, token);

@@ -104,7 +104,12 @@ internal sealed partial class BillingInvitationStore
         await BillingChangeVersions.ActorAsync(db, actor, ct);
         var account = await accounts.FindAsync(row.AccountId, actor, ct);
         return account is null ? Errors.Billing.DelegationUnavailable
-            : new BillingAccountV1(row.AccountId, account.Name, MerchantBillingDelegationV1.ManagerRole, account.CreatedAt, account.Reference);
+            : new BillingAccountV1(
+                row.AccountId,
+                account.Name,
+                MerchantBillingDelegationV1.ManagerRole,
+                account.CreatedAt,
+                account.Reference);
     }
 
     private sealed record PendingRow(Guid AccountId, int Revision, byte[] ProofHash, string? SealedProof,

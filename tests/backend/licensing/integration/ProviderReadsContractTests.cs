@@ -73,18 +73,19 @@ public sealed partial class ProviderReadsContractTests(LicensingPostgreSqlFixtur
         var owner = await SignInAsync(fixture.Hosts, ShopRole.Owner);
         var account = await CreateAccountAsync(owner.Client);
         var answers = new List<JsonObject>();
-        fixture.Transport.AfterCommit = async (request, response, ct) =>
+        async Task ObserveAsync(HttpRequestMessage request, HttpResponseMessage response, CancellationToken ct)
         {
             if (request.RequestUri?.AbsolutePath.EndsWith("/lookups/orders", StringComparison.Ordinal) != true)
                 return;
             await response.Content.LoadIntoBufferAsync(ct);
             answers.Add(await WireResponseSnapshot.CaptureAsync(response, body => Stabilize(body, [])));
-        };
+        }
+        fixture.Transport.ResponseObserved += ObserveAsync;
 
         using var page = await owner.Client.PostAsJsonAsync($"/api/billing/accounts/{account:D}/lookups/orders", new { query = "" });
         using var invalid = await owner.Client.PostAsJsonAsync(
             $"/api/billing/accounts/{account:D}/lookups/orders", new { query = "", after = "not-a-cursor" });
-        fixture.Transport.AfterCommit = null;
+        fixture.Transport.ResponseObserved -= ObserveAsync;
 
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         Assert.Equal(2, answers.Count);

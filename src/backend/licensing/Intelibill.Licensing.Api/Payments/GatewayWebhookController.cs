@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Api.AdminIdentities;
 using System.Security.Cryptography;
 using Intelibill.Licensing.Application.Payments;
 using Microsoft.AspNetCore.Authorization;
@@ -17,10 +18,7 @@ public sealed partial class GatewayWebhookController(IMessageBus bus, ILoggerFac
 {
     private const int Limit = 64 * 1024;
 
-    /// <summary>The category these logs were written under before the receipt was dispatched; log filters name it.</summary>
-    private const string LogCategory = "Intelibill.Licensing.Application.Payments.ReceiveGatewayWebhookHandler";
-
-    private readonly ILogger logger = loggers.CreateLogger(LogCategory);
+    private readonly ILogger logger = loggers.CreateLogger(AdminIdentityLogCategories.GatewayWebhook);
 
     [HttpPost]
     public async Task<IResult> ReceiveAsync([FromRoute] string provider)
@@ -39,7 +37,9 @@ public sealed partial class GatewayWebhookController(IMessageBus bus, ILoggerFac
             var headers = Request.Headers.Where(pair => pair.Value.Count == 1)
                 .ToDictionary(pair => pair.Key, pair => pair.Value[0]!, StringComparer.OrdinalIgnoreCase);
             var receipt = await bus.InvokeAsync<GatewayWebhookReceipt>(
-                new ReceiveGatewayWebhookCommand(provider, body.AsMemory(0, length), headers), ct);
+
+                new ReceiveGatewayWebhookCommand(provider, body.AsMemory(0, length), headers),
+                ct);
             return receipt switch
             {
                 GatewayWebhookReceipt.Disabled => Results.NotFound(),

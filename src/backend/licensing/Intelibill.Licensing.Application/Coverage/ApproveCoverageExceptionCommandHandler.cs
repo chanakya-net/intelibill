@@ -21,7 +21,7 @@ public sealed class ApproveCoverageExceptionCommandHandler(
         var (caller, account, exceptionId, request) = command;
         return store.InAdminTransactionAsync<CoverageExceptionApprovalOutcome>(async token =>
         {
-            var initial = await CoverageAdminAuthority.AuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token);
+            var initial = await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token);
             if (initial.Error is { } denied) return denied;
             var reason = ValidateRequest(account, exceptionId, request);
             if (reason is null) return Errors.Coverage.ExceptionInvalid;
@@ -29,7 +29,12 @@ public sealed class ApproveCoverageExceptionCommandHandler(
 
             await store.EnterAdminAsync(caller.AdminId, caller.SessionId, account, token);
             await store.LockAccountAsync(account, token);
-            var afterLock = await CoverageAdminAuthority.AuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token);
+            var afterLock = await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(
+                store,
+                clocks.Session,
+                caller,
+                recentMfa: true,
+                token);
             if (afterLock.Error is { } expired) return expired;
 
             var now = BusinessNow();
@@ -48,7 +53,12 @@ public sealed class ApproveCoverageExceptionCommandHandler(
                 afterLock.MfaVerifiedAt!.Value, afterLock.AuthorizedAt!.Value, now, request, reason, digest, preview, token);
             if (saved.IsError) return saved.Errors;
 
-            var finalAuth = await CoverageAdminAuthority.AuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token);
+            var finalAuth = await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(
+                store,
+                clocks.Session,
+                caller,
+                recentMfa: true,
+                token);
             if (finalAuth.Error is { } lost) return lost;
             return new CoverageExceptionApprovalOutcome(saved.Value, Created: true);
         }, ct);

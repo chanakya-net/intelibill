@@ -11,12 +11,12 @@ public sealed class ListCoverageTransfersQueryHandler(ICoverageTransferApprovalS
         var (caller, source) = message;
         return transactions.InAdminTransactionAsync<TransferSummary[]>(async token =>
         {
-            if ((await CoverageAdminAuthority.AuthorizeAsync(transactions, clock.Time, caller, false, token)).Error
+            if ((await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(transactions, clock.Time, caller, false, token)).Error
                 is { } denied)
                 return denied;
             await transactions.EnterAdminAsync(caller.AdminId, caller.SessionId, source, token);
             var result = await store.ListAdminAsync(source, token);
-            if ((await CoverageAdminAuthority.AuthorizeAsync(transactions, clock.Time, caller, false, token)).Error
+            if ((await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(transactions, clock.Time, caller, false, token)).Error
                 is { } ended)
                 return ended;
             return result;

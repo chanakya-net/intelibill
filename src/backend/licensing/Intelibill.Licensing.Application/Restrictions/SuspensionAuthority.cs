@@ -12,8 +12,13 @@ namespace Intelibill.Licensing.Application.Restrictions;
 /// </summary>
 internal static class SuspensionAuthority
 {
-    internal static async Task<ErrorOr<DateTimeOffset>> AuthorizeAsync(ISubscriptionStatusStore transactions,
-        TimeProvider sessionClock, AdminSessionCaller caller, bool write, bool recentMfa, CancellationToken ct)
+    internal static async Task<ErrorOr<DateTimeOffset>> LockProviderAndAuthorizeAsync(
+        ISubscriptionStatusStore transactions,
+        TimeProvider sessionClock,
+        AdminSessionCaller caller,
+        bool write,
+        bool recentMfa,
+        CancellationToken ct)
     {
         var (actor, session) = await transactions.LockProviderAsync(caller, ct);
         var now = sessionClock.GetUtcNow();

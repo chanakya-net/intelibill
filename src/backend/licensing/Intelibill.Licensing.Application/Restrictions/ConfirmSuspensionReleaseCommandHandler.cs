@@ -55,5 +55,5 @@ public sealed class ConfirmSuspensionReleaseCommandHandler(ISuspensionStore stor
     }
 
     private Task<ErrorOr<DateTimeOffset>> AuthorizeAsync(AdminSessionCaller caller, CancellationToken ct) =>
-        SuspensionAuthority.AuthorizeAsync(scope, clocks.Session, caller, write: true, recentMfa: true, ct);
+        SuspensionAuthority.LockProviderAndAuthorizeAsync(scope, clocks.Session, caller, write: true, recentMfa: true, ct);
 }

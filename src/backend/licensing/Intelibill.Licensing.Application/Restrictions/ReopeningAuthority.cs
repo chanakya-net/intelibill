@@ -12,8 +12,12 @@ namespace Intelibill.Licensing.Application.Restrictions;
 /// </summary>
 internal static class ReopeningAuthority
 {
-    internal static async Task<ErrorOr<DateTimeOffset>> AuthorizeAsync(ISubscriptionStatusStore scope, TimeProvider sessionClock,
-        AdminSessionCaller caller, bool recentMfa, CancellationToken ct)
+    internal static async Task<ErrorOr<DateTimeOffset>> LockProviderAndAuthorizeAsync(
+        ISubscriptionStatusStore scope,
+        TimeProvider sessionClock,
+        AdminSessionCaller caller,
+        bool recentMfa,
+        CancellationToken ct)
     {
         var (actor, session) = await scope.LockProviderAsync(caller, ct);
         var now = sessionClock.GetUtcNow();

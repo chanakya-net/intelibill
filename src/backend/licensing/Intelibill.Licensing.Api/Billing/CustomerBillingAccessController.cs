@@ -19,13 +19,19 @@ public sealed class CustomerBillingAccessController(IMessageBus bus) : Controlle
     [HttpGet]
     public async Task<IResult> ReadAsync([FromRoute] Guid accountId)
     {
-        var proof = MerchantDelegationRequest.BindEmpty(HttpContext, accountId, MerchantBillingDelegationV1.ReadAccount,
-            HttpMethods.Get, MerchantBillingDelegationV1.AccountAccessPath(accountId));
+        var proof = MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            accountId,
+            MerchantBillingDelegationV1.ReadAccount,
+            HttpMethods.Get,
+            MerchantBillingDelegationV1.AccountAccessPath(accountId));
         if (proof is null)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var result = await bus.InvokeAsync<ErrorOr<BillingAccountAccessV1>>(
-            new ReadBillingAccountAccessQuery(proof), HttpContext.RequestAborted);
+
+            new ReadBillingAccountAccessQuery(proof),
+            HttpContext.RequestAborted);
         return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 }

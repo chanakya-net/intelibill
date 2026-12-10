@@ -21,8 +21,12 @@ public sealed class AdminPaymentProviderController(IMessageBus bus, AdminSignInH
     [HttpGet(Providers)]
     public async Task<IResult> ReadAsync() =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<PaymentProviderStatus>>(
-                new ReadPaymentProviderStatusQuery(caller), HttpContext.RequestAborted))
+            ? Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<PaymentProviderStatus>>(
+
+                new ReadPaymentProviderStatusQuery(caller),
+                HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 
     [HttpPost(Providers + "/selection")]
@@ -33,21 +37,33 @@ public sealed class AdminPaymentProviderController(IMessageBus bus, AdminSignInH
         var body = await ProviderConsoleWrites.ReadAsync<SelectPaymentProvider>(HttpContext, 4096);
         // A started selection completes even if the client disconnects, so a confirmed change is never half-applied: it
         // ignores the request token.
-        return body.Refusal ?? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<PaymentProviderSelectionReceipt>>(
-            new SelectPaymentProviderCommand(caller, body.Value), CancellationToken.None));
+        return body.Refusal ?? Respond(
+            HttpContext,
+            await bus.InvokeAsync<ErrorOr<PaymentProviderSelectionReceipt>>(
+
+            new SelectPaymentProviderCommand(caller, body.Value),
+            CancellationToken.None));
     }
 
     [HttpGet(Providers + "/operations/{key:guid}")]
     public async Task<IResult> RecoverAsync([FromRoute] Guid key) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<PaymentProviderSelectionReceipt>>(
-                new RecoverPaymentProviderSelectionQuery(caller, key), HttpContext.RequestAborted))
+            ? Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<PaymentProviderSelectionReceipt>>(
+
+                new RecoverPaymentProviderSelectionQuery(caller, key),
+                HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 
     [HttpGet("api/admin/accounts/{account:guid}/orders/{order:guid}/payment-routing")]
     public async Task<IResult> DetailAsync([FromRoute] Guid account, [FromRoute] Guid order) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<PaymentRoutingDetail>>(
-                new ReadPaymentRoutingQuery(caller, account, order), HttpContext.RequestAborted))
+            ? Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<PaymentRoutingDetail>>(
+
+                new ReadPaymentRoutingQuery(caller, account, order),
+                HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 }

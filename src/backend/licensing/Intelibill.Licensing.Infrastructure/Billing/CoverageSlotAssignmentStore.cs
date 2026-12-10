@@ -73,7 +73,12 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
             source.EndsAt, [.. shops.Take(size)], [.. assignments.Take(size)], shops.Length > size || assignments.Length > size);
     }
 
-    public async Task<ErrorOr<CoverageSlotAssignmentV1>> RecoverAsync(Guid account, Guid term, Guid actor, Guid key, CancellationToken ct) =>
+    public async Task<ErrorOr<CoverageSlotAssignmentV1>> RecoverAsync(
+        Guid account,
+        Guid term,
+        Guid actor,
+        Guid key,
+        CancellationToken ct) =>
         await ByKeyAsync(account, actor, key, ct) is { } row && row.TermId == term ? row : Errors.Coverage.SlotNotFound;
 
     public async Task<ErrorOr<CoverageSlotAssignmentV1>> OwnerAsync(Guid account, Guid shop, Guid assignment, CancellationToken ct)

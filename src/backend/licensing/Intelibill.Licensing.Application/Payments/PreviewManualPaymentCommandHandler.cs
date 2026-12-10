@@ -4,8 +4,7 @@ using Intelibill.Licensing.Application.BillingAccounts;
 namespace Intelibill.Licensing.Application.Payments;
 
 /// <summary>
-/// Previews confirming an offline payment under live payment authority and recent MFA: the fulfilment it would take,
-/// without writing.
+/// Previews fulfilment under live payment authority and the account lock, without requiring recent MFA or writing.
 /// </summary>
 public sealed class PreviewManualPaymentCommandHandler(IManualPaymentStore store, ManualPaymentInputs inputs,
     FulfilPaidOrderOperation fulfilment)

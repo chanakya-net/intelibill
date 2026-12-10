@@ -18,13 +18,20 @@ namespace Intelibill.Licensing.Api.Notifications;
 [AllowAnonymous]
 [Route("billing-contact/verify")]
 public sealed class BillingContactVerificationController(
+
     BillingContactVerificationPage page,
     IMessageBus bus,
     IContactProofBudget budget,
     TimeProvider clock) : ControllerBase
 {
-    private sealed record Submission(Guid AccountId, Guid ContactId, Guid OperationKey,
-        string VerifiedEmail, string ProofToken, bool OptedIn, string? Locale);
+    private sealed record Submission(
+        Guid AccountId,
+        Guid ContactId,
+        Guid OperationKey,
+        string VerifiedEmail,
+        string ProofToken,
+        bool OptedIn,
+        string? Locale);
 
     [HttpGet]
     public IResult Show([FromQuery] string? lang)
@@ -71,9 +78,16 @@ public sealed class BillingContactVerificationController(
         if (input is null || input.ProofToken is not { Length: > 0 and <= 256 })
             return Results.BadRequest();
         var consent = new ConfirmBillingContactConsentRequestV1(
-            input.OperationKey, input.VerifiedEmail, input.ProofToken, input.OptedIn, input.Locale);
+
+            input.OperationKey,
+            input.VerifiedEmail,
+            input.ProofToken,
+            input.OptedIn,
+            input.Locale);
         var result = await bus.InvokeAsync<ErrorOr<BillingContactV1>>(
-            new ConfirmBillingContactProofCommand(input.AccountId, input.ContactId, consent), ct);
+
+            new ConfirmBillingContactProofCommand(input.AccountId, input.ContactId, consent),
+            ct);
         return result.IsError ? Results.BadRequest() : Results.NoContent();
     }
 

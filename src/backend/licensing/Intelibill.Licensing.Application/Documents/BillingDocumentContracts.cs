@@ -1,4 +1,3 @@
-using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Documents;
 

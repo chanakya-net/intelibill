@@ -16,7 +16,7 @@ public sealed class PreviewComplimentaryGrantCommandHandler(IComplimentaryGrantS
         var (caller, account, draft) = command;
         return store.InTransactionAsync<ComplimentaryGrantPreviewV1>(async token =>
         {
-            if (await ComplimentaryGrantAuthority.AuthorizeAsync(store, clocks.Session, caller, recentMfa: false, token)
+            if (await ComplimentaryGrantAuthority.LockProviderAndAuthorizeAsync(store, clocks.Session, caller, recentMfa: false, token)
                 is { } denied)
                 return denied;
             var facts = draft is null ? null

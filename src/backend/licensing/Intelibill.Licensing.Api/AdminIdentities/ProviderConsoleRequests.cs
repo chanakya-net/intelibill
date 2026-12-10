@@ -11,12 +11,18 @@ namespace Intelibill.Licensing.Api.AdminIdentities;
 /// </summary>
 internal static class ProviderConsoleRequests
 {
+    internal const string SessionHeader = "X-Admin-Session";
+
     internal static AdminSessionCaller? Caller(HttpContext context)
     {
         var caller = ProviderSessions.ReadCaller(context.User);
-        return !context.Request.Headers.TryGetValue("X-Admin-Session", out var header) ||
-            Guid.TryParse(header.ToString(), out var id) && id == caller?.SessionId ? caller : null;
+        return MatchesSession(context, caller) ? caller : null;
     }
+
+    // A tab pins its confirmed session so a changed cookie cannot reassign an in-flight request.
+    internal static bool MatchesSession(HttpContext context, AdminSessionCaller? caller) =>
+        !context.Request.Headers.TryGetValue(SessionHeader, out var header)
+        || Guid.TryParse(header.ToString(), out var id) && id == caller?.SessionId;
 
     internal static IResult SessionEnded(HttpContext context) =>
         LicensingProblems.Problem(context, Errors.Admin.SessionEnded);

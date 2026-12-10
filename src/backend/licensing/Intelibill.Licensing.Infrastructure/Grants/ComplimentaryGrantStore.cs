@@ -21,7 +21,10 @@ namespace Intelibill.Licensing.Infrastructure.Grants;
 /// writes the revision, grant, coverage term, receipt, named shops and any service restoration adjustment; deferrable
 /// foreign keys require the grant's receipt and, for a receipt naming a payment order, its adjustment.
 /// </summary>
-internal sealed partial class ComplimentaryGrantStore(LicensingDbContext db, ILogger<ComplimentaryGrantStore> logger, IEntitlementPublisher publisher)
+internal sealed partial class ComplimentaryGrantStore(
+    LicensingDbContext db,
+    ILogger<ComplimentaryGrantStore> logger,
+    IEntitlementPublisher publisher)
     : IComplimentaryGrantStore
 {
     public async Task<ErrorOr<T>> InTransactionAsync<T>(Func<CancellationToken, Task<ErrorOr<T>>> operation, CancellationToken ct)
@@ -43,7 +46,8 @@ internal sealed partial class ComplimentaryGrantStore(LicensingDbContext db, ILo
             // A competing confirmation committed first; the caller previews again (or replays its own key).
             return Errors.Grant.VersionConflict;
         }
-        catch (Exception error) when (error is NpgsqlException or TimeoutException or InvalidOperationException { InnerException: NpgsqlException })
+        catch (Exception error) when (error is NpgsqlException or TimeoutException
+            or InvalidOperationException { InnerException: NpgsqlException })
         {
             ct.ThrowIfCancellationRequested();
             LogUnavailable(logger, SqlState(error) ?? error.GetType().Name);

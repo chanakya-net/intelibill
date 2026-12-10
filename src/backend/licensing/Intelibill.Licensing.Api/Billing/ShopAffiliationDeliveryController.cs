@@ -24,13 +24,18 @@ public sealed class ShopAffiliationDeliveryController(IShopAffiliationDeliveryVe
     {
         var ct = HttpContext.RequestAborted;
         if (VerifyBearer() is not { } proof
-            || await SignedJsonBody.ReadAsync<ShopAffiliationDecisionV1>(Request, proof.Digest,
-                ShopAffiliationDeliveryV1.MaximumBodyBytes, ct) is not { } decision
+            || await SignedJsonBody.ReadAsync<ShopAffiliationDecisionV1>(
+                Request,
+                proof.Digest,
+                ShopAffiliationDeliveryV1.MaximumBodyBytes,
+                ct) is not { } decision
             || !IsValid(decision))
             return LicensingProblems.MerchantProblem(HttpContext, StatusCodes.Status401Unauthorized, Errors.Billing.DelegationInvalid);
 
         var result = await bus.InvokeAsync<ErrorOr<ShopAffiliationAcknowledgementV1>>(
-            new ApplyShopAffiliationDecisionCommand(decision, proof), ct);
+
+            new ApplyShopAffiliationDecisionCommand(decision, proof),
+            ct);
         return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
@@ -40,8 +45,12 @@ public sealed class ShopAffiliationDeliveryController(IShopAffiliationDeliveryVe
         var rawTarget = HttpContext.Features.Get<IHttpRequestFeature>()?.RawTarget;
         if (Request.Path != ShopAffiliationsV1.DeliveryPath || Request.PathBase.HasValue || Request.QueryString.HasValue
             || (!string.IsNullOrEmpty(rawTarget) && rawTarget != ShopAffiliationsV1.DeliveryPath)
-            || authorization.Count != 1 || !AuthenticationHeaderValue.TryParse(authorization[0], out var credential)
-            || !credential.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase)
+            || authorization.Count != 1 || !AuthenticationHeaderValue.TryParse(
+                authorization[0],
+                out var credential)
+            || !credential.Scheme.Equals(
+                "Bearer",
+                StringComparison.OrdinalIgnoreCase)
             || credential.Parameter is not { } token)
             return null;
         return verifier.VerifyDelivery(token);

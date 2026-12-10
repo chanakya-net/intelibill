@@ -19,16 +19,17 @@ namespace Intelibill.Licensing.Api.Trials;
 [Authorize(Policy = ProviderSessions.GrantPolicy)]
 public sealed class TrialExtensionController(IMessageBus bus, AdminSignInHttp http) : ControllerBase
 {
-    private const string SessionHeader = "X-Admin-Session";
     private const int MaxRequestBytes = 16 * 1024;
 
     [HttpPost("preview")]
-    public async Task<IResult> PreviewAsync([FromRoute] Guid account, [FromRoute] Guid shop)
+    public async Task<IResult> PreviewAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid shop)
     {
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await ProviderConsoleWrites.ReadAsync<TrialExtensionDraftV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
-        if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
         var command = new PreviewTrialExtensionCommand(body.Caller!, account, shop, body.Value);
         // Previews and extensions ignore the request token, as these routes always did: a confirmed extension completes
         // even if the client disconnects, and a preview confirms nothing.
@@ -36,12 +37,14 @@ public sealed class TrialExtensionController(IMessageBus bus, AdminSignInHttp ht
     }
 
     [HttpPost]
-    public async Task<IResult> ExtendAsync([FromRoute] Guid account, [FromRoute] Guid shop)
+    public async Task<IResult> ExtendAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid shop)
     {
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await ProviderConsoleWrites.ReadAsync<ConfirmTrialExtensionV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
-        if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
         var command = new ExtendTrialCommand(body.Caller!, account, shop, body.Value);
         var result = await bus.InvokeAsync<ErrorOr<TrialExtensionOutcome>>(command, CancellationToken.None);
         if (result.IsError) return Problem(HttpContext, result.FirstError);
@@ -50,20 +53,20 @@ public sealed class TrialExtensionController(IMessageBus bus, AdminSignInHttp ht
     }
 
     [HttpGet("operations/{operationKey:guid}")]
-    public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid shop, [FromRoute] Guid operationKey)
+    public async Task<IResult> RecoverAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid shop,
+        [FromRoute] Guid operationKey)
     {
-        if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
+        if (ProviderSessions.ReadCaller(User) is not { } caller || !ProviderConsoleRequests.MatchesSession(HttpContext, caller))
             return Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new RecoverTrialExtensionQuery(caller, account, shop, operationKey);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<TrialExtensionResultV1>>(query, HttpContext.RequestAborted));
     }
 
-    // Console requests pin the session confirmed by the tab so a cookie change cannot reassign a request.
-    private static bool MatchesSession(HttpContext context, AdminSessionCaller caller) =>
-        !context.Request.Headers.TryGetValue(SessionHeader, out var value)
-        || Guid.TryParse(value.ToString(), out var sessionId) && sessionId == caller.SessionId;
-
-    private static IResult Respond<T>(HttpContext context, ErrorOr<T> result)
+    private static IResult Respond<T>(
+        HttpContext context,
+        ErrorOr<T> result)
     {
         if (result.IsError) return Problem(context, result.FirstError);
         context.Response.Headers.CacheControl = "no-store";

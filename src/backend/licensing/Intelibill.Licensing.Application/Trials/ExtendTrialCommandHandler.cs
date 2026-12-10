@@ -23,7 +23,12 @@ public sealed class ExtendTrialCommandHandler(ITrialExtensionStore store, ISubsc
     private async Task<ErrorOr<TrialExtensionOutcome>> ExtendAsync(AdminSessionCaller caller, Guid account, Guid shop,
         ConfirmTrialExtensionV1? command, CancellationToken token)
     {
-        if (await TrialExtensionAuthority.AuthorizeAsync(store, clocks.Session, caller, true, token) is { } denied) return denied;
+        if (await TrialExtensionAuthority.LockProviderAndAuthorizeAsync(
+            store,
+            clocks.Session,
+            caller,
+            true,
+            token) is { } denied) return denied;
         if (command is not { Confirmed: true, CurrentVersion: >= 0, SourceHash: { Length: 64 } hash }
             || !hash.All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f')
             || command.OperationKey == Guid.Empty || Parse(command.EndsAt, command.Reason, command.ReviewReference) is not { } facts)
@@ -34,7 +39,12 @@ public sealed class ExtendTrialCommandHandler(ITrialExtensionStore store, ISubsc
         await store.EnterAsync(caller.AdminId, account, token);
         await store.LockAccountAsync(account, token);
         await store.LockTrialAsync(shop, token);
-        if (await TrialExtensionAuthority.AuthorizeAsync(store, clocks.Session, caller, true, token) is { } expired) return expired;
+        if (await TrialExtensionAuthority.LockProviderAndAuthorizeAsync(
+            store,
+            clocks.Session,
+            caller,
+            true,
+            token) is { } expired) return expired;
         if (await store.ReadAsync(account, command.OperationKey, token) is { } previous)
             return previous.AdminId == caller.AdminId && previous.PayloadDigest == digest
                 ? new TrialExtensionOutcome(previous.Result, Created: false) : Errors.TrialExtension.PayloadMismatch;
@@ -48,7 +58,12 @@ public sealed class ExtendTrialCommandHandler(ITrialExtensionStore store, ISubsc
         var result = Result(preview.Value, command.OperationKey);
         await store.SaveAsync(new(result, caller.AdminId, caller.SessionId, digest),
             ParseEnd(result.PreviousEndsAt), facts.EndsAt, token);
-        if (await TrialExtensionAuthority.AuthorizeAsync(store, clocks.Session, caller, true, token) is { } lost) return lost;
+        if (await TrialExtensionAuthority.LockProviderAndAuthorizeAsync(
+            store,
+            clocks.Session,
+            caller,
+            true,
+            token) is { } lost) return lost;
         return new TrialExtensionOutcome(result, Created: true);
     }
 

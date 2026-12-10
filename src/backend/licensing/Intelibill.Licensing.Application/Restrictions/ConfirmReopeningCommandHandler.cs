@@ -20,11 +20,11 @@ public sealed class ConfirmReopeningCommandHandler(IClosureStore closures, ISusp
         var (caller, account, closure, shop, command) = message;
         return scope.InProviderTransactionAsync<ReopeningOutcome>(async token =>
         {
-            var authority = await ReopeningAuthority.AuthorizeAsync(scope, clocks.Session, caller, true, token);
+            var authority = await ReopeningAuthority.LockProviderAndAuthorizeAsync(scope, clocks.Session, caller, true, token);
             if (authority.IsError) return authority.Errors;
             await scope.UseAccountAsync(account, token);
             await closures.LockAccountAsync(account, token);
-            authority = await ReopeningAuthority.AuthorizeAsync(scope, clocks.Session, caller, true, token);
+            authority = await ReopeningAuthority.LockProviderAndAuthorizeAsync(scope, clocks.Session, caller, true, token);
             if (authority.IsError) return authority.Errors;
             return command is not { } valid || !valid.IsValid() ? Errors.Reopening.Invalid
                 : await SaveAsync(caller, account, closure, shop, valid, authority.Value, token);
@@ -64,7 +64,7 @@ public sealed class ConfirmReopeningCommandHandler(IClosureStore closures, ISusp
         var decision = new ReopeningDecision(Guid.NewGuid(), closure, shop, target.Version + 1, recordedAt);
         await closures.SaveReopeningAsync(new(decision, account, target.AffiliationRequestId, caller.AdminId,
             caller.SessionId, mfaAt, impact.EvaluatedAt, digest, command, coverage), ct);
-        var authority = await ReopeningAuthority.AuthorizeAsync(scope, clocks.Session, caller, true, ct);
+        var authority = await ReopeningAuthority.LockProviderAndAuthorizeAsync(scope, clocks.Session, caller, true, ct);
         return authority.IsError ? authority.Errors : new ReopeningOutcome(decision, true);
     }
 

@@ -20,24 +20,45 @@ public sealed class CustomerCoverageReplacementController(IMessageBus bus) : Con
     private const int RequestBodyBytes = 1024;
 
     [HttpGet("coverage-replacements/{shop:guid}/{replacement:guid}/owner")]
-    public async Task<IResult> ReadForOwnerAsync([FromRoute] Guid account, [FromRoute] Guid shop, [FromRoute] Guid replacement)
+    public async Task<IResult> ReadForOwnerAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid shop,
+        [FromRoute] Guid replacement)
     {
-        var proof = MerchantDelegationRequest.BindEmpty(HttpContext, null, CoverageReplacementsV1.OwnerRead, HttpMethods.Get,
+        var proof = MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            null,
+            CoverageReplacementsV1.OwnerRead,
+            HttpMethods.Get,
             CoverageReplacementsV1.OwnerPath(account, shop, replacement));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageReplacementV1>>(
-                new ReadCoverageReplacementForOwnerQuery(proof, account, shop, replacement), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<CoverageReplacementV1>>(
+
+                new ReadCoverageReplacementForOwnerQuery(proof, account, shop, replacement),
+                HttpContext.RequestAborted));
     }
 
     [HttpPost(Replacements)]
-    public async Task<IResult> ScheduleAsync([FromRoute] Guid account, [FromRoute] Guid term)
+    public async Task<IResult> ScheduleAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid term)
     {
         var ct = HttpContext.RequestAborted;
-        var proof = MerchantDelegationRequest.Bind(HttpContext, account, CoverageReplacementsV1.Schedule, HttpMethods.Post,
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            account,
+            CoverageReplacementsV1.Schedule,
+            HttpMethods.Post,
             CoverageReplacementsV1.Path(account, term));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<ScheduleCoverageReplacementV1>(
-                Request, proof, RequestBodyBytes, ct) is not { } body)
+
+            Request,
+            proof,
+            RequestBodyBytes,
+            ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new ScheduleCoverageReplacementCommand(proof, account, term, body);
@@ -45,14 +66,25 @@ public sealed class CustomerCoverageReplacementController(IMessageBus bus) : Con
     }
 
     [HttpGet(Replacements + "/operations/{key:guid}")]
-    public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid term, [FromRoute] Guid key)
+    public async Task<IResult> RecoverAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid term,
+        [FromRoute] Guid key)
     {
-        var proof = MerchantDelegationRequest.BindEmpty(HttpContext, account, CoverageReplacementsV1.Recover, HttpMethods.Get,
+        var proof = MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            account,
+            CoverageReplacementsV1.Recover,
+            HttpMethods.Get,
             $"{CoverageReplacementsV1.Path(account, term)}/operations/{key:D}");
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageReplacementV1>>(
-                new RecoverCoverageReplacementQuery(proof, account, term, key), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<CoverageReplacementV1>>(
+
+                new RecoverCoverageReplacementQuery(proof, account, term, key),
+                HttpContext.RequestAborted));
     }
 
     /// <summary>The first page; a page number in the query binds as it did, and the proof then refuses the query.</summary>
@@ -64,13 +96,24 @@ public sealed class CustomerCoverageReplacementController(IMessageBus bus) : Con
     public Task<IResult> ReadPageAsync([FromRoute] Guid account, [FromRoute] Guid term, [FromRoute] int page) =>
         ReadReplacementsAsync(account, term, page);
 
-    private async Task<IResult> ReadReplacementsAsync(Guid account, Guid term, int page)
+    private async Task<IResult> ReadReplacementsAsync(
+        Guid account,
+        Guid term,
+        int page)
     {
-        var proof = MerchantDelegationRequest.BindEmpty(HttpContext, account, CoverageReplacementsV1.Read, HttpMethods.Get,
+        var proof = MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            account,
+            CoverageReplacementsV1.Read,
+            HttpMethods.Get,
             CoverageReplacementsV1.ReadPath(account, term, page));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageReplacementPreviewV1>>(
-                new ReadCoverageReplacementsQuery(proof, account, term, page), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<CoverageReplacementPreviewV1>>(
+
+                new ReadCoverageReplacementsQuery(proof, account, term, page),
+                HttpContext.RequestAborted));
     }
 }

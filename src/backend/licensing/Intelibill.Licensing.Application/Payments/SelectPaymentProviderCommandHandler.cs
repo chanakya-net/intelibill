@@ -7,10 +7,7 @@ using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Payments;
 
-/// <summary>
-/// Selects the provider profile new payment attempts use, under live payment authority and recent MFA. An exact replay
-/// answers with the saved receipt; a changed revision or an unavailable profile is refused.
-/// </summary>
+/// <summary>Selects the provider for new attempts for a live platform Owner with recent MFA; exact replay returns its receipt.</summary>
 public sealed class SelectPaymentProviderCommandHandler(IPaymentProviderRoutingStore store, IPaymentProviderRegistry registry,
     IPaymentGatewayResolver gateways, ApplicationClock clock)
 {

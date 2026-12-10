@@ -60,7 +60,8 @@ public sealed class AdminSessionController(AdminSignInHttp http, AdminAccessToke
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SignInUnavailable);
         if (!http.AcceptsMutation(HttpContext, origin)) return InvitationRequestGate.Refused(HttpContext);
         var access = tokens.Read(AdminSignInHttp.ReadAccess(HttpContext, origin));
-        var command = new SignOutAdminCommand(AdminSignInHttp.ReadRefresh(HttpContext, origin),
+        var command = new SignOutAdminCommand(
+            AdminSignInHttp.ReadRefresh(HttpContext, origin),
             access is null ? null : new(access.AdminId, access.SessionId, access.ExpiresAt));
         await bus.InvokeAsync(command, HttpContext.RequestAborted);
         AdminSignInHttp.ClearSession(HttpContext, origin);
@@ -80,13 +81,17 @@ public sealed class AdminSessionController(AdminSignInHttp http, AdminAccessToke
         }
     }
 
-    private static IResult Problem(HttpContext context, Error error) => LicensingProblems.Problem(context, error.Type switch
+    private static IResult Problem(HttpContext context, Error error) => LicensingProblems.Problem(
+        context,
+        error.Type switch
     {
         ErrorType.Unauthorized => 401,
         ErrorType.Forbidden => 403,
         ErrorType.NotFound => 404,
         _ => 400,
-    }, error.Code, error.Description);
+    },
+        error.Code,
+        error.Description);
 
     private sealed record RevokeRequest(string? Reason);
 }

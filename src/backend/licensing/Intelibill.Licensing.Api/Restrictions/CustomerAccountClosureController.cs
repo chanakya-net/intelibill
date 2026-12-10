@@ -21,42 +21,65 @@ public sealed class CustomerAccountClosureController(IMessageBus bus) : Controll
     [HttpGet]
     public async Task<IResult> ReadAsync([FromRoute] Guid account)
     {
-        var proof = MerchantDelegationRequest.ReadGetProof(HttpContext, account, ShopClosuresV1.AccountRead,
+        var proof = MerchantDelegationRequest.ReadGetProof(
+            HttpContext,
+            account,
+            ShopClosuresV1.AccountRead,
             ShopClosuresV1.AccountPath(account));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Answer(await bus.InvokeAsync<ErrorOr<AccountClosureStateV1>>(
-                new ReadAccountClosureQuery(proof, account), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<AccountClosureStateV1>>(
+
+                new ReadAccountClosureQuery(proof, account),
+                HttpContext.RequestAborted));
     }
 
     [HttpPost]
     public async Task<IResult> ProposeAsync([FromRoute] Guid account)
     {
         var ct = HttpContext.RequestAborted;
-        var proof = MerchantDelegationRequest.Bind(HttpContext, account, ShopClosuresV1.Propose, HttpMethods.Post,
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            account,
+            ShopClosuresV1.Propose,
+            HttpMethods.Post,
             ShopClosuresV1.AccountPath(account));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<ProposeAccountClosureV1>(
-                Request, proof, ShopClosuresV1.BodyLimit, ct) is not { } input)
+
+            Request,
+            proof,
+            ShopClosuresV1.BodyLimit,
+            ct) is not { } input)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new ProposeAccountClosureCommand(proof, account, input);
-        return Answer(await bus.InvokeAsync<ErrorOr<AccountClosureProposalV1>>(command, ct));
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<AccountClosureProposalV1>>(command, ct));
     }
 
     [HttpPost("{proposal:guid}/confirm")]
-    public async Task<IResult> ConfirmAsync([FromRoute] Guid account, [FromRoute] Guid proposal)
+    public async Task<IResult> ConfirmAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid proposal)
     {
         var ct = HttpContext.RequestAborted;
-        var proof = MerchantDelegationRequest.Bind(HttpContext, account, ShopClosuresV1.Confirm, HttpMethods.Post,
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            account,
+            ShopClosuresV1.Confirm,
+            HttpMethods.Post,
             ShopClosuresV1.ConfirmPath(account, proposal));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<ConfirmAccountClosureV1>(
-                Request, proof, ShopClosuresV1.BodyLimit, ct) is not { } input)
+
+            Request,
+            proof,
+            ShopClosuresV1.BodyLimit,
+            ct) is not { } input)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new ConfirmAccountClosureCommand(proof, account, proposal, input);
-        return Answer(await bus.InvokeAsync<ErrorOr<ClosureSavedV1>>(command, ct));
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ClosureSavedV1>>(command, ct));
     }
 
-    private IResult Answer<T>(ErrorOr<T> result) =>
-        result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Json(result.Value);
 }

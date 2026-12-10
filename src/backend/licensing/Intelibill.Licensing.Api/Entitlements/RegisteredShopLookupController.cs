@@ -30,7 +30,8 @@ public sealed class RegisteredShopLookupController(AdminSignInHttp http, IMessag
         if (body.Refusal is { } invalid)
             return invalid;
         var query = new ReadRegisteredShopsQuery(caller, body.Value);
-        return ProviderConsoleRequests.Respond(HttpContext,
+        return ProviderConsoleRequests.Respond(
+            HttpContext,
             await bus.InvokeAsync<ErrorOr<RegisteredShopPage>>(query, HttpContext.RequestAborted));
     }
 }

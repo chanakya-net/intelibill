@@ -27,7 +27,7 @@ public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) 
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await ProviderConsoleWrites.ReadAsync<SuspensionSelection>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
-        if (!MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
         var command = new PreviewSuspensionCommand(body.Caller!, account, body.Value);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<SuspensionImpact>>(command, HttpContext.RequestAborted));
     }
@@ -38,63 +38,82 @@ public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) 
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await ProviderConsoleWrites.ReadAsync<SuspendAccessCommand>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
-        if (!MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
         var command = new ConfirmSuspensionCommand(body.Caller!, account, body.Value);
         // Suspensions and releases complete even if the client disconnects, so a confirmed change is never
         // half-applied: they ignore the request token.
         var result = await bus.InvokeAsync<ErrorOr<SuspensionOutcome>>(command, CancellationToken.None);
-        return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError)
+        return result.IsError ? LicensingProblems.Problem(
+            HttpContext,
+            result.FirstError)
             : Respond<SuspensionStatus>(HttpContext, result.Value.Status, result.Value.Created ? 201 : 200);
     }
 
     [HttpPost("{id:guid}/release/preview")]
-    public async Task<IResult> PreviewReleaseAsync([FromRoute] Guid account, [FromRoute] Guid id)
+    public async Task<IResult> PreviewReleaseAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid id)
     {
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await ProviderConsoleWrites.ReadAsync<ReleasePreviewRequest>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
-        if (!MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
         var command = new PreviewSuspensionReleaseCommand(body.Caller!, account, id);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ReleaseImpact>>(command, HttpContext.RequestAborted));
     }
 
     [HttpPost("{id:guid}/release")]
-    public async Task<IResult> ReleaseAsync([FromRoute] Guid account, [FromRoute] Guid id)
+    public async Task<IResult> ReleaseAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid id)
     {
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await ProviderConsoleWrites.ReadAsync<ReleaseSuspensionCommand>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
-        if (!MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
         var command = new ConfirmSuspensionReleaseCommand(body.Caller!, account, id, body.Value);
         var result = await bus.InvokeAsync<ErrorOr<SuspensionOutcome>>(command, CancellationToken.None);
-        return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError)
+        return result.IsError ? LicensingProblems.Problem(
+            HttpContext,
+            result.FirstError)
             : Respond<SuspensionStatus>(HttpContext, result.Value.Status, result.Value.Created ? 201 : 200);
     }
 
     [HttpGet]
     public async Task<IResult> ListAsync([FromRoute] Guid account) =>
-        ProviderSessions.ReadCaller(User) is { } caller && MatchesSession(HttpContext, caller)
-            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<SuspensionStatus[]>>(
-                new ListSuspensionsQuery(caller, account), HttpContext.RequestAborted))
+        ProviderSessions.ReadCaller(User) is { } caller && ProviderConsoleRequests.MatchesSession(
+            HttpContext,
+            caller)
+            ? Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<SuspensionStatus[]>>(
+
+                new ListSuspensionsQuery(caller, account),
+                HttpContext.RequestAborted))
             : InvalidSession(HttpContext);
 
     [HttpGet("{id:guid}")]
     public async Task<IResult> ReadAsync([FromRoute] Guid account, [FromRoute] Guid id) =>
-        ProviderSessions.ReadCaller(User) is { } caller && MatchesSession(HttpContext, caller)
-            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<SuspensionStatus>>(
-                new ReadSuspensionQuery(caller, account, id), HttpContext.RequestAborted))
+        ProviderSessions.ReadCaller(User) is { } caller && ProviderConsoleRequests.MatchesSession(
+            HttpContext,
+            caller)
+            ? Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<SuspensionStatus>>(
+
+                new ReadSuspensionQuery(caller, account, id),
+                HttpContext.RequestAborted))
             : InvalidSession(HttpContext);
 
     private sealed record ReleasePreviewRequest;
 
-    private static bool MatchesSession(HttpContext context, AdminSessionCaller caller) =>
-        !context.Request.Headers.TryGetValue("X-Admin-Session", out var header)
-        || Guid.TryParse(header.ToString(), out var sessionId) && sessionId == caller.SessionId;
-
     private static IResult InvalidSession(HttpContext context) =>
         LicensingProblems.Problem(context, Errors.Admin.SessionEnded);
 
-    private static IResult Respond<T>(HttpContext context, ErrorOr<T> result, int status = 200)
+    private static IResult Respond<T>(
+        HttpContext context,
+        ErrorOr<T> result,
+        int status = 200)
     {
         if (result.IsError) return LicensingProblems.Problem(context, result.FirstError);
         context.Response.Headers.CacheControl = "no-store";

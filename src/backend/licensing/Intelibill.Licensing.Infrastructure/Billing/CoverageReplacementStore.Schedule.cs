@@ -57,7 +57,11 @@ internal sealed partial class CoverageReplacementStore
 
     public async Task<ErrorOr<CoverageReplacementV1>> RecoverAsync(Guid account, Guid term, Guid actor,
         Guid key, CancellationToken ct) => await LookupAsync(account, actor, key, ct) is { } prior &&
-        await Rows(account, EntitlementSnapshotsV1.Instant(clock)).SingleOrDefaultAsync(r => r.ReplacementId == prior.Id && r.TermId == term, ct) is { } row
+        await Rows(
+            account,
+            EntitlementSnapshotsV1.Instant(clock)).SingleOrDefaultAsync(
+            r => r.ReplacementId == prior.Id && r.TermId == term,
+            ct) is { } row
             ? row : Errors.Coverage.ReplacementNotFound;
 
     private Task<Operation?> LookupAsync(Guid account, Guid actor, Guid key, CancellationToken ct) =>

@@ -25,43 +25,70 @@ public sealed class CustomerCheckoutController(IMessageBus bus) : ControllerBase
         var ct = HttpContext.RequestAborted;
         var proof = PostProof(account, CheckoutOrdersV1.Create, CheckoutOrdersV1.Path(account));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<CreateCheckoutQuoteV1>(
-                Request, proof, CheckoutOrdersV1.MaxCreateBytes, ct) is not { } request)
-            return Invalid();
+
+            Request,
+            proof,
+            CheckoutOrdersV1.MaxCreateBytes,
+            ct) is not { } request)
+            return MerchantDelegationRequest.Invalid(HttpContext);
 
         var result = await bus.InvokeAsync<ErrorOr<CheckoutQuoteCreation>>(
-            new CreateCheckoutOrderCommand(proof, account, request), ct);
+
+            new CreateCheckoutOrderCommand(proof, account, request),
+            ct);
         return result.IsError
-            ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError)
-            : Results.Json(result.Value.Quote,
+            ? LicensingProblems.MerchantFailure(
+                HttpContext,
+                result.FirstError)
+            : Results.Json(
+                result.Value.Quote,
                 statusCode: result.Value.Created ? StatusCodes.Status201Created : StatusCodes.Status200OK);
     }
 
     [HttpGet("{order:guid}")]
     public async Task<IResult> DetailAsync([FromRoute] Guid account, [FromRoute] Guid order) =>
         ReadProof(account, CheckoutOrdersV1.Read, CheckoutOrdersV1.DetailPath(account, order)) is { } proof
-            ? Respond(await bus.InvokeAsync<ErrorOr<CheckoutQuoteV1>>(
-                new ReadCheckoutOrderQuery(proof, account, order, null), HttpContext.RequestAborted))
-            : Invalid();
+            ? MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<CheckoutQuoteV1>>(
+
+                new ReadCheckoutOrderQuery(proof, account, order, null),
+                HttpContext.RequestAborted))
+            : MerchantDelegationRequest.Invalid(HttpContext);
 
     [HttpPost("{order:guid}/accept")]
-    public async Task<IResult> AcceptAsync([FromRoute] Guid account, [FromRoute] Guid order)
+    public async Task<IResult> AcceptAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid order)
     {
         var ct = HttpContext.RequestAborted;
         var proof = PostProof(account, CheckoutOrdersV1.Accept, CheckoutOrdersV1.AcceptPath(account, order));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<AcceptCheckoutQuoteV1>(
-                Request, proof, CheckoutOrdersV1.MaxAcceptBytes, ct) is not { } request)
-            return Invalid();
 
-        return Respond(await bus.InvokeAsync<ErrorOr<CheckoutQuoteV1>>(
-            new AcceptCheckoutOrderCommand(proof, account, order, request), ct));
+            Request,
+            proof,
+            CheckoutOrdersV1.MaxAcceptBytes,
+            ct) is not { } request)
+            return MerchantDelegationRequest.Invalid(HttpContext);
+
+        return MerchantDelegationRequest.Respond(
+            HttpContext,
+            await bus.InvokeAsync<ErrorOr<CheckoutQuoteV1>>(
+
+            new AcceptCheckoutOrderCommand(proof, account, order, request),
+            ct));
     }
 
     [HttpGet("operations/{kind}/{key:guid}")]
     public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] string kind, [FromRoute] Guid key) =>
         ReadProof(account, CheckoutOrdersV1.Recover, CheckoutOrdersV1.OperationPath(account, kind, key)) is { } proof
-            ? Respond(await bus.InvokeAsync<ErrorOr<CheckoutQuoteV1>>(
-                new ReadCheckoutOrderQuery(proof, account, key, kind), HttpContext.RequestAborted))
-            : Invalid();
+            ? MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<CheckoutQuoteV1>>(
+
+                new ReadCheckoutOrderQuery(proof, account, key, kind),
+                HttpContext.RequestAborted))
+            : MerchantDelegationRequest.Invalid(HttpContext);
 
     /// <summary>The first page; a cursor in the query binds as it did, and the proof then refuses the query.</summary>
     [HttpGet("eligible-shops")]
@@ -83,15 +110,23 @@ public sealed class CustomerCheckoutController(IMessageBus bus) : ControllerBase
 
     private async Task<IResult> ReadCandidatesAsync(Guid account, Guid? after) =>
         ReadProof(account, CheckoutOrdersV1.Candidates, CheckoutOrdersV1.CandidatesPath(account, after)) is { } proof
-            ? Respond(await bus.InvokeAsync<ErrorOr<CheckoutShopPageV1>>(
-                new ReadCheckoutShopsQuery(proof, account, null, after), HttpContext.RequestAborted))
-            : Invalid();
+            ? MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<CheckoutShopPageV1>>(
+
+                new ReadCheckoutShopsQuery(proof, account, null, after),
+                HttpContext.RequestAborted))
+            : MerchantDelegationRequest.Invalid(HttpContext);
 
     private async Task<IResult> ReadShopsAsync(Guid account, Guid order, Guid? after) =>
         ReadProof(account, CheckoutOrdersV1.Shops, CheckoutOrdersV1.ShopsPath(account, order, after)) is { } proof
-            ? Respond(await bus.InvokeAsync<ErrorOr<CheckoutShopPageV1>>(
-                new ReadCheckoutShopsQuery(proof, account, order, after), HttpContext.RequestAborted))
-            : Invalid();
+            ? MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<CheckoutShopPageV1>>(
+
+                new ReadCheckoutShopsQuery(proof, account, order, after),
+                HttpContext.RequestAborted))
+            : MerchantDelegationRequest.Invalid(HttpContext);
 
     private VerifiedBillingDelegation? ReadProof(Guid account, string action, string path) =>
         MerchantDelegationRequest.ReadGetProof(HttpContext, account, action, path);
@@ -99,8 +134,5 @@ public sealed class CustomerCheckoutController(IMessageBus bus) : ControllerBase
     private VerifiedBillingDelegation? PostProof(Guid account, string action, string path) =>
         MerchantDelegationRequest.Bind(HttpContext, account, action, HttpMethods.Post, path);
 
-    private IResult Invalid() => MerchantDelegationRequest.Invalid(HttpContext);
 
-    private IResult Respond<T>(ErrorOr<T> result) =>
-        result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
 }

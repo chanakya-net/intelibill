@@ -20,8 +20,12 @@ namespace Intelibill.Licensing.Api.AdminIdentities;
 /// </summary>
 [Route("api/admin/auth/bootstrap/enrollment/mfa")]
 [Authorize(Policy = BootstrapAuthorization.EnrollmentScheme)]
-public sealed class AdminMfaEnrollmentController(MfaEnrollmentGate gate, IAntiforgery antiforgery, IBootstrapSecrets secrets,
-    IMessageBus bus, TimeProvider clock) : ControllerBase
+public sealed class AdminMfaEnrollmentController(
+    MfaEnrollmentGate gate,
+    IAntiforgery antiforgery,
+    IBootstrapSecrets secrets,
+    IMessageBus bus,
+    TimeProvider clock) : ControllerBase
 {
     private const int MaxVerifyBytes = 1024;
 
@@ -90,12 +94,16 @@ public sealed class AdminMfaEnrollmentController(MfaEnrollmentGate gate, IAntifo
             secrets.HashEnrollment(Request.Cookies[BootstrapHttp.CookieName]!));
 
     private static IResult Problem(HttpContext context, Error error) =>
-        LicensingProblems.Problem(context, error.Type switch
+        LicensingProblems.Problem(
+            context,
+            error.Type switch
         {
             ErrorType.Unauthorized => 401,
             ErrorType.Failure => 503,
             _ => 400,
-        }, error.Code, error.Description);
+        },
+            error.Code,
+            error.Description);
 
     private sealed class ProofRequest
     {

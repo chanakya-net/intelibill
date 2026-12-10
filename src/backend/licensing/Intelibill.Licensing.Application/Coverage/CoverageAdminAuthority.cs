@@ -13,8 +13,12 @@ namespace Intelibill.Licensing.Application.Coverage;
 /// </summary>
 internal static class CoverageAdminAuthority
 {
-    internal static async Task<(Error? Error, DateTimeOffset? MfaVerifiedAt, DateTimeOffset? AuthorizedAt)> AuthorizeAsync(
-        ICoverageReplacementExceptionStore store, TimeProvider sessionClock, AdminSessionCaller caller, bool recentMfa,
+    internal static async Task<(Error? Error, DateTimeOffset? MfaVerifiedAt, DateTimeOffset? AuthorizedAt)> LockProviderAndAuthorizeAsync(
+
+        ICoverageReplacementExceptionStore store,
+        TimeProvider sessionClock,
+        AdminSessionCaller caller,
+        bool recentMfa,
         CancellationToken ct)
     {
         var (actor, session) = await store.LockProviderAsync(caller, ct);

@@ -7,9 +7,8 @@ using Wolverine.Runtime.Handlers;
 namespace Intelibill.Integration.Tests;
 
 /// <summary>
-/// The merchant host writes no failure log and no exception span event of Wolverine's own for any handler it serves:
-/// a message prints every member, and an exception's text can quote request data. The failure itself still reaches
-/// the safe error path.
+/// The merchant host suppresses detailed handler failure logs and exception span events that can quote request data.
+/// Inline failures reach the safe error path; queued handlers may still emit redacted error-queue summaries.
 /// </summary>
 [Collection(IntegrationTestGroup.Name)]
 public sealed class WolverineFailureLoggingTests(PostgreSqlTestFixture fixture)

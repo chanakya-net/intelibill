@@ -27,65 +27,121 @@ public sealed class CustomerSubscriptionCancellationController(IMessageBus bus) 
         ReadPageAsync(account, term, after);
 
     [HttpPost]
-    public async Task<IResult> ScheduleAsync([FromRoute] Guid account, [FromRoute] Guid term)
+    public async Task<IResult> ScheduleAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid term)
     {
         var ct = HttpContext.RequestAborted;
-        var proof = MerchantDelegationRequest.Bind(HttpContext, account, SubscriptionCancellationsV1.Schedule, HttpMethods.Post,
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            account,
+            SubscriptionCancellationsV1.Schedule,
+            HttpMethods.Post,
             SubscriptionCancellationsV1.Path(account, term));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<ScheduleSubscriptionCancellationV1>(
-                Request, proof, SubscriptionCancellationsV1.MaximumBodyBytes, ct) is not { } request)
+
+            Request,
+            proof,
+            SubscriptionCancellationsV1.MaximumBodyBytes,
+            ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new ScheduleSubscriptionCancellationCommand(proof, account, term, request);
-        return Answer(await bus.InvokeAsync<ErrorOr<SubscriptionCancellationOutcomeV1>>(command, ct));
+        return MerchantDelegationRequest.Respond(
+            HttpContext,
+            await bus.InvokeAsync<ErrorOr<SubscriptionCancellationOutcomeV1>>(
+            command,
+            ct));
     }
 
     [HttpGet("operations/{operation:guid}")]
-    public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid term, [FromRoute] Guid operation)
+    public async Task<IResult> RecoverAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid term,
+        [FromRoute] Guid operation)
     {
-        var proof = MerchantDelegationRequest.ReadGetProof(HttpContext, account, SubscriptionCancellationsV1.Recover,
+        var proof = MerchantDelegationRequest.ReadGetProof(
+            HttpContext,
+            account,
+            SubscriptionCancellationsV1.Recover,
             SubscriptionCancellationsV1.OperationPath(account, term, operation));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Answer(await bus.InvokeAsync<ErrorOr<SubscriptionCancellationOutcomeV1>>(
-                new RecoverSubscriptionCancellationQuery(proof, account, term, operation), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<SubscriptionCancellationOutcomeV1>>(
+
+                new RecoverSubscriptionCancellationQuery(proof, account, term, operation),
+                HttpContext.RequestAborted));
     }
 
     [HttpPost("withdrawal")]
-    public async Task<IResult> WithdrawAsync([FromRoute] Guid account, [FromRoute] Guid term)
+    public async Task<IResult> WithdrawAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid term)
     {
         var ct = HttpContext.RequestAborted;
-        var proof = MerchantDelegationRequest.Bind(HttpContext, account, SubscriptionCancellationsV1.Withdraw, HttpMethods.Post,
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            account,
+            SubscriptionCancellationsV1.Withdraw,
+            HttpMethods.Post,
             SubscriptionCancellationsV1.WithdrawalPath(account, term));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<WithdrawSubscriptionCancellationV1>(
-                Request, proof, SubscriptionCancellationsV1.MaximumBodyBytes, ct) is not { } request)
+
+            Request,
+            proof,
+            SubscriptionCancellationsV1.MaximumBodyBytes,
+            ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new WithdrawSubscriptionCancellationCommand(proof, account, term, request);
-        return Answer(await bus.InvokeAsync<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>>(command, ct));
+        return MerchantDelegationRequest.Respond(
+            HttpContext,
+            await bus.InvokeAsync<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>>(
+            command,
+            ct));
     }
 
     [HttpGet("withdrawal/operations/{operation:guid}")]
-    public async Task<IResult> RecoverWithdrawalAsync([FromRoute] Guid account, [FromRoute] Guid term, [FromRoute] Guid operation)
+    public async Task<IResult> RecoverWithdrawalAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid term,
+        [FromRoute] Guid operation)
     {
-        var proof = MerchantDelegationRequest.ReadGetProof(HttpContext, account, SubscriptionCancellationsV1.WithdrawRecover,
+        var proof = MerchantDelegationRequest.ReadGetProof(
+            HttpContext,
+            account,
+            SubscriptionCancellationsV1.WithdrawRecover,
             SubscriptionCancellationsV1.WithdrawalOperationPath(account, term, operation));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Answer(await bus.InvokeAsync<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>>(
-                new RecoverSubscriptionCancellationWithdrawalQuery(proof, account, term, operation), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>>(
+
+                new RecoverSubscriptionCancellationWithdrawalQuery(proof, account, term, operation),
+                HttpContext.RequestAborted));
     }
 
-    private async Task<IResult> ReadPageAsync(Guid account, Guid term, Guid? after)
+    private async Task<IResult> ReadPageAsync(
+        Guid account,
+        Guid term,
+        Guid? after)
     {
-        var proof = MerchantDelegationRequest.ReadGetProof(HttpContext, account, SubscriptionCancellationsV1.Read,
+        var proof = MerchantDelegationRequest.ReadGetProof(
+            HttpContext,
+            account,
+            SubscriptionCancellationsV1.Read,
             SubscriptionCancellationsV1.DetailPath(account, term, after));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Answer(await bus.InvokeAsync<ErrorOr<SubscriptionCancellationDetailV1>>(
-                new ReadCustomerSubscriptionCancellationQuery(proof, account, term, after), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<SubscriptionCancellationDetailV1>>(
+
+                new ReadCustomerSubscriptionCancellationQuery(proof, account, term, after),
+                HttpContext.RequestAborted));
     }
 
-    private IResult Answer<T>(ErrorOr<T> result) =>
-        result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Json(result.Value);
 }

@@ -17,7 +17,10 @@ namespace Intelibill.Licensing.Api.Bootstrap;
 /// setup origin, request token and setup budget before any proof is read; and the pending enrollment's own view.
 /// </summary>
 [Route("api/admin/auth/bootstrap")]
-public sealed class BootstrapController(IMessageBus bus, BootstrapRequestGate gate, IAntiforgery antiforgery,
+public sealed class BootstrapController(
+    IMessageBus bus,
+    BootstrapRequestGate gate,
+    IAntiforgery antiforgery,
     IHostEnvironment environment) : ControllerBase
 {
     private const int MaxRequestBytes = 4096;
@@ -41,7 +44,9 @@ public sealed class BootstrapController(IMessageBus bus, BootstrapRequestGate ga
     [HttpPost("")]
     [AllowAnonymous]
     public Task<IResult> ConsumeAsync() =>
-        CompleteAsync(isResume: false, async origin =>
+        CompleteAsync(
+            isResume: false,
+            async origin =>
         {
             var request = await ReadAsync<ProofRequest>(HttpContext);
             var command = new ConsumeBootstrapProofCommand(request?.ProofToken, request?.Password, origin);
@@ -51,7 +56,9 @@ public sealed class BootstrapController(IMessageBus bus, BootstrapRequestGate ga
     [HttpPost("enrollment/resume")]
     [AllowAnonymous]
     public Task<IResult> ResumeAsync() =>
-        CompleteAsync(isResume: true, async origin =>
+        CompleteAsync(
+            isResume: true,
+            async origin =>
         {
             var request = await ReadAsync<ResumeRequest>(HttpContext);
             var command = new ResumeBootstrapEnrollmentCommand(request?.Email, request?.Password, origin);
@@ -66,7 +73,9 @@ public sealed class BootstrapController(IMessageBus bus, BootstrapRequestGate ga
         return BootstrapHttp.EnrollmentResponse(DateTimeOffset.Parse(expires, CultureInfo.InvariantCulture));
     }
 
-    private async Task<IResult> CompleteAsync(bool isResume, Func<string, Task<ErrorOr<EnrollmentGrant>>> submit)
+    private async Task<IResult> CompleteAsync(
+        bool isResume,
+        Func<string, Task<ErrorOr<EnrollmentGrant>>> submit)
     {
         var origin = Request.Headers.Origin.ToString();
         var rejection = await gate.CheckAsync(HttpContext, origin, isResume);

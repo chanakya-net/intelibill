@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using OpenTelemetry;
 
-namespace Intelibill.Licensing.Api.Unit.Tests.Observability;
+namespace Intelibill.Tests.Observability;
 
 /// <summary>Registered after the licensing processors, so it sees each span where an exporter would.</summary>
 internal sealed class CapturingSpans : BaseProcessor<Activity>
@@ -31,8 +31,7 @@ internal sealed class CapturingSpans : BaseProcessor<Activity>
     /// <summary>The status, every tag, and every event with its tags (where an exception's text would be).</summary>
     internal static string Describe(Activity activity) => string.Join('\n',
         [
-            activity.DisplayName,
-            activity.StatusDescription ?? string.Empty,
+            $"{activity.Source.Name} {activity.Kind} {activity.DisplayName} {activity.Status} {activity.StatusDescription}",
             .. activity.TagObjects.Select(tag => $"{tag.Key}={tag.Value}"),
             .. activity.Events.SelectMany(activityEvent => activityEvent.Tags
                 .Select(tag => $"{activityEvent.Name}:{tag.Key}={tag.Value}")),

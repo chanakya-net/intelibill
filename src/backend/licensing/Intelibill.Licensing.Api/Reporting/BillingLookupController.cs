@@ -28,7 +28,8 @@ public sealed class BillingLookupController(AdminSignInHttp http, IMessageBus bu
         if (body.Refusal is { } invalid)
             return invalid;
         var query = new ReadBillingDescriptorsQuery(caller, body.Value);
-        return ProviderConsoleRequests.Respond(HttpContext,
+        return ProviderConsoleRequests.Respond(
+            HttpContext,
             await bus.InvokeAsync<ErrorOr<BillingDescriptorPage>>(query, HttpContext.RequestAborted));
     }
 
@@ -41,7 +42,9 @@ public sealed class BillingLookupController(AdminSignInHttp http, IMessageBus bu
     [HttpPost("accounts/{account:guid}/lookups/shops")]
     public Task<IResult> ReadShopsAsync([FromRoute] Guid account) => ReadAsync("shops", account);
 
-    private async Task<IResult> ReadAsync(string kind, Guid? account)
+    private async Task<IResult> ReadAsync(
+        string kind,
+        Guid? account)
     {
         Response.Headers.CacheControl = "no-store";
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
@@ -52,7 +55,8 @@ public sealed class BillingLookupController(AdminSignInHttp http, IMessageBus bu
         if (body.Refusal is { } invalid)
             return invalid;
         var query = new ReadProviderBillingLookupQuery(caller, kind, account, body.Value);
-        return ProviderConsoleRequests.Respond(HttpContext,
+        return ProviderConsoleRequests.Respond(
+            HttpContext,
             await bus.InvokeAsync<ErrorOr<BillingLookupPageV1>>(query, HttpContext.RequestAborted));
     }
 }

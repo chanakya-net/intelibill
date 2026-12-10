@@ -13,7 +13,7 @@ public sealed class ListCoverageExceptionsQueryHandler(ICoverageReplacementExcep
         var (caller, account) = query;
         return store.InAdminTransactionAsync<AdminCoverageExceptionListV1>(async token =>
         {
-            if (await CoverageAdminAuthority.AuthorizeAsync(store, clocks.Session, caller, recentMfa: false, token)
+            if (await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(store, clocks.Session, caller, recentMfa: false, token)
                 is { Error: { } denied })
                 return denied;
             if (account == Guid.Empty) return Errors.Coverage.ExceptionInvalid;

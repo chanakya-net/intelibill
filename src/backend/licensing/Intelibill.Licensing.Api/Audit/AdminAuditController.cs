@@ -24,8 +24,14 @@ public sealed class AdminAuditController(IMessageBus bus) : ControllerBase
         var actor = ProviderSessions.ToActor(User)!;
         var parameters = Request.Query;
         var scope = parameters.TryGetValue("scope", out var named) ? named.ToArray() : null;
-        var query = new ReadAdminAuditQuery(actor.AdminId, scope, Filter("action"), Filter("fromUtc"), Filter("toUtc"),
-            Filter("pageSize"), Filter("cursor"));
+        var query = new ReadAdminAuditQuery(
+            actor.AdminId,
+            scope,
+            Filter("action"),
+            Filter("fromUtc"),
+            Filter("toUtc"),
+            Filter("pageSize"),
+            Filter("cursor"));
         var page = await bus.InvokeAsync<ErrorOr<AdminAuditPage>>(query, HttpContext.RequestAborted);
         if (!page.IsError)
             return Results.Ok(page.Value);

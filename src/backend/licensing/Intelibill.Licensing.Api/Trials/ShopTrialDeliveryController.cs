@@ -25,7 +25,11 @@ public sealed class ShopTrialDeliveryController(ITrialDeliveryVerifier verifier,
     {
         var ct = HttpContext.RequestAborted;
         if (VerifyBearer() is not { } proof
-            || await SignedJsonBody.ReadAsync<ShopTrialConsentV1>(Request, proof.Digest, ShopTrialsV1.MaximumBodyBytes, ct)
+            || await SignedJsonBody.ReadAsync<ShopTrialConsentV1>(
+                Request,
+                proof.Digest,
+                ShopTrialsV1.MaximumBodyBytes,
+                ct)
                 is not { } consent
             || !Valid(consent))
             return LicensingProblems.MerchantProblem(HttpContext, StatusCodes.Status401Unauthorized, Errors.Billing.DelegationInvalid);
@@ -40,8 +44,12 @@ public sealed class ShopTrialDeliveryController(ITrialDeliveryVerifier verifier,
         var rawTarget = HttpContext.Features.Get<IHttpRequestFeature>()?.RawTarget;
         if (Request.Path != ShopTrialsV1.DeliveryPath || Request.PathBase.HasValue || Request.QueryString.HasValue
             || (!string.IsNullOrEmpty(rawTarget) && rawTarget != ShopTrialsV1.DeliveryPath)
-            || authorization.Count != 1 || !AuthenticationHeaderValue.TryParse(authorization[0], out var credential)
-            || !credential.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase)
+            || authorization.Count != 1 || !AuthenticationHeaderValue.TryParse(
+                authorization[0],
+                out var credential)
+            || !credential.Scheme.Equals(
+                "Bearer",
+                StringComparison.OrdinalIgnoreCase)
             || credential.Parameter is not { } token)
             return null;
         return verifier.VerifyTrialDelivery(token);

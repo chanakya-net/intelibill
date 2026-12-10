@@ -2,7 +2,7 @@ using ErrorOr;
 
 namespace Intelibill.Licensing.Application.Payments;
 
-/// <summary>Reads the selected provider profile under live payment authority.</summary>
+/// <summary>Reads the provider configuration for a live Owner, Billing or Support administrator.</summary>
 public sealed class ReadPaymentProviderStatusQueryHandler(IPaymentProviderRoutingStore store, IPaymentProviderRegistry registry,
     IPaymentGatewayResolver gateways)
 {

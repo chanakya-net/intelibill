@@ -21,8 +21,12 @@ namespace Intelibill.Licensing.Api.AdminIdentities;
 /// sign-in budget before any credential check) and the signed-in session's own view.
 /// </summary>
 [Route("api/admin/auth")]
-public sealed class AdminSignInController(AdminSignInHttp http, AdminAccessTokens tokens, IMessageBus bus,
-    IAdminSignInBudget budget, TimeProvider clock) : ControllerBase
+public sealed class AdminSignInController(
+    AdminSignInHttp http,
+    AdminAccessTokens tokens,
+    IMessageBus bus,
+    IAdminSignInBudget budget,
+    TimeProvider clock) : ControllerBase
 {
     private const int MaxRequestBytes = 4096;
 
@@ -94,7 +98,10 @@ public sealed class AdminSignInController(AdminSignInHttp http, AdminAccessToken
     private static IResult SignInUnavailable(HttpContext context) =>
         LicensingProblems.Problem(context, Errors.Admin.SignInUnavailable);
 
-    private static IResult Problem(HttpContext context, Error error, DateTimeOffset now)
+    private static IResult Problem(
+        HttpContext context,
+        Error error,
+        DateTimeOffset now)
     {
         if (error.Metadata?.TryGetValue("retryAt", out var retryAt) == true && retryAt is DateTimeOffset instant)
             return BootstrapHttp.Throttled(context, instant, now, Errors.Admin.Throttled);

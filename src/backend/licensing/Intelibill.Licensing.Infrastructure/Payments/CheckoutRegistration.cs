@@ -18,6 +18,8 @@ internal static class CheckoutRegistration
     {
         services.TryAddKeyedSingleton<TimeProvider>(CheckoutOrdersV1.Policy,
             (provider, _) => provider.GetRequiredService<TimeProvider>());
+        // Wolverine builds dispatched handlers itself from their constructor; this is how they get the checkout clock.
+        services.AddScoped(provider => new Application.Payments.CheckoutClock(CheckoutClock(provider)));
         services.AddScoped<ICheckoutOrderStore, CheckoutOrderStore>();
         services.AddPayments();
         services.AddCapacityChangeQuotes();
@@ -52,14 +54,14 @@ internal static class CheckoutRegistration
     {
         services.AddScoped<Subscriptions.CapacityIncreaseStore>();
         services.AddScoped<Application.Changes.ICapacityIncreaseStore>(p => p.GetRequiredService<Subscriptions.CapacityIncreaseStore>());
-        services.AddScoped<Application.Changes.ApplyCapacityIncreaseOperation>();
+        services.AddScoped(provider => new Application.Changes.ApplyCapacityIncreaseOperation(
+            provider.GetRequiredService<Application.Changes.ICapacityIncreaseStore>(),
+            provider.GetRequiredService<Application.Subscriptions.ICapacityChangeQuoteStore>()));
         services.AddScoped<Application.Changes.IMerchantReductionObserver, Subscriptions.MerchantReductionObserver>();
         services.AddScoped<Subscriptions.ScheduledCapacityReductionStore>();
         services.AddScoped<Application.Changes.IScheduledCapacityReductionStore>(
             p => p.GetRequiredService<Subscriptions.ScheduledCapacityReductionStore>());
         services.AddScoped<Application.Subscriptions.ICapacityChangeQuoteStore, Subscriptions.CapacityChangeQuoteStore>();
-        // Wolverine builds dispatched handlers itself from their constructor; this is how they get the checkout clock.
-        services.AddScoped(provider => new Application.Payments.CheckoutClock(CheckoutClock(provider)));
     }
 
     private static void AddPayments(this IServiceCollection services)

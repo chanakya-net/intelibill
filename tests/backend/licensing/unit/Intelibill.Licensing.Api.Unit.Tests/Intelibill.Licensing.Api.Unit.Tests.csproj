@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../../../shared/CapturingSpans.cs" Link="Observability/CapturingSpans.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../../../../src/backend/licensing/Intelibill.Licensing.Api/Intelibill.Licensing.Api.csproj" />
   </ItemGroup>
 

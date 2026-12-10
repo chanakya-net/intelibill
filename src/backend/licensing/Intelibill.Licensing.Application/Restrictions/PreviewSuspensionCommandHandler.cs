@@ -6,14 +6,14 @@ namespace Intelibill.Licensing.Application.Restrictions;
 
 /// <summary>What suspending an account or a shop would affect, for a Security Administrator, under the account lock.</summary>
 public sealed class PreviewSuspensionCommandHandler(ISuspensionStore store, ISubscriptionStatusStore transactions,
-    ApplicationClock clock)
+    SubscriptionStatusClocks clocks)
 {
     public Task<ErrorOr<SuspensionImpact>> Handle(PreviewSuspensionCommand command, CancellationToken ct)
     {
         var (caller, account, selection) = command;
         return transactions.InProviderTransactionAsync<SuspensionImpact>(async token =>
         {
-            var authority = await SuspensionAuthority.AuthorizeAsync(transactions, clock.Time, caller, write: true,
+            var authority = await SuspensionAuthority.LockProviderAndAuthorizeAsync(transactions, clocks.Session, caller, write: true,
                 recentMfa: false, token);
             if (authority.IsError) return authority.Errors;
             await transactions.UseAccountAsync(account, token);

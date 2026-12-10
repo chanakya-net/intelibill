@@ -16,11 +16,11 @@ public sealed class PreviewReopeningCommandHandler(IClosureStore closures, ISusp
         var (caller, account, closure, shop) = command;
         return scope.InProviderTransactionAsync<ReopeningImpact>(async token =>
         {
-            var authority = await ReopeningAuthority.AuthorizeAsync(scope, clocks.Session, caller, false, token);
+            var authority = await ReopeningAuthority.LockProviderAndAuthorizeAsync(scope, clocks.Session, caller, false, token);
             if (authority.IsError) return authority.Errors;
             await scope.UseAccountAsync(account, token);
             await closures.LockAccountAsync(account, token);
-            authority = await ReopeningAuthority.AuthorizeAsync(scope, clocks.Session, caller, false, token);
+            authority = await ReopeningAuthority.LockProviderAndAuthorizeAsync(scope, clocks.Session, caller, false, token);
             if (authority.IsError) return authority.Errors;
             var target = await closures.ReadReopeningTargetAsync(account, closure, shop, token);
             if (target is null) return Errors.Reopening.NotFound;

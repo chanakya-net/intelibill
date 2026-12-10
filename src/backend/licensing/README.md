@@ -20,6 +20,7 @@ dotnet test --project tests/backend/licensing/unit/Intelibill.Licensing.Domain.U
 dotnet test --project tests/backend/licensing/unit/Intelibill.Licensing.Application.Unit.Tests/Intelibill.Licensing.Application.Unit.Tests.csproj
 dotnet test --project tests/backend/licensing/unit/Intelibill.Licensing.Api.Unit.Tests/Intelibill.Licensing.Api.Unit.Tests.csproj
 scripts/dev/test-integration.sh --licensing                              # Docker required
+.github/scripts/test-licensing-startup-without-handlers.sh                # source-only process startup check
 scripts/dev/test-integration.sh --licensing -- --filter-class '*OwnerBootstrapTests'
 ```
 
@@ -29,7 +30,7 @@ A plain `dotnet test` run compiles the handlers at run time instead (set `INTEGR
 when they were generated). One test runs only there: the API process started in `Production` without generated
 handlers, which must exit with nothing but the safe line. Build the test project before a plain `--no-build` run that
 follows the script: its output still holds the API the script compiled with generated handlers, which starts.
-In the `Production` environment the API loads only pre-generated handlers and refuses to start if one is missing.
+Outside `Development` (including Production, Staging and Testing), the API loads only pre-generated handlers and refuses to start if one is missing.
 The `Dockerfile` generates them. To publish outside Docker, first run
 `dotnet run --project src/backend/licensing/Intelibill.Licensing.Api --no-launch-profile -c Release -- codegen write`;
 the output (`Intelibill.Licensing.Api/Internal/Generated/`) is gitignored and never committed.
@@ -112,3 +113,7 @@ dotnet run --project src/backend/licensing/Intelibill.Licensing.Api -- \
 ```
 
 Then open `/auth/bootstrap` on the admin origin and enter the proof.
+
+For a quick unit run without the explicit timeout probes, pass `--filter-not-trait Category=Timing` to the licensing
+Api unit test runner. CI and final verification run those probes too. Bad-input builders discover MVC actions through
+their action descriptor, and scenario fixtures fail if any checked-in answer was not replayed by their class.

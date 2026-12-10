@@ -38,7 +38,9 @@ public sealed class CatalogueDraftController(IMessageBus bus, AdminSignInHttp ht
         // Saves complete even if the client disconnects, so a confirmed change is never half-applied: they ignore the
         // request token.
         var result = await bus.InvokeAsync<ErrorOr<PlanDraftSaved>>(command, CancellationToken.None);
-        return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError)
+        return result.IsError ? LicensingProblems.Problem(
+            HttpContext,
+            result.FirstError)
             : Results.Json(result.Value.Item, statusCode: result.Value.Created ? 201 : 200);
     }
 
@@ -60,7 +62,9 @@ public sealed class CatalogueDraftController(IMessageBus bus, AdminSignInHttp ht
         if (body.Refusal is not null) return body.Refusal;
         var command = new SaveTrialPolicyDraftCommand(body.Caller!, body.Value);
         var result = await bus.InvokeAsync<ErrorOr<TrialDraftSaved>>(command, CancellationToken.None);
-        return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError)
+        return result.IsError ? LicensingProblems.Problem(
+            HttpContext,
+            result.FirstError)
             : Results.Json(result.Value.Body, statusCode: result.Value.Created ? 201 : 200);
     }
 }

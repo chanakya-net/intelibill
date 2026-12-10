@@ -28,18 +28,27 @@ public sealed class AdminPaymentConfirmationController(IMessageBus bus) : Contro
         ReadPageAsync(account, order, after);
 
     [HttpGet("{id:guid}/document")]
-    public async Task<IResult> DocumentAsync([FromRoute] Guid account, [FromRoute] Guid order, [FromRoute] Guid id)
+    public async Task<IResult> DocumentAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid order,
+        [FromRoute] Guid id)
     {
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
         var result = await bus.InvokeAsync<ErrorOr<PaymentConfirmationDocument>>(
-            new ReadPaymentConfirmationDocumentQuery(caller, account, order, id), HttpContext.RequestAborted);
+
+            new ReadPaymentConfirmationDocumentQuery(caller, account, order, id),
+            HttpContext.RequestAborted);
         if (result.IsError) return LicensingProblems.Problem(HttpContext, result.FirstError);
         return PaymentConfirmationAttachments.Attachment(HttpContext, result.Value, id);
     }
 
     private async Task<IResult> ReadPageAsync(Guid account, Guid order, Guid? after) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<PaymentConfirmationV1[]>>(
-                new ListPaymentConfirmationsQuery(caller, account, order, after), HttpContext.RequestAborted))
+            ? Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<PaymentConfirmationV1[]>>(
+
+                new ListPaymentConfirmationsQuery(caller, account, order, after),
+                HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 }

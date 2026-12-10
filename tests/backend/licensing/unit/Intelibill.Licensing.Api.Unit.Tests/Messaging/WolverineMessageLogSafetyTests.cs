@@ -1,9 +1,9 @@
+using Intelibill.Tests.Observability;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using Intelibill.Licensing.Api.Observability;
-using Intelibill.Licensing.Api.Unit.Tests.Observability;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;

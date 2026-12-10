@@ -3,7 +3,7 @@ using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Payments;
 
-/// <summary>Recovers the caller's own provider selection receipt under live payment authority and recent MFA.</summary>
+/// <summary>Recovers the live platform Owner's own provider selection receipt, requiring recent MFA.</summary>
 public sealed class RecoverPaymentProviderSelectionQueryHandler(IPaymentProviderRoutingStore store)
 {
     public Task<ErrorOr<PaymentProviderSelectionReceipt>> Handle(RecoverPaymentProviderSelectionQuery message, CancellationToken ct)

@@ -38,21 +38,29 @@ public sealed class CustomerCatalogueController(IMessageBus bus) : ControllerBas
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var result = await bus.InvokeAsync<ErrorOr<PublishedPlanVersionV1>>(
-            new ReadPublishedPlanVersionQuery(proof, versionId), HttpContext.RequestAborted);
+
+            new ReadPublishedPlanVersionQuery(proof, versionId),
+            HttpContext.RequestAborted);
         return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
     // The stamp reader checks the empty-body digest itself, with the rest of the assertion it observes under.
     private async Task<IResult> ReadChangeStampsAsync(Guid? account)
     {
-        var proof = MerchantDelegationRequest.Bind(HttpContext, account, BillingChangeStampsV1.Action(account),
-            HttpMethods.Get, BillingChangeStampsV1.Path(account));
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            account,
+            BillingChangeStampsV1.Action(account),
+            HttpMethods.Get,
+            BillingChangeStampsV1.Path(account));
         if (proof is null || !MerchantDelegationRequest.HasNoBody(HttpContext))
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         Response.Headers.CacheControl = "no-store";
         var result = await bus.InvokeAsync<ErrorOr<BillingChangeStampsV1>>(
-            new ReadBillingChangeStampsQuery(proof), HttpContext.RequestAborted);
+
+            new ReadBillingChangeStampsQuery(proof),
+            HttpContext.RequestAborted);
         return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
@@ -63,7 +71,9 @@ public sealed class CustomerCatalogueController(IMessageBus bus) : ControllerBas
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var result = await bus.InvokeAsync<ErrorOr<PublishedCatalogueV1>>(
-            new ReadPublishedCatalogueQuery(proof, after), HttpContext.RequestAborted);
+
+            new ReadPublishedCatalogueQuery(proof, after),
+            HttpContext.RequestAborted);
         return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 

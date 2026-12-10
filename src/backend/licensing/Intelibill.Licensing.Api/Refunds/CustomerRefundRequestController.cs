@@ -18,14 +18,26 @@ public sealed class CustomerRefundRequestController(IMessageBus bus) : Controlle
     public async Task<IResult> CreateAsync([FromRoute] Guid account)
     {
         var ct = HttpContext.RequestAborted;
-        var proof = MerchantDelegationRequest.Bind(HttpContext, account, RefundRequestsV1.Create, HttpMethods.Post,
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            account,
+            RefundRequestsV1.Create,
+            HttpMethods.Post,
             RefundRequestsV1.Path(account));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<CreateRefundRequestV1>(
-                Request, proof, RefundRequestsV1.MaxCreateBytes, ct) is not { } request)
+
+            Request,
+            proof,
+            RefundRequestsV1.MaxCreateBytes,
+            ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Respond(await bus.InvokeAsync<ErrorOr<RefundRequestV1>>(
-            new CreateRefundRequestCommand(proof, account, request), ct));
+        return MerchantDelegationRequest.Respond(
+            HttpContext,
+            await bus.InvokeAsync<ErrorOr<RefundRequestV1>>(
+
+            new CreateRefundRequestCommand(proof, account, request),
+            ct));
     }
 
     /// <summary>The first page; a cursor in the query binds as it did, and the proof then refuses the query.</summary>
@@ -36,12 +48,17 @@ public sealed class CustomerRefundRequestController(IMessageBus bus) : Controlle
     public Task<IResult> ListAfterAsync([FromRoute] Guid account, [FromRoute] Guid? after = null) => ListPageAsync(account, after);
 
     private async Task<IResult> ListPageAsync(Guid account, Guid? after) =>
-        MerchantDelegationRequest.ReadGetProof(HttpContext, account, RefundRequestsV1.List,
+        MerchantDelegationRequest.ReadGetProof(
+            HttpContext,
+            account,
+            RefundRequestsV1.List,
             RefundRequestsV1.ListPath(account, after)) is { } proof
-            ? Respond(await bus.InvokeAsync<ErrorOr<RefundRequestPageV1>>(
-                new ListRefundRequestsQuery(proof, account, after), HttpContext.RequestAborted))
+            ? MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<RefundRequestPageV1>>(
+
+                new ListRefundRequestsQuery(proof, account, after),
+                HttpContext.RequestAborted))
             : MerchantDelegationRequest.Invalid(HttpContext);
 
-    private IResult Respond<T>(ErrorOr<T> result) =>
-        result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
 }

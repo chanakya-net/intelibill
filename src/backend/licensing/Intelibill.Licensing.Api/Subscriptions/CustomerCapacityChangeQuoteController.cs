@@ -19,13 +19,23 @@ namespace Intelibill.Licensing.Api.Subscriptions;
 public sealed class CustomerCapacityChangeQuoteController(IMessageBus bus) : ControllerBase
 {
     [HttpPost]
-    public async Task<IResult> CreateAsync([FromRoute] Guid account, [FromRoute] Guid term)
+    public async Task<IResult> CreateAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid term)
     {
         var ct = HttpContext.RequestAborted;
-        var proof = MerchantDelegationRequest.Bind(HttpContext, account, CapacityChangeQuotesV1.Create, HttpMethods.Post,
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            account,
+            CapacityChangeQuotesV1.Create,
+            HttpMethods.Post,
             CapacityChangeQuotesV1.Path(account, term));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<CreateCapacityChangeQuoteV1>(
-                Request, proof, CapacityChangeQuotesV1.MaxCreateBytes, ct) is not { } request)
+
+            Request,
+            proof,
+            CapacityChangeQuotesV1.MaxCreateBytes,
+            ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new CreateCapacityChangeQuoteCommand(proof, account, term, request);
@@ -34,40 +44,66 @@ public sealed class CustomerCapacityChangeQuoteController(IMessageBus bus) : Con
     }
 
     [HttpPost("{quote:guid}/order")]
-    public async Task<IResult> ConvertAsync([FromRoute] Guid account, [FromRoute] Guid term, [FromRoute] Guid quote)
+    public async Task<IResult> ConvertAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid term,
+        [FromRoute] Guid quote)
     {
         var ct = HttpContext.RequestAborted;
-        var proof = MerchantDelegationRequest.Bind(HttpContext, account, CheckoutOrdersV1.Create, HttpMethods.Post,
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            account,
+            CheckoutOrdersV1.Create,
+            HttpMethods.Post,
             CapacityChangeQuotesV1.OrderPath(account, term, quote));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<ConvertCapacityQuoteV1>(
-                Request, proof, CapacityChangeQuotesV1.MaxCreateBytes, ct) is not { } request)
+
+            Request,
+            proof,
+            CapacityChangeQuotesV1.MaxCreateBytes,
+            ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new ConvertCapacityQuoteCommand(proof, account, term, quote, request);
-        return Answer(await bus.InvokeAsync<ErrorOr<CheckoutQuoteV1>>(command, ct));
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CheckoutQuoteV1>>(command, ct));
     }
 
     /// <summary>The first page; a cursor in the query binds as it did, and the proof then refuses the query.</summary>
     [HttpGet("{quote:guid}/shops")]
-    public Task<IResult> ReadShopsAsync([FromRoute] Guid account, [FromRoute] Guid term, [FromRoute] Guid quote,
+    public Task<IResult> ReadShopsAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid term,
+        [FromRoute] Guid quote,
         [FromQuery] Guid? after = null) =>
         ReadShopPageAsync(account, term, quote, after);
 
     [HttpGet("{quote:guid}/shops/after/{after:guid}")]
-    public Task<IResult> ReadShopsAfterAsync([FromRoute] Guid account, [FromRoute] Guid term, [FromRoute] Guid quote,
+    public Task<IResult> ReadShopsAfterAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid term,
+        [FromRoute] Guid quote,
         [FromRoute] Guid? after) =>
         ReadShopPageAsync(account, term, quote, after);
 
-    private async Task<IResult> ReadShopPageAsync(Guid account, Guid term, Guid quote, Guid? after)
+    private async Task<IResult> ReadShopPageAsync(
+        Guid account,
+        Guid term,
+        Guid quote,
+        Guid? after)
     {
-        var proof = MerchantDelegationRequest.ReadGetProof(HttpContext, account, CapacityChangeQuotesV1.Shops,
+        var proof = MerchantDelegationRequest.ReadGetProof(
+            HttpContext,
+            account,
+            CapacityChangeQuotesV1.Shops,
             CapacityChangeQuotesV1.ShopsPath(account, term, quote, after));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Answer(await bus.InvokeAsync<ErrorOr<CapacityChangeShopPageV1>>(
-                new ReadCapacityChangeShopsQuery(proof, account, term, quote, after), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<CapacityChangeShopPageV1>>(
+
+                new ReadCapacityChangeShopsQuery(proof, account, term, quote, after),
+                HttpContext.RequestAborted));
     }
 
-    private IResult Answer<T>(ErrorOr<T> result) =>
-        result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
 }

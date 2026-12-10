@@ -20,7 +20,9 @@ namespace Intelibill.Licensing.Api.Status;
 public sealed class AdminSubscriptionStatusController(IMessageBus bus) : ControllerBase
 {
     [HttpGet("status")]
-    public async Task<IResult> ReadAccountAsync([FromRoute] Guid account, [FromQuery] Guid? after)
+    public async Task<IResult> ReadAccountAsync(
+        [FromRoute] Guid account,
+        [FromQuery] Guid? after)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
@@ -41,7 +43,10 @@ public sealed class AdminSubscriptionStatusController(IMessageBus bus) : Control
 
     /// <summary>Observed device contact and known offline permission; Support, Licensing Manager or Security only.</summary>
     [HttpGet("device-permits")]
-    public async Task<IResult> ReadDevicePermitsAsync([FromRoute] Guid account, [FromQuery] Guid? shop, [FromQuery] string? after)
+    public async Task<IResult> ReadDevicePermitsAsync(
+        [FromRoute] Guid account,
+        [FromQuery] Guid? shop,
+        [FromQuery] string? after)
     {
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
@@ -51,7 +56,10 @@ public sealed class AdminSubscriptionStatusController(IMessageBus bus) : Control
     }
 
     [HttpGet("subscriptions/{term:guid}/cancellation")]
-    public async Task<IResult> ReadCancellationAsync([FromRoute] Guid account, [FromRoute] Guid term, [FromQuery] Guid? after)
+    public async Task<IResult> ReadCancellationAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid term,
+        [FromQuery] Guid? after)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
@@ -60,7 +68,9 @@ public sealed class AdminSubscriptionStatusController(IMessageBus bus) : Control
     }
 
     [HttpGet("shops/{shop:guid}/status")]
-    public async Task<IResult> ReadShopAsync([FromRoute] Guid account, [FromRoute] Guid shop)
+    public async Task<IResult> ReadShopAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid shop)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);

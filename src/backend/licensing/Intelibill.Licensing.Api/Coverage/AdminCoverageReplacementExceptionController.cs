@@ -19,38 +19,42 @@ namespace Intelibill.Licensing.Api.Coverage;
 [Authorize(Policy = ProviderSessions.GrantPolicy)]
 public sealed class AdminCoverageReplacementExceptionController(IMessageBus bus, AdminSignInHttp http) : ControllerBase
 {
-    private const string SessionHeader = "X-Admin-Session";
     private const int MaxRequestBytes = 8 * 1024;
 
     [HttpGet]
     public async Task<IResult> ListAsync([FromRoute] Guid account)
     {
-        if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
+        if (ProviderSessions.ReadCaller(User) is not { } caller || !ProviderConsoleRequests.MatchesSession(HttpContext, caller))
             return Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new ListCoverageExceptionsQuery(caller, account);
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<AdminCoverageExceptionListV1>>(query, HttpContext.RequestAborted));
     }
 
     [HttpPost("{exceptionId:guid}/preview")]
-    public async Task<IResult> PreviewAsync([FromRoute] Guid account, [FromRoute] Guid exceptionId)
+    public async Task<IResult> PreviewAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid exceptionId)
     {
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
+        if (ProviderSessions.ReadCaller(User) is not { } caller || !ProviderConsoleRequests.MatchesSession(HttpContext, caller))
             return Problem(HttpContext, Errors.Admin.SessionEnded);
         var command = new PreviewCoverageExceptionCommand(caller, account, exceptionId);
         // The preview and the approval ignore the request token, as these routes always did: a confirmed approval
         // completes even if the client disconnects, and a preview confirms nothing.
-        return Respond(HttpContext,
+        return Respond(
+            HttpContext,
             await bus.InvokeAsync<ErrorOr<AdminCoverageExceptionPreviewV1>>(command, CancellationToken.None));
     }
 
     [HttpPost("{exceptionId:guid}/approve")]
-    public async Task<IResult> ApproveAsync([FromRoute] Guid account, [FromRoute] Guid exceptionId)
+    public async Task<IResult> ApproveAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid exceptionId)
     {
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await ProviderConsoleWrites.ReadAsync<ApproveCoverageReplacementRequestV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
-        if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, Errors.Admin.SessionEnded);
         var command = new ApproveCoverageExceptionCommand(body.Caller!, account, exceptionId, body.Value);
         var result = await bus.InvokeAsync<ErrorOr<CoverageExceptionApprovalOutcome>>(command, CancellationToken.None);
         if (result.IsError) return Problem(HttpContext, result.FirstError);
@@ -59,21 +63,22 @@ public sealed class AdminCoverageReplacementExceptionController(IMessageBus bus,
     }
 
     [HttpGet("{exceptionId:guid}/operations/{operationKey:guid}")]
-    public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid exceptionId,
+    public async Task<IResult> RecoverAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid exceptionId,
         [FromRoute] Guid operationKey)
     {
-        if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
+        if (ProviderSessions.ReadCaller(User) is not { } caller || !ProviderConsoleRequests.MatchesSession(HttpContext, caller))
             return Problem(HttpContext, Errors.Admin.SessionEnded);
         var query = new RecoverCoverageExceptionApprovalQuery(caller, account, exceptionId, operationKey);
-        return Respond(HttpContext,
+        return Respond(
+            HttpContext,
             await bus.InvokeAsync<ErrorOr<AdminCoverageExceptionApprovalV1>>(query, HttpContext.RequestAborted));
     }
 
-    private static bool MatchesSession(HttpContext context, AdminSessionCaller caller) =>
-        !context.Request.Headers.TryGetValue(SessionHeader, out var value)
-        || Guid.TryParse(value.ToString(), out var sessionId) && sessionId == caller.SessionId;
-
-    private static IResult Respond<T>(HttpContext context, ErrorOr<T> result)
+    private static IResult Respond<T>(
+        HttpContext context,
+        ErrorOr<T> result)
     {
         if (result.IsError) return Problem(context, result.FirstError);
         context.Response.Headers.CacheControl = "no-store";

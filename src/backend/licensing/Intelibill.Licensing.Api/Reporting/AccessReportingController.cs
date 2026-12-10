@@ -19,6 +19,7 @@ public sealed class AccessReportingController(IMessageBus bus) : ControllerBase
 {
     [HttpGet("accounts/{account:guid}/access-overview")]
     public async Task<IResult> ReadOverviewAsync(
+
         [FromRoute] Guid account,
         [FromQuery] Guid? shop,
         [FromQuery] int? limit,
@@ -33,6 +34,7 @@ public sealed class AccessReportingController(IMessageBus bus) : ControllerBase
 
     [HttpGet("accounts/{account:guid}/timeline")]
     public async Task<IResult> ReadTimelineAsync(
+
         [FromRoute] Guid account,
         [FromQuery] Guid? shop,
         [FromQuery] int? limit,
@@ -48,6 +50,7 @@ public sealed class AccessReportingController(IMessageBus bus) : ControllerBase
     /// <summary>Every filter arrives as text so a malformed value is judged only after the live Finance grant.</summary>
     [HttpGet("reports/money")]
     public async Task<IResult> ReadMoneyAsync(
+
         [FromQuery] string? from,
         [FromQuery] string? to,
         [FromQuery] string? currency,
@@ -65,6 +68,7 @@ public sealed class AccessReportingController(IMessageBus bus) : ControllerBase
     /// <summary>Every filter arrives as text so malformed inputs are judged only after the live Billing grant.</summary>
     [HttpGet("attention/finance")]
     public async Task<IResult> ReadFinanceAttentionAsync(
+
         [FromQuery] string? accountId,
         [FromQuery] string? kind,
         [FromQuery] string? limit,
@@ -80,6 +84,7 @@ public sealed class AccessReportingController(IMessageBus bus) : ControllerBase
     /// <summary>Every filter arrives as text so malformed inputs are judged only after live provider authority.</summary>
     [HttpGet("attention/access")]
     public async Task<IResult> ReadAccessAttentionAsync(
+
         [FromQuery] string? accountId,
         [FromQuery] string? kind,
         [FromQuery] string? itemId,

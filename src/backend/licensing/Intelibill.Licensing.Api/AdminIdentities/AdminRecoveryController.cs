@@ -21,8 +21,12 @@ namespace Intelibill.Licensing.Api.AdminIdentities;
 /// owner's reviewed reset. Origin and CSRF precede the budget, the budget precedes any credential check.
 /// </summary>
 [Route("api/admin")]
-public sealed partial class AdminRecoveryController(IMessageBus bus, AdminSignInHttp http, IAdminSignInBudget budget,
-    TimeProvider clock, ILoggerFactory loggers) : ControllerBase
+public sealed partial class AdminRecoveryController(
+    IMessageBus bus,
+    AdminSignInHttp http,
+    IAdminSignInBudget budget,
+    TimeProvider clock,
+    ILoggerFactory loggers) : ControllerBase
 {
     private const int MaxRequestBytes = 4096;
 
@@ -52,7 +56,9 @@ public sealed partial class AdminRecoveryController(IMessageBus bus, AdminSignIn
         var caller = ProviderSessions.ReadCaller(User);
         if (origin is null || caller is null || !http.AcceptsMutation(HttpContext, origin))
         {
-            await AdminAuditAccessDeniedHandler.RecordAsync(HttpContext, BootstrapAuditAction.RecoveryResetDenied,
+            await AdminAuditAccessDeniedHandler.RecordAsync(
+                HttpContext,
+                BootstrapAuditAction.RecoveryResetDenied,
                 AuditReason.RequestRejected);
             return InvitationRequestGate.Refused(HttpContext);
         }
@@ -62,18 +68,24 @@ public sealed partial class AdminRecoveryController(IMessageBus bus, AdminSignIn
             return BootstrapHttp.Throttled(HttpContext, retryAt, now, Errors.Admin.Throttled);
 
         var request = await ReadAsync<ReviewRequest>(HttpContext);
-        var review = new AdminRecoveryReview(request?.Email, request?.Reason, request?.Verification,
-            request?.EvidenceReference, request?.Confirmed);
+        var review = new AdminRecoveryReview(
+            request?.Email,
+            request?.Reason,
+            request?.Verification,
+            request?.EvidenceReference,
+            request?.Confirmed);
         var command = new ReviewRecoveryResetCommand(caller, review);
         var result = await bus.InvokeAsync<ErrorOr<IssuedRecoveryReset>>(command, CancellationToken.None);
         if (result.IsError) return Problem(HttpContext, result.FirstError, logger);
         LogReviewed(logger, result.Value.RecoveryId);
-        return Results.Json(new
+        return Results.Json(
+            new
         {
             recoveryId = result.Value.RecoveryId,
             resetToken = result.Value.ResetToken,
             expiresAt = result.Value.ExpiresAt,
-        }, statusCode: StatusCodes.Status201Created);
+        },
+            statusCode: StatusCodes.Status201Created);
     }
 
     private async Task<IResult> RedeemAsync(Func<RedeemRequest?, object> redeem)
@@ -109,7 +121,10 @@ public sealed partial class AdminRecoveryController(IMessageBus bus, AdminSignIn
 
     private static string Digest(string subject) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(subject)));
 
-    private static IResult Problem(HttpContext context, Error error, ILogger logger)
+    private static IResult Problem(
+        HttpContext context,
+        Error error,
+        ILogger logger)
     {
         LogRefused(logger, error.Code);
         return LicensingProblems.Problem(context, error);

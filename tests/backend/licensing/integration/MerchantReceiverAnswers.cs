@@ -39,13 +39,13 @@ internal sealed partial class MerchantReceiverAnswers : IDisposable
     private static readonly JsonSerializerOptions Unescaped = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private readonly EntitlementDeliveryTransport _transport;
-    private readonly Lock _gate = new();
-    private readonly List<SignedCall> _calls = [];
+    private readonly SignedResponseRecorder _calls;
 
     internal MerchantReceiverAnswers(EntitlementDeliveryTransport transport)
     {
         _transport = transport;
-        transport.ResponseObserved += RecordAsync;
+        _calls = new SignedResponseRecorder(transport, Receivers, ExactAsync,
+            (request, body) => request["body"] = Normalized(Ordered(Encoding.UTF8.GetString(body)), body));
     }
 
     /// <summary>
@@ -55,10 +55,7 @@ internal sealed partial class MerchantReceiverAnswers : IDisposable
     /// </summary>
     internal async Task MatchAsync(ScenarioGoldens goldens, HttpClient merchant, string path, Func<byte[], bool>? which = null)
     {
-        SignedCall? call;
-        lock (_gate)
-            call = _calls.FirstOrDefault(item => item.Path == path && (which is null || which(item.Request.Body ?? [])));
-        Assert.True(call is not null, $"{path}: no successful signed call was observed.");
+        var call = _calls.Find(path, which);
         await goldens.MatchAsync($"{path} success", call.Answer);
 
         var body = call.Request.Body ?? [];
@@ -71,35 +68,13 @@ internal sealed partial class MerchantReceiverAnswers : IDisposable
         await MatchResentAsync(goldens, merchant, $"{path} same body with an expired proof", expired, body);
     }
 
-    public void Dispose() => _transport.ResponseObserved -= RecordAsync;
+    public void Dispose() => _calls.Dispose();
 
     private static async Task MatchResentAsync(ScenarioGoldens goldens, HttpClient merchant, string name,
         HttpRequestMessage request, byte[] requestBody)
     {
         using var response = await merchant.SendAsync(request);
         await goldens.MatchAsync(name, await ExactAsync(response, requestBody));
-    }
-
-    private async Task RecordAsync(HttpRequestMessage request, HttpResponseMessage response, CancellationToken ct)
-    {
-        var path = request.RequestUri!.AbsolutePath;
-        if (!Receivers.Contains(path) || !response.IsSuccessStatusCode)
-            return;
-        await response.Content.LoadIntoBufferAsync(ct);
-        var body = request.Content is null ? null : await request.Content.ReadAsByteArrayAsync(ct);
-        var recorded = new RecordedDelegatedRequest(request.Method, request.RequestUri,
-            [.. request.Headers.Select(header => (header.Key, header.Value.ToArray()))], body,
-            request.Content?.Headers.ContentType?.ToString());
-        var answer = await ExactAsync(response, body ?? []);
-        answer["request"] = new JsonObject
-        {
-            ["method"] = request.Method.Method,
-            ["path"] = path,
-            ["contentType"] = request.Content?.Headers.ContentType?.ToString(),
-            ["body"] = Normalized(Ordered(Encoding.UTF8.GetString(body ?? [])), body ?? []),
-        };
-        lock (_gate)
-            _calls.Add(new SignedCall(path, answer, recorded));
     }
 
     private static async Task<JsonObject> ExactAsync(HttpResponseMessage response, byte[] requestBody)
@@ -193,8 +168,6 @@ internal sealed partial class MerchantReceiverAnswers : IDisposable
         using var claims = JsonDocument.Parse(System.Buffers.Text.Base64Url.DecodeFromChars(payload));
         return DateTimeOffset.FromUnixTimeSeconds(claims.RootElement.GetProperty("iat").GetInt64());
     }
-
-    private sealed record SignedCall(string Path, JsonObject Answer, RecordedDelegatedRequest Request);
 
     [GeneratedRegex("(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])")]
     private static partial Regex Digest();

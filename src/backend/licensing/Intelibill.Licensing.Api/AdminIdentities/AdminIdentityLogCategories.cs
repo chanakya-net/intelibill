@@ -7,6 +7,7 @@ namespace Intelibill.Licensing.Api.AdminIdentities;
 /// </summary>
 internal static class AdminIdentityLogCategories
 {
+    internal const string GatewayWebhook = "Intelibill.Licensing.Application.Payments.ReceiveGatewayWebhookHandler";
     internal const string Invite = "Intelibill.Licensing.Application.AdminIdentities.InviteAdminHandler";
     internal const string Acceptance = "Intelibill.Licensing.Application.AdminIdentities.AcceptAdminInvitationHandler";
     internal const string Recovery = "Intelibill.Licensing.Application.AdminIdentities.AdminRecoveryHandler";

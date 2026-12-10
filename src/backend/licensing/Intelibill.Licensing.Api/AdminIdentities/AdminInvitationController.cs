@@ -21,8 +21,12 @@ namespace Intelibill.Licensing.Api.AdminIdentities;
 /// invitation. Public signup does not exist.
 /// </summary>
 [Route("api/admin")]
-public sealed partial class AdminInvitationController(IMessageBus bus, InvitationRequestGate gate, IAntiforgery antiforgery,
-    IHostEnvironment environment, ILoggerFactory loggers) : ControllerBase
+public sealed partial class AdminInvitationController(
+    IMessageBus bus,
+    InvitationRequestGate gate,
+    IAntiforgery antiforgery,
+    IHostEnvironment environment,
+    ILoggerFactory loggers) : ControllerBase
 {
     private readonly ILogger inviteLogger = loggers.CreateLogger(AdminIdentityLogCategories.Invite);
     private readonly ILogger acceptLogger = loggers.CreateLogger(AdminIdentityLogCategories.Acceptance);
@@ -61,10 +65,13 @@ public sealed partial class AdminInvitationController(IMessageBus bus, Invitatio
         var result = await bus.InvokeAsync<ErrorOr<IssuedInvitation>>(command, HttpContext.RequestAborted);
         if (result.IsError)
             return result.FirstError.Type == ErrorType.Forbidden
-                ? await RefuseAuthorityAsync(HttpContext, result.FirstError)
+                ? await RefuseAuthorityAsync(
+                    HttpContext,
+                    result.FirstError)
                 : Problem(HttpContext, result.FirstError, inviteLogger);
         LogIssued(inviteLogger, result.Value.InvitationId);
-        return Results.Json(new { invitationId = result.Value.InvitationId, expiresAt = result.Value.ExpiresAt },
+        return Results.Json(
+            new { invitationId = result.Value.InvitationId, expiresAt = result.Value.ExpiresAt },
             statusCode: StatusCodes.Status201Created);
     }
 
@@ -95,9 +102,13 @@ public sealed partial class AdminInvitationController(IMessageBus bus, Invitatio
         return BootstrapHttp.Enrollment(HttpContext, origin, result.Value);
     }
 
-    private static async Task<IResult> RefuseAuthorityAsync(HttpContext context, Error error)
+    private static async Task<IResult> RefuseAuthorityAsync(
+        HttpContext context,
+        Error error)
     {
-        await AuditRefusalAsync(context, error.Code == Errors.Admin.InvitationRecentMfaRequired.Code
+        await AuditRefusalAsync(
+            context,
+            error.Code == Errors.Admin.InvitationRecentMfaRequired.Code
             ? AuditReason.RecentMfaRequired : AuditReason.CapabilityRequired);
         return Problem(context, error);
     }
@@ -113,7 +124,9 @@ public sealed partial class AdminInvitationController(IMessageBus bus, Invitatio
             : await bus.InvokeAsync<ErrorOr<string>>(new AuthorizeInvitationManagementQuery(actor), HttpContext.RequestAborted);
     }
 
-    private async Task<IResult?> CheckAsync(string origin, bool isAcceptance)
+    private async Task<IResult?> CheckAsync(
+        string origin,
+        bool isAcceptance)
     {
         var context = HttpContext;
         var rejection = await gate.CheckAsync(context, origin, isAcceptance);
@@ -125,7 +138,9 @@ public sealed partial class AdminInvitationController(IMessageBus bus, Invitatio
         return null;
     }
 
-    private string? IssueRequestToken(string origin, string path)
+    private string? IssueRequestToken(
+        string origin,
+        string path)
     {
         var tokens = antiforgery.GetTokens(HttpContext);
         if (tokens.CookieToken is { } cookie)
@@ -133,13 +148,18 @@ public sealed partial class AdminInvitationController(IMessageBus bus, Invitatio
         return tokens.RequestToken;
     }
 
-    private static IResult Problem(HttpContext context, Error error, ILogger logger)
+    private static IResult Problem(
+        HttpContext context,
+        Error error,
+        ILogger logger)
     {
         LogRefused(logger, error.Code);
         return Problem(context, error);
     }
 
-    private static IResult Problem(HttpContext context, Error error)
+    private static IResult Problem(
+        HttpContext context,
+        Error error)
     {
         var status = error.Type switch
         {

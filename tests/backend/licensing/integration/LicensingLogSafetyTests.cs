@@ -1,3 +1,4 @@
+using Intelibill.Tests.Observability;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
@@ -8,7 +9,6 @@ using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Security;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using OpenTelemetry;
 using OpenTelemetry.Trace;
 using Serilog.Core;
 
@@ -191,14 +191,14 @@ public sealed class LicensingLogSafetyTests(LicensingPostgreSqlFixture database,
             {
                 ShouldListenTo = _ => true,
                 Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
-                ActivityStopped = activity => _activities.Enqueue((activity.TraceId.ToHexString(), Describe(activity))),
+                ActivityStopped = activity => _activities.Enqueue((activity.TraceId.ToHexString(), CapturingSpans.Describe(activity))),
             };
             ActivitySource.AddActivityListener(_listener);
         }
 
         internal AdminInvitationTests.CapturedLogs Logs { get; } = new();
 
-        internal ExportedSpans Exported { get; } = new();
+        internal CapturingSpans Exported { get; } = new();
 
         internal LicensingApiFactory Host(NpgsqlConnectionStringBuilder runtime, Dictionary<string, string?> settings,
             TimeProvider? clock = null) =>
@@ -244,34 +244,4 @@ public sealed class LicensingLogSafetyTests(LicensingPostgreSqlFixture database,
         }
     }
 
-    /// <summary>Registered after the licensing processors, so it sees each span where an exporter would.</summary>
-    private sealed class ExportedSpans : BaseProcessor<Activity>
-    {
-        private readonly ConcurrentQueue<(string TraceId, ActivityKind Kind, string Text)> _spans = new();
-
-        public override void OnEnd(Activity data)
-        {
-            ArgumentNullException.ThrowIfNull(data);
-            _spans.Enqueue((data.TraceId.ToHexString(), data.Kind, Describe(data)));
-        }
-
-        /// <summary>Every exported span of the trace, once its server span has ended.</summary>
-        internal async Task<string> WaitForServerSpanAsync(string traceId)
-        {
-            bool Ended() => _spans.Any(span => span.TraceId == traceId && span.Kind == ActivityKind.Server);
-            for (var attempt = 0; attempt < 50 && !Ended(); attempt++)
-                await Task.Delay(100);
-            Assert.True(Ended(), $"No server span for trace {traceId} reached the exporter position.");
-            return string.Join("\n\n", _spans.Where(span => span.TraceId == traceId).Select(span => span.Text));
-        }
-    }
-
-    /// <summary>The source, kind, name, status, every tag, and every event with its tags.</summary>
-    private static string Describe(Activity activity) => string.Join('\n',
-        [
-            $"{activity.Source.Name} {activity.Kind} {activity.DisplayName} {activity.Status} {activity.StatusDescription}",
-            .. activity.TagObjects.Select(tag => $"  {tag.Key}={tag.Value}"),
-            .. activity.Events.SelectMany(activityEvent => activityEvent.Tags
-                .Select(tag => $"  event {activityEvent.Name}: {tag.Key}={tag.Value}")),
-        ]);
 }

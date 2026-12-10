@@ -19,10 +19,18 @@ public sealed class BillingInvitationController(IMessageBus bus) : ControllerBas
 {
     [HttpGet("accounts/{accountId:guid}/invitations/owner")]
     public async Task<IResult> ReadOwnerAsync([FromRoute] Guid accountId) =>
-        MerchantDelegationRequest.BindEmpty(HttpContext, accountId, OwnerCheck, HttpMethods.Get,
+        MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            accountId,
+            OwnerCheck,
+            HttpMethods.Get,
             AccountInvitations(accountId) + "/owner") is { } proof
-            ? Respond(await bus.InvokeAsync<ErrorOr<BillingOwnerRevisionV1>>(
-                new ReadBillingOwnerRevisionQuery(proof), HttpContext.RequestAborted))
+            ? MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<BillingOwnerRevisionV1>>(
+
+                new ReadBillingOwnerRevisionQuery(proof),
+                HttpContext.RequestAborted))
             : MerchantDelegationRequest.Invalid(HttpContext);
 
     [HttpPost("accounts/{accountId:guid}/invitations")]
@@ -31,11 +39,20 @@ public sealed class BillingInvitationController(IMessageBus bus) : ControllerBas
         var ct = HttpContext.RequestAborted;
         var proof = MerchantDelegationRequest.Bind(HttpContext, accountId, Issue, HttpMethods.Post, AccountInvitations(accountId));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<IssueBillingInvitationV1>(
-                Request, proof, MaximumRequestBytes, ct) is not { } body)
+
+            Request,
+            proof,
+            MaximumRequestBytes,
+            ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new IssueBillingInvitationCommand(proof, body);
-        return Respond(await bus.InvokeAsync<ErrorOr<BillingInvitationAcknowledgementV1>>(command, ct), StatusCodes.Status202Accepted);
+        return MerchantDelegationRequest.Respond(
+            HttpContext,
+            await bus.InvokeAsync<ErrorOr<BillingInvitationAcknowledgementV1>>(
+            command,
+            ct),
+            StatusCodes.Status202Accepted);
     }
 
     [HttpGet("accounts/{accountId:guid}/members")]
@@ -54,10 +71,19 @@ public sealed class BillingInvitationController(IMessageBus bus) : ControllerBas
 
     [HttpPost("invitations/{invitationId:guid}/proof")]
     public async Task<IResult> IssueProofAsync([FromRoute] Guid invitationId) =>
-        MerchantDelegationRequest.BindEmpty(HttpContext, null, Proof, HttpMethods.Post, Invitation(invitationId, "proof"))
+        MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            null,
+            Proof,
+            HttpMethods.Post,
+            Invitation(invitationId, "proof"))
             is { } proof
-            ? Respond(await bus.InvokeAsync<ErrorOr<BillingInvitationProofV1>>(
-                new IssueBillingInvitationProofCommand(proof, invitationId), HttpContext.RequestAborted))
+            ? MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<BillingInvitationProofV1>>(
+
+                new IssueBillingInvitationProofCommand(proof, invitationId),
+                HttpContext.RequestAborted))
             : MerchantDelegationRequest.Invalid(HttpContext);
 
     [HttpPost("invitations/{invitationId:guid}/accept")]
@@ -66,26 +92,41 @@ public sealed class BillingInvitationController(IMessageBus bus) : ControllerBas
         var ct = HttpContext.RequestAborted;
         var proof = MerchantDelegationRequest.Bind(HttpContext, null, Accept, HttpMethods.Post, Invitation(invitationId, "accept"));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<AcceptBillingInvitationV1>(
-                Request, proof, MaximumRequestBytes, ct) is not { } body)
+
+            Request,
+            proof,
+            MaximumRequestBytes,
+            ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new AcceptBillingInvitationCommand(proof, invitationId, body);
-        return Respond(await bus.InvokeAsync<ErrorOr<BillingAccountV1>>(command, ct));
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<BillingAccountV1>>(command, ct));
     }
 
     private async Task<IResult> ReadRosterPageAsync(Guid accountId, Guid? after) =>
-        MerchantDelegationRequest.BindEmpty(HttpContext, accountId, Roster, HttpMethods.Get, Members(accountId, after))
+        MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            accountId,
+            Roster,
+            HttpMethods.Get,
+            Members(accountId, after))
             is { } proof
-            ? Respond(await bus.InvokeAsync<ErrorOr<BillingRosterV1>>(
-                new ReadBillingRosterQuery(proof, after), HttpContext.RequestAborted))
+            ? MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<BillingRosterV1>>(
+
+                new ReadBillingRosterQuery(proof, after),
+                HttpContext.RequestAborted))
             : MerchantDelegationRequest.Invalid(HttpContext);
 
     private async Task<IResult> ReadInboxPageAsync(Guid? after) =>
         MerchantDelegationRequest.BindEmpty(HttpContext, null, Inbox, HttpMethods.Get, InboxPage(after)) is { } proof
-            ? Respond(await bus.InvokeAsync<ErrorOr<BillingInvitationInboxV1>>(
-                new ReadBillingInvitationInboxQuery(proof, after), HttpContext.RequestAborted))
+            ? MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<BillingInvitationInboxV1>>(
+
+                new ReadBillingInvitationInboxQuery(proof, after),
+                HttpContext.RequestAborted))
             : MerchantDelegationRequest.Invalid(HttpContext);
 
-    private IResult Respond<T>(ErrorOr<T> result, int status = StatusCodes.Status200OK) =>
-        MerchantDelegationRequest.Respond(HttpContext, result, status);
 }

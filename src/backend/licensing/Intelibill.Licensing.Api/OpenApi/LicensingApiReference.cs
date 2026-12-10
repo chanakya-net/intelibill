@@ -20,7 +20,7 @@ internal static class LicensingApiReference
         if (!environment.IsDevelopment())
             return services;
 
-        // Licensing controllers carry no [ApiController] (conversion rule 5), which is what makes an action visible to
+        // Licensing controllers carry no [ApiController] (the licensing binding-parity contract), which is what makes an action visible to
         // the API explorer. Development shows them; elsewhere the explorer is never asked.
         services.Configure<MvcOptions>(options => options.Conventions.Add(new VisibleToApiExplorer()));
         services.AddOpenApi(options =>

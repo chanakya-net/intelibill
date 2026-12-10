@@ -51,7 +51,8 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now) ||
             actor is not { DeactivatedAt: null, MfaEnrolledAt: not null }) return Errors.Admin.SessionEnded;
         var grants = actor.Capabilities;
-        if (selection ? !actor.IsPlatformOwner : (grants & (AdminCapability.PlatformOwner | AdminCapability.Billing | AdminCapability.Support)) == 0)
+        if (selection ? !actor.IsPlatformOwner
+            : (grants & (AdminCapability.PlatformOwner | AdminCapability.Billing | AdminCapability.Support)) == 0)
             return Errors.PaymentProvider.Denied;
         return selection && !new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now)
             ? Errors.PaymentProvider.RecentMfaRequired : null;
@@ -86,7 +87,10 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
 
     private PaymentProviderSelection Bootstrap() => gateways.ForNewAttempts() is { } gateway
         ? new(0, gateway.Pin.ProviderId == RazorpayConfiguration.ProviderId
-            ? PaymentProviderConfiguration.LegacyRazorpayProfileId : PaymentProviderConfiguration.LegacySimulatorProfileId, gateway.Pin) : new(0, null, null);
+            ? PaymentProviderConfiguration.LegacyRazorpayProfileId : PaymentProviderConfiguration.LegacySimulatorProfileId, gateway.Pin) : new(
+                0,
+                null,
+                null);
 
     public Task<PaymentProviderSelection> LockSelectionAsync(CancellationToken ct) => ReadAsync(true, ct);
 

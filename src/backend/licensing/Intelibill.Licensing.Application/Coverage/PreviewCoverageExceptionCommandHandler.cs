@@ -14,7 +14,7 @@ public sealed class PreviewCoverageExceptionCommandHandler(ICoverageReplacementE
         var (caller, account, exceptionId) = command;
         return store.InAdminTransactionAsync<AdminCoverageExceptionPreviewV1>(async token =>
         {
-            if (await CoverageAdminAuthority.AuthorizeAsync(store, clocks.Session, caller, recentMfa: false, token)
+            if (await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(store, clocks.Session, caller, recentMfa: false, token)
                 is { Error: { } denied })
                 return denied;
             if (account == Guid.Empty || exceptionId == Guid.Empty) return Errors.Coverage.ExceptionInvalid;

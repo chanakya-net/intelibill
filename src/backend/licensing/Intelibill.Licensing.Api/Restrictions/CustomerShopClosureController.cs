@@ -22,40 +22,71 @@ public sealed class CustomerShopClosureController(IMessageBus bus) : ControllerB
     public async Task<IResult> CloseAsync([FromRoute] Guid shop)
     {
         var ct = HttpContext.RequestAborted;
-        var proof = MerchantDelegationRequest.Bind(HttpContext, null, ShopClosuresV1.ShopAction, HttpMethods.Post,
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            null,
+            ShopClosuresV1.ShopAction,
+            HttpMethods.Post,
             ShopClosuresV1.ShopPath(shop));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<ShopClosureRequestV1>(
-                Request, proof, ShopClosuresV1.BodyLimit, ct) is not { } input)
+
+            Request,
+            proof,
+            ShopClosuresV1.BodyLimit,
+            ct) is not { } input)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Answer(await bus.InvokeAsync<ErrorOr<ClosureSavedV1>>(new CloseShopCommand(proof, shop, input), ct));
+        return MerchantDelegationRequest.Respond(
+            HttpContext,
+            await bus.InvokeAsync<ErrorOr<ClosureSavedV1>>(
+            new CloseShopCommand(
+            proof,
+            shop,
+            input),
+            ct));
     }
 
     [HttpGet("account/{account:guid}/{affiliation:guid}")]
-    public async Task<IResult> ReadOwnerProposalAsync([FromRoute] Guid shop, [FromRoute] Guid account, [FromRoute] Guid affiliation)
+    public async Task<IResult> ReadOwnerProposalAsync(
+        [FromRoute] Guid shop,
+        [FromRoute] Guid account,
+        [FromRoute] Guid affiliation)
     {
-        var proof = MerchantDelegationRequest.ReadGetProof(HttpContext, null, ShopClosuresV1.OwnerProposal,
+        var proof = MerchantDelegationRequest.ReadGetProof(
+            HttpContext,
+            null,
+            ShopClosuresV1.OwnerProposal,
             ShopClosuresV1.OwnerPath(shop, account, affiliation));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Answer(await bus.InvokeAsync<ErrorOr<OwnerClosureProposalV1>>(
-                new ReadOwnerClosureProposalQuery(proof, account, shop, affiliation), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<OwnerClosureProposalV1>>(
+
+                new ReadOwnerClosureProposalQuery(proof, account, shop, affiliation),
+                HttpContext.RequestAborted));
     }
 
     [HttpPost("consent")]
     public async Task<IResult> RecordNoticeAsync([FromRoute] Guid shop)
     {
         var ct = HttpContext.RequestAborted;
-        var proof = MerchantDelegationRequest.Bind(HttpContext, null, ShopClosuresV1.OwnerNotice, HttpMethods.Post,
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            null,
+            ShopClosuresV1.OwnerNotice,
+            HttpMethods.Post,
             ShopClosuresV1.NoticePath(shop));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<OwnerClosureNoticeV1>(
-                Request, proof, ShopClosuresV1.BodyLimit, ct) is not { } notice)
+
+            Request,
+            proof,
+            ShopClosuresV1.BodyLimit,
+            ct) is not { } notice)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new RecordOwnerClosureNoticeCommand(proof, shop, notice);
-        return Answer(await bus.InvokeAsync<ErrorOr<OwnerClosureProposalV1>>(command, ct));
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<OwnerClosureProposalV1>>(command, ct));
     }
 
-    private IResult Answer<T>(ErrorOr<T> result) =>
-        result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Json(result.Value);
 }

@@ -19,7 +19,9 @@ namespace Intelibill.Licensing.Api.Notifications;
 public sealed class AdminLicenseNoticeController(IMessageBus bus) : ControllerBase
 {
     [HttpGet("notifications")]
-    public async Task<IResult> ReadPreviewAsync([FromRoute] Guid account, [FromQuery] Guid? after)
+    public async Task<IResult> ReadPreviewAsync(
+        [FromRoute] Guid account,
+        [FromQuery] Guid? after)
     {
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
@@ -28,7 +30,9 @@ public sealed class AdminLicenseNoticeController(IMessageBus bus) : ControllerBa
         var query = new ReadProviderLicenseNoticesQuery(caller, account, after);
         var result = await bus.InvokeAsync<ErrorOr<ProviderNotificationsPageV1>>(query, HttpContext.RequestAborted);
         return result.IsError
-            ? LicensingProblems.Problem(HttpContext, result.FirstError)
+            ? LicensingProblems.Problem(
+                HttpContext,
+                result.FirstError)
             : Results.Json(result.Value);
     }
 }

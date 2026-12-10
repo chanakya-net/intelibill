@@ -50,28 +50,40 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
     {
         var ct = HttpContext.RequestAborted;
         var body = await ReadVerifiedPostAsync<ApproveBillingContactRequestV1>(
-            account, LicenseNoticesV1.ContactApprove, LicenseNoticesV1.AccountContactsPath(account), ct);
+
+            account,
+            LicenseNoticesV1.ContactApprove,
+            LicenseNoticesV1.AccountContactsPath(account),
+            ct);
         if (body is not { } verified)
-            return Invalid();
+            return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new ApproveBillingContactCommand(verified.Proof, account, verified.Payload);
         var result = await bus.InvokeAsync<ErrorOr<BillingContactV1>>(command, ct);
         return result.IsError
-            ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError)
+            ? LicensingProblems.MerchantFailure(
+                HttpContext,
+                result.FirstError)
             : Results.Json(result.Value, statusCode: StatusCodes.Status201Created);
     }
 
     [HttpPost("accounts/{account:guid}/notice-contacts/{contactId:guid}/revoke")]
-    public async Task<IResult> RevokeContactByOwnerAsync([FromRoute] Guid account, [FromRoute] Guid contactId)
+    public async Task<IResult> RevokeContactByOwnerAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid contactId)
     {
         var ct = HttpContext.RequestAborted;
         var body = await ReadVerifiedPostAsync<RevokeBillingContactRequestV1>(
-            account, LicenseNoticesV1.ContactOwnerRevoke, LicenseNoticesV1.ContactOwnerRevokePath(account, contactId), ct);
+
+            account,
+            LicenseNoticesV1.ContactOwnerRevoke,
+            LicenseNoticesV1.ContactOwnerRevokePath(account, contactId),
+            ct);
         if (body is not { } verified)
-            return Invalid();
+            return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new RevokeBillingContactByOwnerCommand(verified.Proof, account, contactId, verified.Payload);
-        return Respond(await bus.InvokeAsync<ErrorOr<BillingContactV1>>(command, ct));
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<BillingContactV1>>(command, ct));
     }
 
     [HttpPost("notice-contacts/{contactId:guid}/consent")]
@@ -79,12 +91,16 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
     {
         var ct = HttpContext.RequestAborted;
         var body = await ReadVerifiedPostAsync<ConfirmBillingContactConsentRequestV1>(
-            null, LicenseNoticesV1.ContactSelfConsent, LicenseNoticesV1.ContactSelfConsentPath(contactId), ct);
+
+            null,
+            LicenseNoticesV1.ContactSelfConsent,
+            LicenseNoticesV1.ContactSelfConsentPath(contactId),
+            ct);
         if (body is not { } verified)
-            return Invalid();
+            return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new ConfirmBillingContactSelfConsentCommand(verified.Proof, contactId, verified.Payload);
-        return Respond(await bus.InvokeAsync<ErrorOr<BillingContactV1>>(command, ct));
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<BillingContactV1>>(command, ct));
     }
 
     [HttpPost("notice-contacts/{contactId:guid}/revoke")]
@@ -92,46 +108,83 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
     {
         var ct = HttpContext.RequestAborted;
         var body = await ReadVerifiedPostAsync<RevokeBillingContactRequestV1>(
-            null, LicenseNoticesV1.ContactSelfRevoke, LicenseNoticesV1.ContactSelfRevokePath(contactId), ct);
+
+            null,
+            LicenseNoticesV1.ContactSelfRevoke,
+            LicenseNoticesV1.ContactSelfRevokePath(contactId),
+            ct);
         if (body is not { } verified)
-            return Invalid();
+            return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new RevokeBillingContactByHolderCommand(verified.Proof, contactId, verified.Payload);
-        return Respond(await bus.InvokeAsync<ErrorOr<BillingContactV1>>(command, ct));
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<BillingContactV1>>(command, ct));
     }
 
-    private async Task<IResult> ReadShopAsync(Guid shop, Guid? after)
+    private async Task<IResult> ReadShopAsync(
+        Guid shop,
+        Guid? after)
     {
         var proof = MerchantDelegationRequest.ReadGetProof(
-            HttpContext, null, LicenseNoticesV1.ShopRead, LicenseNoticesV1.ShopNoticesPath(shop, after));
+
+            HttpContext,
+            null,
+            LicenseNoticesV1.ShopRead,
+            LicenseNoticesV1.ShopNoticesPath(shop, after));
         return proof is null
-            ? Invalid()
-            : Respond(await bus.InvokeAsync<ErrorOr<ShopLicenseNoticesV1>>(
-                new ReadShopLicenseNoticesQuery(proof, shop, after), HttpContext.RequestAborted));
+            ? MerchantDelegationRequest.Invalid(HttpContext)
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<ShopLicenseNoticesV1>>(
+
+                new ReadShopLicenseNoticesQuery(proof, shop, after),
+                HttpContext.RequestAborted));
     }
 
-    private async Task<IResult> ReadAccountAsync(Guid account, Guid? after)
+    private async Task<IResult> ReadAccountAsync(
+        Guid account,
+        Guid? after)
     {
         var proof = MerchantDelegationRequest.ReadGetProof(
-            HttpContext, account, LicenseNoticesV1.AccountRead, LicenseNoticesV1.AccountNoticesPath(account, after));
+
+            HttpContext,
+            account,
+            LicenseNoticesV1.AccountRead,
+            LicenseNoticesV1.AccountNoticesPath(account, after));
         return proof is null
-            ? Invalid()
-            : Respond(await bus.InvokeAsync<ErrorOr<AccountLicenseNoticesV1>>(
-                new ReadAccountLicenseNoticesQuery(proof, account, after), HttpContext.RequestAborted));
+            ? MerchantDelegationRequest.Invalid(HttpContext)
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<AccountLicenseNoticesV1>>(
+
+                new ReadAccountLicenseNoticesQuery(proof, account, after),
+                HttpContext.RequestAborted));
     }
 
-    private async Task<IResult> ListContactsAsync(Guid account, Guid? after)
+    private async Task<IResult> ListContactsAsync(
+        Guid account,
+        Guid? after)
     {
         var proof = MerchantDelegationRequest.ReadGetProof(
-            HttpContext, account, LicenseNoticesV1.ContactList, LicenseNoticesV1.AccountContactsPath(account, after));
+
+            HttpContext,
+            account,
+            LicenseNoticesV1.ContactList,
+            LicenseNoticesV1.AccountContactsPath(account, after));
         return proof is null
-            ? Invalid()
-            : Respond(await bus.InvokeAsync<ErrorOr<BillingContactsPageV1>>(
-                new ListBillingContactsQuery(proof, account, after), HttpContext.RequestAborted));
+            ? MerchantDelegationRequest.Invalid(HttpContext)
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<BillingContactsPageV1>>(
+
+                new ListBillingContactsQuery(proof, account, after),
+                HttpContext.RequestAborted));
     }
 
-    private async Task<(VerifiedBillingDelegation Proof, T Payload)?> ReadVerifiedPostAsync<T>(Guid? account,
-        string action, string path, CancellationToken ct) where T : class
+    private async Task<(VerifiedBillingDelegation Proof, T Payload)?> ReadVerifiedPostAsync<T>(
+        Guid? account,
+        string action,
+        string path,
+        CancellationToken ct) where T : class
     {
         var proof = HttpContext.Features.Get<VerifiedBillingDelegation>();
         if (proof is null
@@ -161,9 +214,5 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
         }
     }
 
-    private IResult Invalid() =>
-        LicensingProblems.MerchantProblem(HttpContext, StatusCodes.Status401Unauthorized, Errors.Billing.DelegationInvalid);
 
-    private IResult Respond<T>(ErrorOr<T> result) =>
-        result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Json(result.Value);
 }

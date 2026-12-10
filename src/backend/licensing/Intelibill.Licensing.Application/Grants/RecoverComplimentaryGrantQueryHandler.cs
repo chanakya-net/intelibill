@@ -12,7 +12,7 @@ public sealed class RecoverComplimentaryGrantQueryHandler(IComplimentaryGrantSto
         var (caller, account, operationKey) = query;
         return store.InTransactionAsync<ComplimentaryGrantResultV1>(async token =>
         {
-            if (await ComplimentaryGrantAuthority.AuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token)
+            if (await ComplimentaryGrantAuthority.LockProviderAndAuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token)
                 is { } denied)
                 return denied;
             if (account == Guid.Empty || operationKey == Guid.Empty) return Errors.Grant.OperationNotFound;

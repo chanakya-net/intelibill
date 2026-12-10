@@ -35,51 +35,33 @@ public sealed class ReadAccessAttentionQueryHandler(
             return grant.Errors;
         }
 
-        var selection = AccessAttentionSelection.Parse(request);
-        if (selection.IsError)
-        {
-            return selection.Errors;
-        }
-
-        if (selection.Value.Kind is { } requestedKind
-            && !grant.Value.AllowedKinds.Contains(requestedKind, StringComparer.Ordinal))
-        {
-            return Errors.Reporting.AccessDenied;
-        }
-
-        var cursor = AccessAttentionCursor.Decode(cursors.Protector, request.After, caller, selection.Value);
-        if (cursor.IsError)
-        {
-            return cursor.Errors;
-        }
-
-        if (cursor.Value is { } priorGrant && priorGrant.Capabilities != (int)grant.Value.Capabilities)
-        {
-            return Errors.Reporting.Restart;
-        }
+        var validated = ValidateSelectionAndCursor(caller, request, grant.Value);
+        if (validated.IsError)
+            return validated.Errors;
+        var (selection, cursor) = validated.Value;
 
         var evaluatedAt = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
         var filter = new AccessAttentionFilter(
             caller.AdminId,
             caller.SessionId,
-            selection.Value.Account,
-            selection.Value.Kind,
-            selection.Value.ItemId,
+            selection.Account,
+            selection.Kind,
+            selection.ItemId,
             evaluatedAt,
-            selection.Value.EndingWithinMinutes,
-            selection.Value.AckAgeMinutes);
+            selection.EndingWithinMinutes,
+            selection.AckAgeMinutes);
         var read = await reader.ReadSelectionAsync(filter, ct);
         if (read.IsError)
         {
             return read.Errors;
         }
 
-        if (cursor.Value is { } prior && !string.Equals(prior.Fence, read.Value.Fence, StringComparison.Ordinal))
+        if (cursor is { } prior && !string.Equals(prior.Fence, read.Value.Fence, StringComparison.Ordinal))
         {
             return Errors.Reporting.Restart;
         }
 
-        var rows = await reader.ReadPageAsync(filter, cursor.Value?.Last, selection.Value.Limit + 1, ct);
+        var rows = await reader.ReadPageAsync(filter, cursor?.Last, selection.Limit + 1, ct);
         if (rows.IsError)
         {
             return rows.Errors;
@@ -90,7 +72,38 @@ public sealed class ReadAccessAttentionQueryHandler(
             return Errors.Admin.SessionEnded;
         }
 
-        return Build(grant.Value, filter, selection.Value.Limit, read.Value, rows.Value);
+        return Build(grant.Value, filter, selection.Limit, read.Value, rows.Value);
+    }
+
+    private ErrorOr<(AccessAttentionSelection Selection, AccessAttentionCursor? Cursor)> ValidateSelectionAndCursor(
+        AdminSessionCaller caller,
+        AccessAttentionRequest request,
+        AccessAttentionGrant grant)
+    {
+        var selection = AccessAttentionSelection.Parse(request);
+        if (selection.IsError)
+        {
+            return selection.Errors;
+        }
+
+        if (selection.Value.Kind is { } requestedKind
+            && !grant.AllowedKinds.Contains(requestedKind, StringComparer.Ordinal))
+        {
+            return Errors.Reporting.AccessDenied;
+        }
+
+        var cursor = AccessAttentionCursor.Decode(cursors.Protector, request.After, caller, selection.Value);
+        if (cursor.IsError)
+        {
+            return cursor.Errors;
+        }
+
+        if (cursor.Value is { } priorGrant && priorGrant.Capabilities != (int)grant.Capabilities)
+        {
+            return Errors.Reporting.Restart;
+        }
+
+        return (selection.Value, cursor.Value);
     }
 
     private AccessAttentionV1 Build(

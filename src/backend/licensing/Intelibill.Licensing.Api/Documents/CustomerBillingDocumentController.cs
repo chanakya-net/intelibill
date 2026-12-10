@@ -19,35 +19,49 @@ namespace Intelibill.Licensing.Api.Documents;
 public sealed class CustomerBillingDocumentController(IMessageBus bus) : ControllerBase
 {
     [HttpGet]
-    public async Task<IResult> ListAsync([FromRoute] Guid account, [FromRoute] Guid order)
+    public async Task<IResult> ListAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid order)
     {
         var proof = ReadProof(account, BillingDocumentsV1.List, BillingDocumentsV1.ListPath(account, order));
         if (proof is null)
-            return Invalid();
+            return MerchantDelegationRequest.Invalid(HttpContext);
         var result = await bus.InvokeAsync<ErrorOr<BillingDocumentListV1>>(
-            new ListCustomerBillingDocumentsQuery(proof, account, order, null), HttpContext.RequestAborted);
+
+            new ListCustomerBillingDocumentsQuery(proof, account, order, null),
+            HttpContext.RequestAborted);
         return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
     [HttpGet("before/{beforeVersion:int}")]
-    public async Task<IResult> ListBeforeAsync([FromRoute] Guid account, [FromRoute] Guid order, [FromRoute] int beforeVersion)
+    public async Task<IResult> ListBeforeAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid order,
+        [FromRoute] int beforeVersion)
     {
         var proof = ReadProof(account, BillingDocumentsV1.List, BillingDocumentsV1.ListBeforePath(account, order, beforeVersion));
         if (proof is null)
-            return Invalid();
+            return MerchantDelegationRequest.Invalid(HttpContext);
         var result = await bus.InvokeAsync<ErrorOr<BillingDocumentListV1>>(
-            new ListCustomerBillingDocumentsQuery(proof, account, order, beforeVersion), HttpContext.RequestAborted);
+
+            new ListCustomerBillingDocumentsQuery(proof, account, order, beforeVersion),
+            HttpContext.RequestAborted);
         return result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
     [HttpGet("{version:guid}/content")]
-    public async Task<IResult> ContentAsync([FromRoute] Guid account, [FromRoute] Guid order, [FromRoute] Guid version)
+    public async Task<IResult> ContentAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid order,
+        [FromRoute] Guid version)
     {
         var proof = ReadProof(account, BillingDocumentsV1.Download, BillingDocumentsV1.ContentPath(account, order, version));
         if (proof is null)
-            return Invalid();
+            return MerchantDelegationRequest.Invalid(HttpContext);
         var result = await bus.InvokeAsync<ErrorOr<BillingDocumentContent>>(
-            new ReadCustomerBillingDocumentContentQuery(proof, account, order, version), HttpContext.RequestAborted);
+
+            new ReadCustomerBillingDocumentContentQuery(proof, account, order, version),
+            HttpContext.RequestAborted);
         if (result.IsError)
             return LicensingProblems.MerchantFailure(HttpContext, result.FirstError);
         Response.Headers.CacheControl = "no-store";
@@ -59,5 +73,4 @@ public sealed class CustomerBillingDocumentController(IMessageBus bus) : Control
     private VerifiedBillingDelegation? ReadProof(Guid account, string action, string path) =>
         MerchantDelegationRequest.ReadGetProof(HttpContext, account, action, path);
 
-    private IResult Invalid() => MerchantDelegationRequest.Invalid(HttpContext);
 }

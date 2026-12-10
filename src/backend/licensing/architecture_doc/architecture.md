@@ -53,7 +53,7 @@ under `tests/backend/licensing/integration/` hold them and are never re-recorded
 is framework plumbing: the health probes, the SignalR hubs (`BillingChangeHintsHub`, and in `Realtime/` the registered
 shop hub of `MapShopRegistrations` and the finance hub of `MapFinanceUpdates`) and the no-store branch for every
 `/internal/licensing/v1/customer` answer (`UseCustomerBillingNoStore`). `BusinessRouteDeclarationTests` fails when
-anything else is mapped outside a controller. Every route carries an authorization policy unless
+anything else is mapped outside a controller in Testing. Development also maps the OpenAPI document and Scalar. Every route carries an authorization policy unless
 `licensing-route-protocols.tsv` lists it with the protocol that admits its caller instead (setup proof, sign-in,
 invitation token, recovery proof, gateway signature, billing-contact proof, merchant signature or health probe);
 `LicensingRouteAuthorizationTests` holds the reason for each protocol. `LicensingHostRegistrationTests` fails if the
@@ -131,6 +131,10 @@ host registers the merchant's shop suspension, tenant rate limits or audit stora
   `ReconcilePaymentOperation` and `ProcessGatewayInboxOperation` run through `RunAsync`,
   `ApplyCapacityIncreaseOperation` and `PrepareBootstrapAdminOperation` (called by the `bootstrap-admin` command)
   through `PrepareAsync`, and `CataloguePublicationOperation` through `PrepareAsync` and `ConfirmAsync`.
+  `ReconcilePaymentOperation` also exposes `RunLeaseAsync`, `FulfilPaidOrderOperation`
+  exposes `RetryAsync`, and `ApplyCapacityIncreaseOperation` exposes `FundAsync`. `FinanceRevisionOperation` is the
+  non-dispatched workflow the finance hub calls through `FinanceRevisionAsync`; it uses `ApplicationClock` and a
+  scoped factory registration.
   Licensing.Application references no Wolverine type. Wolverine builds a handler from its constructor in a DI scope of
   its own (never the request's) and ignores service keys: a handler never takes a service that has keyed
   registrations, such as `TimeProvider`, but a registered wrapper (`SubscriptionStatusClocks`, `ApplicationClock` for
@@ -153,7 +157,10 @@ host registers the merchant's shop suspension, tenant rate limits or audit stora
   (`SubscriptionCancellationDetails`, `ClosureProposalViews`, `ClosureMerchantConsent`,
   `PaymentReviewRecoveryPreviews`, `PaymentConfirmationReads`, `ManualPaymentInputs`, `RefundApprovalReviews`). A
   static helper may take the store its handler already owns as an argument, as
-  `BillingDocumentRules.AcceptedOrderAsync` does; it never opens a transaction, takes a lock or saves. A store port
+  `BillingDocumentRules.AcceptedOrderAsync` does; it never opens a transaction or saves. The authority helpers `CoverageAdminAuthority`, `ReopeningAuthority`,
+  `SuspensionAuthority`, `TrialExtensionAuthority` and `ComplimentaryGrantAuthority` are the explicit locking
+  exception: `LockProviderAndAuthorizeAsync` takes provider identity and session locks before any account lock.
+  Keep that order when calling them; the remaining static projection/validation helpers take no locks. A store port
   declared in a handler class's file moves to a file of its own (`ICoverageSlotAssignmentStore`,
   `ICoverageReplacementStore`, `ICoverageTransferStore`). A handler that shared a transaction helper opens its own
   transaction in `Handle`, so the transaction stays in the top-level method. Local and parameter names that become
@@ -181,13 +188,13 @@ host registers the merchant's shop suspension, tenant rate limits or audit stora
   request (`RequestAborted`) keeps nothing and its key records it afterwards; an invoice upload
   (`CancellationToken.None`) still commits and its key replays.
 - **Failures**: a handler runs once. Its exception reaches `AdminRequestBoundary` and `ExceptionHandlingMiddleware`
-  unchanged. The shared `AddInteliBillWolverine` turns off Wolverine's own failure log and exception span events,
-  which would print the message and the exception text.
+  unchanged. The shared `AddInteliBillWolverine` suppresses detailed handler failure logs and exception span events,
+  which can print message members and exception text. Queued error-queue summaries still pass through the redactor.
 - **Telemetry**: a dispatch starts Wolverine's own activity under the request span, tagged with the message and handler
   type names, and records Wolverine's meters. Licensing's tracer subscribes to the Wolverine source, so the dispatch
   is a span of the request's trace; the meters are not collected. No exporter is configured yet.
-- **Generated code**: Production, and the Testing profile, load the handler classes `codegen write` compiled into the
-  API and refuse to start without one. Test hosts compile at run time unless the integration script generated them.
+- **Generated code**: Outside Development (including Production, Staging and Testing), hosts load the handler classes
+  `codegen write` compiled into the API and refuse to start without one. Test hosts compile at run time unless the integration script generated them.
   A generated class takes only the scope factory and locates every dependency from the message scope; it constructs
   nothing but the handler (`WolverineHandlerGraphTests`).
 
@@ -329,7 +336,7 @@ Merchant-side enforcement is described in the [merchant backend doc](../../intel
   sentinels in bodies, bearer tokens, signed headers, webhook payloads, queries and connection settings and find none in
   logs or spans.
 - The OpenAPI document and Scalar reference exist in Development only (`LicensingApiReference`). Routes under
-  `/internal` and the payment webhook are left out; every other operation names the policies that admit a caller.
+  `/internal` and the payment webhook are left out; other operations describe their admission: named policies for sessions, action-level gates for session-less callers.
 - `provider_audit_events` is append-only at the database level.
 - A shop registration grants nothing: it creates no affiliation, consent, trial or paid access, and reading
   the directory needs `ShopRegistrationsRead`.
@@ -340,3 +347,7 @@ Integration tests in `tests/backend/licensing/integration/` run real licensing a
 Testcontainers PostgreSQL. Playwright specs are in `tests/backend/licensing/browser/`, acceptance criteria in
 `tests/backend/licensing/acceptance/`, and the JSON contract fixtures shared with the merchant side in
 `tests/contracts/licensing/`. How to run them is in the [README](../README.md#build-run-test).
+
+The MVC body/header binding paths are intentionally retained as tested parity infrastructure even though current
+controllers read bounded bodies and headers themselves. Probe hosts exercise 415, JSON depth and typed header
+binding; a future action must still pass the explicit-source and JSON-consumption conventions before using them.

@@ -20,12 +20,19 @@ public sealed class CustomerSubscriptionStatusController(IMessageBus bus) : Cont
     [HttpGet("shops/{shop:guid}/status")]
     public async Task<IResult> ReadShopAsync([FromRoute] Guid shop)
     {
-        var proof = MerchantDelegationRequest.ReadGetProof(HttpContext, null, SubscriptionStatusV1.ShopRead,
+        var proof = MerchantDelegationRequest.ReadGetProof(
+            HttpContext,
+            null,
+            SubscriptionStatusV1.ShopRead,
             SubscriptionStatusV1.ShopPath(shop));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Respond(await bus.InvokeAsync<ErrorOr<ShopSubscriptionStatusV1>>(
-                new ReadCustomerShopStatusQuery(proof, shop), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<ShopSubscriptionStatusV1>>(
+
+                new ReadCustomerShopStatusQuery(proof, shop),
+                HttpContext.RequestAborted));
     }
 
     // The first page reads no cursor at all: unlike the other first pages, an after value in its query is not bound.
@@ -36,16 +43,23 @@ public sealed class CustomerSubscriptionStatusController(IMessageBus bus) : Cont
     public Task<IResult> ReadAccountAfterAsync([FromRoute] Guid account, [FromRoute] Guid after) =>
         ReadAccountPageAsync(account, after);
 
-    private async Task<IResult> ReadAccountPageAsync(Guid account, Guid? after)
+    private async Task<IResult> ReadAccountPageAsync(
+        Guid account,
+        Guid? after)
     {
-        var proof = MerchantDelegationRequest.ReadGetProof(HttpContext, account, SubscriptionStatusV1.AccountRead,
+        var proof = MerchantDelegationRequest.ReadGetProof(
+            HttpContext,
+            account,
+            SubscriptionStatusV1.AccountRead,
             SubscriptionStatusV1.AccountPath(account, after));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : Respond(await bus.InvokeAsync<ErrorOr<AccountSubscriptionStatusV1>>(
-                new ReadCustomerAccountStatusQuery(proof, account, after), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<AccountSubscriptionStatusV1>>(
+
+                new ReadCustomerAccountStatusQuery(proof, account, after),
+                HttpContext.RequestAborted));
     }
 
-    private IResult Respond<T>(ErrorOr<T> result) =>
-        result.IsError ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError) : Results.Json(result.Value);
 }

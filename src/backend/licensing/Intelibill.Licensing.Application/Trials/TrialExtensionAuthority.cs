@@ -11,8 +11,12 @@ namespace Intelibill.Licensing.Application.Trials;
 /// </summary>
 internal static class TrialExtensionAuthority
 {
-    internal static async Task<Error?> AuthorizeAsync(ITrialExtensionStore store, TimeProvider sessionClock,
-        AdminSessionCaller caller, bool recentMfa, CancellationToken ct)
+    internal static async Task<Error?> LockProviderAndAuthorizeAsync(
+        ITrialExtensionStore store,
+        TimeProvider sessionClock,
+        AdminSessionCaller caller,
+        bool recentMfa,
+        CancellationToken ct)
     {
         var (actor, session) = await store.LockProviderAsync(caller, ct);
         var now = sessionClock.GetUtcNow();

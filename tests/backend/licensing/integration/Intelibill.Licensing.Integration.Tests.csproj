@@ -13,6 +13,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../../shared/CapturingSpans.cs" Link="Observability/CapturingSpans.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Include="../../shared/IntegrationTestRuntime.cs" Link="IntegrationTestRuntime.cs" />
     <Compile Include="../../shared/FastPasswordHashing.cs" Link="FastPasswordHashing.cs" />
     <Compile Include="../../shared/RouteInventoryRows.cs" Link="RouteInventoryRows.cs" />

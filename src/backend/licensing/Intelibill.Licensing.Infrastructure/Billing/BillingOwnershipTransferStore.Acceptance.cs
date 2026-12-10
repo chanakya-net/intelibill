@@ -53,7 +53,12 @@ internal sealed partial class BillingOwnershipTransferStore
         await BillingChangeVersions.AccountAsync(db, proposal.AccountId, ct);
         await BillingChangeVersions.ActorAsync(db, proposal.OwnerActorId, ct);
         await BillingChangeVersions.ActorAsync(db, proof.ActorId, ct);
-        return new BillingOwnershipOutcomeV1(request.OperationKey, proposal.AccountId, transfer, now, MerchantBillingDelegationV1.OwnerRole);
+        return new BillingOwnershipOutcomeV1(
+            request.OperationKey,
+            proposal.AccountId,
+            transfer,
+            now,
+            MerchantBillingDelegationV1.OwnerRole);
     }
 
     public async Task<ErrorOr<BillingOwnershipOutcomeV1>> RecoverAcceptAsync(Guid key, CancellationToken ct) =>

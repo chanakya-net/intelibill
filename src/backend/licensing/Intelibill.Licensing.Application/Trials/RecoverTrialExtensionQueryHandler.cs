@@ -12,7 +12,7 @@ public sealed class RecoverTrialExtensionQueryHandler(ITrialExtensionStore store
         var (caller, account, shop, operationKey) = query;
         return store.InTransactionAsync<TrialExtensionResultV1>(async token =>
         {
-            if (await TrialExtensionAuthority.AuthorizeAsync(store, clocks.Session, caller, true, token) is { } denied)
+            if (await TrialExtensionAuthority.LockProviderAndAuthorizeAsync(store, clocks.Session, caller, true, token) is { } denied)
                 return denied;
             await store.EnterAsync(caller.AdminId, account, token);
             var receipt = await store.ReadAsync(account, operationKey, token);

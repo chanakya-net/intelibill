@@ -6,6 +6,7 @@ public sealed class ResponseObserverTests
 {
     private static readonly string[] BeforeSecond = ["fault hook", "first"];
     private static readonly string[] Completed = ["fault hook", "first", "second"];
+
     [Fact]
     public async Task Every_observer_finishes_before_the_response_is_returned()
     {

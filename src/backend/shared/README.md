@@ -56,3 +56,7 @@ The merchant API unit tests (`Logging/` and `Middleware/ExceptionHandlingMiddlew
   response more informative; see the invariants in the architecture doc.
 - Adding a shared project means adding it to all three `.slnx` files and to the restore `COPY`
   lines of the `Dockerfile` and `Dockerfile.migrate` of both backends.
+
+The shared Wolverine setup uses the built-in message-failure log-level policy: detailed handler logs and exception
+span events are suppressed, while queued error-queue summaries still pass through redaction. Handlers compile at run
+time only in Development; every other environment requires pre-generated code in its own API assembly.

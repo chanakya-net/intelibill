@@ -59,7 +59,15 @@ internal sealed partial class ShopAffiliationStore
                 : Errors.Billing.AffiliationConflict;
 
         var now = Now;
-        var eligible = authorized && !await ClosureStore.AccountClosedAsync(db, decision.AccountId, ct) && (decision.TermId is not { } term || await CanAssignAsync(decision.AccountId, term, now, ct, decision.RequestId));
+        var eligible = authorized && !await ClosureStore.AccountClosedAsync(
+            db,
+            decision.AccountId,
+            ct) && (decision.TermId is not { } term || await CanAssignAsync(
+            decision.AccountId,
+            term,
+            now,
+            ct,
+            decision.RequestId));
         var applied = eligible && await InsertAffiliationAsync(decision, now, ct);
         var status = applied ? "Applied" : "NeedsReview";
         var inserted = await db.Database.ExecuteSqlAsync($"""

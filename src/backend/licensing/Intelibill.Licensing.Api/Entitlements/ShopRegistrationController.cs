@@ -33,6 +33,7 @@ public sealed class ShopRegistrationController(LicensingEntitlementTransport tra
             if (shop?.IsValid() != true)
                 return Results.BadRequest();
             var receipt = await bus.InvokeAsync<ErrorOr<ShopRegistrationReceiptV1>>(
+
                 new ReceiveShopRegistrationCommand(shop, proof.Digest),
                 HttpContext.RequestAborted);
             return receipt.IsError ? Results.Conflict() : Results.Json(receipt.Value);

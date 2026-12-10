@@ -19,7 +19,10 @@ namespace Intelibill.Licensing.Api.Catalogue;
 /// </summary>
 [Route("api/admin")]
 [Authorize(Policy = ProviderSessions.CataloguePolicy)]
-public sealed class CataloguePublicationController(IMessageBus bus, AdminSignInHttp http, TimeProvider clock)
+public sealed class CataloguePublicationController(
+    IMessageBus bus,
+    AdminSignInHttp http,
+    TimeProvider clock)
     : ControllerBase
 {
     private const string Trial = "trial-policy/versions/{versionId:guid}";

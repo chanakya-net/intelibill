@@ -22,12 +22,15 @@ public sealed class ReopeningController(IMessageBus bus, AdminSignInHttp http) :
     private const int MaxRequestBytes = 16 * 1024;
 
     [HttpPost("preview")]
-    public async Task<IResult> PreviewAsync([FromRoute] Guid account, [FromRoute] Guid closure, [FromRoute] Guid shop)
+    public async Task<IResult> PreviewAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid closure,
+        [FromRoute] Guid shop)
     {
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await ProviderConsoleWrites.ReadAsync<PreviewRequest>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
-        if (!MatchesSession(HttpContext, body.Caller!))
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!))
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
         var command = new PreviewReopeningCommand(body.Caller!, account, closure, shop);
         var result = await bus.InvokeAsync<ErrorOr<ReopeningImpact>>(command, HttpContext.RequestAborted);
@@ -37,12 +40,15 @@ public sealed class ReopeningController(IMessageBus bus, AdminSignInHttp http) :
     }
 
     [HttpPost]
-    public async Task<IResult> ReviewAsync([FromRoute] Guid account, [FromRoute] Guid closure, [FromRoute] Guid shop)
+    public async Task<IResult> ReviewAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid closure,
+        [FromRoute] Guid shop)
     {
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await ProviderConsoleWrites.ReadAsync<ReviewReopeningCommand>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
-        if (!MatchesSession(HttpContext, body.Caller!))
+        if (!ProviderConsoleRequests.MatchesSession(HttpContext, body.Caller!))
             return LicensingProblems.Problem(HttpContext, Errors.Admin.SessionEnded);
         var command = new ConfirmReopeningCommand(body.Caller!, account, closure, shop, body.Value);
         // The review completes even if the client disconnects, so a confirmed change is never half-applied: it ignores
@@ -52,10 +58,6 @@ public sealed class ReopeningController(IMessageBus bus, AdminSignInHttp http) :
         Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value.Decision, statusCode: result.Value.Created ? 201 : 200);
     }
-
-    private static bool MatchesSession(HttpContext context, AdminSessionCaller caller) =>
-        !context.Request.Headers.TryGetValue("X-Admin-Session", out var header) ||
-        Guid.TryParse(header.ToString(), out var session) && session == caller.SessionId;
 
     private sealed record PreviewRequest;
 }

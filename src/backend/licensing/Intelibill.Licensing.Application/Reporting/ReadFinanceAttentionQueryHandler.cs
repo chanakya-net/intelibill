@@ -41,6 +41,55 @@ public sealed class ReadFinanceAttentionQueryHandler(
             return Errors.Reporting.FinanceDenied;
         }
 
+        var validated = ValidateSelectionAndCursor(caller, request);
+        if (validated.IsError)
+            return validated.Errors;
+        var (selection, cursor) = validated.Value;
+
+        var targetPolicy = targets.Policy.Read();
+        if (cursor is { } priorPolicy && !priorPolicy.MatchesPolicy(targetPolicy))
+        {
+            return Errors.Reporting.Restart;
+        }
+
+        var evaluatedAt = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
+        var filter = new FinanceAttentionFilter(
+            caller.AdminId,
+            caller.SessionId,
+            selection.Account,
+            selection.Kind,
+            evaluatedAt,
+            targetPolicy);
+        var read = await reader.ReadSelectionAsync(filter, ct);
+        if (read.IsError)
+        {
+            return read.Errors;
+        }
+
+        if (cursor is { } prior && !string.Equals(prior.Fence, read.Value.Fence, StringComparison.Ordinal))
+        {
+            return Errors.Reporting.Restart;
+        }
+
+        var rows = await reader.ReadPageAsync(filter, cursor?.Last, selection.Limit + 1, ct);
+        if (rows.IsError)
+        {
+            return rows.Errors;
+        }
+
+        // A session that ended while the query waited never receives the finance rows it gathered.
+        if (clocks.Session.GetUtcNow() >= grant.Value.Deadline)
+        {
+            return Errors.Admin.SessionEnded;
+        }
+
+        return Build(filter, selection.Limit, read.Value, rows.Value);
+    }
+
+    private ErrorOr<(FinanceAttentionSelection Selection, FinanceAttentionCursor? Cursor)> ValidateSelectionAndCursor(
+        AdminSessionCaller caller,
+        FinanceAttentionRequest request)
+    {
         var selection = FinanceAttentionSelection.Parse(request);
         if (selection.IsError)
         {
@@ -53,44 +102,7 @@ public sealed class ReadFinanceAttentionQueryHandler(
             return cursor.Errors;
         }
 
-        var targetPolicy = targets.Policy.Read();
-        if (cursor.Value is { } priorPolicy && !priorPolicy.MatchesPolicy(targetPolicy))
-        {
-            return Errors.Reporting.Restart;
-        }
-
-        var evaluatedAt = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
-        var filter = new FinanceAttentionFilter(
-            caller.AdminId,
-            caller.SessionId,
-            selection.Value.Account,
-            selection.Value.Kind,
-            evaluatedAt,
-            targetPolicy);
-        var read = await reader.ReadSelectionAsync(filter, ct);
-        if (read.IsError)
-        {
-            return read.Errors;
-        }
-
-        if (cursor.Value is { } prior && !string.Equals(prior.Fence, read.Value.Fence, StringComparison.Ordinal))
-        {
-            return Errors.Reporting.Restart;
-        }
-
-        var rows = await reader.ReadPageAsync(filter, cursor.Value?.Last, selection.Value.Limit + 1, ct);
-        if (rows.IsError)
-        {
-            return rows.Errors;
-        }
-
-        // A session that ended while the query waited never receives the finance rows it gathered.
-        if (clocks.Session.GetUtcNow() >= grant.Value.Deadline)
-        {
-            return Errors.Admin.SessionEnded;
-        }
-
-        return Build(filter, selection.Value.Limit, read.Value, rows.Value);
+        return (selection.Value, cursor.Value);
     }
 
     private FinanceAttentionV1 Build(

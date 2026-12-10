@@ -6,14 +6,14 @@ namespace Intelibill.Licensing.Application.Restrictions;
 
 /// <summary>One recorded suspension of an account, for Support or a Security Administrator.</summary>
 public sealed class ReadSuspensionQueryHandler(ISuspensionStore store, ISubscriptionStatusStore transactions,
-    ApplicationClock clock)
+    SubscriptionStatusClocks clocks)
 {
     public Task<ErrorOr<SuspensionStatus>> Handle(ReadSuspensionQuery query, CancellationToken ct)
     {
         var (caller, account, id) = query;
         return transactions.InProviderTransactionAsync<SuspensionStatus>(async token =>
         {
-            var authority = await SuspensionAuthority.AuthorizeAsync(transactions, clock.Time, caller, write: false,
+            var authority = await SuspensionAuthority.LockProviderAndAuthorizeAsync(transactions, clocks.Session, caller, write: false,
                 recentMfa: false, token);
             if (authority.IsError) return authority.Errors;
             await transactions.UseAccountAsync(account, token);

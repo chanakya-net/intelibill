@@ -40,7 +40,9 @@ public sealed class AdminCapabilitiesController(IMessageBus bus, AdminSignInHttp
         if (origin is null || ProviderSessions.ReadCaller(User) is not { } caller
             || !http.AcceptsMutation(HttpContext, origin))
         {
-            await AdminAuditAccessDeniedHandler.RecordAsync(HttpContext, BootstrapAuditAction.AdminCapabilitiesDenied,
+            await AdminAuditAccessDeniedHandler.RecordAsync(
+                HttpContext,
+                BootstrapAuditAction.AdminCapabilitiesDenied,
                 AuditReason.RequestRejected);
             return InvitationRequestGate.Refused(HttpContext);
         }

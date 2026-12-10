@@ -24,7 +24,12 @@ public sealed class GrantComplimentaryAccessCommandHandler(IComplimentaryGrantSt
     private async Task<ErrorOr<ComplimentaryGrantOutcome>> GrantAsync(AdminSessionCaller caller, Guid account,
         ConfirmComplimentaryGrantV1? request, CancellationToken token)
     {
-        if (await ComplimentaryGrantAuthority.AuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token) is { } denied)
+        if (await ComplimentaryGrantAuthority.LockProviderAndAuthorizeAsync(
+            store,
+            clocks.Session,
+            caller,
+            recentMfa: true,
+            token) is { } denied)
             return denied;
         var facts = Validate(account, request);
         if (facts is null) return Errors.Grant.Invalid;
@@ -33,7 +38,12 @@ public sealed class GrantComplimentaryAccessCommandHandler(IComplimentaryGrantSt
         await store.EnterAsync(caller.AdminId, account, token);
         await store.LockAccountAsync(account, token);
         await store.LockShopsAsync(facts.ShopIds, token);
-        if (await ComplimentaryGrantAuthority.AuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token) is { } expired)
+        if (await ComplimentaryGrantAuthority.LockProviderAndAuthorizeAsync(
+            store,
+            clocks.Session,
+            caller,
+            recentMfa: true,
+            token) is { } expired)
             return expired;
         if (await store.ReadAsync(account, request.OperationKey, token) is { } previous)
             return previous.AdminId == caller.AdminId && previous.PayloadDigest == digest
@@ -53,7 +63,12 @@ public sealed class GrantComplimentaryAccessCommandHandler(IComplimentaryGrantSt
             caller.SessionId, facts, request.ExpectedVersion, request.SourceHash!, digest, source.Value.At, source.Value.Shops,
             source.Value.PaidTermId);
         await store.SaveAsync(grant, token);
-        if (await ComplimentaryGrantAuthority.AuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token) is { } lost)
+        if (await ComplimentaryGrantAuthority.LockProviderAndAuthorizeAsync(
+            store,
+            clocks.Session,
+            caller,
+            recentMfa: true,
+            token) is { } lost)
             return lost;
         return new ComplimentaryGrantOutcome(ComplimentaryGrantSource.Result(grant), Created: true);
     }

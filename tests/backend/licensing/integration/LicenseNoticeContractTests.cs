@@ -30,13 +30,14 @@ public sealed class LicenseNoticeContractTests(LicensingPostgreSqlFixture databa
         var owner = await SignInAsync(fixture.Hosts, ShopRole.Owner);
         var account = await CreateAccountAsync(owner.Client);
         var observed = new List<JsonObject>();
-        fixture.Transport.AfterCommit = async (request, response, ct) =>
+        async Task ObserveAsync(HttpRequestMessage request, HttpResponseMessage response, CancellationToken ct)
         {
             if (request.RequestUri?.AbsolutePath.Contains("/notice", StringComparison.Ordinal) != true)
                 return;
             await response.Content.LoadIntoBufferAsync(ct);
             observed.Add(await AdministrationAnswers.CaptureAsync(response));
-        };
+        }
+        fixture.Transport.ResponseObserved += ObserveAsync;
 
         var accounts = $"/api/billing/accounts/{account:D}";
         await MatchAsync(observed, "shop notices", () => owner.Client.GetAsync($"/api/licensing/shops/{owner.ShopId:D}/notices"));
@@ -61,7 +62,7 @@ public sealed class LicenseNoticeContractTests(LicensingPostgreSqlFixture databa
         await MatchAsync(observed, "contact revoked by owner", () => owner.Client.PostAsJsonAsync(
             $"{accounts}/notice-contacts/{second.GetProperty("contactId").GetGuid():D}/revoke",
             new RevokeBillingContactRequestV1(Guid.NewGuid())));
-        fixture.Transport.AfterCommit = null;
+        fixture.Transport.ResponseObserved -= ObserveAsync;
 
         await MatchProviderPreviewAsync(fixture, account);
     }

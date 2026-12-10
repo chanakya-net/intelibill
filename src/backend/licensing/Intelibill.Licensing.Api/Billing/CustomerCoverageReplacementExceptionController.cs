@@ -19,40 +19,73 @@ public sealed class CustomerCoverageReplacementExceptionController(IMessageBus b
     private const string Exceptions = "subscriptions/{term:guid}/coverage-replacement-exceptions";
 
     [HttpGet("coverage-replacement-exceptions/{shop:guid}/{exceptionId:guid}/owner")]
-    public async Task<IResult> ReadForOwnerAsync([FromRoute] Guid account, [FromRoute] Guid shop, [FromRoute] Guid exceptionId)
+    public async Task<IResult> ReadForOwnerAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid shop,
+        [FromRoute] Guid exceptionId)
     {
-        var proof = MerchantDelegationRequest.BindEmpty(HttpContext, null, CoverageReplacementExceptionsV1.OwnerRead,
-            HttpMethods.Get, CoverageReplacementExceptionsV1.OwnerPath(account, shop, exceptionId));
+        var proof = MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            null,
+            CoverageReplacementExceptionsV1.OwnerRead,
+            HttpMethods.Get,
+            CoverageReplacementExceptionsV1.OwnerPath(account, shop, exceptionId));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageReplacementExceptionV1>>(
-                new ReadCoverageReplacementExceptionForOwnerQuery(proof, account, shop, exceptionId), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<CoverageReplacementExceptionV1>>(
+
+                new ReadCoverageReplacementExceptionForOwnerQuery(proof, account, shop, exceptionId),
+                HttpContext.RequestAborted));
     }
 
     [HttpPost(Exceptions)]
-    public async Task<IResult> RequestAsync([FromRoute] Guid account, [FromRoute] Guid term)
+    public async Task<IResult> RequestAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid term)
     {
         var ct = HttpContext.RequestAborted;
-        var proof = MerchantDelegationRequest.Bind(HttpContext, account, CoverageReplacementExceptionsV1.Request,
-            HttpMethods.Post, CoverageReplacementExceptionsV1.Path(account, term));
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            account,
+            CoverageReplacementExceptionsV1.Request,
+            HttpMethods.Post,
+            CoverageReplacementExceptionsV1.Path(account, term));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<RequestCoverageReplacementExceptionV1>(
-                Request, proof, CoverageReplacementExceptionsV1.MaxRequestBytes, ct) is not { } body)
+
+            Request,
+            proof,
+            CoverageReplacementExceptionsV1.MaxRequestBytes,
+            ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new RequestCoverageReplacementExceptionCommand(proof, account, term, body);
-        return MerchantDelegationRequest.Respond(HttpContext,
+        return MerchantDelegationRequest.Respond(
+            HttpContext,
             await bus.InvokeAsync<ErrorOr<CoverageReplacementExceptionV1>>(command, ct));
     }
 
     [HttpGet(Exceptions + "/operations/{key:guid}")]
-    public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid term, [FromRoute] Guid key)
+    public async Task<IResult> RecoverAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid term,
+        [FromRoute] Guid key)
     {
-        var proof = MerchantDelegationRequest.BindEmpty(HttpContext, account, CoverageReplacementExceptionsV1.Recover,
-            HttpMethods.Get, CoverageReplacementExceptionsV1.RecoverPath(account, term, key));
+        var proof = MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            account,
+            CoverageReplacementExceptionsV1.Recover,
+            HttpMethods.Get,
+            CoverageReplacementExceptionsV1.RecoverPath(account, term, key));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageReplacementExceptionV1>>(
-                new RecoverCoverageReplacementExceptionQuery(proof, account, term, key), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<CoverageReplacementExceptionV1>>(
+
+                new RecoverCoverageReplacementExceptionQuery(proof, account, term, key),
+                HttpContext.RequestAborted));
     }
 
     /// <summary>The first page; a page number in the query binds as it did, and the proof then refuses the query.</summary>
@@ -64,14 +97,24 @@ public sealed class CustomerCoverageReplacementExceptionController(IMessageBus b
     public Task<IResult> ReadPageAsync([FromRoute] Guid account, [FromRoute] Guid term, [FromRoute] int page) =>
         ReadExceptionsAsync(account, term, page);
 
-    private async Task<IResult> ReadExceptionsAsync(Guid account, Guid term, int page)
+    private async Task<IResult> ReadExceptionsAsync(
+        Guid account,
+        Guid term,
+        int page)
     {
-        var proof = MerchantDelegationRequest.BindEmpty(HttpContext, account, CoverageReplacementExceptionsV1.Read,
-            HttpMethods.Get, CoverageReplacementExceptionsV1.ReadPath(account, term, page));
+        var proof = MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            account,
+            CoverageReplacementExceptionsV1.Read,
+            HttpMethods.Get,
+            CoverageReplacementExceptionsV1.ReadPath(account, term, page));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext,
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
                 await bus.InvokeAsync<ErrorOr<CoverageReplacementExceptionPreviewV1>>(
-                    new ReadCoverageReplacementExceptionsQuery(proof, account, term, page), HttpContext.RequestAborted));
+
+                    new ReadCoverageReplacementExceptionsQuery(proof, account, term, page),
+                    HttpContext.RequestAborted));
     }
 }

@@ -21,37 +21,66 @@ public sealed class ShopAffiliationController(IMessageBus bus) : ControllerBase
     [HttpGet]
     public async Task<IResult> ListAsync([FromRoute] Guid account)
     {
-        var proof = MerchantDelegationRequest.BindEmpty(HttpContext, account, ShopAffiliationsV1.Read, HttpMethods.Get,
+        var proof = MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            account,
+            ShopAffiliationsV1.Read,
+            HttpMethods.Get,
             ShopAffiliationsV1.AccountPath(account));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<AccountAffiliationsV1>>(
-                new ListShopAffiliationsQuery(proof, account), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<AccountAffiliationsV1>>(
+
+                new ListShopAffiliationsQuery(proof, account),
+                HttpContext.RequestAborted));
     }
 
     [HttpPost]
     public async Task<IResult> RequestAsync([FromRoute] Guid account)
     {
         var ct = HttpContext.RequestAborted;
-        var proof = MerchantDelegationRequest.Bind(HttpContext, account, ShopAffiliationsV1.Request, HttpMethods.Post,
+        var proof = MerchantDelegationRequest.Bind(
+            HttpContext,
+            account,
+            ShopAffiliationsV1.Request,
+            HttpMethods.Post,
             ShopAffiliationsV1.AccountPath(account));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<RequestShopAffiliationV1>(
-                Request, proof, RequestBodyBytes, ct) is not { } body)
+
+            Request,
+            proof,
+            RequestBodyBytes,
+            ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         var command = new RequestShopAffiliationCommand(proof, account, body);
-        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ShopAffiliationRequestV1>>(command, ct),
+        return MerchantDelegationRequest.Respond(
+            HttpContext,
+            await bus.InvokeAsync<ErrorOr<ShopAffiliationRequestV1>>(command, ct),
             StatusCodes.Status201Created);
     }
 
     [HttpGet("{shop:guid}/{request:guid}/owner")]
-    public async Task<IResult> ReadForOwnerAsync([FromRoute] Guid account, [FromRoute] Guid shop, [FromRoute] Guid request)
+    public async Task<IResult> ReadForOwnerAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid shop,
+        [FromRoute] Guid request)
     {
-        var proof = MerchantDelegationRequest.BindEmpty(HttpContext, null, ShopAffiliationsV1.OwnerRead, HttpMethods.Get,
+        var proof = MerchantDelegationRequest.BindEmpty(
+            HttpContext,
+            null,
+            ShopAffiliationsV1.OwnerRead,
+            HttpMethods.Get,
             ShopAffiliationsV1.OwnerPath(account, shop, request));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ShopAffiliationRequestV1>>(
-                new ReadShopAffiliationForOwnerQuery(proof, account, shop, request), HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<ShopAffiliationRequestV1>>(
+
+                new ReadShopAffiliationForOwnerQuery(proof, account, shop, request),
+                HttpContext.RequestAborted));
     }
 }

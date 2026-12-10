@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Application.Common.Errors;
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Http;
@@ -22,32 +23,47 @@ public sealed class AdminBillingDocumentController(IMessageBus bus, AdminSignInH
     [HttpGet]
     public async Task<IResult> ReadAsync([FromRoute] Guid account, [FromRoute] Guid order) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<BillingDocumentList>>(
-                new ReadBillingDocumentsQuery(caller, account, order, null), HttpContext.RequestAborted))
+            ? Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<BillingDocumentList>>(
+
+                new ReadBillingDocumentsQuery(caller, account, order, null),
+                HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 
     [HttpGet("before/{beforeVersion:int}")]
     public async Task<IResult> ReadBeforeAsync([FromRoute] Guid account, [FromRoute] Guid order, [FromRoute] int beforeVersion) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<BillingDocumentList>>(
-                new ReadBillingDocumentsQuery(caller, account, order, beforeVersion), HttpContext.RequestAborted))
+            ? Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<BillingDocumentList>>(
+
+                new ReadBillingDocumentsQuery(caller, account, order, beforeVersion),
+                HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 
     [HttpPost("preview")]
-    public async Task<IResult> PreviewAsync([FromRoute] Guid account, [FromRoute] Guid order)
+    public async Task<IResult> PreviewAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid order)
     {
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
-        var body = await ProviderConsoleWrites.ReadAsync<BillingDocumentMetadata>(HttpContext,
+        var body = await ProviderConsoleWrites.ReadAsync<BillingDocumentMetadata>(
+            HttpContext,
             BillingDocumentMultipart.CommandLimit);
         if (body.Refusal is not null) return body.Refusal;
         var preview = await bus.InvokeAsync<ErrorOr<BillingDocumentPreview>>(
-            new PreviewBillingDocumentUploadCommand(caller, account, order, body.Value), HttpContext.RequestAborted);
+
+            new PreviewBillingDocumentUploadCommand(caller, account, order, body.Value),
+            HttpContext.RequestAborted);
         return preview.IsError ? Problem(HttpContext, preview.FirstError) : Respond(HttpContext, preview);
     }
 
     [HttpPost]
-    public async Task<IResult> UploadAsync([FromRoute] Guid account, [FromRoute] Guid order)
+    public async Task<IResult> UploadAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid order)
     {
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
@@ -57,29 +73,39 @@ public sealed class AdminBillingDocumentController(IMessageBus bus, AdminSignInH
         // A started upload completes even if the client disconnects, so a confirmed change is never half-applied: it
         // ignores the request token.
         var result = await bus.InvokeAsync<ErrorOr<BillingDocumentUpload>>(
+
             new UploadBillingDocumentCommand(caller, account, order, input.Command, input.FileName, input.Content),
             CancellationToken.None);
-        return result.IsError ? Problem(HttpContext, result.FirstError)
+        return result.IsError ? Problem(
+            HttpContext,
+            result.FirstError)
             : Respond<BillingDocumentVersionView>(HttpContext, result.Value.Document, result.Value.Created ? 201 : 200);
     }
 
     [HttpPost("{predecessor:guid}/supersede/preview")]
-    public async Task<IResult> PreviewSupersedeAsync([FromRoute] Guid account, [FromRoute] Guid order,
+    public async Task<IResult> PreviewSupersedeAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid order,
         [FromRoute] Guid predecessor)
     {
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
-        var body = await ProviderConsoleWrites.ReadAsync<SupersedeBillingDocumentMetadata>(HttpContext,
+        var body = await ProviderConsoleWrites.ReadAsync<SupersedeBillingDocumentMetadata>(
+            HttpContext,
             BillingDocumentMultipart.SupersedeCommandLimit);
         if (body.Refusal is not null) return body.Refusal;
         var preview = await bus.InvokeAsync<ErrorOr<BillingDocumentSupersessionPreview>>(
+
             new PreviewBillingDocumentSupersessionCommand(caller, account, order, predecessor, body.Value),
             HttpContext.RequestAborted);
         return preview.IsError ? Problem(HttpContext, preview.FirstError) : Respond(HttpContext, preview);
     }
 
     [HttpPost("{predecessor:guid}/supersede")]
-    public async Task<IResult> SupersedeAsync([FromRoute] Guid account, [FromRoute] Guid order, [FromRoute] Guid predecessor)
+    public async Task<IResult> SupersedeAsync(
+        [FromRoute] Guid account,
+        [FromRoute] Guid order,
+        [FromRoute] Guid predecessor)
     {
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
@@ -89,25 +115,42 @@ public sealed class AdminBillingDocumentController(IMessageBus bus, AdminSignInH
         // A started correction completes even if the client disconnects, so a confirmed change is never half-applied:
         // it ignores the request token.
         var result = await bus.InvokeAsync<ErrorOr<BillingDocumentUpload>>(
-            new SupersedeBillingDocumentCommand(caller, account, order, predecessor, input.Command, input.FileName,
+
+            new SupersedeBillingDocumentCommand(
+                caller,
+                account,
+                order,
+                predecessor,
+                input.Command,
+                input.FileName,
                 input.Content),
             CancellationToken.None);
-        return result.IsError ? Problem(HttpContext, result.FirstError)
+        return result.IsError ? Problem(
+            HttpContext,
+            result.FirstError)
             : Respond<BillingDocumentVersionView>(HttpContext, result.Value.Document, result.Value.Created ? 201 : 200);
     }
 
     [HttpGet("operations/{operationKey:guid}")]
     public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid order, [FromRoute] Guid operationKey) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<BillingDocumentVersionView>>(
-                new RecoverBillingDocumentUploadQuery(caller, account, order, operationKey), HttpContext.RequestAborted))
+            ? Respond(
+                HttpContext,
+                await bus.InvokeAsync<ErrorOr<BillingDocumentVersionView>>(
+
+                new RecoverBillingDocumentUploadQuery(caller, account, order, operationKey),
+                HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 
     // Size and media type refusals keep their own statuses; every other refusal answers as the catalogue maps it.
     private static IResult Problem(HttpContext context, Error error) => error.Code switch
     {
-        "BillingDocument.TooLarge" => LicensingProblems.Problem(context, 413, error.Code, error.Description),
-        "BillingDocument.MediaTypeUnsupported" => LicensingProblems.Problem(context, 415, error.Code, error.Description),
+        _ when error.Code == Errors.BillingDocument.TooLarge.Code => LicensingProblems.Problem(context, 413, error.Code, error.Description),
+        _ when error.Code == Errors.BillingDocument.MediaTypeUnsupported.Code => LicensingProblems.Problem(
+            context,
+            415,
+            error.Code,
+            error.Description),
         _ => LicensingProblems.Problem(context, error),
     };
 }

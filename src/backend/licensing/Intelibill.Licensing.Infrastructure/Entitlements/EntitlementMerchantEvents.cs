@@ -108,7 +108,8 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
             "Reserved" => ack.Phase == ReductionTransportV1.ReserveKind && ack.Reason is null,
             "Applied" => ack.Phase == ReductionTransportV1.ConsumeKind && ack.Reason is null,
             "NeedsResolution" => ack.Phase is ReductionTransportV1.ReserveKind or ReductionTransportV1.ConsumeKind &&
-                ack.Reason is "MemberCapacityExceeded" or "ReservationExpired" or "ReservationChanged" or "ReservationBusy" or "SourceChanged",
+                ack.Reason is "MemberCapacityExceeded" or "ReservationExpired" or "ReservationChanged"
+                    or "ReservationBusy" or "SourceChanged",
             "NeedsReview" => ack.Phase is ReductionTransportV1.ReserveKind or ReductionTransportV1.ConsumeKind &&
                 ack.Reason is "SourceChanged" or "ReservationChanged" or "ReservationExpired" or "ReservationBusy",
             _ => false,

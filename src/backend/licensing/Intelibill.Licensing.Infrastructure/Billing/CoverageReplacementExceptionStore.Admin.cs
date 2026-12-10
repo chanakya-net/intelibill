@@ -38,7 +38,8 @@ internal sealed partial class CoverageReplacementExceptionStore
         {
             return Errors.Coverage.ExceptionChanged;
         }
-        catch (Exception error) when (error is NpgsqlException or TimeoutException or InvalidOperationException { InnerException: NpgsqlException })
+        catch (Exception error) when (error is NpgsqlException or TimeoutException
+            or InvalidOperationException { InnerException: NpgsqlException })
         {
             ct.ThrowIfCancellationRequested();
             LogUnavailable(logger, SqlState(error) ?? error.GetType().Name);
@@ -272,7 +273,12 @@ internal sealed partial class CoverageReplacementExceptionStore
         if (row.IncomingActiveMembers > row.MemberAllowance) reasons.Add("MemberCapacityExceeded");
         if (now >= row.PaidCutoverAt) reasons.Add("PaidCutoverElapsed");
         if (now >= row.ExpiresAt || now >= row.NormalRenewalAt) reasons.Add("ProposalExpired");
-        if (live.Source is null || ScheduledChangeValidator.ValidateSource(live.Source, now, row.Capacity, row.MemberAllowance, row.NormalRenewalAt) is not null)
+        if (live.Source is null || ScheduledChangeValidator.ValidateSource(
+            live.Source,
+            now,
+            row.Capacity,
+            row.MemberAllowance,
+            row.NormalRenewalAt) is not null)
             reasons.Add("TermUnavailable");
         if (live.AnySuspended) reasons.Add("ShopSuspended");
         if (live.LivePermitDeadline is { } seen && (seen > row.PaidCutoverAt || row.ObservedPermitDeadline is null || seen > row.ObservedPermitDeadline))

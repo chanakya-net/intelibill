@@ -49,7 +49,7 @@ public sealed class ApproveCoverageTransferCommandHandler(ICoverageTransferAppro
             return Errors.Coverage.TransferChanged;
         return await InScopeAsync<StoredTransferApproval>(caller, source, true, async token =>
         {
-            var auth = await CoverageAdminAuthority.AuthorizeAsync(transactions, clock.Time, caller, true, token);
+            var auth = await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(transactions, clock.Time, caller, true, token);
             if (auth.Error is { } denied) return denied;
             var decision = await store.DecideAsync(caller, p, observation, request, hash, auth.MfaVerifiedAt!.Value, token);
             if (clock.Time.GetUtcNow() >= deadline) return Errors.Coverage.TransferChanged;
@@ -61,12 +61,12 @@ public sealed class ApproveCoverageTransferCommandHandler(ICoverageTransferAppro
         Func<CancellationToken, Task<ErrorOr<T>>> work, CancellationToken ct) =>
         transactions.InAdminTransactionAsync<T>(async token =>
         {
-            if ((await CoverageAdminAuthority.AuthorizeAsync(transactions, clock.Time, caller, recentMfa, token)).Error
+            if ((await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(transactions, clock.Time, caller, recentMfa, token)).Error
                 is { } denied)
                 return denied;
             await transactions.EnterAdminAsync(caller.AdminId, caller.SessionId, source, token);
             var result = await work(token);
-            if ((await CoverageAdminAuthority.AuthorizeAsync(transactions, clock.Time, caller, recentMfa, token)).Error
+            if ((await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(transactions, clock.Time, caller, recentMfa, token)).Error
                 is { } ended)
                 return ended;
             return result;

@@ -17,7 +17,7 @@ public sealed class RecoverCoverageExceptionApprovalQueryHandler(ICoverageReplac
         var (caller, account, exceptionId, operationKey) = query;
         return store.InAdminTransactionAsync<AdminCoverageExceptionApprovalV1>(async token =>
         {
-            if (await CoverageAdminAuthority.AuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token)
+            if (await CoverageAdminAuthority.LockProviderAndAuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token)
                 is { Error: { } denied })
                 return denied;
             if (account == Guid.Empty || exceptionId == Guid.Empty || operationKey == Guid.Empty)

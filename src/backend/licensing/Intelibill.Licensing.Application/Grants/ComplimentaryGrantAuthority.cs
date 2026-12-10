@@ -11,8 +11,12 @@ namespace Intelibill.Licensing.Application.Grants;
 /// </summary>
 internal static class ComplimentaryGrantAuthority
 {
-    internal static async Task<Error?> AuthorizeAsync(IComplimentaryGrantStore store, TimeProvider sessionClock,
-        AdminSessionCaller caller, bool recentMfa, CancellationToken ct)
+    internal static async Task<Error?> LockProviderAndAuthorizeAsync(
+        IComplimentaryGrantStore store,
+        TimeProvider sessionClock,
+        AdminSessionCaller caller,
+        bool recentMfa,
+        CancellationToken ct)
     {
         var (actor, session) = await store.LockProviderAsync(caller, ct);
         var now = sessionClock.GetUtcNow();

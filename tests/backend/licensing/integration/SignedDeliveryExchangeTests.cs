@@ -34,11 +34,11 @@ public sealed partial class SignedDeliveryExchangeTests(LicensingPostgreSqlFixtu
         var owner = await SignInAsync(fixture.Hosts, ShopRole.Owner);
         var account = await CreateAccountAsync(owner.Client);
         await EntitlementDeliveryFixture.LinkAsync(account, owner, owner);
-        var exchanges = Capture(fixture);
+        using var observation = Capture(fixture);
+        var exchanges = observation.Exchanges;
 
         await fixture.DrainAsync(source: true);
         await fixture.DrainAsync(source: false);
-        fixture.Transport.AfterCommit = null;
 
         Assert.NotEmpty(exchanges);
         await goldens.Store.MatchAsync("trial-affiliation-delivery", Describe(exchanges));
@@ -53,22 +53,22 @@ public sealed partial class SignedDeliveryExchangeTests(LicensingPostgreSqlFixtu
         await EntitlementDeliveryFixture.LinkAsync(account, owner, owner);
         await fixture.DrainAsync(source: true);
         await fixture.DrainAsync(source: false);
-        var exchanges = Capture(fixture);
+        using var observation = Capture(fixture);
+        var exchanges = observation.Exchanges;
 
         Assert.Equal("Applied", (await ShopTrialTests.StartAndWaitAsync(owner, fixture.Trial.Accept())).Status);
         await fixture.DrainAsync(source: true);
         await fixture.DrainAsync(source: false);
-        fixture.Transport.AfterCommit = null;
 
         Assert.NotEmpty(exchanges);
         await goldens.Store.MatchAsync("trial-start-delivery", Describe(exchanges));
     }
 
     // Every signed call either host makes through the fixture transport, in the order the answers arrive.
-    private static List<Exchange> Capture(EntitlementDeliveryFixture fixture)
+    private static ExchangeObservation Capture(EntitlementDeliveryFixture fixture)
     {
         var exchanges = new List<Exchange>();
-        fixture.Transport.AfterCommit = async (request, response, ct) =>
+        async Task ObserveAsync(HttpRequestMessage request, HttpResponseMessage response, CancellationToken ct)
         {
             var requestBody = request.Content is null ? [] : await request.Content.ReadAsByteArrayAsync(ct);
             await response.Content.LoadIntoBufferAsync(ct);
@@ -84,8 +84,17 @@ public sealed partial class SignedDeliveryExchangeTests(LicensingPostgreSqlFixtu
                         .Select(header => KeyValuePair.Create(header.Key, string.Join(", ", header.Value))).ToArray(),
                     responseBody));
             }
-        };
-        return exchanges;
+        }
+        fixture.Transport.ResponseObserved += ObserveAsync;
+        return new(fixture.Transport, exchanges, ObserveAsync);
+    }
+
+    private sealed class ExchangeObservation(EntitlementDeliveryTransport transport, List<Exchange> exchanges,
+        Func<HttpRequestMessage, HttpResponseMessage, CancellationToken, Task> observer) : IDisposable
+    {
+        internal List<Exchange> Exchanges => exchanges;
+
+        public void Dispose() => transport.ResponseObserved -= observer;
     }
 
     private static JsonObject Describe(IReadOnlyList<Exchange> exchanges)
