@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Intelibill.Licensing.Application.Bootstrap;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -69,15 +71,42 @@ public sealed class GatedRouteCheckOrderTests(LicensingPostgreSqlFixture databas
         using var owner = await AuditHistoryTests.SignInAsync(api, clock, OwnerEmail, password, seed);
 
         foreach (var route in Routes)
+            await MatchVariantsAsync(api, superuser, route, route.AsOwner ? owner : null, prefix: "");
+    }
+
+    [Fact]
+    public async Task Bootstrap_gates_answer_and_charge_budgets_in_the_recorded_order_before_the_owner_exists()
+    {
+        var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync();
+        var superuser = database.Bootstrap(runtime.Database);
+        var clock = new OwnerBootstrapTests.TestClock();
+        var settings = MfaEnrollmentTests.SignInMfaSettings();
+        settings["AdminSessions:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        await using var api = new LicensingApiFactory(runtime, clock: clock, settings: settings);
+        await using (var scope = api.Services.CreateAsyncScope())
         {
-            using var anonymous = new SessionRefreshCookieBrowser(AuditHistoryTests.RawClient(api));
-            var browser = route.AsOwner ? owner : anonymous;
-            await MatchAsync(superuser, browser, route, "foreign-origin malformed-json", ForeignOrigin, proof: null);
-            await MatchAsync(superuser, browser, route, "no-proof malformed-json", SessionRefreshCookieBrowser.Origin, proof: null);
-            var proof = await ProofAsync(browser, route.ProofContext);
-            await MatchAsync(superuser, browser, route, "foreign-origin valid-proof malformed-json", ForeignOrigin, proof);
-            await MatchAsync(superuser, browser, route, "valid-proof malformed-json", SessionRefreshCookieBrowser.Origin, proof);
+            var prepared = await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminHandler>()
+                .PrepareAsync(OwnerEmail, "GatedRouteCheckOrder-fixture", SessionRefreshCookieBrowser.Origin, false,
+                    CancellationToken.None);
+            Assert.False(prepared.IsError);
         }
+
+        foreach (var route in Routes.Where(route => route.ProofHeader == BootstrapCsrf && !route.AsOwner))
+            await MatchVariantsAsync(api, superuser, route, owner: null, prefix: "prepared-unconsumed ");
+    }
+
+    private async Task MatchVariantsAsync(LicensingApiFactory api, NpgsqlConnectionStringBuilder superuser, GatedRoute route,
+        SessionRefreshCookieBrowser? owner, string prefix)
+    {
+        using var anonymous = new SessionRefreshCookieBrowser(AuditHistoryTests.RawClient(api));
+        var browser = owner ?? anonymous;
+        await MatchAsync(superuser, browser, route, prefix + "foreign-origin malformed-json", ForeignOrigin, proof: null);
+        await MatchAsync(superuser, browser, route, prefix + "no-proof malformed-json", SessionRefreshCookieBrowser.Origin,
+            proof: null);
+        var proof = await ProofAsync(browser, route.ProofContext);
+        await MatchAsync(superuser, browser, route, prefix + "foreign-origin valid-proof malformed-json", ForeignOrigin, proof);
+        await MatchAsync(superuser, browser, route, prefix + "valid-proof malformed-json", SessionRefreshCookieBrowser.Origin,
+            proof);
     }
 
     private async Task MatchAsync(NpgsqlConnectionStringBuilder superuser, SessionRefreshCookieBrowser browser,
