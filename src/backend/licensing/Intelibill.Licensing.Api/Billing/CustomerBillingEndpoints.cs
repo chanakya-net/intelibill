@@ -45,31 +45,30 @@ internal static class CustomerBillingEndpoints
                 }, context.Response);
                 await next(context);
             }));
-        var policy = Delegation;
         app.MapGet(MerchantBillingDelegationV1.InternalPrefix + "/accounts/{accountId:guid}/access", GetAccessAsync)
-            .RequireAuthorization(policy);
-        app.MapCustomerBillingAccounts(policy);
-        app.MapCustomerCatalogue(policy);
-        app.MapBillingInvitations(policy);
-        app.MapBillingMembers(policy);
-        app.MapOwnershipTransfers(policy);
-        app.MapShopAffiliations(policy);
-        app.MapCoverageSlots(policy);
-        app.MapCoverageReplacements(policy);
-        app.MapCoverageReplacementExceptions(policy);
-        app.MapCoverageTransfers(policy);
-        app.MapCustomerSubscriptionStatus(policy);
-        app.MapCustomerLicenseNotices(policy);
-        app.MapCustomerSubscriptionCancellation(policy);
-        app.MapCustomerClosures(policy);
+            .RequireAuthorization(Delegation);
+        app.MapCustomerBillingAccounts(Delegation);
+        app.MapCustomerCatalogue(Delegation);
+        app.MapBillingInvitations(Delegation);
+        app.MapBillingMembers(Delegation);
+        app.MapOwnershipTransfers(Delegation);
+        app.MapShopAffiliations(Delegation);
+        app.MapCoverageSlots(Delegation);
+        app.MapCoverageReplacements(Delegation);
+        app.MapCoverageReplacementExceptions(Delegation);
+        app.MapCoverageTransfers(Delegation);
+        app.MapCustomerSubscriptionStatus(Delegation);
+        app.MapCustomerLicenseNotices(Delegation);
+        app.MapCustomerSubscriptionCancellation(Delegation);
+        app.MapCustomerClosures(Delegation);
         app.MapAffiliationDelivery();
-        app.MapShopTrials(policy);
-        app.MapCustomerCheckout(policy);
-        app.MapCustomerPayments(policy);
-        app.MapCustomerBillingDocuments(policy);
-        app.MapCustomerCapacityChangeQuotes(policy);
-        app.MapCustomerCapacityReductions(policy);
-        app.MapCustomerRefundRequests(policy);
+        app.MapShopTrials(Delegation);
+        app.MapCustomerCheckout(Delegation);
+        app.MapCustomerPayments(Delegation);
+        app.MapCustomerBillingDocuments(Delegation);
+        app.MapCustomerCapacityChangeQuotes(Delegation);
+        app.MapCustomerCapacityReductions(Delegation);
+        app.MapCustomerRefundRequests(Delegation);
     }
 
     private static async Task<IResult> GetAccessAsync(

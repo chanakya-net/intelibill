@@ -5,9 +5,6 @@ namespace Intelibill.Licensing.Application.Audit;
 
 public sealed class ReadAdminAuditQueryHandler(IAdminAuditStore store)
 {
-    public const string IdentityScope = "provider-identity";
-    public const int MaxPageSize = 100;
-
     /// <summary>
     /// A named scope other than exactly the provider identity audit is refused and the refusal is
     /// audited, before any filter is read.
@@ -15,7 +12,7 @@ public sealed class ReadAdminAuditQueryHandler(IAdminAuditStore store)
     public async Task<ErrorOr<AdminAuditPage>> Handle(ReadAdminAuditQuery query, CancellationToken token)
     {
         var (actor, scope, action, fromUtc, toUtc, pageSize, cursor) = query;
-        if (scope is not null && (scope.Count != 1 || scope[0] != IdentityScope))
+        if (scope is not null && (scope.Count != 1 || scope[0] != AdminAuditScope.IdentityScope))
         {
             await store.DeniedAsync(actor, BootstrapAuditAction.AuditReadDenied, AuditReason.ScopeUnavailable, token);
             return AdminAuditErrors.ScopeUnavailable;

@@ -51,7 +51,7 @@ public sealed class AdminCapabilitiesController(IMessageBus bus, AdminSignInHttp
 
         var request = await ReadAsync(HttpContext);
         var command = new UpdateAdminCapabilitiesCommand(caller, adminId, request);
-        // The change ran to completion behind Minimal API whatever the client did: it still ignores the request token.
+        // A started capability change commits whatever the client does, so it ignores the request token.
         var result = await bus.InvokeAsync<ErrorOr<AdminCapabilitiesRow>>(command, CancellationToken.None);
         return result.IsError ? Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
