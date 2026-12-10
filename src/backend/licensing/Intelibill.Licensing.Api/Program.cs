@@ -110,7 +110,6 @@ public sealed class Program
         app.MapBootstrap();
         app.MapInvitations();
         app.MapAdminMfa();
-        app.MapAdminRefresh();
         app.MapAdminSessions();
         app.MapAdminRecovery();
         app.MapControllers();

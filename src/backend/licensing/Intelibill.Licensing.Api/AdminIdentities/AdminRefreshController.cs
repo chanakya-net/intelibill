@@ -1,0 +1,37 @@
+using Intelibill.Licensing.Api.Bootstrap;
+using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Domain.Entities;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Intelibill.Licensing.Api.AdminIdentities;
+
+/// <summary>
+/// Refresh credential rotation (anonymous). Origin and CSRF are checked before the credential is read, so a refused
+/// request never consumes it. Any refusal clears both session cookies; the browser must sign in again.
+/// </summary>
+[Route("api/admin/auth/refresh")]
+[AllowAnonymous]
+public sealed class AdminRefreshController(AdminSignInHttp http, AdminAccessTokens tokens,
+    IAdminRefreshCredentials credentials) : ControllerBase
+{
+    [HttpPost]
+    public async Task<IResult> RefreshAsync()
+    {
+        var origin = await http.ReadOriginAsync(HttpContext);
+        if (origin is null || !tokens.IsConfigured)
+            return BootstrapHttp.Problem(HttpContext, 503, "Admin.SignInUnavailable", "Provider sign-in is unavailable.");
+        if (!http.AcceptsMutation(HttpContext, origin)) return InvitationRequestGate.Refused(HttpContext);
+
+        var result = await credentials.RotateAsync(AdminSignInHttp.ReadRefresh(HttpContext, origin), HttpContext.RequestAborted);
+        if (result.IsError)
+        {
+            AdminSignInHttp.ClearSession(HttpContext, origin);
+            return BootstrapHttp.Problem(HttpContext, 401, result.FirstError.Code, result.FirstError.Description);
+        }
+
+        var grant = result.Value;
+        AdminSignInHttp.WriteSession(HttpContext, origin, tokens.Create(grant.Session, grant.AccessIssuedAt), grant);
+        return Results.Ok(new { accessExpiresAt = grant.AccessIssuedAt + AdminSession.AccessLifetime });
+    }
+}
