@@ -16,7 +16,7 @@ namespace Intelibill.Licensing.Api.Payments;
 /// method and path; a read carries no body, a write the exact bounded body the digest names.
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/orders")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerCheckoutController(IMessageBus bus) : ControllerBase
 {
     [HttpPost]

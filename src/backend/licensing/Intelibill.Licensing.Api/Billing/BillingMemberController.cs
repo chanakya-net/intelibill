@@ -13,7 +13,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// bind the action, POST and path, and the request must carry the exact bounded body its digest names.
 /// </summary>
 [Route(BillingInvitationsV1.AccountRoute + "/members")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class BillingMemberController(IMessageBus bus) : ControllerBase
 {
     [HttpPost("{memberId:guid}/remove")]

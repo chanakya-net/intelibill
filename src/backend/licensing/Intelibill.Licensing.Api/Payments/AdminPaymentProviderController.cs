@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Application.Payments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -29,9 +28,9 @@ public sealed class AdminPaymentProviderController(IMessageBus bus, AdminSignInH
     [HttpPost(Providers + "/selection")]
     public async Task<IResult> SelectAsync()
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refusal) return refusal;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refusal) return refusal;
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
-        var body = await CatalogueDraftEndpoints.ReadAsync<SelectPaymentProvider>(HttpContext, 4096);
+        var body = await ProviderConsoleWrites.ReadAsync<SelectPaymentProvider>(HttpContext, 4096);
         // A started selection completes even if the client disconnects, so a confirmed change is never half-applied: it
         // ignores the request token.
         return body.Refusal ?? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<PaymentProviderSelectionReceipt>>(

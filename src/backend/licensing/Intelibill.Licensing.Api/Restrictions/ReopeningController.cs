@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Restrictions;
@@ -24,8 +23,8 @@ public sealed class ReopeningController(IMessageBus bus, AdminSignInHttp http) :
     [HttpPost("preview")]
     public async Task<IResult> PreviewAsync([FromRoute] Guid account, [FromRoute] Guid closure, [FromRoute] Guid shop)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        var body = await CatalogueDraftEndpoints.ReadAsync<PreviewRequest>(HttpContext, MaxRequestBytes);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await ProviderConsoleWrites.ReadAsync<PreviewRequest>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!))
             return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
@@ -39,8 +38,8 @@ public sealed class ReopeningController(IMessageBus bus, AdminSignInHttp http) :
     [HttpPost]
     public async Task<IResult> ReviewAsync([FromRoute] Guid account, [FromRoute] Guid closure, [FromRoute] Guid shop)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        var body = await CatalogueDraftEndpoints.ReadAsync<ReviewReopeningCommand>(HttpContext, MaxRequestBytes);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await ProviderConsoleWrites.ReadAsync<ReviewReopeningCommand>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!))
             return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);

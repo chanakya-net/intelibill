@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Payments;
 using Microsoft.AspNetCore.Authorization;
@@ -30,9 +29,9 @@ public sealed class AdminManualPaymentController(IMessageBus bus, AdminSignInHtt
     [HttpPost("preview")]
     public async Task<IResult> PreviewAsync([FromRoute] Guid account, [FromRoute] Guid order)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
-        var body = await CatalogueDraftEndpoints.ReadAsync<ConfirmManualPayment>(HttpContext, 4096);
+        var body = await ProviderConsoleWrites.ReadAsync<ConfirmManualPayment>(HttpContext, 4096);
         return body.Refusal
             ?? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ManualPaymentPreview>>(
                 new PreviewManualPaymentCommand(caller, account, order, body.Value), HttpContext.RequestAborted));
@@ -41,9 +40,9 @@ public sealed class AdminManualPaymentController(IMessageBus bus, AdminSignInHtt
     [HttpPost]
     public async Task<IResult> ConfirmAsync([FromRoute] Guid account, [FromRoute] Guid order)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
-        var body = await CatalogueDraftEndpoints.ReadAsync<ConfirmManualPayment>(HttpContext, 4096);
+        var body = await ProviderConsoleWrites.ReadAsync<ConfirmManualPayment>(HttpContext, 4096);
         if (body.Refusal is not null) return body.Refusal;
         // A started confirmation completes even if the client disconnects, so a confirmed change is never half-applied:
         // it ignores the request token.

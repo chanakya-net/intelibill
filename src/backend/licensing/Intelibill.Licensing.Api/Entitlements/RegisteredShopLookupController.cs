@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Application.Registrations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,11 +22,11 @@ public sealed class RegisteredShopLookupController(AdminSignInHttp http, IMessag
     public async Task<IResult> SearchAsync()
     {
         Response.Headers.CacheControl = "no-store";
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused)
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
             return refused;
         if (ProviderConsoleRequests.Caller(HttpContext) is not { } caller)
             return ProviderConsoleRequests.SessionEnded(HttpContext);
-        var body = await CatalogueDraftEndpoints.ReadAsync<RegisteredShopRequest>(HttpContext, BodyLimit);
+        var body = await ProviderConsoleWrites.ReadAsync<RegisteredShopRequest>(HttpContext, BodyLimit);
         if (body.Refusal is { } invalid)
             return invalid;
         var query = new ReadRegisteredShopsQuery(caller, body.Value);

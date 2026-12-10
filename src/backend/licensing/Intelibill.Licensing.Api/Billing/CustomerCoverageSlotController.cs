@@ -13,7 +13,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// the exact bounded body the digest names.
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerCoverageSlotController(IMessageBus bus) : ControllerBase
 {
     private const string Slots = "subscriptions/{term:guid}/slot-assignments";

@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Trials;
@@ -25,8 +24,8 @@ public sealed class TrialExtensionController(IMessageBus bus, AdminSignInHttp ht
     [HttpPost("preview")]
     public async Task<IResult> PreviewAsync([FromRoute] Guid account, [FromRoute] Guid shop)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        var body = await CatalogueDraftEndpoints.ReadAsync<TrialExtensionDraftV1>(HttpContext, MaxRequestBytes);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await ProviderConsoleWrites.ReadAsync<TrialExtensionDraftV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new PreviewTrialExtensionCommand(body.Caller!, account, shop, body.Value);
@@ -38,8 +37,8 @@ public sealed class TrialExtensionController(IMessageBus bus, AdminSignInHttp ht
     [HttpPost]
     public async Task<IResult> ExtendAsync([FromRoute] Guid account, [FromRoute] Guid shop)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        var body = await CatalogueDraftEndpoints.ReadAsync<ConfirmTrialExtensionV1>(HttpContext, MaxRequestBytes);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await ProviderConsoleWrites.ReadAsync<ConfirmTrialExtensionV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new ExtendTrialCommand(body.Caller!, account, shop, body.Value);

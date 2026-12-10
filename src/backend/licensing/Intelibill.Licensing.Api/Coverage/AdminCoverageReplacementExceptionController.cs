@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Coverage;
@@ -34,7 +33,7 @@ public sealed class AdminCoverageReplacementExceptionController(IMessageBus bus,
     [HttpPost("{exceptionId:guid}/preview")]
     public async Task<IResult> PreviewAsync([FromRoute] Guid account, [FromRoute] Guid exceptionId)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
             return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new PreviewCoverageExceptionCommand(caller, account, exceptionId);
@@ -47,8 +46,8 @@ public sealed class AdminCoverageReplacementExceptionController(IMessageBus bus,
     [HttpPost("{exceptionId:guid}/approve")]
     public async Task<IResult> ApproveAsync([FromRoute] Guid account, [FromRoute] Guid exceptionId)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        var body = await CatalogueDraftEndpoints.ReadAsync<ApproveCoverageReplacementRequestV1>(HttpContext, MaxRequestBytes);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await ProviderConsoleWrites.ReadAsync<ApproveCoverageReplacementRequestV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new ApproveCoverageExceptionCommand(body.Caller!, account, exceptionId, body.Value);

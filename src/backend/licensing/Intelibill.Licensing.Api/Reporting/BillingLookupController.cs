@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Application.Reporting;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
@@ -21,11 +20,11 @@ public sealed class BillingLookupController(AdminSignInHttp http, IMessageBus bu
     public async Task<IResult> ReadDescriptorsAsync()
     {
         Response.Headers.CacheControl = "no-store";
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused)
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
             return refused;
         if (ProviderConsoleRequests.Caller(HttpContext) is not { } caller)
             return ProviderConsoleRequests.SessionEnded(HttpContext);
-        var body = await CatalogueDraftEndpoints.ReadAsync<BillingDescriptorRequest>(HttpContext, 16384);
+        var body = await ProviderConsoleWrites.ReadAsync<BillingDescriptorRequest>(HttpContext, 16384);
         if (body.Refusal is { } invalid)
             return invalid;
         var query = new ReadBillingDescriptorsQuery(caller, body.Value);
@@ -45,11 +44,11 @@ public sealed class BillingLookupController(AdminSignInHttp http, IMessageBus bu
     private async Task<IResult> ReadAsync(string kind, Guid? account)
     {
         Response.Headers.CacheControl = "no-store";
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused)
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused)
             return refused;
         if (ProviderConsoleRequests.Caller(HttpContext) is not { } caller)
             return ProviderConsoleRequests.SessionEnded(HttpContext);
-        var body = await CatalogueDraftEndpoints.ReadAsync<BillingLookupRequestV1>(HttpContext, BillingLookupsV1.MaxRequestBytes);
+        var body = await ProviderConsoleWrites.ReadAsync<BillingLookupRequestV1>(HttpContext, BillingLookupsV1.MaxRequestBytes);
         if (body.Refusal is { } invalid)
             return invalid;
         var query = new ReadProviderBillingLookupQuery(caller, kind, account, body.Value);

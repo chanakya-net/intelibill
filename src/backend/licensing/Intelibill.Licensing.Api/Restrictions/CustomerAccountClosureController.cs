@@ -15,7 +15,7 @@ namespace Intelibill.Licensing.Api.Restrictions;
 /// bounded body it names.
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/closures")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerAccountClosureController(IMessageBus bus) : ControllerBase
 {
     [HttpGet]

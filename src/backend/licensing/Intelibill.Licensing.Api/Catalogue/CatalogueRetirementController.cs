@@ -23,8 +23,8 @@ public sealed class CatalogueRetirementController(IMessageBus bus, AdminSignInHt
     [HttpPost("plans/{planId:guid}/versions/{versionId:guid}/retire")]
     public async Task<IResult> RetireAsync([FromRoute] Guid planId, [FromRoute] Guid versionId)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        var body = await CatalogueDraftEndpoints.ReadAsync<RetirePlanVersion>(HttpContext);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await ProviderConsoleWrites.ReadAsync<RetirePlanVersion>(HttpContext);
         if (body.Refusal is not null) return body.Refusal;
         var caller = body.Caller!;
         if (!MatchesSession(HttpContext, caller))

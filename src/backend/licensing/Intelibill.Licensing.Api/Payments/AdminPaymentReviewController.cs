@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Payments;
 using Microsoft.AspNetCore.Authorization;
@@ -37,10 +36,10 @@ public sealed class AdminPaymentReviewController(IMessageBus bus, AdminSignInHtt
     [HttpPost("{id:guid}/decisions")]
     public async Task<IResult> DecideAsync([FromRoute] Guid account, [FromRoute] Guid id)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (Caller(HttpContext) is not { } caller)
             return SessionEnded(HttpContext);
-        var body = await CatalogueDraftEndpoints.ReadAsync<ReviewPaymentCommand>(HttpContext, 4096);
+        var body = await ProviderConsoleWrites.ReadAsync<ReviewPaymentCommand>(HttpContext, 4096);
         if (body.Refusal is not null) return body.Refusal;
         // A started decision completes even if the client disconnects, so a confirmed change is never half-applied: it
         // ignores the request token.

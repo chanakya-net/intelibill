@@ -1,16 +1,15 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 
-namespace Intelibill.Licensing.Api.Catalogue;
+namespace Intelibill.Licensing.Api.AdminIdentities;
 
 /// <summary>
-/// The admin console's write gate (origin and CSRF proof), its bounded strict JSON body read and its problem answers,
-/// shared by the catalogue controllers and the provider routes that answer like them.
+/// The provider console's write gate (origin and CSRF proof) and its bounded strict JSON body read, shared by the
+/// catalogue controllers and the provider routes that answer like them.
 /// </summary>
-internal static class CatalogueDraftEndpoints
+internal static class ProviderConsoleWrites
 {
     private const int MaxRequestBytes = 4096;
 

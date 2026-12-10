@@ -11,7 +11,7 @@ namespace Intelibill.Licensing.Api.Refunds;
 
 /// <summary>Signed merchant delegation routes for billing-member refund requests (RefundRequest).</summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/refund-requests")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerRefundRequestController(IMessageBus bus) : ControllerBase
 {
     [HttpPost]

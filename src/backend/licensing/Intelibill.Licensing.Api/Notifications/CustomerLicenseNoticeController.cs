@@ -18,7 +18,7 @@ namespace Intelibill.Licensing.Api.Notifications;
 /// the exact bounded body the proof's digest names.
 /// </summary>
 [Route(MerchantBillingDelegationV1.InternalPrefix)]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerLicenseNoticeController(IMessageBus bus) : ControllerBase
 {
     private const int MaxRequestBytes = 4096;

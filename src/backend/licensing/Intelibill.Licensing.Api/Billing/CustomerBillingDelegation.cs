@@ -4,7 +4,10 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace Intelibill.Licensing.Api.Billing;
 
-internal static class CustomerBillingEndpoints
+/// <summary>
+/// The merchant billing delegation every customer billing route requires, and the no-store answers under its prefix.
+/// </summary>
+internal static class CustomerBillingDelegation
 {
     /// <summary>The named form of <see cref="Delegation"/>, for a controller's <c>[Authorize]</c>.</summary>
     internal const string DelegationPolicy = "CustomerBillingDelegation";

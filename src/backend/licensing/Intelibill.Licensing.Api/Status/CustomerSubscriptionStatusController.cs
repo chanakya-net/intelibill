@@ -14,7 +14,7 @@ namespace Intelibill.Licensing.Api.Status;
 /// this action, method, canonical path and an empty body; the shop read is actor-scoped and carries no account.
 /// </summary>
 [Route(MerchantBillingDelegationV1.InternalPrefix)]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerSubscriptionStatusController(IMessageBus bus) : ControllerBase
 {
     [HttpGet("shops/{shop:guid}/status")]

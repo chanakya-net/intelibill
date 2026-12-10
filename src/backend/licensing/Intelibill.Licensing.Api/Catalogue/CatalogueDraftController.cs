@@ -31,8 +31,8 @@ public sealed class CatalogueDraftController(IMessageBus bus, AdminSignInHttp ht
     [HttpPut("plans/{planId:guid}/draft")]
     public async Task<IResult> SavePlanAsync([FromRoute] Guid planId)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        var body = await CatalogueDraftEndpoints.ReadAsync<PlanDraftRequest>(HttpContext);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await ProviderConsoleWrites.ReadAsync<PlanDraftRequest>(HttpContext);
         if (body.Refusal is not null) return body.Refusal;
         var command = new SavePlanDraftCommand(body.Caller!, planId, body.Value);
         // Saves complete even if the client disconnects, so a confirmed change is never half-applied: they ignore the
@@ -55,8 +55,8 @@ public sealed class CatalogueDraftController(IMessageBus bus, AdminSignInHttp ht
     [HttpPut("trial-policy/draft")]
     public async Task<IResult> SaveTrialAsync()
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        var body = await CatalogueDraftEndpoints.ReadAsync<TrialPolicyDraftRequest>(HttpContext);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await ProviderConsoleWrites.ReadAsync<TrialPolicyDraftRequest>(HttpContext);
         if (body.Refusal is not null) return body.Refusal;
         var command = new SaveTrialPolicyDraftCommand(body.Caller!, body.Value);
         var result = await bus.InvokeAsync<ErrorOr<TrialDraftSaved>>(command, CancellationToken.None);

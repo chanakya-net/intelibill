@@ -13,7 +13,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// names no account; a list binds a bodiless GET, a creation the exact bounded body its digest names.
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath)]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerBillingAccountController(IMessageBus bus) : ControllerBase
 {
     [HttpGet]

@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Api.Mvc;
 using Intelibill.Licensing.Application.Refunds;
@@ -42,10 +41,10 @@ public sealed class AdminRefundRequestController(IMessageBus bus, AdminSignInHtt
     public async Task<IResult> PreviewAsync([FromRoute] Guid account, [FromRoute] Guid request)
     {
         HttpContext.Response.Headers.CacheControl = "no-store";
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (Caller(HttpContext) is not { } caller)
             return SessionEnded(HttpContext);
-        var body = await CatalogueDraftEndpoints.ReadAsync<PreviewRefundApproval>(HttpContext, RefundApprovalRules.MaxCommandBytes);
+        var body = await ProviderConsoleWrites.ReadAsync<PreviewRefundApproval>(HttpContext, RefundApprovalRules.MaxCommandBytes);
         if (body.Refusal is not null) return body.Refusal;
         var result = await bus.InvokeAsync<ErrorOr<RefundApprovalPreview>>(
             new PreviewRefundApprovalCommand(caller, account, request, body.Value), HttpContext.RequestAborted);
@@ -61,10 +60,10 @@ public sealed class AdminRefundRequestController(IMessageBus bus, AdminSignInHtt
     public async Task<IResult> ApproveAsync([FromRoute] Guid account, [FromRoute] Guid request)
     {
         HttpContext.Response.Headers.CacheControl = "no-store";
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (Caller(HttpContext) is not { } caller)
             return SessionEnded(HttpContext);
-        var body = await CatalogueDraftEndpoints.ReadAsync<ApproveRefund>(HttpContext, RefundApprovalRules.MaxCommandBytes);
+        var body = await ProviderConsoleWrites.ReadAsync<ApproveRefund>(HttpContext, RefundApprovalRules.MaxCommandBytes);
         if (body.Refusal is not null) return body.Refusal;
         var result = await bus.InvokeAsync<ErrorOr<RefundApprovalOutcome>>(
             new ApproveRefundCommand(caller, account, request, body.Value), CancellationToken.None);
@@ -84,9 +83,9 @@ public sealed class AdminRefundRequestController(IMessageBus bus, AdminSignInHtt
     private async Task<IResult> RecheckAsync(Guid account, Guid request, Func<string?, bool> allowed)
     {
         HttpContext.Response.Headers.CacheControl = "no-store";
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
-        var body = await CatalogueDraftEndpoints.ReadAsync<RefundControl>(HttpContext, 512);
+        var body = await ProviderConsoleWrites.ReadAsync<RefundControl>(HttpContext, 512);
         if (body.Refusal is not null) return body.Refusal;
         var outcome = body.Value?.Outcome;
         if (!allowed(outcome))

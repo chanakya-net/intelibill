@@ -34,7 +34,7 @@ public sealed class AdminPaymentConfirmationController(IMessageBus bus) : Contro
         var result = await bus.InvokeAsync<ErrorOr<PaymentConfirmationDocument>>(
             new ReadPaymentConfirmationDocumentQuery(caller, account, order, id), HttpContext.RequestAborted);
         if (result.IsError) return LicensingProblems.Problem(HttpContext, result.FirstError);
-        return AdminPaymentConfirmationEndpoints.Attachment(HttpContext, result.Value, id);
+        return PaymentConfirmationAttachments.Attachment(HttpContext, result.Value, id);
     }
 
     private async Task<IResult> ReadPageAsync(Guid account, Guid order, Guid? after) =>

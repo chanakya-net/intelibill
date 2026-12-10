@@ -15,7 +15,7 @@ namespace Intelibill.Licensing.Api.Documents;
 /// and the bytes of one version, checked against its recorded digest before they are answered.
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/orders/{order:guid}/billing-documents")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerBillingDocumentController(IMessageBus bus) : ControllerBase
 {
     [HttpGet]

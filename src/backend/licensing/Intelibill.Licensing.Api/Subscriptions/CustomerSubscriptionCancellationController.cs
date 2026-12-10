@@ -14,7 +14,7 @@ namespace Intelibill.Licensing.Api.Subscriptions;
 /// the account and bind each request's action, method and path; a write reads the exact bounded body the digest names.
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/subscriptions/{term:guid}/cancellation")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerSubscriptionCancellationController(IMessageBus bus) : ControllerBase
 {
     /// <summary>The first page. Its endpoint passed no cursor, so none binds from the query; the proof refuses one.</summary>

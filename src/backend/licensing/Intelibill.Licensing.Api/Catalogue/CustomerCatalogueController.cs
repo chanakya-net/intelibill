@@ -15,7 +15,7 @@ namespace Intelibill.Licensing.Api.Catalogue;
 /// delegation binds its action and path; only an account's change stamps name an account.
 /// </summary>
 [Route(MerchantBillingDelegationV1.InternalPrefix)]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerCatalogueController(IMessageBus bus) : ControllerBase
 {
     [HttpGet("change-stamps")]

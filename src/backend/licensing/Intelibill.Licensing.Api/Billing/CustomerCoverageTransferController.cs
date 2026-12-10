@@ -14,7 +14,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// before the delegation is read.
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerCoverageTransferController(IMessageBus bus) : ControllerBase
 {
     private const string Requests = "subscriptions/{term:guid}/coverage-transfers";

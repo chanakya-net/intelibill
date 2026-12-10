@@ -14,7 +14,7 @@ namespace Intelibill.Licensing.Api.Trials;
 /// bodiless GET and the shop's path.
 /// </summary>
 [Route(MerchantBillingDelegationV1.InternalPrefix + "/shops/{shop:guid}/trial")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class ShopTrialController(IMessageBus bus) : ControllerBase
 {
     [HttpGet]

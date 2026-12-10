@@ -14,7 +14,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// exact bounded body the digest names.
 /// </summary>
 [Route(MerchantBillingDelegationV1.InternalPrefix)]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class BillingOwnershipTransferController(IMessageBus bus) : ControllerBase
 {
     private const int IssueBodyBytes = 4096;

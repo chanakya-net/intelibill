@@ -160,11 +160,12 @@ anything else is mapped outside a controller.
 - **Shared request helpers**: `LicensingProblems` (in `Http/`) holds the problem answers several features share:
   the provider console's `Problem` (the request's trace identifier; an unlisted error kind answers 400) and the
   merchant-facing `MerchantFailure` and `MerchantProblem` (`SafeTraceId`; an unlisted error kind answers 503). The two
-  families differ, so they are not merged. `CatalogueDraftEndpoints` keeps the provider write helpers (`AcceptAsync`,
-  `ReadAsync`, `TooLarge`) and maps no route. `ProviderConsoleRequests` (in `AdminIdentities/`) keeps the provider
-  request steps above, and `AdminPaymentConfirmationEndpoints` the confirmation download answer, which the
-  merchant-delegated document route shares. `CustomerBillingEndpoints` keeps the delegation policy and the no-store
-  branch for every `/internal/licensing/v1/customer` response.
+  families differ, so they are not merged. `ProviderConsoleWrites` (in `AdminIdentities/`) keeps the provider write
+  steps (`AcceptAsync`, the origin and CSRF gate; `ReadAsync`, the bounded strict JSON read) and
+  `ProviderConsoleRequests` the provider request steps above. `PaymentConfirmationAttachments` writes the
+  confirmation download answer, which the merchant-delegated document route shares. `CustomerBillingDelegation`
+  keeps the delegation policy and the no-store branch for every `/internal/licensing/v1/customer` response. None of
+  them maps a route.
 - **Cancellation**: the action passes the token the endpoint passed (`RequestAborted` or `CancellationToken.None`)
   and no timeout argument. A local `InvokeAsync` ignores that argument and applies no execution timeout.
   `WriteAfterDisconnectTests` drops the caller once a durable write has started: a checkout creation or a refund

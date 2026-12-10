@@ -15,7 +15,7 @@ namespace Intelibill.Licensing.Api.Restrictions;
 /// name no account and bind each request's action, method and path; a write reads the exact bounded body it names.
 /// </summary>
 [Route(MerchantBillingDelegationV1.InternalPrefix + "/shops/{shop:guid}/closure")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerShopClosureController(IMessageBus bus) : ControllerBase
 {
     [HttpPost]

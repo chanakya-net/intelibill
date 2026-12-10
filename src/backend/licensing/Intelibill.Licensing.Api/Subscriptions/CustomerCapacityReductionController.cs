@@ -16,7 +16,7 @@ namespace Intelibill.Licensing.Api.Subscriptions;
 /// Answers are written with <c>Results.Ok</c>, and a new schedule with <c>Results.Created</c>, as before.
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/subscriptions/{term:guid}/capacity-reductions")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerCapacityReductionController(IMessageBus bus) : ControllerBase
 {
     [HttpPost("previews")]

@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Coverage;
@@ -33,8 +32,8 @@ public sealed class AdminCoverageTransferController(IMessageBus bus, AdminSignIn
     [HttpPost("{transferId:guid}/approve")]
     public async Task<IResult> ApproveAsync([FromRoute] Guid account, [FromRoute] Guid transferId)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        var body = await CatalogueDraftEndpoints.ReadAsync<TransferApprovalRequest>(HttpContext, 8192);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await ProviderConsoleWrites.ReadAsync<TransferApprovalRequest>(HttpContext, 8192);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new ApproveCoverageTransferCommand(body.Caller!, account, transferId, body.Value);
@@ -59,7 +58,7 @@ public sealed class AdminCoverageTransferController(IMessageBus bus, AdminSignIn
     [HttpPost("{transferId:guid}/preview")]
     public async Task<IResult> PreviewAsync([FromRoute] Guid account, [FromRoute] Guid transferId)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
             return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new PreviewCoverageTransferCommand(caller, account, transferId);

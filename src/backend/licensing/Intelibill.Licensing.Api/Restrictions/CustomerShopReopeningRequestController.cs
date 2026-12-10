@@ -16,7 +16,7 @@ namespace Intelibill.Licensing.Api.Restrictions;
 /// and bind each request's action, method and path; each reads the exact bounded body it names.
 /// </summary>
 [Route(MerchantBillingDelegationV1.InternalPrefix + "/shops/{shop:guid}/reopening-requests")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerShopReopeningRequestController(IMessageBus bus) : ControllerBase
 {
     [HttpPost]

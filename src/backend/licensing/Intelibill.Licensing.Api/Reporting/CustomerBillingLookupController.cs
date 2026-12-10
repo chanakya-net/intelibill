@@ -15,7 +15,7 @@ namespace Intelibill.Licensing.Api.Reporting;
 /// account and bind this request's method, path and body before the bounded body is read and the lookup runs.
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/lookups")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerBillingLookupController(IMessageBus bus) : ControllerBase
 {
     [HttpPost("orders")]

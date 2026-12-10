@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Documents;
 using Microsoft.AspNetCore.Authorization;
@@ -37,9 +36,9 @@ public sealed class AdminBillingDocumentController(IMessageBus bus, AdminSignInH
     [HttpPost("preview")]
     public async Task<IResult> PreviewAsync([FromRoute] Guid account, [FromRoute] Guid order)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
-        var body = await CatalogueDraftEndpoints.ReadAsync<BillingDocumentMetadata>(HttpContext,
+        var body = await ProviderConsoleWrites.ReadAsync<BillingDocumentMetadata>(HttpContext,
             BillingDocumentMultipart.CommandLimit);
         if (body.Refusal is not null) return body.Refusal;
         var preview = await bus.InvokeAsync<ErrorOr<BillingDocumentPreview>>(
@@ -50,7 +49,7 @@ public sealed class AdminBillingDocumentController(IMessageBus bus, AdminSignInH
     [HttpPost]
     public async Task<IResult> UploadAsync([FromRoute] Guid account, [FromRoute] Guid order)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
         var body = await BillingDocumentMultipart.ReadAsync(HttpContext);
         if (body.IsError) return Problem(HttpContext, body.FirstError);
@@ -68,9 +67,9 @@ public sealed class AdminBillingDocumentController(IMessageBus bus, AdminSignInH
     public async Task<IResult> PreviewSupersedeAsync([FromRoute] Guid account, [FromRoute] Guid order,
         [FromRoute] Guid predecessor)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
-        var body = await CatalogueDraftEndpoints.ReadAsync<SupersedeBillingDocumentMetadata>(HttpContext,
+        var body = await ProviderConsoleWrites.ReadAsync<SupersedeBillingDocumentMetadata>(HttpContext,
             BillingDocumentMultipart.SupersedeCommandLimit);
         if (body.Refusal is not null) return body.Refusal;
         var preview = await bus.InvokeAsync<ErrorOr<BillingDocumentSupersessionPreview>>(
@@ -82,7 +81,7 @@ public sealed class AdminBillingDocumentController(IMessageBus bus, AdminSignInH
     [HttpPost("{predecessor:guid}/supersede")]
     public async Task<IResult> SupersedeAsync([FromRoute] Guid account, [FromRoute] Guid order, [FromRoute] Guid predecessor)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
         var body = await BillingDocumentMultipart.ReadSupersedeAsync(HttpContext);
         if (body.IsError) return Problem(HttpContext, body.FirstError);

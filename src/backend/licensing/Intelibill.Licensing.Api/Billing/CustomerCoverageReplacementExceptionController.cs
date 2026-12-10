@@ -13,7 +13,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// no body, a request the exact bounded body the digest names.
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerCoverageReplacementExceptionController(IMessageBus bus) : ControllerBase
 {
     private const string Exceptions = "subscriptions/{term:guid}/coverage-replacement-exceptions";

@@ -14,7 +14,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// carry no body, an issue or acceptance the exact bounded body the digest names.
 /// </summary>
 [Route(MerchantBillingDelegationV1.InternalPrefix)]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class BillingInvitationController(IMessageBus bus) : ControllerBase
 {
     [HttpGet("accounts/{accountId:guid}/invitations/owner")]

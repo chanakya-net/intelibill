@@ -17,7 +17,7 @@ namespace Intelibill.Licensing.Api.Payments;
 /// action, method and path; a read carries no body, a write the exact bounded body the digest names.
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/orders/{order:guid}/payment")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerPaymentController(IMessageBus bus) : ControllerBase
 {
     [HttpGet]
@@ -47,7 +47,7 @@ public sealed class CustomerPaymentController(IMessageBus bus) : ControllerBase
             new ReadCheckoutPaymentConfirmationDocumentQuery(proof, account, order, id), HttpContext.RequestAborted);
         return result.IsError
             ? LicensingProblems.MerchantFailure(HttpContext, result.FirstError)
-            : AdminPaymentConfirmationEndpoints.Attachment(HttpContext, result.Value, id);
+            : PaymentConfirmationAttachments.Attachment(HttpContext, result.Value, id);
     }
 
     [HttpPost("attempts")]

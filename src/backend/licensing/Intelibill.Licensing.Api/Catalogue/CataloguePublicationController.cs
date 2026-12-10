@@ -64,8 +64,8 @@ public sealed class CataloguePublicationController(IMessageBus bus, AdminSignInH
     private async Task<IResult> MutateAsync<T>(Func<AdminSessionCaller, T?, object> message)
         where T : class
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        var body = await CatalogueDraftEndpoints.ReadAsync<T>(HttpContext);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await ProviderConsoleWrites.ReadAsync<T>(HttpContext);
         if (body.Refusal is not null) return body.Refusal;
         // Previews and publications ignore the request token, as these routes always did: a confirmed publication
         // completes even if the client disconnects, and a preview confirms nothing.

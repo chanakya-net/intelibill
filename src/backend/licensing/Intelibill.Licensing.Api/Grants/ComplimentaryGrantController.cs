@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Grants;
@@ -25,8 +24,8 @@ public sealed class ComplimentaryGrantController(IMessageBus bus, AdminSignInHtt
     [HttpPost("preview")]
     public async Task<IResult> PreviewAsync([FromRoute] Guid account)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        var body = await CatalogueDraftEndpoints.ReadAsync<ComplimentaryGrantDraftV1>(HttpContext, MaxRequestBytes);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await ProviderConsoleWrites.ReadAsync<ComplimentaryGrantDraftV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new PreviewComplimentaryGrantCommand(body.Caller!, account, body.Value);
@@ -38,8 +37,8 @@ public sealed class ComplimentaryGrantController(IMessageBus bus, AdminSignInHtt
     [HttpPost]
     public async Task<IResult> GrantAsync([FromRoute] Guid account)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        var body = await CatalogueDraftEndpoints.ReadAsync<ConfirmComplimentaryGrantV1>(HttpContext, MaxRequestBytes);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await ProviderConsoleWrites.ReadAsync<ConfirmComplimentaryGrantV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new GrantComplimentaryAccessCommand(body.Caller!, account, body.Value);

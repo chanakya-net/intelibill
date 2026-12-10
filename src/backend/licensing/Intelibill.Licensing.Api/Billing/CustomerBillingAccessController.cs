@@ -13,7 +13,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// account and bind this bodiless GET before the access is authorised.
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{accountId:guid}/access")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerBillingAccessController(IMessageBus bus) : ControllerBase
 {
     [HttpGet]

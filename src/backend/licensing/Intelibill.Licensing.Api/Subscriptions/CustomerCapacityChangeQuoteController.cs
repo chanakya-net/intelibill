@@ -15,7 +15,7 @@ namespace Intelibill.Licensing.Api.Subscriptions;
 /// write reads the exact bounded body the digest names. Answers are written with <c>Results.Ok</c>, as before.
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class CustomerCapacityChangeQuoteController(IMessageBus bus) : ControllerBase
 {
     [HttpPost]

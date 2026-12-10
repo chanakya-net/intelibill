@@ -6,7 +6,7 @@ namespace Intelibill.Licensing.Api.Payments;
 /// <summary>
 /// The payment confirmation download answer, shared by the provider and the merchant-delegated document routes.
 /// </summary>
-internal static class AdminPaymentConfirmationEndpoints
+internal static class PaymentConfirmationAttachments
 {
     internal static IResult Attachment(HttpContext context, PaymentConfirmationDocument document, Guid id)
     {

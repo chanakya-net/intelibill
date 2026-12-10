@@ -13,7 +13,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// exact bounded body the digest names.
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/affiliations")]
-[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+[Authorize(Policy = CustomerBillingDelegation.DelegationPolicy)]
 public sealed class ShopAffiliationController(IMessageBus bus) : ControllerBase
 {
     private const int RequestBodyBytes = 1024;

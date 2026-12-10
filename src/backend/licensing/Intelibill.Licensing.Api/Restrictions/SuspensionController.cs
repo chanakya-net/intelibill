@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
-using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Restrictions;
@@ -24,8 +23,8 @@ public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) 
     [HttpPost("preview")]
     public async Task<IResult> PreviewAsync([FromRoute] Guid account)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        var body = await CatalogueDraftEndpoints.ReadAsync<SuspensionSelection>(HttpContext, MaxRequestBytes);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await ProviderConsoleWrites.ReadAsync<SuspensionSelection>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
         var command = new PreviewSuspensionCommand(body.Caller!, account, body.Value);
@@ -35,8 +34,8 @@ public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) 
     [HttpPost]
     public async Task<IResult> SuspendAsync([FromRoute] Guid account)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        var body = await CatalogueDraftEndpoints.ReadAsync<SuspendAccessCommand>(HttpContext, MaxRequestBytes);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await ProviderConsoleWrites.ReadAsync<SuspendAccessCommand>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
         var command = new ConfirmSuspensionCommand(body.Caller!, account, body.Value);
@@ -50,8 +49,8 @@ public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) 
     [HttpPost("{id:guid}/release/preview")]
     public async Task<IResult> PreviewReleaseAsync([FromRoute] Guid account, [FromRoute] Guid id)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        var body = await CatalogueDraftEndpoints.ReadAsync<ReleasePreviewRequest>(HttpContext, MaxRequestBytes);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await ProviderConsoleWrites.ReadAsync<ReleasePreviewRequest>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
         var command = new PreviewSuspensionReleaseCommand(body.Caller!, account, id);
@@ -61,8 +60,8 @@ public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) 
     [HttpPost("{id:guid}/release")]
     public async Task<IResult> ReleaseAsync([FromRoute] Guid account, [FromRoute] Guid id)
     {
-        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
-        var body = await CatalogueDraftEndpoints.ReadAsync<ReleaseSuspensionCommand>(HttpContext, MaxRequestBytes);
+        if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await ProviderConsoleWrites.ReadAsync<ReleaseSuspensionCommand>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
         var command = new ConfirmSuspensionReleaseCommand(body.Caller!, account, id, body.Value);
