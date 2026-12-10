@@ -45,7 +45,6 @@ internal static class CustomerBillingEndpoints
             }));
         app.MapCustomerCatalogue(Delegation);
         app.MapBillingInvitations(Delegation);
-        app.MapBillingMembers(Delegation);
         app.MapOwnershipTransfers(Delegation);
         app.MapShopAffiliations(Delegation);
         app.MapCoverageSlots(Delegation);
