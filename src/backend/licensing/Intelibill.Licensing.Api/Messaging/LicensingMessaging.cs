@@ -227,6 +227,10 @@ internal static class LicensingMessaging
         typeof(RecordDeviceObservationCommandHandler),
         typeof(ReceiveShopRegistrationCommandHandler),
         typeof(ReadRegisteredShopsQueryHandler),
+        typeof(CreateCheckoutOrderCommandHandler),
+        typeof(AcceptCheckoutOrderCommandHandler),
+        typeof(ReadCheckoutOrderQueryHandler),
+        typeof(ReadCheckoutShopsQueryHandler),
     ];
 
     /// <summary>

@@ -11,13 +11,14 @@ namespace Intelibill.Licensing.Application.Payments;
 
 public sealed record CheckoutQuoteCreation(CheckoutQuoteV1 Quote, bool Created);
 
-public sealed class CreateCheckoutOrderHandler(IBillingDelegationAccess access, ICheckoutOrderStore store,
+public sealed class CreateCheckoutOrderCommandHandler(IBillingDelegationAccess access, ICheckoutOrderStore store,
     IPublishedCatalogueReader catalogue, ICataloguePublicationApproval approval,
-    TimeProvider clock)
+    CheckoutClock clock)
 {
-    public Task<ErrorOr<CheckoutQuoteCreation>> HandleAsync(VerifiedBillingDelegation proof, Guid account,
-        CreateCheckoutQuoteV1 request, CancellationToken ct) =>
-        access.ExecuteAsync<CheckoutQuoteCreation>(proof, async (_, token) =>
+    public Task<ErrorOr<CheckoutQuoteCreation>> Handle(CreateCheckoutOrderCommand message, CancellationToken ct)
+    {
+        var (proof, account, request) = message;
+        return access.ExecuteAsync<CheckoutQuoteCreation>(proof, async (_, token) =>
         {
             if (!request.IsValid())
                 return CheckoutOrderErrors.Invalid;
@@ -38,7 +39,7 @@ public sealed class CreateCheckoutOrderHandler(IBillingDelegationAccess access, 
                 return CheckoutOrderErrors.Invalid;
 
             var source = await store.SourceAsync(account, request.TermId, request.ShopIds!, token);
-            var now = BillingAccountRules.StorageInstant(clock.GetUtcNow());
+            var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
             if (source?.Prior is { ActiveReductionId: not null } priorTerm &&
                 (priorTerm.BlocksRestoredAccess || now < priorTerm.EndsAt + GracePolicy.EligiblePaidGrace))
                 return CheckoutOrderErrors.Changed;
@@ -73,6 +74,7 @@ public sealed class CreateCheckoutOrderHandler(IBillingDelegationAccess access, 
             var saved = await store.FindAsync(account, quote.OrderId, false, token);
             return saved is null ? CheckoutOrderErrors.Changed : new CheckoutQuoteCreation(saved.Quote, true);
         }, ct);
+    }
 
     private async Task<bool> ChangesPaidPackageAsync(CheckoutRenewalSource? prior, PublishedPlanTermsV1 offer,
         string period, DateTimeOffset now, Guid replay, bool fixture, CancellationToken ct)

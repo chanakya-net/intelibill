@@ -19,15 +19,6 @@ internal static class CheckoutRegistration
         services.TryAddKeyedSingleton<TimeProvider>(CheckoutOrdersV1.Policy,
             (provider, _) => provider.GetRequiredService<TimeProvider>());
         services.AddScoped<ICheckoutOrderStore, CheckoutOrderStore>();
-        services.AddScoped<ReadCheckoutOrdersHandler>();
-        services.AddScoped(provider => new AcceptCheckoutOrderHandler(
-            provider.GetRequiredService<Application.Billing.IBillingDelegationAccess>(),
-            provider.GetRequiredService<ICheckoutOrderStore>(), CheckoutClock(provider)));
-        services.AddScoped(provider => new CreateCheckoutOrderHandler(
-            provider.GetRequiredService<Application.Billing.IBillingDelegationAccess>(),
-            provider.GetRequiredService<ICheckoutOrderStore>(),
-            provider.GetRequiredService<Application.Catalogue.IPublishedCatalogueReader>(),
-            provider.GetRequiredService<Application.Catalogue.ICataloguePublicationApproval>(), CheckoutClock(provider)));
         services.AddPayments();
         services.AddCapacityChangeQuotes();
         services.AddRefundRequests();

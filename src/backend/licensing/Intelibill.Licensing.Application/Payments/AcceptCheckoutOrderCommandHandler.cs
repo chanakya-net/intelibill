@@ -5,11 +5,13 @@ using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Payments;
 
-public sealed class AcceptCheckoutOrderHandler(IBillingDelegationAccess access, ICheckoutOrderStore store, TimeProvider clock)
+public sealed class AcceptCheckoutOrderCommandHandler(IBillingDelegationAccess access, ICheckoutOrderStore store,
+    CheckoutClock clock)
 {
-    public Task<ErrorOr<CheckoutQuoteV1>> HandleAsync(VerifiedBillingDelegation proof, Guid account, Guid order,
-        AcceptCheckoutQuoteV1 request, CancellationToken ct) =>
-        access.ExecuteAsync<CheckoutQuoteV1>(proof, async (_, token) =>
+    public Task<ErrorOr<CheckoutQuoteV1>> Handle(AcceptCheckoutOrderCommand message, CancellationToken ct)
+    {
+        var (proof, account, order, request) = message;
+        return access.ExecuteAsync<CheckoutQuoteV1>(proof, async (_, token) =>
         {
             var hash = CheckoutOrdersV1.AcceptHash(order, request);
             var replay = await store.FindAcceptanceAsync(account, request.OperationKey, token);
@@ -30,7 +32,7 @@ public sealed class AcceptCheckoutOrderHandler(IBillingDelegationAccess access, 
                 return CheckoutOrderErrors.Accepted;
             if (!MatchesReview(quote, request))
                 return CheckoutOrderErrors.Changed;
-            var now = BillingAccountRules.StorageInstant(clock.GetUtcNow());
+            var now = BillingAccountRules.StorageInstant(clock.Time.GetUtcNow());
             if (now >= quote.ExpiresAt)
                 return CheckoutOrderErrors.Expired;
 
@@ -45,6 +47,7 @@ public sealed class AcceptCheckoutOrderHandler(IBillingDelegationAccess access, 
             return await store.AcceptAsync(quote, acceptance, proof.ActorId, proof.RequestId, proof.ReplayId, hash, token) == 1
                 ? quote with { Acceptance = acceptance } : BillingDelegationErrors.Denied;
         }, ct);
+    }
 
     private static bool MatchesReview(CheckoutQuoteV1 quote, AcceptCheckoutQuoteV1 request) =>
         quote.Revision == request.ExpectedRevision && quote.SnapshotHash == request.SnapshotHash &&
