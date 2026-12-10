@@ -7,45 +7,21 @@ using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Refunds;
 
-/// <summary>Provider credential time judges MFA; lifecycle time dates the commercial and access decision.</summary>
-public sealed record RefundApprovalClocks(TimeProvider Session, TimeProvider Lifecycle);
-
 /// <summary>
 /// Approves one refund request under live Billing authority and recent MFA. The amount is reserved under the account
 /// fence and the original payment's receipt lock, capped by the request and by what the verified receipt still has
 /// free; the explicit access decision is recorded separately in the same transaction. Authorization precedes replay.
 /// Nothing is dispatched to a provider here and no access changes unless the operator chose an effective treatment.
 /// </summary>
-public sealed class ApproveRefundHandler(IManualPaymentStore admins, IRefundApprovalStore store,
+public sealed class ApproveRefundCommandHandler(IManualPaymentStore admins, IRefundApprovalStore store,
     IEntitlementPublisher publisher, RefundApprovalClocks clocks, RefundApprovalReviews reviews)
 {
-    public Task<ErrorOr<RefundApprovalPreview>> PreviewAsync(AdminSessionCaller caller, Guid account, Guid request,
-        PreviewRefundApproval? command, CancellationToken ct) =>
-        admins.InManualScopeAsync<RefundApprovalPreview>(caller, account, Guid.Empty, recentMfa: true,
-            lockAccount: command?.Treatment is RefundApprovalRules.EndAt or RefundApprovalRules.TermAdjustment,
-            async (_, token) =>
-            {
-                if (command is null || command.AmountPaise is <= 0 or > CheckoutOrdersV1.MaxPaise
-                    || !RefundApprovalRules.HasDates(command.Treatment, command.EffectiveAt))
-                    return RefundApprovalErrors.Invalid;
-                if (await store.SourceAsync(account, request, token) is not { } source)
-                    return RefundApprovalErrors.RequestMissing;
-                if (source.Decided) return RefundApprovalErrors.AlreadyDecided;
-                return await reviews.ReviewAsync(source, command.AmountPaise, command.Treatment!, command.EffectiveAt, token);
-            }, ct);
-
-    public Task<ErrorOr<RefundApprovalOutcome>> ApproveAsync(AdminSessionCaller caller, Guid account, Guid request,
-        ApproveRefund? command, CancellationToken ct) =>
-        admins.InManualScopeAsync<RefundApprovalOutcome>(caller, account, Guid.Empty, recentMfa: true, lockAccount: true,
-            (mfa, token) => ApproveLockedAsync(caller, account, request, command, mfa, token), ct);
-
-    public Task<ErrorOr<RefundApprovalReceipt>> RecoverAsync(AdminSessionCaller caller, Guid account, Guid request,
-        Guid operationKey, CancellationToken ct) =>
-        admins.InManualScopeAsync<RefundApprovalReceipt>(caller, account, Guid.Empty, recentMfa: true, lockAccount: false,
-            async (_, token) =>
-                await store.FindAsync(account, operationKey, token) is { Receipt: var receipt }
-                && receipt.RefundRequestId == request && receipt.AdminId == caller.AdminId
-                    ? receipt : RefundApprovalErrors.OperationMissing, ct);
+    public Task<ErrorOr<RefundApprovalOutcome>> Handle(ApproveRefundCommand message, CancellationToken ct)
+    {
+        var (caller, account, request, command) = message;
+        return admins.InManualScopeAsync<RefundApprovalOutcome>(caller, account, Guid.Empty, recentMfa: true,
+            lockAccount: true, (mfa, token) => ApproveLockedAsync(caller, account, request, command, mfa, token), ct);
+    }
 
     private async Task<ErrorOr<RefundApprovalOutcome>> ApproveLockedAsync(AdminSessionCaller caller, Guid account,
         Guid request, ApproveRefund? command, DateTimeOffset mfa, CancellationToken ct)

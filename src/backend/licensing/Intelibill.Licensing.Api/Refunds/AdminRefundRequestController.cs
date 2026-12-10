@@ -1,9 +1,11 @@
+using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Api.Mvc;
 using Intelibill.Licensing.Application.Refunds;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 using static Intelibill.Licensing.Api.Payments.AdminManualPaymentEndpoints;
 
 namespace Intelibill.Licensing.Api.Refunds;
@@ -14,15 +16,15 @@ namespace Intelibill.Licensing.Api.Refunds;
 /// </summary>
 [Route("api/admin/accounts/{account:guid}/refund-requests")]
 [Authorize(Policy = ProviderSessions.PaymentPolicy)]
-public sealed class AdminRefundRequestController(ReadRefundRequestsHandler requests, ApproveRefundHandler approvals,
-    AdminSignInHttp http) : ControllerBase
+public sealed class AdminRefundRequestController(IMessageBus bus, AdminSignInHttp http) : ControllerBase
 {
     private sealed record RefundControl(string? Outcome);
 
     [HttpGet]
     public async Task<IResult> IntakeAsync([FromRoute] Guid account, [FromQuery] Guid? after, [FromQuery] Guid? request) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await requests.IntakeAsync(caller, account, after, HttpContext.RequestAborted, request))
+            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<RefundIntakePage>>(
+                new ListRefundIntakeQuery(caller, account, after, request), HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 
     [HttpPost("{request:guid}/reconcile")]
@@ -44,7 +46,8 @@ public sealed class AdminRefundRequestController(ReadRefundRequestsHandler reque
             return SessionEnded(HttpContext);
         var body = await CatalogueDraftEndpoints.ReadAsync<PreviewRefundApproval>(HttpContext, RefundApprovalRules.MaxCommandBytes);
         if (body.Refusal is not null) return body.Refusal;
-        var result = await approvals.PreviewAsync(caller, account, request, body.Value, HttpContext.RequestAborted);
+        var result = await bus.InvokeAsync<ErrorOr<RefundApprovalPreview>>(
+            new PreviewRefundApprovalCommand(caller, account, request, body.Value), HttpContext.RequestAborted);
         if (result.IsError && result.FirstError.Metadata?.GetValueOrDefault("remainingAmountPaise") is long remaining)
             return Results.Problem(statusCode: 409, title: result.FirstError.Description,
                 extensions: new Dictionary<string, object?> { ["code"] = result.FirstError.Code,
@@ -62,7 +65,8 @@ public sealed class AdminRefundRequestController(ReadRefundRequestsHandler reque
             return SessionEnded(HttpContext);
         var body = await CatalogueDraftEndpoints.ReadAsync<ApproveRefund>(HttpContext, RefundApprovalRules.MaxCommandBytes);
         if (body.Refusal is not null) return body.Refusal;
-        var result = await approvals.ApproveAsync(caller, account, request, body.Value, CancellationToken.None);
+        var result = await bus.InvokeAsync<ErrorOr<RefundApprovalOutcome>>(
+            new ApproveRefundCommand(caller, account, request, body.Value), CancellationToken.None);
         if (result.IsError) return CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError);
         return Respond<RefundApprovalReceipt>(HttpContext, result.Value.Receipt,
             result.Value.Created ? StatusCodes.Status201Created : StatusCodes.Status200OK);
@@ -71,7 +75,8 @@ public sealed class AdminRefundRequestController(ReadRefundRequestsHandler reque
     [HttpGet("{request:guid}/approvals/operations/{operationKey:guid}")]
     public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid request, [FromRoute] Guid operationKey) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await approvals.RecoverAsync(caller, account, request, operationKey, HttpContext.RequestAborted))
+            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<RefundApprovalReceipt>>(
+                new RecoverRefundApprovalQuery(caller, account, request, operationKey), HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 
     // The reconcile and simulator routes differ only in the outcome their body may name.
@@ -85,6 +90,7 @@ public sealed class AdminRefundRequestController(ReadRefundRequestsHandler reque
         var outcome = body.Value?.Outcome;
         if (!allowed(outcome))
             return Results.BadRequest();
-        return Respond(HttpContext, await requests.RecheckAsync(caller, account, request, outcome, HttpContext.RequestAborted));
+        return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<bool>>(
+            new RecheckRefundRequestCommand(caller, account, request, outcome), HttpContext.RequestAborted));
     }
 }

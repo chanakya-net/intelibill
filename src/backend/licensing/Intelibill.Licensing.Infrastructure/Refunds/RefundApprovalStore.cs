@@ -9,7 +9,7 @@ namespace Intelibill.Licensing.Infrastructure.Refunds;
 
 /// <summary>
 /// SQL-owned refund approval evidence. Runs inside the provider admin scope transaction under forced RLS: the amount
-/// row is private finance evidence, the access decision row holds only operational facts. <see cref="ApproveRefundHandler"/>
+/// row is private finance evidence, the access decision row holds only operational facts. <see cref="ApproveRefundCommandHandler"/>
 /// owns the rules: it holds the account fence and then the receipt lock before the ledger and term reads it copies
 /// into the rows. The database keeps one approval per receipt revision and one access decision per approval.
 /// </summary>
