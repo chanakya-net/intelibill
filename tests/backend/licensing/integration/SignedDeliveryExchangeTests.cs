@@ -34,6 +34,39 @@ public sealed partial class SignedDeliveryExchangeTests(LicensingPostgreSqlFixtu
         var owner = await SignInAsync(fixture.Hosts, ShopRole.Owner);
         var account = await CreateAccountAsync(owner.Client);
         await EntitlementDeliveryFixture.LinkAsync(account, owner, owner);
+        var exchanges = Capture(fixture);
+
+        await fixture.DrainAsync(source: true);
+        await fixture.DrainAsync(source: false);
+        fixture.Transport.AfterCommit = null;
+
+        Assert.NotEmpty(exchanges);
+        await goldens.Store.MatchAsync("trial-affiliation-delivery", Describe(exchanges));
+    }
+
+    [Fact]
+    public async Task Trial_consent_delivery_and_acknowledgement_keep_their_recorded_bytes_and_digests()
+    {
+        await using var fixture = await EntitlementDeliveryFixture.StartAsync(database);
+        var owner = await SignInAsync(fixture.Hosts, ShopRole.Owner);
+        var account = await CreateAccountAsync(owner.Client);
+        await EntitlementDeliveryFixture.LinkAsync(account, owner, owner);
+        await fixture.DrainAsync(source: true);
+        await fixture.DrainAsync(source: false);
+        var exchanges = Capture(fixture);
+
+        Assert.Equal("Applied", (await ShopTrialTests.StartAndWaitAsync(owner, fixture.Trial.Accept())).Status);
+        await fixture.DrainAsync(source: true);
+        await fixture.DrainAsync(source: false);
+        fixture.Transport.AfterCommit = null;
+
+        Assert.NotEmpty(exchanges);
+        await goldens.Store.MatchAsync("trial-start-delivery", Describe(exchanges));
+    }
+
+    // Every signed call either host makes through the fixture transport, in the order the answers arrive.
+    private static List<Exchange> Capture(EntitlementDeliveryFixture fixture)
+    {
         var exchanges = new List<Exchange>();
         fixture.Transport.AfterCommit = async (request, response, ct) =>
         {
@@ -52,13 +85,7 @@ public sealed partial class SignedDeliveryExchangeTests(LicensingPostgreSqlFixtu
                     responseBody));
             }
         };
-
-        await fixture.DrainAsync(source: true);
-        await fixture.DrainAsync(source: false);
-        fixture.Transport.AfterCommit = null;
-
-        Assert.NotEmpty(exchanges);
-        await goldens.Store.MatchAsync("trial-affiliation-delivery", Describe(exchanges));
+        return exchanges;
     }
 
     private static JsonObject Describe(IReadOnlyList<Exchange> exchanges)

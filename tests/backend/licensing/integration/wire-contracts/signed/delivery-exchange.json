@@ -28,5 +28,35 @@
         "responseBody": ""
       }
     ]
+  },
+  "trial-start-delivery": {
+    "exchanges": [
+      {
+        "path": "/internal/licensing/v1/entitlements",
+        "requestHeaders": [
+          "Authorization"
+        ],
+        "requestBody": "{\"schemaVersion\":1,\"policyVersion\":\"entitlement-projection/1\",\"eventId\":\"{guid1}\",\"accountId\":\"{guid2}\",\"shopId\":\"{guid3}\",\"affiliationRequestId\":\"{guid4}\",\"account\":{\"revision\":1,\"upstreamVerifiedAt\":\"2027-02-10T00:00:00.123456+00:00\",\"restriction\":\"Unrestricted\",\"releasedRevision\":null},\"shop\":{\"revision\":2,\"upstreamVerifiedAt\":\"2027-02-10T00:00:00.123456+00:00\",\"state\":\"Active\",\"termId\":\"{guid5}\",\"basis\":\"Trial\",\"startsAt\":\"2027-02-10T00:00:00.123456+00:00\",\"accessEndsAt\":\"2027-02-24T00:00:00.123456+00:00\",\"nextBoundary\":\"2027-02-24T00:00:00.123456+00:00\",\"shopCapacity\":1,\"memberAllowance\":5}}",
+        "status": 200,
+        "responseHeaders": {
+          "cache-control": "no-store",
+          "content-length": "477",
+          "content-type": "application/json"
+        },
+        "responseBody": "{\"schemaVersion\":1,\"eventId\":\"{guid1}\",\"digest\":\"{sha256:1.request}\",\"accountId\":\"{guid2}\",\"shopId\":\"{guid3}\",\"affiliationRequestId\":\"{guid4}\",\"accountRevision\":1,\"shopRevision\":2,\"appliedAccountRevision\":1,\"appliedShopRevision\":2,\"outcome\":\"Applied\",\"disposition\":\"Applied\",\"appliedAt\":\"{wall-clock}\"}"
+      },
+      {
+        "path": "/internal/licensing/v1/merchant-events/acknowledgement",
+        "requestHeaders": [
+          "Authorization"
+        ],
+        "requestBody": "{\"schemaVersion\":1,\"eventId\":\"{guid1}\",\"digest\":\"{sha256:1.request}\",\"accountId\":\"{guid2}\",\"shopId\":\"{guid3}\",\"affiliationRequestId\":\"{guid4}\",\"accountRevision\":1,\"shopRevision\":2,\"appliedAccountRevision\":1,\"appliedShopRevision\":2,\"outcome\":\"Applied\",\"disposition\":\"Applied\",\"appliedAt\":\"{wall-clock}\"}",
+        "status": 204,
+        "responseHeaders": {
+          "cache-control": "no-store"
+        },
+        "responseBody": ""
+      }
+    ]
   }
 }
