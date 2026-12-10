@@ -24,20 +24,19 @@ internal static class BootstrapEndpoints
         }).RequireAuthorization(BootstrapAuthorization.EnrollmentScheme);
     }
 
-    private static async Task<IResult> GetContextAsync(HttpContext context, IBootstrapStore store,
-        IAntiforgery antiforgery, TimeProvider clock, IHostEnvironment environment)
+    private static async Task<IResult> GetContextAsync(HttpContext context, BootstrapContextReader reader,
+        IAntiforgery antiforgery, IHostEnvironment environment)
     {
-        var state = await store.ReadAsync(context.RequestAborted);
-        if (!BootstrapHttp.MatchesHost(context, state.AdminOrigin, environment))
+        var view = await reader.ReadAsync(context.Request.Host.Value, BootstrapHttp.AllowsLoopbackHttp(environment),
+            context.RequestAborted);
+        if (!view.HostMatches)
             return Results.Ok(new { available = false, canResume = false });
 
-        var available = state.IsAvailable(clock.GetUtcNow());
-        var canResume = state.OwnerId is { } owner
-            && await store.FindPendingOwnerAsync(owner, context.RequestAborted) is not null;
+        var (_, available, canResume, adminOrigin) = view;
         var tokens = available || canResume ? antiforgery.GetTokens(context) : null;
         if (tokens?.CookieToken is { } cookie)
             context.Response.Cookies.Append(BootstrapHttp.CsrfCookieName, cookie,
-                BootstrapHttp.Cookie(state.AdminOrigin!, BootstrapHttp.Path));
+                BootstrapHttp.Cookie(adminOrigin!, BootstrapHttp.Path));
         return Results.Ok(new { available, canResume, requestToken = tokens?.RequestToken });
     }
 

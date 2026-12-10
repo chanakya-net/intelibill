@@ -12,14 +12,10 @@ internal static class BootstrapHttp
     internal static bool AllowsLoopbackHttp(IHostEnvironment environment) =>
         environment.IsDevelopment() || environment.IsEnvironment("Testing");
 
-    internal static bool MatchesHost(HttpContext context, string? origin, IHostEnvironment environment)
-    {
-        if (!BootstrapValidation.IsOriginAllowed(origin, AllowsLoopbackHttp(environment))) return false;
-        var uri = new Uri(origin!);
-        // The request boundary supplies the configured browser authority on Azure Dev. Cookie security is
-        // based on the prepared origin and environment, not forwarded scheme headers.
-        return string.Equals(context.Request.Host.Value, uri.Authority, StringComparison.OrdinalIgnoreCase);
-    }
+    // The request boundary supplies the configured browser authority on Azure Dev. Cookie security is
+    // based on the prepared origin and environment, not forwarded scheme headers.
+    internal static bool MatchesHost(HttpContext context, string? origin, IHostEnvironment environment) =>
+        BootstrapValidation.MatchesAuthority(origin, context.Request.Host.Value, AllowsLoopbackHttp(environment));
 
     internal static CookieOptions Cookie(string origin, string path) => new()
     {
