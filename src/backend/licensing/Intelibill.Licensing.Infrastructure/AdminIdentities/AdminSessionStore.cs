@@ -39,13 +39,13 @@ internal sealed partial class AdminSessionStore(LicensingDbContext context, Admi
         DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (!matches || admin?.MfaEnrolledAt is null || admin.DeactivatedAt is not null)
-            return AdminSignInHandler.Refused;
+            return AdminSignInErrors.Refused;
         var totp = await mfa.ReadTotpAsync(admin.Id, cancellationToken);
-        if (totp?.LastAcceptedStep is null) return AdminSignInHandler.Refused;
+        if (totp?.LastAcceptedStep is null) return AdminSignInErrors.Refused;
         if (AdminMfaVerifier.CheckBudget(totp, now) is { } limited) return limited;
         var proof = AdminMfaVerifier.ConsumeStep(keys, totp, otp, now);
         if (proof.IsError)
-            return proof.FirstError.Type == ErrorType.Failure ? proof.FirstError : AdminSignInHandler.Refused;
+            return proof.FirstError.Type == ErrorType.Failure ? proof.FirstError : AdminSignInErrors.Refused;
         var session = new AdminSession(Guid.NewGuid(), admin.Id, now);
         context.Add(session);
         return new AdminSessionGrant(session, refresh.IssueRoot(session), now);
