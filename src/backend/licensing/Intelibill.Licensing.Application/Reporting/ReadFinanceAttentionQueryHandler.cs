@@ -12,25 +12,24 @@ namespace Intelibill.Licensing.Application.Reporting;
 public sealed class ReadFinanceAttentionQueryHandler(
     ISubscriptionStatusStore store,
     IFinanceAttentionReader reader,
-    IInvoiceIssuanceTargetPolicy policy,
-    IReportingCursorProtector protector,
-    TimeProvider statusClock,
-    TimeProvider sessionClock)
+    InvoiceIssuanceTargets targets,
+    ReportingCursors cursors,
+    SubscriptionStatusClocks clocks)
 {
-    public Task<ErrorOr<FinanceAttentionV1>> ReadAsync(
-        AdminSessionCaller caller,
-        FinanceAttentionRequest request,
-        CancellationToken ct) =>
-        store.InReportingTransactionAsync(
+    public Task<ErrorOr<FinanceAttentionV1>> Handle(ReadFinanceAttentionQuery query, CancellationToken ct)
+    {
+        var (caller, request) = query;
+        return store.InReportingTransactionAsync(
             token => ReadLockedAsync(caller, request, token),
             ct);
+    }
 
     private async Task<ErrorOr<FinanceAttentionV1>> ReadLockedAsync(
         AdminSessionCaller caller,
         FinanceAttentionRequest request,
         CancellationToken ct)
     {
-        var grant = await ReportingReadScope.AuthorizeUntilAsync(store, sessionClock, caller, ct);
+        var grant = await ReportingReadScope.AuthorizeUntilAsync(store, clocks.Session, caller, ct);
         if (grant.IsError)
         {
             return grant.Errors;
@@ -47,19 +46,19 @@ public sealed class ReadFinanceAttentionQueryHandler(
             return selection.Errors;
         }
 
-        var cursor = FinanceAttentionCursor.Decode(protector, request.After, caller, selection.Value);
+        var cursor = FinanceAttentionCursor.Decode(cursors.Protector, request.After, caller, selection.Value);
         if (cursor.IsError)
         {
             return cursor.Errors;
         }
 
-        var targetPolicy = policy.Read();
+        var targetPolicy = targets.Policy.Read();
         if (cursor.Value is { } priorPolicy && !priorPolicy.MatchesPolicy(targetPolicy))
         {
             return ReportingErrors.Restart;
         }
 
-        var evaluatedAt = SubscriptionStatusProjection.EvaluationInstant(statusClock);
+        var evaluatedAt = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
         var filter = new FinanceAttentionFilter(
             caller.AdminId,
             caller.SessionId,
@@ -85,7 +84,7 @@ public sealed class ReadFinanceAttentionQueryHandler(
         }
 
         // A session that ended while the query waited never receives the finance rows it gathered.
-        if (sessionClock.GetUtcNow() >= grant.Value.Deadline)
+        if (clocks.Session.GetUtcNow() >= grant.Value.Deadline)
         {
             return AdminRefreshErrors.SessionEnded;
         }
@@ -112,7 +111,7 @@ public sealed class ReadFinanceAttentionQueryHandler(
                 read.Fence,
                 page[^1].SourceAt,
                 page[^1].ItemKind,
-                page[^1].ItemId).Encode(protector)
+                page[^1].ItemId).Encode(cursors.Protector)
             : null;
         return new(
             ReportingPartitions.SchemaVersion,

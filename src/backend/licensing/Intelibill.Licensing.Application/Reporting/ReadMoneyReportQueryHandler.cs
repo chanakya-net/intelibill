@@ -11,7 +11,7 @@ namespace Intelibill.Licensing.Application.Reporting;
 /// evaluation instant, and a later page restarts when any selected fact as of that instant changed.
 /// </summary>
 public sealed class ReadMoneyReportQueryHandler(ISubscriptionStatusStore store, IBillingMoneyReportReader reader,
-    IReportingCursorProtector protector, TimeProvider statusClock, TimeProvider sessionClock)
+    ReportingCursors cursors, SubscriptionStatusClocks clocks)
 {
     private const string Receipt = "Receipt";
     private const string Refund = "Refund";
@@ -19,29 +19,31 @@ public sealed class ReadMoneyReportQueryHandler(ISubscriptionStatusStore store, 
     private const string Confirmed = "Confirmed";
     private const string Open = "Open";
 
-    public Task<ErrorOr<BillingMoneyReportV1>> ReadAsync(AdminSessionCaller caller, MoneyReportRequest request,
-        CancellationToken ct) =>
-        store.InReportingTransactionAsync<BillingMoneyReportV1>(async token =>
+    public Task<ErrorOr<BillingMoneyReportV1>> Handle(ReadMoneyReportQuery query, CancellationToken ct)
+    {
+        var (caller, request) = query;
+        return store.InReportingTransactionAsync<BillingMoneyReportV1>(async token =>
         {
-            var grant = await ReportingReadScope.AuthorizeUntilAsync(store, sessionClock, caller, token);
+            var grant = await ReportingReadScope.AuthorizeUntilAsync(store, clocks.Session, caller, token);
             if (grant.IsError) return grant.Errors;
             if (!grant.Value.Partitions.Contains(ReportingPartitions.Finance)) return MoneyReportErrors.FinanceDenied;
             var selection = MoneyReportSelection.Parse(request);
             if (selection.IsError) return selection.Errors;
-            var cursor = BillingMoneyReportCursor.Decode(protector, request.After, caller, selection.Value);
+            var cursor = BillingMoneyReportCursor.Decode(cursors.Protector, request.After, caller, selection.Value);
             if (cursor.IsError) return cursor.Errors;
             var s = selection.Value;
             var filter = new MoneyReportFilter(caller.AdminId, caller.SessionId, s.Account, s.Currency, s.From, s.To,
-                cursor.Value?.Cutoff ?? SubscriptionStatusProjection.EvaluationInstant(statusClock));
+                cursor.Value?.Cutoff ?? SubscriptionStatusProjection.EvaluationInstant(clocks.Status));
             var read = await reader.ReadSelectionAsync(filter, token);
             if (read.IsError) return read.Errors;
             if (cursor.Value is { } prior && prior.Fence != read.Value.Fence) return ReportingErrors.Restart;
             var rows = await reader.ReadPageAsync(filter, cursor.Value?.Last, s.Limit + 1, token);
             if (rows.IsError) return rows.Errors;
             // A session that ended while the read waited never receives the finance facts it gathered.
-            if (sessionClock.GetUtcNow() >= grant.Value.Deadline) return AdminRefreshErrors.SessionEnded;
+            if (clocks.Session.GetUtcNow() >= grant.Value.Deadline) return AdminRefreshErrors.SessionEnded;
             return Build(filter, s.Limit, read.Value, rows.Value);
         }, ct);
+    }
 
     private BillingMoneyReportV1 Build(MoneyReportFilter filter, int limit, MoneySelectionRead read,
         IReadOnlyList<MoneyFactRow> rows)
@@ -49,7 +51,7 @@ public sealed class ReadMoneyReportQueryHandler(ISubscriptionStatusStore store, 
         var page = rows.Take(limit).ToArray();
         var next = rows.Count > page.Length
             ? new BillingMoneyReportCursor(1, filter.Admin, filter.Session, filter.Account, filter.Currency, filter.From,
-                filter.To, filter.Cutoff, read.Fence, page[^1].EventAt, page[^1].FactKind, page[^1].FactId).Encode(protector)
+                filter.To, filter.Cutoff, read.Fence, page[^1].EventAt, page[^1].FactKind, page[^1].FactId).Encode(cursors.Protector)
             : null;
         return new(ReportingPartitions.SchemaVersion, filter.Account is null ? "Provider" : "Account", filter.Account,
             filter.Currency, filter.From, filter.To, filter.Cutoff, Summarize(read.Totals), [.. page.Select(Item)], next);

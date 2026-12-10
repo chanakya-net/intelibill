@@ -13,7 +13,6 @@ using Intelibill.Licensing.Api.Coverage;
 using Intelibill.Licensing.Api.Grants;
 using Intelibill.Licensing.Api.Notifications;
 using Intelibill.Licensing.Api.Observability;
-using Intelibill.Licensing.Api.Status;
 using Intelibill.Licensing.Api.Messaging;
 using Intelibill.Licensing.Api.Mvc;
 using Intelibill.Licensing.Api.Realtime;

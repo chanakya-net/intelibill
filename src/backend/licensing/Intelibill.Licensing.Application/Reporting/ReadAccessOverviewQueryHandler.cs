@@ -1,5 +1,4 @@
 using ErrorOr;
-using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Shared.Contracts.V1;
 
@@ -11,18 +10,19 @@ namespace Intelibill.Licensing.Application.Reporting;
 /// and a section's facts are read only when the live grant may see that section.
 /// </summary>
 public sealed class ReadAccessOverviewQueryHandler(ISubscriptionStatusStore store, IAccessReportingReader reader,
-    ISubscriptionAccessFactsReader facts, IEntitlementSynchronizationReader synchronization, IReportingCursorProtector protector,
-    TimeProvider statusClock, TimeProvider sessionClock)
+    ISubscriptionAccessFactsReader facts, IEntitlementSynchronizationReader synchronization, ReportingCursors cursors,
+    SubscriptionStatusClocks clocks)
 {
     public const string Kind = "overview";
 
-    public Task<ErrorOr<AccessOverviewV1>> ReadAsync(AdminSessionCaller caller, Guid account, Guid? shop, int limit,
-        string? after, CancellationToken ct) =>
-        store.InReportingTransactionAsync<AccessOverviewV1>(async token =>
+    public Task<ErrorOr<AccessOverviewV1>> Handle(ReadAccessOverviewQuery query, CancellationToken ct)
+    {
+        var (caller, account, shop, limit, after) = query;
+        return store.InReportingTransactionAsync<AccessOverviewV1>(async token =>
         {
-            var partitions = await ReportingReadScope.AuthorizeAsync(store, sessionClock, caller, token);
+            var partitions = await ReportingReadScope.AuthorizeAsync(store, clocks.Session, caller, token);
             if (partitions.IsError) return partitions.Errors;
-            var cursor = ReportingCursor.Decode(protector, after, Kind, account, shop);
+            var cursor = ReportingCursor.Decode(cursors.Protector, after, Kind, account, shop);
             if (!ReportingReadScope.ValidPage(account, shop, limit) || cursor.IsError
                 || cursor.Value is { Fingerprint: null or "" } or { LastShop: null })
                 return ReportingErrors.InvalidPage;
@@ -34,6 +34,7 @@ public sealed class ReadAccessOverviewQueryHandler(ISubscriptionStatusStore stor
             if (cursor.Value is { } seen && seen.Fingerprint != roster.Fingerprint) return ReportingErrors.Restart;
             return await BuildAsync(new(account, shop, partitions.Value, limit, roster), token);
         }, ct);
+    }
 
     private sealed record Request(Guid Account, Guid? Shop, string[] Partitions, int Limit, ReportingRoster Roster)
     {
@@ -45,7 +46,7 @@ public sealed class ReadAccessOverviewQueryHandler(ISubscriptionStatusStore stor
 
     private async Task<AccessOverviewV1> BuildAsync(Request request, CancellationToken ct)
     {
-        var at = SubscriptionStatusProjection.EvaluationInstant(statusClock);
+        var at = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
         var page = request.Roster.Shops.Take(request.Limit).ToArray();
         var ids = page.Select(item => item.ShopId).ToArray();
         // Restrictions are always read: whether trading is blocked is safe to show; their detail is partitioned.
@@ -77,7 +78,7 @@ public sealed class ReadAccessOverviewQueryHandler(ISubscriptionStatusStore stor
         await AttachRevisionsAsync(request.Account, items, ct);
         var cursor = request.Roster.Shops.Count > page.Length
             ? new ReportingCursor(1, Kind, request.Account, request.Shop, request.Partitions, request.Roster.Fingerprint,
-                page[^1].ShopId).Encode(protector) : null;
+                page[^1].ShopId).Encode(cursors.Protector) : null;
         var closedAt = request.May(ReportingPartitions.Closures) ? await reader.ReadAccountClosedAtAsync(request.Account, ct) : null;
         return new(ReportingPartitions.SchemaVersion, request.Shop is null ? "Account" : "Shop", request.Account, request.Shop,
             at, request.Partitions, AccountState(request, restrictions, closedAt, at, blockedScopes.Contains(null)), [.. items], cursor);

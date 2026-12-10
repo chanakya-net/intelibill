@@ -12,24 +12,23 @@ namespace Intelibill.Licensing.Application.Reporting;
 public sealed class ReadAccessAttentionQueryHandler(
     ISubscriptionStatusStore store,
     IAccessAttentionReader reader,
-    IReportingCursorProtector protector,
-    TimeProvider statusClock,
-    TimeProvider sessionClock)
+    ReportingCursors cursors,
+    SubscriptionStatusClocks clocks)
 {
-    public Task<ErrorOr<AccessAttentionV1>> ReadAsync(
-        AdminSessionCaller caller,
-        AccessAttentionRequest request,
-        CancellationToken ct) =>
-        store.InReportingTransactionAsync(
+    public Task<ErrorOr<AccessAttentionV1>> Handle(ReadAccessAttentionQuery query, CancellationToken ct)
+    {
+        var (caller, request) = query;
+        return store.InReportingTransactionAsync(
             token => ReadLockedAsync(caller, request, token),
             ct);
+    }
 
     private async Task<ErrorOr<AccessAttentionV1>> ReadLockedAsync(
         AdminSessionCaller caller,
         AccessAttentionRequest request,
         CancellationToken ct)
     {
-        var grant = await ReportingReadScope.AuthorizeAccessAttentionAsync(store, sessionClock, caller, ct);
+        var grant = await ReportingReadScope.AuthorizeAccessAttentionAsync(store, clocks.Session, caller, ct);
         if (grant.IsError)
         {
             return grant.Errors;
@@ -47,7 +46,7 @@ public sealed class ReadAccessAttentionQueryHandler(
             return ReportingErrors.Denied;
         }
 
-        var cursor = AccessAttentionCursor.Decode(protector, request.After, caller, selection.Value);
+        var cursor = AccessAttentionCursor.Decode(cursors.Protector, request.After, caller, selection.Value);
         if (cursor.IsError)
         {
             return cursor.Errors;
@@ -58,7 +57,7 @@ public sealed class ReadAccessAttentionQueryHandler(
             return ReportingErrors.Restart;
         }
 
-        var evaluatedAt = SubscriptionStatusProjection.EvaluationInstant(statusClock);
+        var evaluatedAt = SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
         var filter = new AccessAttentionFilter(
             caller.AdminId,
             caller.SessionId,
@@ -85,7 +84,7 @@ public sealed class ReadAccessAttentionQueryHandler(
             return rows.Errors;
         }
 
-        if (sessionClock.GetUtcNow() >= grant.Value.Deadline)
+        if (clocks.Session.GetUtcNow() >= grant.Value.Deadline)
         {
             return AdminRefreshErrors.SessionEnded;
         }
@@ -118,7 +117,7 @@ public sealed class ReadAccessAttentionQueryHandler(
                 page[^1].SubKind,
                 page[^1].ItemId,
                 page[^1].ShopId ?? Guid.Empty,
-                page[^1].AffiliationId ?? Guid.Empty).Encode(protector)
+                page[^1].AffiliationId ?? Guid.Empty).Encode(cursors.Protector)
             : null;
         return new(
             ReportingPartitions.SchemaVersion,

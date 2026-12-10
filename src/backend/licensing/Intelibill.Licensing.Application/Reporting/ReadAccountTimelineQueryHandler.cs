@@ -1,5 +1,4 @@
 using ErrorOr;
-using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Status;
 
 namespace Intelibill.Licensing.Application.Reporting;
@@ -10,20 +9,21 @@ namespace Intelibill.Licensing.Application.Reporting;
 /// Hidden families are excluded before ordering, counting and limiting.
 /// </summary>
 public sealed class ReadAccountTimelineQueryHandler(ISubscriptionStatusStore store, IAccessReportingReader reader,
-    IReportingCursorProtector protector, TimeProvider statusClock, TimeProvider sessionClock)
+    ReportingCursors cursors, SubscriptionStatusClocks clocks)
 {
     public const string Kind = "timeline";
     private const string CommercialFamily = "Commercial";
     private const string RestrictionFamily = "Restriction";
     private const string ClosureFamily = "Closure";
 
-    public Task<ErrorOr<AccountTimelineV1>> ReadAsync(AdminSessionCaller caller, Guid account, Guid? shop, int limit,
-        string? after, CancellationToken ct) =>
-        store.InReportingTransactionAsync<AccountTimelineV1>(async token =>
+    public Task<ErrorOr<AccountTimelineV1>> Handle(ReadAccountTimelineQuery query, CancellationToken ct)
+    {
+        var (caller, account, shop, limit, after) = query;
+        return store.InReportingTransactionAsync<AccountTimelineV1>(async token =>
         {
-            var partitions = await ReportingReadScope.AuthorizeAsync(store, sessionClock, caller, token);
+            var partitions = await ReportingReadScope.AuthorizeAsync(store, clocks.Session, caller, token);
             if (partitions.IsError) return partitions.Errors;
-            var cursor = ReportingCursor.Decode(protector, after, Kind, account, shop);
+            var cursor = ReportingCursor.Decode(cursors.Protector, after, Kind, account, shop);
             if (!ReportingReadScope.ValidPage(account, shop, limit) || cursor.IsError ||
                 cursor.Value is { FenceAt: null } or { FenceKey: null } or { FenceCount: null } or { LastAt: null } or { LastKey: null })
                 return ReportingErrors.InvalidPage;
@@ -36,6 +36,7 @@ public sealed class ReadAccountTimelineQueryHandler(ISubscriptionStatusStore sto
             if (cursor.Value is { } seen && seen.FenceCount != read.FenceCount) return ReportingErrors.Restart;
             return Build(account, shop, partitions.Value, limit, cursor.Value, read);
         }, ct);
+    }
 
     private static TimelineQuery Query(Guid account, Guid? shop, string[] partitions, ReportingCursor? cursor, int limit)
     {
@@ -56,10 +57,10 @@ public sealed class ReadAccountTimelineQueryHandler(ISubscriptionStatusStore sto
         {
             var fence = cursor is null ? (page[0].RecordedAt, page[0].SortKey) : (cursor.FenceAt!.Value, cursor.FenceKey!);
             next = new ReportingCursor(1, Kind, account, shop, partitions, FenceAt: fence.Item1, FenceKey: fence.Item2,
-                FenceCount: read.FenceCount, LastAt: page[^1].RecordedAt, LastKey: page[^1].SortKey).Encode(protector);
+                FenceCount: read.FenceCount, LastAt: page[^1].RecordedAt, LastKey: page[^1].SortKey).Encode(cursors.Protector);
         }
         return new(ReportingPartitions.SchemaVersion, shop is null ? "Account" : "Shop", account, shop,
-            SubscriptionStatusProjection.EvaluationInstant(statusClock), partitions,
+            SubscriptionStatusProjection.EvaluationInstant(clocks.Status), partitions,
             [.. page.Select(row => Item(row, read.Receipts))], next);
     }
 

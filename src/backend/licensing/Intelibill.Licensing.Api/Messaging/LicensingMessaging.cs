@@ -1,5 +1,6 @@
 using System.Reflection;
 using Intelibill.Licensing.Application.Coverage;
+using Intelibill.Licensing.Application.Reporting;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Shared.Web.Messaging;
 using JasperFx;
@@ -27,6 +28,11 @@ internal static class LicensingMessaging
         typeof(ReadDevicePermitsQueryHandler),
         typeof(ReadSubscriptionCancellationQueryHandler),
         typeof(ReadShopStatusQueryHandler),
+        typeof(ReadAccessOverviewQueryHandler),
+        typeof(ReadAccountTimelineQueryHandler),
+        typeof(ReadMoneyReportQueryHandler),
+        typeof(ReadFinanceAttentionQueryHandler),
+        typeof(ReadAccessAttentionQueryHandler),
     ];
 
     /// <summary>

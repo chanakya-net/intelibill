@@ -5,6 +5,7 @@ using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Reporting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Reporting;
 
@@ -14,12 +15,7 @@ namespace Intelibill.Licensing.Api.Reporting;
 /// </summary>
 [Route("api/admin")]
 [Authorize(Policy = ProviderSessions.StatusPolicy)]
-public sealed class AccessReportingController(
-    ReadAccessOverviewQueryHandler overview,
-    ReadAccountTimelineQueryHandler timeline,
-    ReadMoneyReportQueryHandler money,
-    ReadFinanceAttentionQueryHandler financeAttention,
-    ReadAccessAttentionQueryHandler accessAttention) : ControllerBase
+public sealed class AccessReportingController(IMessageBus bus) : ControllerBase
 {
     [HttpGet("accounts/{account:guid}/access-overview")]
     public async Task<IResult> ReadOverviewAsync(
@@ -31,8 +27,8 @@ public sealed class AccessReportingController(
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(await overview.ReadAsync(caller, account, shop, limit ?? ReportingPartitions.DefaultPageSize, after,
-            HttpContext.RequestAborted));
+        var query = new ReadAccessOverviewQuery(caller, account, shop, limit ?? ReportingPartitions.DefaultPageSize, after);
+        return Respond(await bus.InvokeAsync<ErrorOr<AccessOverviewV1>>(query, HttpContext.RequestAborted));
     }
 
     [HttpGet("accounts/{account:guid}/timeline")]
@@ -45,8 +41,8 @@ public sealed class AccessReportingController(
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(await timeline.ReadAsync(caller, account, shop, limit ?? ReportingPartitions.DefaultPageSize, after,
-            HttpContext.RequestAborted));
+        var query = new ReadAccountTimelineQuery(caller, account, shop, limit ?? ReportingPartitions.DefaultPageSize, after);
+        return Respond(await bus.InvokeAsync<ErrorOr<AccountTimelineV1>>(query, HttpContext.RequestAborted));
     }
 
     /// <summary>Every filter arrives as text so a malformed value is judged only after the live Finance grant.</summary>
@@ -62,8 +58,8 @@ public sealed class AccessReportingController(
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(await money.ReadAsync(caller, new(from, to, currency, accountId, limit, after),
-            HttpContext.RequestAborted));
+        var query = new ReadMoneyReportQuery(caller, new(from, to, currency, accountId, limit, after));
+        return Respond(await bus.InvokeAsync<ErrorOr<BillingMoneyReportV1>>(query, HttpContext.RequestAborted));
     }
 
     /// <summary>Every filter arrives as text so malformed inputs are judged only after the live Billing grant.</summary>
@@ -77,7 +73,8 @@ public sealed class AccessReportingController(
         Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(await financeAttention.ReadAsync(caller, new(accountId, kind, limit, after), HttpContext.RequestAborted));
+        var query = new ReadFinanceAttentionQuery(caller, new(accountId, kind, limit, after));
+        return Respond(await bus.InvokeAsync<ErrorOr<FinanceAttentionV1>>(query, HttpContext.RequestAborted));
     }
 
     /// <summary>Every filter arrives as text so malformed inputs are judged only after live provider authority.</summary>
@@ -95,7 +92,8 @@ public sealed class AccessReportingController(
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var request = new AccessAttentionRequest(accountId, kind, itemId, endingWithinMinutes, ackAgeMinutes, limit, after);
-        return Respond(await accessAttention.ReadAsync(caller, request, HttpContext.RequestAborted));
+        var query = new ReadAccessAttentionQuery(caller, request);
+        return Respond(await bus.InvokeAsync<ErrorOr<AccessAttentionV1>>(query, HttpContext.RequestAborted));
     }
 
     private IResult Respond<T>(ErrorOr<T> result) =>
