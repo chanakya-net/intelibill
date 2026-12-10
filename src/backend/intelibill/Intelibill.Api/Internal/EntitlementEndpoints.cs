@@ -14,27 +14,8 @@ internal static class EntitlementEndpoints
 {
     internal static void MapEntitlementReceiver(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(CoverageTransferApprovalsV1.CommandPath, TransferAsync).AllowAnonymous()
-            .WithMetadata(new LicenceActionAttribute(LicenceAction.InternalService));
         endpoints.MapPost(EntitlementSnapshotsV1.SnapshotPath, ApplyAsync).AllowAnonymous()
             .WithMetadata(new LicenceActionAttribute(LicenceAction.InternalService));
-    }
-
-    private static async Task<IResult> TransferAsync(HttpContext context, MerchantEntitlementTransport transport,
-        ICoverageTransferReceiver receiver)
-    {
-        const string path = CoverageTransferApprovalsV1.CommandPath;
-        if (await PrivateIntegrationRequest.ReadAsync(context, path, EntitlementSnapshotsV1.BodyLimit) is not { } request ||
-            transport.Verify(request.Token, request.Body, path) is not { } proof)
-            return Results.Unauthorized();
-        try
-        {
-            var command = JsonSerializer.Deserialize<TransferCommandV1>(request.Body, EntitlementSnapshotsV1.Json);
-            if (command?.IsValid() != true) return Results.BadRequest();
-            return SignedWriteAnswers.From(await receiver.ReceiveAsync(command, request.Body, proof, context.RequestAborted));
-        }
-        catch (JsonException) { return Results.BadRequest(); }
-        catch (NpgsqlException) { return Results.StatusCode(503); }
     }
 
     private static async Task<IResult> ApplyAsync(HttpContext context, MerchantEntitlementTransport transport,

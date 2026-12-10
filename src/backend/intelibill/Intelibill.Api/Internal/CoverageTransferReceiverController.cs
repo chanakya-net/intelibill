@@ -67,4 +67,36 @@ public sealed class CoverageTransferReceiverController : ControllerBase
             return Results.StatusCode(503);
         }
     }
+
+    /// <summary>Licensing's signed command to apply an approved coverage transfer.</summary>
+    [HttpPost(CoverageTransferApprovalsV1.CommandPath)]
+    [LicenceAction(LicenceAction.InternalService)]
+    public async Task<IResult> ApplyAsync(
+        [FromServices] MerchantEntitlementTransport transport,
+        [FromServices] ICoverageTransferReceiver receiver)
+    {
+        const string path = CoverageTransferApprovalsV1.CommandPath;
+        if (await PrivateIntegrationRequest.ReadAsync(HttpContext, path, EntitlementSnapshotsV1.BodyLimit) is not { } request
+            || transport.Verify(request.Token, request.Body, path) is not { } proof)
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            var command = JsonSerializer.Deserialize<TransferCommandV1>(request.Body, EntitlementSnapshotsV1.Json);
+            if (command?.IsValid() != true)
+                return Results.BadRequest();
+            return SignedWriteAnswers.From(
+                await receiver.ReceiveAsync(command, request.Body, proof, HttpContext.RequestAborted));
+        }
+        catch (JsonException)
+        {
+            return Results.BadRequest();
+        }
+        catch (NpgsqlException)
+        {
+            return Results.StatusCode(503);
+        }
+    }
 }
