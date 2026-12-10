@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Coverage;
@@ -12,6 +13,6 @@ public sealed class RequestShopAffiliationCommandHandler(IBillingDelegationAcces
         var (delegation, account, request) = message;
         return access.ExecuteAsync<ShopAffiliationRequestV1>(delegation, (scope, token) => ShopAffiliationPolicy.IsExplicit(request)
             ? store.RequestAsync(account, scope.ActorId, request, token)
-            : Task.FromResult<ErrorOr<ShopAffiliationRequestV1>>(ShopAffiliationPolicy.Invalid), ct);
+            : Task.FromResult<ErrorOr<ShopAffiliationRequestV1>>(Errors.Billing.AffiliationInvalid), ct);
     }
 }

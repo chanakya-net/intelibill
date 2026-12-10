@@ -71,5 +71,29 @@ public static partial class Errors
 
         // The merchant's signed receipt is answered with a bare status, so this code has no description of its own.
         public static Error TransferReceiptInvalid => Error.Validation("Coverage.TransferReceiptInvalid");
+
+        // The merchant's signed events are answered with a bare status, so the three event codes below have no
+        // description of their own.
+        public static Error TransferEventInvalid => Error.Validation("Coverage.TransferInvalid");
+
+        public static Error ExceptionEventInvalid => Error.Validation("Coverage.ExceptionInvalid");
+
+        public static Error ExceptionInvalidReceipt => Error.Validation("Coverage.ExceptionInvalidReceipt");
+
+        public static Error SlotNotFound => Error.NotFound("Coverage.SlotNotFound");
+
+        public static Error SlotShopBusy => Error.Conflict("Coverage.SlotShopBusy");
+
+        public static Error SlotTermUnsupported => Error.Conflict("Coverage.SlotTermUnsupported");
+
+        public static Error SlotSourceChanged => Error.Conflict("Coverage.SlotSourceChanged");
+
+        public static Error SlotUnavailable => Error.Conflict("Coverage.SlotUnavailable");
+
+        public static Error SlotShopIneligible => Error.Conflict("Coverage.SlotShopIneligible");
+
+        public static Error ReplacementChanged => Error.Conflict("Coverage.ReplacementChanged");
+
+        public static Error ReplacementNotFound => Error.NotFound("Coverage.ReplacementNotFound");
     }
 }

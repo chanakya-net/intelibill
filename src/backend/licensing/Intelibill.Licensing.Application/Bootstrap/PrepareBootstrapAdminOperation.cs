@@ -1,5 +1,6 @@
 using Intelibill.Licensing.Application.Audit;
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.Bootstrap;
@@ -15,13 +16,13 @@ public sealed class PrepareBootstrapAdminOperation(IBootstrapStore store, IBoots
             || !BootstrapValidation.IsOriginAllowed(origin, allowLoopbackHttp))
         {
             return Task.FromResult<ErrorOr<BootstrapSecret>>(
-                Error.Validation("Bootstrap.InvalidPreparation", "A verified email, attestation reference and valid origin are required."));
+                Errors.Bootstrap.InvalidPreparation);
         }
 
         return store.WithLockedBootstrapAsync<ErrorOr<BootstrapSecret>>((state, _) =>
         {
             if (state.ConsumedAt is not null)
-                return Task.FromResult<ErrorOr<BootstrapSecret>>(Error.Conflict("Bootstrap.Consumed", "Initial setup is closed."));
+                return Task.FromResult<ErrorOr<BootstrapSecret>>(Errors.Bootstrap.Consumed);
 
             var token = secrets.CreateProof();
             var now = clock.GetUtcNow();

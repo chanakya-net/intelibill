@@ -1,7 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Infrastructure.Restrictions;
-using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
@@ -35,7 +34,7 @@ internal sealed partial class ShopAffiliationStore
         var request = await ReadDecisionRequestAsync(decision, ct);
         if (request is null || request.TermId != decision.TermId ||
             decision.AcceptedAt < request.CreatedAt || decision.AcceptedAt >= request.ExpiresAt || decision.AcceptedAt > Now)
-            return ShopAffiliationPolicy.Conflict;
+            return Errors.Billing.AffiliationConflict;
 
         await BillingAccountLock.TakeAsync(db, decision.AccountId, ct);
         var authorized = await LockRequesterAsync(decision.AccountId, request, ct);
@@ -57,7 +56,7 @@ internal sealed partial class ShopAffiliationStore
             """).SingleOrDefaultAsync(ct);
         if (receipt is not null)
             return receipt.Digest == digest ? new ShopAffiliationAcknowledgementV1(decision.EventId, receipt.Status)
-                : ShopAffiliationPolicy.Conflict;
+                : Errors.Billing.AffiliationConflict;
 
         var now = Now;
         var eligible = authorized && !await ClosureStore.AccountClosedAsync(db, decision.AccountId, ct) && (decision.TermId is not { } term || await CanAssignAsync(decision.AccountId, term, now, ct, decision.RequestId));
@@ -69,7 +68,7 @@ internal sealed partial class ShopAffiliationStore
             ON CONFLICT DO NOTHING
             """, ct);
         if (inserted != 1)
-            return ShopAffiliationPolicy.Conflict;
+            return Errors.Billing.AffiliationConflict;
         if (applied)
             await publisher.PublishAsync(decision.AccountId, decision.ShopId, ct);
         await BillingChangeVersions.AccountAsync(db, decision.AccountId, ct);

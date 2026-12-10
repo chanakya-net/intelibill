@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Audit;
 using Intelibill.Licensing.Application.Bootstrap;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.AdminIdentities;
@@ -29,7 +30,7 @@ public sealed class RedeemRecoveryCodeCommandHandler(IAdminRecoveryStore store, 
 
             var use = await store.ConsumeRecoveryCodeAsync(admin.Id, code, continuationDigest is not null, now, token);
             if (use == RecoveryCodeUse.Invalid) return AdminRecoveryProofs.Refuse(store, audit, admin.Id, now);
-            if (use == RecoveryCodeUse.ContinuationRequired) return AdminRecoveryRules.ContinuationRequired;
+            if (use == RecoveryCodeUse.ContinuationRequired) return Errors.Admin.RecoveryContinuationRequired;
             var before = AdminRecoveryProofs.Reference(admin);
             await store.ResetMfaAsync(admin, now, keepRecoveryCodes: true, token);
             if (use == RecoveryCodeUse.FinalCodeConsumed) admin.SaveRecoveryContinuation(continuationDigest!);

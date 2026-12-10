@@ -22,7 +22,7 @@ public sealed class ListCustomerBillingDocumentsQueryHandler(IBillingDelegationA
         CancellationToken ct)
     {
         if (beforeVersion is <= 1)
-            return Error.Validation("BillingDocument.Invalid", "The version cursor must be greater than one.");
+            return Errors.BillingDocument.VersionCursorInvalid;
         if (await orders.FindAsync(account, order, false, ct) is null)
             return Errors.Billing.DocumentNotFound;
         var rows = await documents.ListAsync(account, order, beforeVersion, BillingDocumentsV1.PageSize, ct);

@@ -19,7 +19,7 @@ internal sealed partial class CoverageReplacementStore(LicensingDbContext db, IC
         var offset = (page - 1) * size;
         var now = EntitlementSnapshotsV1.Instant(clock);
         var source = await terms.SourceAsync(account, term, now, ct);
-        if (source is not { Basis: "Paid", MemberAllowance: { } members }) return Error.NotFound("Coverage.ReplacementNotFound");
+        if (source is not { Basis: "Paid", MemberAllowance: { } members }) return Errors.Coverage.ReplacementNotFound;
         var covered = source.Shops.OrderBy(s => s.Name, StringComparer.Ordinal).ThenBy(s => s.ShopId).Skip(offset).Take(size).ToArray();
         var deadlines = await db.Database.SqlQuery<Deadline>($"""
             SELECT shop_id, affiliation_request_id, max(valid_until) AS valid_until FROM public.offline_device_observations

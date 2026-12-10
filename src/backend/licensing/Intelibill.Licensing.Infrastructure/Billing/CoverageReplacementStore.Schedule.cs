@@ -8,8 +8,6 @@ namespace Intelibill.Licensing.Infrastructure.Billing;
 
 internal sealed partial class CoverageReplacementStore
 {
-    private static Error Changed => Error.Conflict("Coverage.ReplacementChanged");
-
     public async Task<ErrorOr<CoverageReplacementV1>> ScheduleAsync(Guid account, Guid term, Guid actor,
         ScheduleCoverageReplacementV1 command, CancellationToken ct)
     {
@@ -21,9 +19,9 @@ internal sealed partial class CoverageReplacementStore
                 : Errors.Billing.OperationPayloadMismatch;
         var source = await terms.SourceAsync(account, term, now, ct);
         if (source is null || ScheduledChangeValidator.ValidateSource(source, now, command.ObservedCapacity,
-                command.ObservedMemberAllowance, command.ObservedEffectiveAt) is not null) return Changed;
+                command.ObservedMemberAllowance, command.ObservedEffectiveAt) is not null) return Errors.Coverage.ReplacementChanged;
         var outgoing = source.Shops.SingleOrDefault(s => s.ShopId == command.OutgoingShopId);
-        if (outgoing is null) return Changed;
+        if (outgoing is null) return Errors.Coverage.ReplacementChanged;
         var id = Guid.NewGuid();
         var expires = ScheduledChangeValidator.RenewalWindowEnd(source);
         await RetireObsoleteAsync(account, term, command.IncomingShopId, now, ct);
@@ -44,7 +42,7 @@ internal sealed partial class CoverageReplacementStore
                     IS NOT DISTINCT FROM {command.ObservedPermitDeadline}::timestamptz
             ON CONFLICT DO NOTHING
             """, ct);
-        return count == 1 ? await Rows(account, now).SingleAsync(r => r.ReplacementId == id, ct) : Changed;
+        return count == 1 ? await Rows(account, now).SingleAsync(r => r.ReplacementId == id, ct) : Errors.Coverage.ReplacementChanged;
     }
 
     private async Task RetireObsoleteAsync(Guid account, Guid term, Guid incoming, DateTimeOffset now, CancellationToken ct)
@@ -60,7 +58,7 @@ internal sealed partial class CoverageReplacementStore
     public async Task<ErrorOr<CoverageReplacementV1>> RecoverAsync(Guid account, Guid term, Guid actor,
         Guid key, CancellationToken ct) => await LookupAsync(account, actor, key, ct) is { } prior &&
         await Rows(account, EntitlementSnapshotsV1.Instant(clock)).SingleOrDefaultAsync(r => r.ReplacementId == prior.Id && r.TermId == term, ct) is { } row
-            ? row : Error.NotFound("Coverage.ReplacementNotFound");
+            ? row : Errors.Coverage.ReplacementNotFound;
 
     private Task<Operation?> LookupAsync(Guid account, Guid actor, Guid key, CancellationToken ct) =>
         db.Database.SqlQuery<Operation>($"""
@@ -87,6 +85,6 @@ internal sealed partial class CoverageReplacementStore
             """, ct);
         return await Rows(account, EntitlementSnapshotsV1.Instant(clock))
             .SingleOrDefaultAsync(r => r.IncomingShopId == shop && r.ReplacementId == replacement, ct) is { } row
-            ? row : Error.NotFound("Coverage.ReplacementNotFound");
+            ? row : Errors.Coverage.ReplacementNotFound;
     }
 }

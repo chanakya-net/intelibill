@@ -38,5 +38,8 @@ public static partial class Errors
 
         public static Error PreviewStale =>
             Error.Conflict("BillingDocument.PreviewStale", "Review the order and invoice again before attaching.");
+
+        public static Error VersionCursorInvalid =>
+            Error.Validation("BillingDocument.Invalid", "The version cursor must be greater than one.");
     }
 }

@@ -22,7 +22,7 @@ public sealed class ReviewRecoveryResetCommandHandler(IAdminRecoveryStore store,
         ArgumentNullException.ThrowIfNull(review);
         var evidence = AdminRecoveryRules.ParseEvidence(review);
         var email = BootstrapValidation.NormalizeEmail(review.Email);
-        if (evidence is null || email is null) return AdminRecoveryRules.InvalidReview;
+        if (evidence is null || email is null) return Errors.Admin.RecoveryReviewInvalid;
         var secret = secrets.Secrets.CreateRecoveryReset();
         return await store.InTransactionAsync(token => ReviewLockedAsync(caller, email, evidence, secret, token),
             cancellationToken);
@@ -38,15 +38,15 @@ public sealed class ReviewRecoveryResetCommandHandler(IAdminRecoveryStore store,
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now))
             return Deny(caller, now, AuditReason.ScopeUnavailable, Errors.Admin.SessionEnded);
         if (!new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now))
-            return Deny(caller, now, AuditReason.RecentMfaRequired, AdminRecoveryRules.RecentMfaRequired);
+            return Deny(caller, now, AuditReason.RecentMfaRequired, Errors.Admin.RecoveryRecentMfaRequired);
         if (reviewer is not { DeactivatedAt: null, MfaEnrolledAt: not null, IsPlatformOwner: true })
-            return Deny(caller, now, AuditReason.CapabilityRequired, AdminRecoveryRules.AccessDenied);
+            return Deny(caller, now, AuditReason.CapabilityRequired, Errors.Admin.RecoveryAccessDenied);
         if (target is not { DeactivatedAt: null })
-            return Deny(caller, now, AuditReason.ScopeUnavailable, AdminRecoveryRules.TargetUnavailable);
+            return Deny(caller, now, AuditReason.ScopeUnavailable, Errors.Admin.RecoveryTargetUnavailable);
         if (target.IsPlatformOwner && await store.CountRecoverableOwnersAsync(target.Id, token) == 0)
-            return Deny(caller, now, AuditReason.LastRecoverableOwner, AdminRecoveryRules.LastRecoverableOwner);
+            return Deny(caller, now, AuditReason.LastRecoverableOwner, Errors.Admin.RecoveryLastRecoverableOwner);
         if (target.Id == reviewer.Id)
-            return Deny(caller, now, AuditReason.RequestRejected, AdminRecoveryRules.SelfReview);
+            return Deny(caller, now, AuditReason.RequestRejected, Errors.Admin.RecoverySelfReview);
 
         var before = AdminRecoveryProofs.Reference(target);
         await store.ResetMfaAsync(target, now, keepRecoveryCodes: false, token);

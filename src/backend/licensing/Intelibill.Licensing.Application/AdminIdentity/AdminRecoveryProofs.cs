@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using ErrorOr;
 using Intelibill.Licensing.Application.Audit;
 using Intelibill.Licensing.Application.Bootstrap;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.AdminIdentities;
@@ -22,7 +23,7 @@ internal static class AdminRecoveryProofs
     {
         store.Add(audit.Create(BootstrapAuditAction.RecoveryRefused, now, AuditActor.Unauthenticated,
             AuditReason.RecoveryProofInvalid, adminId));
-        return AdminRecoveryRules.Refused;
+        return Errors.Admin.RecoveryRefused;
     }
 
     internal static EnrollmentGrant IssueEnrollment(IAdminRecoveryStore store, IBootstrapSecrets secrets, Guid adminId,

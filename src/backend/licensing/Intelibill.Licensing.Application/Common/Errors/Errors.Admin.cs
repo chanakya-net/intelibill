@@ -52,5 +52,29 @@ public static partial class Errors
 
         public static Error InvitationRecentMfaRequired =>
             Error.Forbidden("Admin.RecentMfaRequired", "Verify your authenticator again to manage administrators.");
+
+        public static Error RecoveryRefused => Error.Unauthorized("Admin.RecoveryRefused", "The recovery details could not be verified.");
+
+        public static Error RecoveryRecentMfaRequired =>
+            Error.Forbidden("Admin.RecentMfaRequired", "Verify your authenticator again to review a recovery.");
+
+        public static Error RecoveryAccessDenied => Error.Forbidden("Admin.AccessDenied", "You cannot review administrator recovery.");
+
+        public static Error RecoveryReviewInvalid => Error.Validation(
+            "Admin.RecoveryReviewInvalid",
+            "Select the reason and verification, enter the evidence reference and confirm the review.");
+
+        public static Error RecoveryTargetUnavailable =>
+            Error.NotFound("Admin.RecoveryTargetUnavailable", "No active administrator uses that email.");
+
+        public static Error RecoveryLastRecoverableOwner =>
+            Error.Conflict("Admin.LastRecoverableOwner", "This reset would leave no platform owner able to recover access.");
+
+        public static Error RecoveryContinuationRequired => Error.Conflict(
+            "Admin.RecoveryContinuationRequired",
+            "Save an enrollment continuation key before using your final recovery code.");
+
+        public static Error RecoverySelfReview =>
+            Error.Conflict("Admin.RecoverySelfReview", "Use your own recovery codes to recover your access.");
     }
 }

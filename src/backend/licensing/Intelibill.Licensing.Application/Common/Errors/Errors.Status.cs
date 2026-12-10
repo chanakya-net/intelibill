@@ -12,5 +12,9 @@ public static partial class Errors
             Error.Forbidden("Status.AccessDenied", "Only Support, Billing or Licensing Manager administrators can read access status.");
 
         public static Error Unavailable => Error.Failure("Status.Unavailable", "Access status is temporarily unavailable.");
+
+        public static Error DevicePermitAccessDenied => Error.Forbidden(
+            "Status.AccessDenied",
+            "Only Support, Licensing Manager or Security administrators can read device permission.");
     }
 }

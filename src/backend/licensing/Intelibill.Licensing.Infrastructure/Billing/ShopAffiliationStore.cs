@@ -29,7 +29,7 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
         var now = Now;
         if (await ClosureStore.AccountClosedAsync(db, account, ct) ||
             request.TermId is { } term && !await CanAssignAsync(account, term, now, ct))
-            return ShopAffiliationPolicy.Conflict;
+            return Errors.Billing.AffiliationConflict;
 
         var id = Guid.NewGuid();
         var inserted = await db.Database.ExecuteSqlAsync($"""
@@ -90,7 +90,7 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
                    set_config('app.affiliation_request_id', {request.ToString("D")}, true)
             """, ct);
         return await ReadAsync(account, request, ct) is { } detail && detail.ShopId == shop
-            ? detail : ShopAffiliationPolicy.Missing;
+            ? detail : Errors.Billing.AffiliationMissing;
     }
 
     private DateTimeOffset Now => BillingAccountRules.StorageInstant(clock.GetUtcNow());

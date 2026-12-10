@@ -1,0 +1,22 @@
+using ErrorOr;
+
+namespace Intelibill.Licensing.Application.Common.Errors;
+
+public static partial class Errors
+{
+    public static class Mfa
+    {
+        public static readonly Error Unavailable =
+            Error.Unauthorized("Mfa.Unavailable", "Authenticator enrollment or verification is unavailable.");
+
+        public static readonly Error KeyUnavailable =
+            Error.Failure("Mfa.KeyUnavailable", "Authenticator verification is temporarily unavailable.");
+
+        public static Error Throttled(DateTimeOffset retryAt) => Error.Custom(429, "Mfa.Throttled",
+            "Too many attempts. Try again later.", new Dictionary<string, object> { ["retryAt"] = retryAt });
+
+        public static Error InvalidProof => Error.Validation("Mfa.InvalidProof", "Enter a current authenticator code.");
+
+        public static Error InvalidRecoveryCode => Error.Validation("Mfa.InvalidRecoveryCode", "The recovery code could not be verified.");
+    }
+}

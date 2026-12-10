@@ -30,5 +30,11 @@ public static partial class Errors
 
         public static Error ProposalUnavailable =>
             Error.NotFound("Closure.ProposalUnavailable", "No current account closure proposal is available.");
+
+        public static Error OwnerReviewChanged =>
+            Error.Conflict(ShopClosuresV1.ReviewChangedCode, "Each affected shop owner must confirm a current review.");
+
+        public static Error MerchantValidationUnavailable =>
+            Error.Failure("Closure.MerchantUnavailable", "Closure validation is temporarily unavailable.");
     }
 }

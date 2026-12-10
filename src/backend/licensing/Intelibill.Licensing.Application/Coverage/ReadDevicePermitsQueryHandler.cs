@@ -19,9 +19,6 @@ public sealed class ReadDevicePermitsQueryHandler(ISubscriptionStatusStore store
     private const AdminCapability Readers =
         AdminCapability.Support | AdminCapability.LicensingManager | AdminCapability.SecurityAdministrator;
 
-    public static Error Denied => Error.Forbidden("Status.AccessDenied",
-        "Only Support, Licensing Manager or Security administrators can read device permission.");
-
     public Task<ErrorOr<AccountDevicePermits>> Handle(ReadDevicePermitsQuery query, CancellationToken ct)
     {
         var (caller, account, shop, after) = query;
@@ -63,6 +60,6 @@ public sealed class ReadDevicePermitsQueryHandler(ISubscriptionStatusStore store
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
             return Errors.Admin.SessionEnded;
-        return (actor.Capabilities & Readers) == 0 ? Denied : null;
+        return (actor.Capabilities & Readers) == 0 ? Errors.Status.DevicePermitAccessDenied : null;
     }
 }

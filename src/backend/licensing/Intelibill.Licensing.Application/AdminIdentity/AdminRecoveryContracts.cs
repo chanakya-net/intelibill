@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using ErrorOr;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.AdminIdentities;
@@ -62,18 +61,6 @@ public sealed record IssuedRecoveryReset(Guid RecoveryId, string ResetToken, Dat
 
 public static partial class AdminRecoveryRules
 {
-    public static Error Refused => Error.Unauthorized("Admin.RecoveryRefused", "The recovery details could not be verified.");
-    public static Error RecentMfaRequired => Error.Forbidden("Admin.RecentMfaRequired", "Verify your authenticator again to review a recovery.");
-    public static Error AccessDenied => Error.Forbidden("Admin.AccessDenied", "You cannot review administrator recovery.");
-    public static Error InvalidReview => Error.Validation("Admin.RecoveryReviewInvalid",
-        "Select the reason and verification, enter the evidence reference and confirm the review.");
-    public static Error TargetUnavailable => Error.NotFound("Admin.RecoveryTargetUnavailable", "No active administrator uses that email.");
-    public static Error LastRecoverableOwner => Error.Conflict("Admin.LastRecoverableOwner",
-        "This reset would leave no platform owner able to recover access.");
-    public static Error ContinuationRequired => Error.Conflict("Admin.RecoveryContinuationRequired",
-        "Save an enrollment continuation key before using your final recovery code.");
-    public static Error SelfReview => Error.Conflict("Admin.RecoverySelfReview", "Use your own recovery codes to recover your access.");
-
     /// <summary>Accepts 32 hexadecimal digits, optionally grouped by dashes as issued.</summary>
     public static string? NormalizeCode(string? input)
     {

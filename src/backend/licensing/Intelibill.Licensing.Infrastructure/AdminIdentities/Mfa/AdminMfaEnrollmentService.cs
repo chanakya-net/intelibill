@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Bootstrap;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Infrastructure.AdminIdentities.Mfa;
@@ -9,9 +10,6 @@ namespace Intelibill.Licensing.Infrastructure.AdminIdentities.Mfa;
 internal sealed class AdminMfaEnrollmentService(AdminMfaStore store, IBootstrapStore bootstrap, AdminMfaKeys keys, TimeProvider clock)
     : IAdminMfaEnrollment
 {
-    internal static readonly Error Refused = Error.Unauthorized("Mfa.Unavailable", "Authenticator enrollment or verification is unavailable.");
-    internal static readonly Error KeyUnavailable = Error.Failure("Mfa.KeyUnavailable", "Authenticator verification is temporarily unavailable.");
-
     public Task<ErrorOr<AdminMfaSetup>> StartAsync(Guid adminId, string credentialDigest, CancellationToken cancellationToken) =>
         WithPendingAsync<AdminMfaSetup>(adminId, credentialDigest, async (admin, _) =>
         {
@@ -24,7 +22,7 @@ internal sealed class AdminMfaEnrollmentService(AdminMfaStore store, IBootstrapS
     /// <summary>Creates a new secret, replacing one a recovery retired; the retired secret is never shown again.</summary>
     private ErrorOr<AdminMfaSetup> CreateSetup(AdminIdentity admin, AdminTotp? retired)
     {
-        if (keys.ActiveKeyId is not { Length: > 0 } keyId) return KeyUnavailable;
+        if (keys.ActiveKeyId is not { Length: > 0 } keyId) return Errors.Mfa.KeyUnavailable;
         Span<byte> secret = stackalloc byte[AdminTotpAlgorithm.SecretBytes];
         RandomNumberGenerator.Fill(secret);
         try
@@ -44,7 +42,7 @@ internal sealed class AdminMfaEnrollmentService(AdminMfaStore store, IBootstrapS
         Span<byte> secret = stackalloc byte[AdminTotpAlgorithm.SecretBytes];
         try
         {
-            if (!keys.TryDecrypt(totp, secret)) return KeyUnavailable;
+            if (!keys.TryDecrypt(totp, secret)) return Errors.Mfa.KeyUnavailable;
             return BuildSetup(admin.Email, secret);
         }
         finally
@@ -64,9 +62,9 @@ internal sealed class AdminMfaEnrollmentService(AdminMfaStore store, IBootstrapS
         store.WithAdminAsync<T>(adminId, async admin =>
         {
             var now = clock.GetUtcNow();
-            if (admin.MfaEnrolledAt is not null || admin.DeactivatedAt is not null) return Refused;
+            if (admin.MfaEnrolledAt is not null || admin.DeactivatedAt is not null) return Errors.Mfa.Unavailable;
             var enrollment = await bootstrap.FindEnrollmentAsync(digest, now, cancellationToken);
-            if (enrollment?.OwnerId != adminId) return Refused;
+            if (enrollment?.OwnerId != adminId) return Errors.Mfa.Unavailable;
             return await operation(admin, now);
         }, cancellationToken);
 
@@ -75,8 +73,8 @@ internal sealed class AdminMfaEnrollmentService(AdminMfaStore store, IBootstrapS
         WithPendingAsync<AdminMfaCompletion>(adminId, credentialDigest, async (admin, now) =>
         {
             var totp = await store.ReadTotpAsync(adminId, cancellationToken);
-            if (totp is null || totp.RetiredAt is not null) return Refused;
-            if (totp.TakeAttempt(now) is { } retryAt) return Throttled(retryAt);
+            if (totp is null || totp.RetiredAt is not null) return Errors.Mfa.Unavailable;
+            if (totp.TakeAttempt(now) is { } retryAt) return Errors.Mfa.Throttled(retryAt);
             var result = VerifyStep(keys, totp, otp, now);
             if (result.IsError)
             {
@@ -97,18 +95,13 @@ internal sealed class AdminMfaEnrollmentService(AdminMfaStore store, IBootstrapS
             return new AdminMfaCompletion(codes);
         }, cancellationToken);
 
-    internal static Error Throttled(DateTimeOffset retryAt) => Error.Custom(429, "Mfa.Throttled",
-        "Too many attempts. Try again later.", new Dictionary<string, object> { ["retryAt"] = retryAt });
-
-    internal static Error InvalidProof => Error.Validation("Mfa.InvalidProof", "Enter a current authenticator code.");
-
     internal static ErrorOr<long> VerifyStep(AdminMfaKeys keys, AdminTotp totp, string? otp, DateTimeOffset now)
     {
         Span<byte> secret = stackalloc byte[AdminTotpAlgorithm.SecretBytes];
         try
         {
-            if (!keys.TryDecrypt(totp, secret)) return KeyUnavailable;
-            return AdminTotpAlgorithm.Match(secret, otp, now, totp.LastAcceptedStep) is { } step ? step : InvalidProof;
+            if (!keys.TryDecrypt(totp, secret)) return Errors.Mfa.KeyUnavailable;
+            return AdminTotpAlgorithm.Match(secret, otp, now, totp.LastAcceptedStep) is { } step ? step : Errors.Mfa.InvalidProof;
         }
         finally
         {

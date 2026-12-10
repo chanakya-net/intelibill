@@ -66,5 +66,12 @@ public static partial class Errors
 
         public static Error DelegationUnavailable =>
             Error.Failure("Billing.DelegationUnavailable", "Billing access is temporarily unavailable.");
+
+        public static Error AffiliationInvalid => Error.Validation("Billing.AffiliationInvalid", "Select a shop and one coverage choice.");
+
+        public static Error AffiliationMissing => Error.NotFound("Billing.AffiliationMissing", "The affiliation request was not found.");
+
+        public static Error AffiliationConflict =>
+            Error.Conflict("Billing.AffiliationConflict", "The affiliation selection is no longer available.");
     }
 }
