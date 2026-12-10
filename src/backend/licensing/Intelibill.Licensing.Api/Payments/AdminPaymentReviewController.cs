@@ -1,8 +1,10 @@
+using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Application.Payments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 using static Intelibill.Licensing.Api.Payments.AdminManualPaymentEndpoints;
 
 namespace Intelibill.Licensing.Api.Payments;
@@ -15,18 +17,20 @@ namespace Intelibill.Licensing.Api.Payments;
 /// </summary>
 [Route("api/admin/accounts/{account:guid}/payment-reviews")]
 [Authorize(Policy = ProviderSessions.PaymentPolicy)]
-public sealed class AdminPaymentReviewController(ReviewUnmatchedPaymentHandler handler, AdminSignInHttp http) : ControllerBase
+public sealed class AdminPaymentReviewController(IMessageBus bus, AdminSignInHttp http) : ControllerBase
 {
     [HttpGet]
     public async Task<IResult> ListAsync([FromRoute] Guid account, [FromQuery] Guid? order, [FromQuery] Guid? after) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await handler.ListAsync(caller, account, order, after, HttpContext.RequestAborted))
+            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<IReadOnlyList<UnmatchedPayment>>>(
+                new ListPaymentReviewsQuery(caller, account, order, after), HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 
     [HttpGet("{id:guid}")]
     public async Task<IResult> DetailAsync([FromRoute] Guid account, [FromRoute] Guid id, [FromQuery] Guid? after) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await handler.ReadAsync(caller, account, id, after, HttpContext.RequestAborted))
+            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<PaymentReviewDetail>>(
+                new ReadPaymentReviewQuery(caller, account, id, after), HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 
     [HttpPost("{id:guid}/decisions")]
@@ -39,7 +43,8 @@ public sealed class AdminPaymentReviewController(ReviewUnmatchedPaymentHandler h
         if (body.Refusal is not null) return body.Refusal;
         // A started decision ran to completion behind Minimal API whatever the client did: it still ignores the
         // request token.
-        var result = await handler.DecideAsync(caller, account, id, body.Value, CancellationToken.None);
+        var result = await bus.InvokeAsync<ErrorOr<PaymentReviewOutcome>>(
+            new DecidePaymentReviewCommand(caller, account, id, body.Value), CancellationToken.None);
         return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError)
             : Respond<PaymentReviewDecision>(HttpContext, result.Value.Decision, result.Value.Created ? 201 : 200);
     }
@@ -47,6 +52,7 @@ public sealed class AdminPaymentReviewController(ReviewUnmatchedPaymentHandler h
     [HttpGet("{id:guid}/operations/{key:guid}")]
     public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid id, [FromRoute] Guid key) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await handler.RecoverAsync(caller, account, id, key, HttpContext.RequestAborted))
+            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<PaymentReviewDecision>>(
+                new RecoverPaymentReviewDecisionQuery(caller, account, id, key), HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 }

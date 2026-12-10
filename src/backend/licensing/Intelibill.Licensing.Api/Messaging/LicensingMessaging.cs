@@ -187,6 +187,10 @@ internal static class LicensingMessaging
         typeof(SelectPaymentProviderCommandHandler),
         typeof(RecoverPaymentProviderSelectionQueryHandler),
         typeof(ReadPaymentRoutingQueryHandler),
+        typeof(ListPaymentReviewsQueryHandler),
+        typeof(ReadPaymentReviewQueryHandler),
+        typeof(DecidePaymentReviewCommandHandler),
+        typeof(RecoverPaymentReviewDecisionQueryHandler),
     ];
 
     /// <summary>

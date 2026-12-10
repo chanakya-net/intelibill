@@ -3,7 +3,7 @@ using Intelibill.Licensing.Application.AdminIdentities;
 
 namespace Intelibill.Licensing.Application.Payments;
 
-public sealed partial class ReviewUnmatchedPaymentHandler
+public sealed partial class DecidePaymentReviewCommandHandler
 {
     private async Task<ErrorOr<PaymentReviewOutcome>> RecoverLockedAsync(Guid account, UnmatchedPayment review,
         ReviewPaymentCommand command, PaymentReviewDecision decision, AdminSessionCaller caller, CancellationToken ct)
@@ -21,7 +21,8 @@ public sealed partial class ReviewUnmatchedPaymentHandler
         if (preview.SourceHash != command.SourceHash)
             return PaymentReviewErrors.Stale;
         var recovered = decision with { TermId = term.TermId, Disposition = "AcceptedTermsRecovered" };
-        await reviews.SaveDecisionAsync(account, review.OrderId, caller, recovered, command, quote.SourceHash, PaymentReviewRecoveryPolicy.Version, ct);
+        await reviews.SaveDecisionAsync(account, review.OrderId, caller, recovered, command, quote.SourceHash,
+            PaymentReviewRecoveryPolicy.Version, ct);
         await reviews.UseReviewFundingAsync(review, ct);
         var fulfilled = await fulfilment.FulfilAsync(quote, preview.Decision, attempt, review.ManualReceiptId, ct);
         if (fulfilled.IsError)

@@ -97,7 +97,6 @@ internal static class CheckoutRegistration
         // constructing it itself.
         services.AddScoped(provider => new PaymentReviewRecoveryPreviews(provider.GetRequiredService<IPaymentReviewDecisionStore>(),
             provider.GetRequiredService<ICheckoutOrderStore>(), provider.GetRequiredService<FulfilPaidOrderHandler>()));
-        services.AddScoped(provider => ActivatorUtilities.CreateInstance<ReviewUnmatchedPaymentHandler>(provider, CheckoutClock(provider)));
         services.AddScoped<IPaymentReviewStore>(provider => provider.GetRequiredService<PaymentStore>());
         services.AddScoped<IManualPaymentStore>(provider => provider.GetRequiredService<PaymentStore>());
         services.AddOptions<ManualReceivingAccountOptions>().BindConfiguration("ManualPayments");
