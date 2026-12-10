@@ -14,7 +14,7 @@ internal sealed partial class CoverageReplacementStore(LicensingDbContext db, IC
     public async Task<ErrorOr<CoverageReplacementPreviewV1>> ReadAsync(Guid account, Guid term, int page, CancellationToken ct)
     {
         const int size = CoverageReplacementsV1.PageSize;
-        if (page is < 1 or > int.MaxValue / size) return Error.Validation("Coverage.ReplacementInvalid");
+        if (page is < 1 or > int.MaxValue / size) return CoverageReplacementErrors.Invalid;
         var offset = (page - 1) * size;
         var now = EntitlementSnapshotsV1.Instant(clock);
         var source = await terms.SourceAsync(account, term, now, ct);

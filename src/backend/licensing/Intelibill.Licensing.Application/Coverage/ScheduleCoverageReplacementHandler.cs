@@ -27,7 +27,7 @@ public sealed class ScheduleCoverageReplacementHandler(IBillingDelegationAccess 
                 (command.ObservedPermitDeadline is null || EntitlementSnapshotsV1.IsInstant(command.ObservedPermitDeadline.Value)) &&
                 command.AcknowledgedRenewal && command.AcknowledgedPermitWait && command.AcknowledgedShopSelection
                 ? store.ScheduleAsync(account, term, scope.ActorId, command, token)
-                : Task.FromResult<ErrorOr<CoverageReplacementV1>>(Error.Validation("Coverage.ReplacementInvalid")), ct);
+                : Task.FromResult<ErrorOr<CoverageReplacementV1>>(CoverageReplacementErrors.Invalid), ct);
 
     public Task<ErrorOr<CoverageReplacementV1>> RecoverAsync(VerifiedBillingDelegation proof, Guid account, Guid term,
         Guid key, CancellationToken ct) => access.ExecuteAsync<CoverageReplacementV1>(proof,

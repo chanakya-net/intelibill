@@ -1,5 +1,6 @@
 using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
+using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Infrastructure.Billing;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
@@ -72,7 +73,7 @@ public sealed class EntitlementMerchantEvents
             c.TermId == Guid.Empty || c.ShopId == Guid.Empty || c.AffiliationRequestId == Guid.Empty || c.ActorId == Guid.Empty ||
             c.MembershipId == Guid.Empty || c.AuthorityVersion < 0 || c.ActiveMembers < 1 || c.MemberAllowance < 1 ||
             !EntitlementSnapshotsV1.IsDigest(c.SeatHash) || !EntitlementSnapshotsV1.IsInstant(c.RecordedAt))
-            return Task.FromResult<ErrorOr<Success>>(Error.Validation("Coverage.ReplacementInvalid"));
+            return Task.FromResult<ErrorOr<Success>>(CoverageReplacementErrors.Invalid);
         return InEventAsync(c.AccountId, c.EventId, CoverageReplacementsV1.Kind, body, proof, token => replacements.ApplyAsync(c, token), ct);
     }
 
@@ -82,7 +83,7 @@ public sealed class EntitlementMerchantEvents
             c.TermId == Guid.Empty || c.ShopId == Guid.Empty || c.AffiliationRequestId == Guid.Empty || c.ActorId == Guid.Empty ||
             c.MembershipId == Guid.Empty || c.AuthorityVersion < 0 || c.ActiveMembers < 1 || c.MemberAllowance < 1 ||
             !EntitlementSnapshotsV1.IsDigest(c.SeatHash) || !EntitlementSnapshotsV1.IsInstant(c.AcceptedAt))
-            return Task.FromResult<ErrorOr<Success>>(Error.Validation("Coverage.SlotInvalid"));
+            return Task.FromResult<ErrorOr<Success>>(CoverageSlotErrors.Invalid);
         return InEventAsync(c.AccountId, c.EventId, CoverageSlotsV1.Kind, body, proof, token => slots.ApplyAsync(c, token), ct);
     }
 

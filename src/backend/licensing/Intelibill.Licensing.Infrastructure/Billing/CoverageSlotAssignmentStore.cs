@@ -55,7 +55,7 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
     public async Task<ErrorOr<CoverageSlotTermV1>> ReadAsync(Guid account, Guid term, int page, CancellationToken ct)
     {
         const int size = CoverageSlotsV1.PageSize;
-        if (page is < 1 or > int.MaxValue / size) return Error.Validation("Coverage.SlotInvalid");
+        if (page is < 1 or > int.MaxValue / size) return CoverageSlotErrors.Invalid;
         var offset = (page - 1) * size;
         var now = Now;
         var source = await SourceAsync(account, term, now, ct);

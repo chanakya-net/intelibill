@@ -19,7 +19,7 @@ public sealed class AssignUnusedCoverageSlotHandler(IBillingDelegationAccess acc
             (scope, token) => command.OperationKey != Guid.Empty && command.ShopId != Guid.Empty &&
                 command.AcknowledgedSharedEnd && command.AcknowledgedNoNewFee && command.ObservedCapacity > 0
                 ? store.RequestAsync(account, term, scope.ActorId, command, token)
-                : Task.FromResult<ErrorOr<CoverageSlotAssignmentV1>>(Error.Validation("Coverage.SlotInvalid")), ct);
+                : Task.FromResult<ErrorOr<CoverageSlotAssignmentV1>>(CoverageSlotErrors.Invalid), ct);
 
     public Task<ErrorOr<CoverageSlotTermV1>> ReadAsync(VerifiedBillingDelegation proof, Guid account, Guid term, int page, CancellationToken ct) =>
         access.ExecuteAsync<CoverageSlotTermV1>(proof, (_, token) => store.ReadAsync(account, term, page, token), ct);

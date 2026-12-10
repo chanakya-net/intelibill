@@ -11,7 +11,7 @@ public sealed partial class CloseShopHandler
         access.ExecuteAsync<AccountClosureProposalV1>(proof, async (scope, token) =>
         {
             if (input.OperationKey == Guid.Empty || input.FinancialTreatment != ShopClosuresV1.FinancialTreatment)
-                return Error.Validation("Closure.AcknowledgementRequired", "Confirm separate financial treatment.");
+                return ShopClosureErrors.FinancialTreatmentRequired;
             var revision = await store.BillingOwnerRevisionAsync(account, scope.ActorId, token);
             if (revision is null) return BillingDelegationErrors.Denied;
             var now = EntitlementSnapshotsV1.Instant(clock);
@@ -21,10 +21,10 @@ public sealed partial class CloseShopHandler
                     ? await ViewAsync(prior, token) : Stale;
 
             if (await store.AccountClosedAsync(account, token))
-                return Error.Conflict("Closure.AccountClosed", "Operational closure is already saved for this billing account.");
+                return ShopClosureErrors.AccountClosed;
             var targets = await store.TargetsAsync(account, null, token);
             if (targets.Length > ShopClosuresV1.MaxTargets)
-                return Error.Conflict("Closure.ScopeTooLarge", "The complete account scope exceeds the closure review limit.");
+                return ShopClosureErrors.ScopeTooLarge;
             if (targets.Length == 0)
                 return Stale;
             var proposal = new SavedClosureProposal(Guid.NewGuid(), account, input.OperationKey, scope.ActorId, revision.Value,
@@ -50,7 +50,7 @@ public sealed partial class CloseShopHandler
         ConfirmAccountClosureV1 input, CancellationToken ct) => access.ExecuteAsync<ClosureSavedV1>(proof, async (scope, token) =>
     {
         if (!input.Confirmed || input.OperationKey == Guid.Empty || !ShopClosuresV1.IsDigest(input.ScopeDigest))
-            return Error.Validation("Closure.AcknowledgementRequired", "Confirm the exact billing account closure scope.");
+            return ShopClosureErrors.ScopeConfirmationRequired;
         var revision = await store.BillingOwnerRevisionAsync(account, scope.ActorId, token);
         if (revision is null) return BillingDelegationErrors.Denied;
         var digest = Digest(new { proposalId, input });
@@ -131,5 +131,5 @@ public sealed partial class CloseShopHandler
             [.. item.Targets.Select(target => new ClosureProposalShopV1(target.ShopId, target.ShopName, notices.Contains(target.ShopId)))]);
     }
 
-    private static Error Missing => Error.NotFound("Closure.ProposalUnavailable", "No current account closure proposal is available.");
+    private static Error Missing => ShopClosureErrors.ProposalUnavailable;
 }
