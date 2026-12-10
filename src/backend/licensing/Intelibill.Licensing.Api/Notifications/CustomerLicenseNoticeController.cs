@@ -100,7 +100,7 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
 
     private async Task<IResult> ReadShopAsync(Guid shop, Guid? after)
     {
-        var proof = MerchantDelegationRequest.ReadProof(
+        var proof = MerchantDelegationRequest.ReadGetProof(
             HttpContext, null, LicenseNoticesV1.ShopRead, LicenseNoticesV1.ShopNoticesPath(shop, after));
         return proof is null
             ? Invalid()
@@ -110,7 +110,7 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
 
     private async Task<IResult> ReadAccountAsync(Guid account, Guid? after)
     {
-        var proof = MerchantDelegationRequest.ReadProof(
+        var proof = MerchantDelegationRequest.ReadGetProof(
             HttpContext, account, LicenseNoticesV1.AccountRead, LicenseNoticesV1.AccountNoticesPath(account, after));
         return proof is null
             ? Invalid()
@@ -120,7 +120,7 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
 
     private async Task<IResult> ListContactsAsync(Guid account, Guid? after)
     {
-        var proof = MerchantDelegationRequest.ReadProof(
+        var proof = MerchantDelegationRequest.ReadGetProof(
             HttpContext, account, LicenseNoticesV1.ContactList, LicenseNoticesV1.AccountContactsPath(account, after));
         return proof is null
             ? Invalid()

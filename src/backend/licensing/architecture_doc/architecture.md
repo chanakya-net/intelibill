@@ -66,7 +66,7 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   controller shape.
 - **Request adapters**: each kind of caller binds its request through its own adapter before anything is dispatched.
   Merchant-delegated actions use `MerchantDelegationRequest`: `Bind` ties the verified delegation to the account (or
-  none, for an actor-scoped call), action, method, path and request ID; `BindEmpty` and `ReadProof` add the
+  none, for an actor-scoped call), action, method, path and request ID; `BindEmpty` and `ReadGetProof` add the
   empty-body digest and a request without a body; `ReadBoundBodyAsync` reads the bounded body the digest names;
   `Invalid` and `Respond` write the refusal and the answer. Service-signed deliveries (the shop trial consent, the shop
   affiliation decision) verify their own bearer and read the digest-bound body through `SignedJsonBody`; a delivery

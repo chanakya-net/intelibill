@@ -47,7 +47,7 @@ internal static class CustomerCapacityChangeQuoteEndpoints
 
     private static async Task<IResult> ShopsAsync(HttpContext context, Guid account, Guid term, Guid quote,
         ReadCapacityChangeShopsHandler handler, CancellationToken ct, Guid? after = null) =>
-        MerchantDelegationRequest.ReadProof(context, account, CapacityChangeQuotesV1.Shops,
+        MerchantDelegationRequest.ReadGetProof(context, account, CapacityChangeQuotesV1.Shops,
             CapacityChangeQuotesV1.ShopsPath(account, term, quote, after)) is { } proof
             ? Respond(context, await handler.HandleAsync(proof, account, term, quote, after, ct)) : Invalid(context);
 

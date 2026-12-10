@@ -33,7 +33,7 @@ internal static class CustomerRefundRequestEndpoints
 
     private static async Task<IResult> ListAsync(HttpContext context, Guid account,
         ReadRefundRequestsHandler handler, CancellationToken ct, Guid? after = null) =>
-        MerchantDelegationRequest.ReadProof(context, account, RefundRequestsV1.List,
+        MerchantDelegationRequest.ReadGetProof(context, account, RefundRequestsV1.List,
             RefundRequestsV1.ListPath(account, after)) is { } proof
             ? Respond(context, await handler.ListAsync(proof, account, after, ct)) : Invalid(context);
 

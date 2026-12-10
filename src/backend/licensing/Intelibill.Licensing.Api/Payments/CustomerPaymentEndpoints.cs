@@ -26,14 +26,14 @@ internal static class CustomerPaymentEndpoints
 
     private static async Task<IResult> ConfirmationsAsync(HttpContext context, Guid account, Guid order, Guid? after,
         ReadPaymentConfirmationHandler handler, CancellationToken ct) =>
-        MerchantDelegationRequest.ReadProof(context, account, CheckoutPaymentsV1.Confirmations,
+        MerchantDelegationRequest.ReadGetProof(context, account, CheckoutPaymentsV1.Confirmations,
             CheckoutPaymentsV1.ConfirmationsPath(account, order, after)) is { } proof
             ? Respond(context, await handler.ListAsync(proof, account, order, after, ct)) : Invalid(context);
 
     private static async Task<IResult> DocumentAsync(HttpContext context, Guid account, Guid order, Guid id,
         ReadPaymentConfirmationHandler handler, CancellationToken ct)
     {
-        var proof = MerchantDelegationRequest.ReadProof(context, account, CheckoutPaymentsV1.ConfirmationDocument,
+        var proof = MerchantDelegationRequest.ReadGetProof(context, account, CheckoutPaymentsV1.ConfirmationDocument,
             CheckoutPaymentsV1.ConfirmationDocumentPath(account, order, id));
         if (proof is null) return Invalid(context);
         var result = await handler.DocumentAsync(proof, account, order, id, ct);
@@ -43,7 +43,7 @@ internal static class CustomerPaymentEndpoints
 
     private static async Task<IResult> ReadAsync(HttpContext context, Guid account, Guid order,
         ReadCheckoutPaymentHandler handler, CancellationToken ct) =>
-        MerchantDelegationRequest.ReadProof(context, account, CheckoutPaymentsV1.Read,
+        MerchantDelegationRequest.ReadGetProof(context, account, CheckoutPaymentsV1.Read,
             CheckoutPaymentsV1.PaymentPath(account, order)) is { } proof
             ? Respond(context, await handler.ReadAsync(proof, account, order, ct)) : Invalid(context);
 

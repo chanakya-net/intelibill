@@ -42,7 +42,7 @@ internal static partial class ClosureEndpoints
 
     private static async Task<IResult> ReadAccountAsync(HttpContext context, Guid account, CloseShopHandler handler, CancellationToken ct)
     {
-        var proof = MerchantDelegationRequest.ReadProof(context, account, ShopClosuresV1.AccountRead,
+        var proof = MerchantDelegationRequest.ReadGetProof(context, account, ShopClosuresV1.AccountRead,
             ShopClosuresV1.AccountPath(account));
         return proof is null ? Invalid(context) : Respond(context, await handler.ReadAccountStateAsync(proof, account, ct));
     }
@@ -65,7 +65,7 @@ internal static partial class ClosureEndpoints
     private static async Task<IResult> ReadOwnerAsync(HttpContext context, Guid shop, Guid account, Guid affiliation,
         CloseShopHandler handler, CancellationToken ct)
     {
-        var proof = MerchantDelegationRequest.ReadProof(context, null, ShopClosuresV1.OwnerProposal,
+        var proof = MerchantDelegationRequest.ReadGetProof(context, null, ShopClosuresV1.OwnerProposal,
             ShopClosuresV1.OwnerPath(shop, account, affiliation));
         return proof is null ? Invalid(context) : Respond(context, await handler.ReadOwnerProposalAsync(proof, account, shop, affiliation, ct));
     }

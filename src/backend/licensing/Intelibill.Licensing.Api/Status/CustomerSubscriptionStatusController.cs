@@ -19,7 +19,7 @@ public sealed class CustomerSubscriptionStatusController(IMessageBus bus) : Cont
     [HttpGet("shops/{shop:guid}/status")]
     public async Task<IResult> ReadShopAsync([FromRoute] Guid shop)
     {
-        var proof = MerchantDelegationRequest.ReadProof(HttpContext, null, SubscriptionStatusV1.ShopRead,
+        var proof = MerchantDelegationRequest.ReadGetProof(HttpContext, null, SubscriptionStatusV1.ShopRead,
             SubscriptionStatusV1.ShopPath(shop));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
@@ -37,7 +37,7 @@ public sealed class CustomerSubscriptionStatusController(IMessageBus bus) : Cont
 
     private async Task<IResult> ReadAccountPageAsync(Guid account, Guid? after)
     {
-        var proof = MerchantDelegationRequest.ReadProof(HttpContext, account, SubscriptionStatusV1.AccountRead,
+        var proof = MerchantDelegationRequest.ReadGetProof(HttpContext, account, SubscriptionStatusV1.AccountRead,
             SubscriptionStatusV1.AccountPath(account, after));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)

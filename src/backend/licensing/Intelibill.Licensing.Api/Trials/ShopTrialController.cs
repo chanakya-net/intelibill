@@ -19,7 +19,7 @@ public sealed class ShopTrialController(IMessageBus bus) : ControllerBase
     [HttpGet]
     public async Task<IResult> PreviewAsync([FromRoute] Guid shop)
     {
-        var proof = MerchantDelegationRequest.ReadProof(HttpContext, null, ShopTrialsV1.PreviewAction, ShopTrialsV1.PreviewPath(shop));
+        var proof = MerchantDelegationRequest.ReadGetProof(HttpContext, null, ShopTrialsV1.PreviewAction, ShopTrialsV1.PreviewPath(shop));
         if (proof is null || shop == Guid.Empty)
             return MerchantDelegationRequest.Invalid(HttpContext);
 

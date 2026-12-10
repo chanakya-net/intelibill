@@ -41,7 +41,7 @@ internal static class CustomerCapacityReductionEndpoints
 
     private static async Task<IResult> PreviewShopsAsync(HttpContext context, Guid account, Guid term, Guid preview,
         ScheduleCapacityReductionHandler handler, CancellationToken ct, Guid? after = null) =>
-        MerchantDelegationRequest.ReadProof(context, account, CapacityReductionsV1.PreviewShops,
+        MerchantDelegationRequest.ReadGetProof(context, account, CapacityReductionsV1.PreviewShops,
             CapacityReductionsV1.PreviewShopsPath(account, term, preview, after)) is { } proof
             ? Respond(context, await handler.PreviewShopsAsync(proof, account, term, preview, after, ct)) : Invalid(context);
 
@@ -63,19 +63,19 @@ internal static class CustomerCapacityReductionEndpoints
 
     private static async Task<IResult> ReadAsync(HttpContext context, Guid account, Guid term,
         ScheduleCapacityReductionHandler handler, CancellationToken ct) =>
-        MerchantDelegationRequest.ReadProof(context, account, CapacityReductionsV1.Read,
+        MerchantDelegationRequest.ReadGetProof(context, account, CapacityReductionsV1.Read,
             CapacityReductionsV1.BasePath(account, term)) is { } proof
             ? Respond(context, await handler.ReadAsync(proof, account, term, ct)) : Invalid(context);
 
     private static async Task<IResult> RecoverAsync(HttpContext context, Guid account, Guid term, Guid key,
         ScheduleCapacityReductionHandler handler, CancellationToken ct) =>
-        MerchantDelegationRequest.ReadProof(context, account, CapacityReductionsV1.Recover,
+        MerchantDelegationRequest.ReadGetProof(context, account, CapacityReductionsV1.Recover,
             CapacityReductionsV1.RecoverPath(account, term, key)) is { } proof
             ? Respond(context, await handler.RecoverAsync(proof, account, term, key, ct)) : Invalid(context);
 
     private static async Task<IResult> ShopsAsync(HttpContext context, Guid account, Guid term, Guid schedule,
         ScheduleCapacityReductionHandler handler, CancellationToken ct, Guid? after = null) =>
-        MerchantDelegationRequest.ReadProof(context, account, CapacityReductionsV1.Shops,
+        MerchantDelegationRequest.ReadGetProof(context, account, CapacityReductionsV1.Shops,
             CapacityReductionsV1.ShopsPath(account, term, schedule, after)) is { } proof
             ? Respond(context, await handler.ShopsAsync(proof, account, term, schedule, after, ct)) : Invalid(context);
 

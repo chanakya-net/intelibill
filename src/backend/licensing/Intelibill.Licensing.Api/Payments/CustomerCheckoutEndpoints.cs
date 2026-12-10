@@ -67,7 +67,7 @@ internal static class CustomerCheckoutEndpoints
             ? Respond(context, await handler.PageAsync(proof, account, order, after, ct)) : Invalid(context);
 
     private static VerifiedBillingDelegation? ReadProof(HttpContext context, Guid account, string action, string path) =>
-        MerchantDelegationRequest.ReadProof(context, account, action, path);
+        MerchantDelegationRequest.ReadGetProof(context, account, action, path);
 
     private static VerifiedBillingDelegation? PostProof(HttpContext context, Guid account, string action, string path) =>
         context.Features.Get<VerifiedBillingDelegation>() is { } proof && proof.AccountId == account &&

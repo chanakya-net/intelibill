@@ -46,7 +46,7 @@ internal static class MerchantDelegationRequest
             ? proof : null;
 
     /// <summary>The verified assertion of a bodiless read: <see cref="BindEmpty"/> for GET.</summary>
-    internal static VerifiedBillingDelegation? ReadProof(HttpContext context, Guid? account, string action, string path) =>
+    internal static VerifiedBillingDelegation? ReadGetProof(HttpContext context, Guid? account, string action, string path) =>
         BindEmpty(context, account, action, HttpMethods.Get, path);
 
     /// <summary><see cref="BindEmpty"/> for a GET, <see cref="Bind"/> for any other method, which reads its body next.</summary>

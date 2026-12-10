@@ -20,7 +20,7 @@ internal static class CustomerBillingDocumentEndpoints
     private static async Task<IResult> ListAsync(HttpContext context, Guid account, Guid order,
         ReadBillingDocumentHandler handler, CancellationToken ct)
     {
-        var proof = MerchantDelegationRequest.ReadProof(context, account, BillingDocumentsV1.List,
+        var proof = MerchantDelegationRequest.ReadGetProof(context, account, BillingDocumentsV1.List,
             BillingDocumentsV1.ListPath(account, order));
         if (proof is null) return Invalid(context);
         var result = await handler.ListAsync(proof, account, order, ct);
@@ -30,7 +30,7 @@ internal static class CustomerBillingDocumentEndpoints
     private static async Task<IResult> ListBeforeAsync(HttpContext context, Guid account, Guid order, int beforeVersion,
         ReadBillingDocumentHandler handler, CancellationToken ct)
     {
-        var proof = MerchantDelegationRequest.ReadProof(context, account, BillingDocumentsV1.List,
+        var proof = MerchantDelegationRequest.ReadGetProof(context, account, BillingDocumentsV1.List,
             BillingDocumentsV1.ListBeforePath(account, order, beforeVersion));
         if (proof is null) return Invalid(context);
         var result = await handler.ListAsync(proof, account, order, ct, beforeVersion);
@@ -40,7 +40,7 @@ internal static class CustomerBillingDocumentEndpoints
     private static async Task<IResult> ContentAsync(HttpContext context, Guid account, Guid order, Guid version,
         ReadBillingDocumentHandler handler, CancellationToken ct)
     {
-        var proof = MerchantDelegationRequest.ReadProof(context, account, BillingDocumentsV1.Download,
+        var proof = MerchantDelegationRequest.ReadGetProof(context, account, BillingDocumentsV1.Download,
             BillingDocumentsV1.ContentPath(account, order, version));
         if (proof is null) return Invalid(context);
         var result = await handler.ContentAsync(proof, account, order, version, ct);

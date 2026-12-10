@@ -25,7 +25,7 @@ internal static class CustomerSubscriptionCancellationEndpoints
     private static async Task<IResult> ReadAsync(HttpContext context, Guid account, Guid term, Guid? after,
         ScheduleCancellationHandler handler, CancellationToken ct)
     {
-        var proof = MerchantDelegationRequest.ReadProof(context, account, SubscriptionCancellationsV1.Read,
+        var proof = MerchantDelegationRequest.ReadGetProof(context, account, SubscriptionCancellationsV1.Read,
             SubscriptionCancellationsV1.DetailPath(account, term, after));
         return proof is null ? Invalid(context) : Respond(context, await handler.ReadAsync(proof, account, term, after, ct));
     }
@@ -46,7 +46,7 @@ internal static class CustomerSubscriptionCancellationEndpoints
     private static async Task<IResult> RecoverAsync(HttpContext context, Guid account, Guid term, Guid operation,
         ScheduleCancellationHandler handler, CancellationToken ct)
     {
-        var proof = MerchantDelegationRequest.ReadProof(context, account, SubscriptionCancellationsV1.Recover,
+        var proof = MerchantDelegationRequest.ReadGetProof(context, account, SubscriptionCancellationsV1.Recover,
             SubscriptionCancellationsV1.OperationPath(account, term, operation));
         return proof is null ? Invalid(context) : Respond(context, await handler.RecoverAsync(proof, account, term, operation, ct));
     }
@@ -67,7 +67,7 @@ internal static class CustomerSubscriptionCancellationEndpoints
     private static async Task<IResult> RecoverWithdrawalAsync(HttpContext context, Guid account, Guid term, Guid operation,
         WithdrawCancellationHandler handler, CancellationToken ct)
     {
-        var proof = MerchantDelegationRequest.ReadProof(context, account, SubscriptionCancellationsV1.WithdrawRecover,
+        var proof = MerchantDelegationRequest.ReadGetProof(context, account, SubscriptionCancellationsV1.WithdrawRecover,
             SubscriptionCancellationsV1.WithdrawalOperationPath(account, term, operation));
         return proof is null ? Invalid(context) : Respond(context, await handler.RecoverAsync(proof, account, term, operation, ct));
     }
