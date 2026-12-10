@@ -1,7 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Status;
-using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.Grants;
 
@@ -19,9 +18,11 @@ public sealed class GrantComplimentaryAccessHandler(IComplimentaryGrantStore sto
     public Task<ErrorOr<ComplimentaryGrantPreviewV1>> PreviewAsync(AdminSessionCaller caller, Guid account,
         ComplimentaryGrantDraftV1? draft, CancellationToken ct) => store.InTransactionAsync<ComplimentaryGrantPreviewV1>(async token =>
     {
-        if (await AuthorizeAsync(caller, recentMfa: false, token) is { } denied) return denied;
+        if (await ComplimentaryGrantAuthority.AuthorizeAsync(store, sessionClock, caller, recentMfa: false, token) is { } denied)
+            return denied;
         var facts = draft is null ? null
-            : ComplimentaryGrantFacts.From(draft.ShopIds, draft.StartsAt, draft.EndsAt, draft.MemberAllowance, draft.Reason, draft.PaymentOrderId);
+            : ComplimentaryGrantFacts.From(draft.ShopIds, draft.StartsAt, draft.EndsAt, draft.MemberAllowance, draft.Reason,
+                draft.PaymentOrderId);
         if (account == Guid.Empty || facts is null) return ComplimentaryGrantErrors.Invalid;
 
         await store.EnterAsync(caller.AdminId, account, token);
@@ -32,7 +33,8 @@ public sealed class GrantComplimentaryAccessHandler(IComplimentaryGrantStore sto
     public Task<ErrorOr<ComplimentaryGrantOutcome>> GrantAsync(AdminSessionCaller caller, Guid account,
         ConfirmComplimentaryGrantV1? request, CancellationToken ct) => store.InTransactionAsync<ComplimentaryGrantOutcome>(async token =>
     {
-        if (await AuthorizeAsync(caller, recentMfa: true, token) is { } denied) return denied;
+        if (await ComplimentaryGrantAuthority.AuthorizeAsync(store, sessionClock, caller, recentMfa: true, token) is { } denied)
+            return denied;
         var facts = Validate(account, request);
         if (facts is null) return ComplimentaryGrantErrors.Invalid;
         var digest = ComplimentaryGrantSource.Digest(account, request!.OperationKey, facts, request.ExpectedVersion, request.SourceHash!);
@@ -40,7 +42,8 @@ public sealed class GrantComplimentaryAccessHandler(IComplimentaryGrantStore sto
         await store.EnterAsync(caller.AdminId, account, token);
         await store.LockAccountAsync(account, token);
         await store.LockShopsAsync(facts.ShopIds, token);
-        if (await AuthorizeAsync(caller, recentMfa: true, token) is { } expired) return expired;
+        if (await ComplimentaryGrantAuthority.AuthorizeAsync(store, sessionClock, caller, recentMfa: true, token) is { } expired)
+            return expired;
         if (await store.ReadAsync(account, request.OperationKey, token) is { } previous)
             return previous.AdminId == caller.AdminId && previous.PayloadDigest == digest
                 ? new ComplimentaryGrantOutcome(ComplimentaryGrantSource.Result(previous), Created: false)
@@ -56,16 +59,18 @@ public sealed class GrantComplimentaryAccessHandler(IComplimentaryGrantStore sto
         if (ComplimentaryGrantShopPolicy.Check(coverage, facts.ShopIds.Length) is { } refused) return refused;
 
         var grant = new StoredComplimentaryGrant(Guid.NewGuid(), Guid.NewGuid(), account, request.OperationKey, caller.AdminId,
-            caller.SessionId, facts, request.ExpectedVersion, request.SourceHash!, digest, source.Value.At, source.Value.Shops, source.Value.PaidTermId);
+            caller.SessionId, facts, request.ExpectedVersion, request.SourceHash!, digest, source.Value.At, source.Value.Shops,
+            source.Value.PaidTermId);
         await store.SaveAsync(grant, token);
-        if (await AuthorizeAsync(caller, recentMfa: true, token) is { } lost) return lost;
+        if (await ComplimentaryGrantAuthority.AuthorizeAsync(store, sessionClock, caller, recentMfa: true, token) is { } lost) return lost;
         return new ComplimentaryGrantOutcome(ComplimentaryGrantSource.Result(grant), Created: true);
     }, ct);
 
     public Task<ErrorOr<ComplimentaryGrantResultV1>> RecoverAsync(AdminSessionCaller caller, Guid account, Guid operationKey,
         CancellationToken ct) => store.InTransactionAsync<ComplimentaryGrantResultV1>(async token =>
     {
-        if (await AuthorizeAsync(caller, recentMfa: true, token) is { } denied) return denied;
+        if (await ComplimentaryGrantAuthority.AuthorizeAsync(store, sessionClock, caller, recentMfa: true, token) is { } denied)
+            return denied;
         if (account == Guid.Empty || operationKey == Guid.Empty) return ComplimentaryGrantErrors.Missing;
         await store.EnterAsync(caller.AdminId, account, token);
         var previous = await store.ReadAsync(account, operationKey, token);
@@ -80,17 +85,4 @@ public sealed class GrantComplimentaryAccessHandler(IComplimentaryGrantStore sto
             : null;
 
     private DateTimeOffset Instant() => SubscriptionStatusProjection.EvaluationInstant(lifecycleClock);
-
-    private async Task<Error?> AuthorizeAsync(AdminSessionCaller caller, bool recentMfa, CancellationToken ct)
-    {
-        var (actor, session) = await store.LockProviderAsync(caller, ct);
-        var now = sessionClock.GetUtcNow();
-        if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
-            || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
-            return AdminRefreshErrors.SessionEnded;
-        if (!actor.Capabilities.HasFlag(AdminCapability.LicensingManager)) return ComplimentaryGrantErrors.AccessDenied;
-        if (recentMfa && !new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now))
-            return ComplimentaryGrantErrors.RecentMfa;
-        return null;
-    }
 }
