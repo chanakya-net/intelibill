@@ -114,7 +114,6 @@ public sealed class Program
         app.MapAdminPaymentConfirmations();
         app.MapAdminRefundRequests();
         app.MapAdminBillingDocuments();
-        app.MapPaymentProviders();
         app.MapAdminPaymentReviews();
         app.MapGatewayWebhooks();
         return app;
