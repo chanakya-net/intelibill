@@ -1,7 +1,9 @@
+using ErrorOr;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Billing;
 
@@ -12,8 +14,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerCoverageReplacementExceptionController(RequestCoverageReplacementExceptionHandler handler)
-    : ControllerBase
+public sealed class CustomerCoverageReplacementExceptionController(IMessageBus bus) : ControllerBase
 {
     private const string Exceptions = "subscriptions/{term:guid}/coverage-replacement-exceptions";
 
@@ -24,8 +25,8 @@ public sealed class CustomerCoverageReplacementExceptionController(RequestCovera
             HttpMethods.Get, CoverageReplacementExceptionsV1.OwnerPath(account, shop, exceptionId));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext,
-                await handler.OwnerAsync(proof, account, shop, exceptionId, HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageReplacementExceptionV1>>(
+                new ReadCoverageReplacementExceptionForOwnerQuery(proof, account, shop, exceptionId), HttpContext.RequestAborted));
     }
 
     [HttpPost(Exceptions)]
@@ -35,10 +36,12 @@ public sealed class CustomerCoverageReplacementExceptionController(RequestCovera
         var proof = MerchantDelegationRequest.Bind(HttpContext, account, CoverageReplacementExceptionsV1.Request,
             HttpMethods.Post, CoverageReplacementExceptionsV1.Path(account, term));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<RequestCoverageReplacementExceptionV1>(
-                Request, proof, CoverageReplacementExceptionsV1.MaxRequestBytes, ct) is not { } command)
+                Request, proof, CoverageReplacementExceptionsV1.MaxRequestBytes, ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return MerchantDelegationRequest.Respond(HttpContext, await handler.RequestAsync(proof, account, term, command, ct));
+        var command = new RequestCoverageReplacementExceptionCommand(proof, account, term, body);
+        return MerchantDelegationRequest.Respond(HttpContext,
+            await bus.InvokeAsync<ErrorOr<CoverageReplacementExceptionV1>>(command, ct));
     }
 
     [HttpGet(Exceptions + "/operations/{key:guid}")]
@@ -48,8 +51,8 @@ public sealed class CustomerCoverageReplacementExceptionController(RequestCovera
             HttpMethods.Get, CoverageReplacementExceptionsV1.RecoverPath(account, term, key));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext,
-                await handler.RecoverAsync(proof, account, term, key, HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageReplacementExceptionV1>>(
+                new RecoverCoverageReplacementExceptionQuery(proof, account, term, key), HttpContext.RequestAborted));
     }
 
     /// <summary>The first page; a page number in the query binds as it did, and the proof then refuses the query.</summary>
@@ -68,6 +71,7 @@ public sealed class CustomerCoverageReplacementExceptionController(RequestCovera
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
             : MerchantDelegationRequest.Respond(HttpContext,
-                await handler.ReadAsync(proof, account, term, page, HttpContext.RequestAborted));
+                await bus.InvokeAsync<ErrorOr<CoverageReplacementExceptionPreviewV1>>(
+                    new ReadCoverageReplacementExceptionsQuery(proof, account, term, page), HttpContext.RequestAborted));
     }
 }

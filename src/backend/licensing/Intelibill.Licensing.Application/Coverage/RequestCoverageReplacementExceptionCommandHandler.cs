@@ -4,30 +4,19 @@ using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Coverage;
 
-public sealed class RequestCoverageReplacementExceptionHandler(
+/// <summary>Records an early replacement exception request under the verified delegation, once its proposal is consistent.</summary>
+public sealed class RequestCoverageReplacementExceptionCommandHandler(
     IBillingDelegationAccess access, ICoverageReplacementExceptionStore store)
 {
-    public Task<ErrorOr<CoverageReplacementExceptionPreviewV1>> ReadAsync(VerifiedBillingDelegation proof,
-        Guid account, Guid term, int page, CancellationToken ct) =>
-        access.ExecuteAsync<CoverageReplacementExceptionPreviewV1>(proof,
-            (_, token) => store.ReadCustomerAsync(account, term, page, token), ct);
-
-    public Task<ErrorOr<CoverageReplacementExceptionV1>> RequestAsync(VerifiedBillingDelegation proof,
-        Guid account, Guid term, RequestCoverageReplacementExceptionV1 command, CancellationToken ct) =>
-        access.ExecuteAsync<CoverageReplacementExceptionV1>(proof,
+    public Task<ErrorOr<CoverageReplacementExceptionV1>> Handle(RequestCoverageReplacementExceptionCommand message,
+        CancellationToken ct)
+    {
+        var (proof, account, term, command) = message;
+        return access.ExecuteAsync<CoverageReplacementExceptionV1>(proof,
             (scope, token) => IsValidRequest(command)
                 ? store.RequestAsync(account, term, scope.ActorId, command, token)
                 : Task.FromResult<ErrorOr<CoverageReplacementExceptionV1>>(CoverageReplacementExceptionErrors.Invalid), ct);
-
-    public Task<ErrorOr<CoverageReplacementExceptionV1>> RecoverAsync(VerifiedBillingDelegation proof,
-        Guid account, Guid term, Guid key, CancellationToken ct) =>
-        access.ExecuteAsync<CoverageReplacementExceptionV1>(proof,
-            (scope, token) => store.RecoverCustomerAsync(account, term, scope.ActorId, key, token), ct);
-
-    public Task<ErrorOr<CoverageReplacementExceptionV1>> OwnerAsync(VerifiedBillingDelegation proof,
-        Guid account, Guid shop, Guid exceptionId, CancellationToken ct) =>
-        access.ExecuteAsync<CoverageReplacementExceptionV1>(proof,
-            (_, token) => store.OwnerReadAsync(account, shop, exceptionId, token), ct);
+    }
 
     private static bool IsValidRequest(RequestCoverageReplacementExceptionV1 c) =>
         c.OperationKey != Guid.Empty && c.OutgoingShopId != Guid.Empty && c.IncomingShopId != Guid.Empty &&

@@ -144,6 +144,10 @@ internal static class LicensingMessaging
         typeof(ReadCoverageReplacementsQueryHandler),
         typeof(RecoverCoverageReplacementQueryHandler),
         typeof(ReadCoverageReplacementForOwnerQueryHandler),
+        typeof(RequestCoverageReplacementExceptionCommandHandler),
+        typeof(ReadCoverageReplacementExceptionsQueryHandler),
+        typeof(RecoverCoverageReplacementExceptionQueryHandler),
+        typeof(ReadCoverageReplacementExceptionForOwnerQueryHandler),
     ];
 
     /// <summary>

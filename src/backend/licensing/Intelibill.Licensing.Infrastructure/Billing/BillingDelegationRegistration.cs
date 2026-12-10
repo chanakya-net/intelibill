@@ -29,7 +29,6 @@ internal static class BillingDelegationRegistration
         services.AddScoped<ICoverageSlotAssignmentStore, CoverageSlotAssignmentStore>();
         services.AddScoped<ICoverageReplacementStore, CoverageReplacementStore>();
         services.AddScoped<ICoverageReplacementExceptionStore, CoverageReplacementExceptionStore>();
-        services.AddScoped<RequestCoverageReplacementExceptionHandler>();
         services.AddScoped<CoverageTransferStore>();
         services.AddScoped<ICoverageTransferApprovalStore>(provider => provider.GetRequiredService<CoverageTransferStore>());
         services.AddScoped<ICoverageTransferStore>(provider => provider.GetRequiredService<CoverageTransferStore>());
