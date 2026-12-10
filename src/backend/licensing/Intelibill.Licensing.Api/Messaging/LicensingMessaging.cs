@@ -126,6 +126,9 @@ internal static class LicensingMessaging
         typeof(AcceptBillingOwnershipTransferCommandHandler),
         typeof(RecoverBillingOwnershipIssueQueryHandler),
         typeof(RecoverBillingOwnershipAcceptanceQueryHandler),
+        typeof(ListShopAffiliationsQueryHandler),
+        typeof(RequestShopAffiliationCommandHandler),
+        typeof(ReadShopAffiliationForOwnerQueryHandler),
     ];
 
     /// <summary>

@@ -1,7 +1,9 @@
+using ErrorOr;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Billing;
 
@@ -12,7 +14,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/affiliations")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class ShopAffiliationController(ShopAffiliationHandlers handlers) : ControllerBase
+public sealed class ShopAffiliationController(IMessageBus bus) : ControllerBase
 {
     private const int RequestBodyBytes = 1024;
 
@@ -23,7 +25,8 @@ public sealed class ShopAffiliationController(ShopAffiliationHandlers handlers) 
             ShopAffiliationsV1.AccountPath(account));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext, await handlers.ListAsync(proof, account, HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<AccountAffiliationsV1>>(
+                new ListShopAffiliationsQuery(proof, account), HttpContext.RequestAborted));
     }
 
     [HttpPost]
@@ -36,7 +39,8 @@ public sealed class ShopAffiliationController(ShopAffiliationHandlers handlers) 
                 Request, proof, RequestBodyBytes, ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return MerchantDelegationRequest.Respond(HttpContext, await handlers.RequestAsync(proof, account, body, ct),
+        var command = new RequestShopAffiliationCommand(proof, account, body);
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ShopAffiliationRequestV1>>(command, ct),
             StatusCodes.Status201Created);
     }
 
@@ -47,7 +51,7 @@ public sealed class ShopAffiliationController(ShopAffiliationHandlers handlers) 
             ShopAffiliationsV1.OwnerPath(account, shop, request));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(
-                HttpContext, await handlers.ReadForOwnerAsync(proof, account, shop, request, HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ShopAffiliationRequestV1>>(
+                new ReadShopAffiliationForOwnerQuery(proof, account, shop, request), HttpContext.RequestAborted));
     }
 }
