@@ -45,7 +45,7 @@ internal sealed partial class MerchantReceiverAnswers : IDisposable
     internal MerchantReceiverAnswers(EntitlementDeliveryTransport transport)
     {
         _transport = transport;
-        transport.AfterCommit = RecordAsync;
+        transport.ResponseObserved += RecordAsync;
     }
 
     /// <summary>
@@ -71,7 +71,7 @@ internal sealed partial class MerchantReceiverAnswers : IDisposable
         await MatchResentAsync(goldens, merchant, $"{path} same body with an expired proof", expired, body);
     }
 
-    public void Dispose() => _transport.AfterCommit = null;
+    public void Dispose() => _transport.ResponseObserved -= RecordAsync;
 
     private static async Task MatchResentAsync(ScenarioGoldens goldens, HttpClient merchant, string name,
         HttpRequestMessage request, byte[] requestBody)

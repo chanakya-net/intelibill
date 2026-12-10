@@ -17,7 +17,7 @@ internal sealed class DelegatedCalls : IDisposable
     internal DelegatedCalls(EntitlementDeliveryTransport transport)
     {
         _transport = transport;
-        transport.AfterCommit = RecordAsync;
+        transport.ResponseObserved += RecordAsync;
     }
 
     internal DelegatedCall[] Take()
@@ -55,7 +55,7 @@ internal sealed class DelegatedCalls : IDisposable
         return new DelegatedStep(text.Length == 0 || !json ? default : JsonElement.Parse(text), calls);
     }
 
-    public void Dispose() => _transport.AfterCommit = null;
+    public void Dispose() => _transport.ResponseObserved -= RecordAsync;
 
     private static bool IsDelivery(string route) =>
         route is "POST " + ShopTrialsV1.DeliveryPath or "POST " + ShopAffiliationsV1.DeliveryPath;

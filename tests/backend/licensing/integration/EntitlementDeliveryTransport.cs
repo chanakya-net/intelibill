@@ -49,6 +49,18 @@ internal sealed class EntitlementDeliveryTransport : IDisposable
     internal Func<HttpRequestMessage, CancellationToken, Task>? BeforeDispatch { get; set; }
     internal Func<HttpRequestMessage, HttpResponseMessage, CancellationToken, Task>? AfterCommit { get; set; }
 
+    internal event Func<HttpRequestMessage, HttpResponseMessage, CancellationToken, Task>? ResponseObserved;
+
+    internal async Task ObserveResponseAsync(HttpRequestMessage request, HttpResponseMessage response, CancellationToken ct)
+    {
+        if (AfterCommit is { } fault)
+            await fault(request, response, ct);
+        if (ResponseObserved is not { } observers)
+            return;
+        foreach (Func<HttpRequestMessage, HttpResponseMessage, CancellationToken, Task> observer in observers.GetInvocationList())
+            await observer(request, response, ct);
+    }
+
     internal void AddSettings(Dictionary<string, string?> settings, bool licensing)
     {
         var local = licensing ? _source : _merchant;
@@ -88,8 +100,7 @@ internal sealed class EntitlementDeliveryTransport : IDisposable
             var response = await next.SendAsync(request, cancellationToken);
             try
             {
-                if (fixture.AfterCommit is { } observe)
-                    await observe(request, response, cancellationToken);
+                await fixture.ObserveResponseAsync(request, response, cancellationToken);
                 return response;
             }
             catch

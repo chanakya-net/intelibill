@@ -39,7 +39,7 @@ internal sealed partial class SignedReceiverAnswers : IDisposable
     internal SignedReceiverAnswers(EntitlementDeliveryTransport transport)
     {
         _transport = transport;
-        transport.AfterCommit = RecordAsync;
+        transport.ResponseObserved += RecordAsync;
     }
 
     /// <summary>
@@ -58,7 +58,7 @@ internal sealed partial class SignedReceiverAnswers : IDisposable
         await goldens.MatchAsync($"{path} same request again", await ExactAsync(response, call.Request.Body ?? []));
     }
 
-    public void Dispose() => _transport.AfterCommit = null;
+    public void Dispose() => _transport.ResponseObserved -= RecordAsync;
 
     private async Task RecordAsync(HttpRequestMessage request, HttpResponseMessage response, CancellationToken ct)
     {
