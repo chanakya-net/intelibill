@@ -15,6 +15,14 @@ public enum ProbeOrder
 
 public sealed record ProbeBody(string Name, [property: Range(1, 5)] int Count);
 
+/// <summary>A body nested as deep as the request makes it.</summary>
+public sealed class NestedProbeBody
+{
+    public NestedProbeBody? Inner { get; init; }
+
+    public int Depth => Inner is null ? 1 : Inner.Depth + 1;
+}
+
 /// <summary>
 /// One action per supported parameter type, required and nullable, each echoing what it bound. The Minimal API
 /// endpoints in <see cref="BindingParityProbes"/> take the same parameters under <c>/minimal</c>.
@@ -69,6 +77,10 @@ public sealed class BindingParityProbeController : ControllerBase
     [HttpPost("authorized-body")]
     [Consumes("application/json")]
     public IResult AuthorizedBody([FromBody] ProbeBody body) => BindingParityProbes.Echo($"{body.Name}/{body.Count}");
+
+    [HttpPost("nested-body")]
+    [Consumes("application/json")]
+    public IResult NestedBody([FromBody] NestedProbeBody body) => BindingParityProbes.Echo(body.Depth);
 }
 #pragma warning restore CA1720, CA1822
 
@@ -115,6 +127,7 @@ internal static class BindingParityProbes
         minimal.MapGet("/authorized", (Guid? value) => Echo(value)).RequireAuthorization();
         minimal.MapPost("/body", (ProbeBody body) => Echo($"{body.Name}/{body.Count}"));
         minimal.MapPost("/authorized-body", (ProbeBody body) => Echo($"{body.Name}/{body.Count}")).RequireAuthorization();
+        minimal.MapPost("/nested-body", (NestedProbeBody body) => Echo(body.Depth));
     }
 
     private static IResult IntOrDefault(int value = 20) => Echo(value);

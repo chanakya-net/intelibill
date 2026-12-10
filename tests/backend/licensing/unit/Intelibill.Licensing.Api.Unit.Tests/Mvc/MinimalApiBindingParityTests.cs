@@ -159,6 +159,28 @@ public partial class MinimalApiBindingParityTests : IAsyncLifetime
         }));
     }
 
+    /// <summary>
+    /// A Minimal API body reads to the HTTP JSON options' depth (unset, so 64); MVC's own JSON options stop at 32, and
+    /// MVC refuses to record an error whose path is deeper than 32 with a 500. Licensing raises both, so a body
+    /// between the two reads alike, and a body past 64 or with a bad value deep inside fails alike.
+    /// </summary>
+    [Theory]
+    [InlineData(32, "{}")]
+    [InlineData(33, "{}")]
+    [InlineData(63, "{}")]
+    [InlineData(64, "{}")]
+    [InlineData(65, "{}")]
+    [InlineData(40, "5")]
+    [InlineData(64, "5")]
+    [InlineData(64, "[]")]
+    public async Task Json_bodies_read_to_the_minimal_api_depth(int depth, string innermost)
+    {
+        var body = string.Concat(Enumerable.Repeat("{\"inner\":", depth - 1)) + innermost + new string('}', depth - 1);
+
+        Assert.Empty(await CompareAsync(HttpMethod.Post, "nested-body", configure: request =>
+            request.Content = new StringContent(body, Encoding.UTF8, "application/json")));
+    }
+
     [Fact]
     public void Controllers_read_no_form_values_and_skip_model_validation()
     {

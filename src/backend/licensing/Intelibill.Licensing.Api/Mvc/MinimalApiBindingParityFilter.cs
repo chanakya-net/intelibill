@@ -23,7 +23,8 @@ internal sealed class MinimalApiBindingParityFilter(IOptions<RouteHandlerOptions
     public void OnActionExecuting(ActionExecutingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (context.ModelState.IsValid)
+        // Not IsValid: it looks only 32 levels down, and a JSON body's error is recorded under its path.
+        if (context.ModelState.ErrorCount == 0)
             return;
 
         var status = HasUnsupportedMediaType(context.ModelState)
