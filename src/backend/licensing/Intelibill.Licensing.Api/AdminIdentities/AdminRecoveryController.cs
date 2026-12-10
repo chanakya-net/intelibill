@@ -111,15 +111,7 @@ public sealed partial class AdminRecoveryController(IMessageBus bus, AdminSignIn
     private static IResult Problem(HttpContext context, Error error, ILogger logger)
     {
         LogRefused(logger, error.Code);
-        return LicensingProblems.Problem(context, error.Type switch
-        {
-            ErrorType.Unauthorized => 401,
-            ErrorType.Forbidden => 403,
-            ErrorType.NotFound => 404,
-            ErrorType.Conflict => 409,
-            ErrorType.Failure => 503,
-            _ => 400,
-        }, error.Code, error.Description);
+        return LicensingProblems.Problem(context, error);
     }
 
     private static async Task<T?> ReadAsync<T>(HttpContext context) where T : class

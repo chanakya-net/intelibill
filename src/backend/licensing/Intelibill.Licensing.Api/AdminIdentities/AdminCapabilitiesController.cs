@@ -26,10 +26,10 @@ public sealed class AdminCapabilitiesController(IMessageBus bus, AdminSignInHttp
     public async Task<IResult> ListAsync([FromQuery] Guid? cursor)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
-            return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+            return LicensingProblems.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var query = new ListAdminCapabilitiesQuery(caller, cursor);
         var result = await bus.InvokeAsync<ErrorOr<AdminCapabilitiesPage>>(query, HttpContext.RequestAborted);
-        return result.IsError ? Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
     [HttpPut("{adminId:guid}/capabilities")]
@@ -53,7 +53,7 @@ public sealed class AdminCapabilitiesController(IMessageBus bus, AdminSignInHttp
         var command = new UpdateAdminCapabilitiesCommand(caller, adminId, request);
         // A started capability change commits whatever the client does, so it ignores the request token.
         var result = await bus.InvokeAsync<ErrorOr<AdminCapabilitiesRow>>(command, CancellationToken.None);
-        return result.IsError ? Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
+        return result.IsError ? LicensingProblems.Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
     private static async Task<AdminCapabilityUpdate?> ReadAsync(HttpContext context)
@@ -68,15 +68,4 @@ public sealed class AdminCapabilitiesController(IMessageBus bus, AdminSignInHttp
             return null;
         }
     }
-
-    private static IResult Problem(HttpContext context, Error error) =>
-        LicensingProblems.Problem(context, error.Type switch
-        {
-            ErrorType.Unauthorized => 401,
-            ErrorType.Forbidden => 403,
-            ErrorType.NotFound => 404,
-            ErrorType.Conflict => 409,
-            ErrorType.Failure => 503,
-            _ => 400,
-        }, error.Code, error.Description);
 }
