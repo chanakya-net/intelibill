@@ -1,0 +1,76 @@
+using ErrorOr;
+using Intelibill.Licensing.Api.AdminIdentities;
+using Intelibill.Licensing.Api.Catalogue;
+using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Coverage;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Intelibill.Licensing.Api.Coverage;
+
+/// <summary>
+/// Provider early coverage-replacement review and approval through a real provider session only.
+/// Writes require permitted admin origin, CSRF proof, pinned session header and strict bounded JSON;
+/// persisted Licensing Manager capability and recent MFA are re-verified inside the handler transaction.
+/// </summary>
+[Route("api/admin/accounts/{account:guid}/coverage-replacement-exceptions")]
+[Authorize(Policy = ProviderSessions.GrantPolicy)]
+public sealed class AdminCoverageReplacementExceptionController(AdminSignInHttp http,
+    ApproveCoverageReplacementHandler handler) : ControllerBase
+{
+    private const string SessionHeader = "X-Admin-Session";
+    private const int MaxRequestBytes = 8 * 1024;
+
+    [HttpGet]
+    public async Task<IResult> ListAsync([FromRoute] Guid account)
+    {
+        if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
+            return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+        return Respond(HttpContext, await handler.ListAsync(caller, account, HttpContext.RequestAborted));
+    }
+
+    [HttpPost("{exceptionId:guid}/preview")]
+    public async Task<IResult> PreviewAsync([FromRoute] Guid account, [FromRoute] Guid exceptionId)
+    {
+        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
+            return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+        return Respond(HttpContext, await handler.PreviewAsync(caller, account, exceptionId, CancellationToken.None));
+    }
+
+    [HttpPost("{exceptionId:guid}/approve")]
+    public async Task<IResult> ApproveAsync([FromRoute] Guid account, [FromRoute] Guid exceptionId)
+    {
+        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await CatalogueDraftEndpoints.ReadAsync<ApproveCoverageReplacementRequestV1>(HttpContext, MaxRequestBytes);
+        if (body.Refusal is not null) return body.Refusal;
+        if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+        var result = await handler.ApproveAsync(body.Caller!, account, exceptionId, body.Value, CancellationToken.None);
+        if (result.IsError) return Problem(HttpContext, result.FirstError);
+        Response.Headers.CacheControl = "no-store";
+        return Results.Json(result.Value.Approval, statusCode: result.Value.Created ? 201 : 200);
+    }
+
+    [HttpGet("{exceptionId:guid}/operations/{operationKey:guid}")]
+    public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid exceptionId,
+        [FromRoute] Guid operationKey)
+    {
+        if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
+            return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+        return Respond(HttpContext,
+            await handler.RecoverAsync(caller, account, exceptionId, operationKey, HttpContext.RequestAborted));
+    }
+
+    private static bool MatchesSession(HttpContext context, AdminSessionCaller caller) =>
+        !context.Request.Headers.TryGetValue(SessionHeader, out var value)
+        || Guid.TryParse(value.ToString(), out var sessionId) && sessionId == caller.SessionId;
+
+    private static IResult Respond<T>(HttpContext context, ErrorOr<T> result)
+    {
+        if (result.IsError) return Problem(context, result.FirstError);
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Json(result.Value);
+    }
+
+    private static IResult Problem(HttpContext context, Error error) => CatalogueDraftEndpoints.Problem(context, error);
+}

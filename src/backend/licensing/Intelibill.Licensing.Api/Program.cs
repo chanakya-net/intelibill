@@ -118,7 +118,6 @@ public sealed class Program
         app.MapControllers();
         app.MapFinanceUpdates();
         app.MapAdminLicenseNotices();
-        app.MapAdminCoverageReplacementExceptions();
         app.MapAdminCoverageTransfers();
         app.MapAdminManualPayments();
         app.MapAdminPaymentConfirmations();
