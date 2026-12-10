@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Documents;
-using Intelibill.Licensing.Api.Restrictions;
 using Intelibill.Licensing.Api.Payments;
 using Intelibill.Licensing.Api.Refunds;
 using Intelibill.Licensing.Application.Billing;
@@ -39,7 +38,6 @@ internal static class CustomerBillingEndpoints
                 }, context.Response);
                 await next(context);
             }));
-        app.MapCustomerClosures(Delegation);
         app.MapAffiliationDelivery();
         app.MapCustomerCheckout(Delegation);
         app.MapCustomerPayments(Delegation);
