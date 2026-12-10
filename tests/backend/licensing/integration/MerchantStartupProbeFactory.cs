@@ -76,6 +76,16 @@ internal sealed class MerchantStartupProbeFactory(
                     options.Development.AssertAllPreGeneratedTypesExist = true;
                 });
             }
+            else
+            {
+                // The Production profile loads the classes `codegen write` compiled into the API. Only the
+                // integration script generates them, so a plain `dotnet test` compiles at run time.
+                services.CritterStackDefaults(options =>
+                {
+                    options.Production.GeneratedCodeMode = TypeLoadMode.Dynamic;
+                    options.Production.AssertAllPreGeneratedTypesExist = false;
+                });
+            }
 
             TestHostResources.Configure(services);
             configure?.Invoke(services);
