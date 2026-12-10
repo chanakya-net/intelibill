@@ -111,6 +111,9 @@ internal static class LicensingMessaging
         typeof(ReadBillingAccountAccessQueryHandler),
         typeof(ListBillingAccountsQueryHandler),
         typeof(CreateBillingAccountCommandHandler),
+        typeof(RemoveBillingManagerCommandHandler),
+        typeof(EditBillingMemberNameCommandHandler),
+        typeof(LookupBillingMemberQueryHandler),
     ];
 
     /// <summary>

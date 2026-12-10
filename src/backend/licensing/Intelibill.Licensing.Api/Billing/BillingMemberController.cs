@@ -1,7 +1,9 @@
+using ErrorOr;
 using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Billing;
 
@@ -11,9 +13,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// </summary>
 [Route(BillingInvitationsV1.AccountRoute + "/members")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class BillingMemberController(
-    BillingInvitationHandlers invitationHandlers,
-    RemoveBillingManagerHandler removalHandler) : ControllerBase
+public sealed class BillingMemberController(IMessageBus bus) : ControllerBase
 {
     [HttpPost("{memberId:guid}/remove")]
     public async Task<IResult> RemoveAsync([FromRoute] Guid accountId, [FromRoute] Guid memberId)
@@ -25,7 +25,8 @@ public sealed class BillingMemberController(
                 BillingInvitationsV1.MaximumRemovalBodyBytes, ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        var result = await removalHandler.HandleAsync(proof, memberId, body, ct);
+        var command = new RemoveBillingManagerCommand(proof, memberId, body);
+        var result = await bus.InvokeAsync<ErrorOr<BillingManagerRemovalV1>>(command, ct);
         return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
@@ -39,7 +40,7 @@ public sealed class BillingMemberController(
                 BillingInvitationsV1.MaximumRequestBytes, ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        var result = await invitationHandlers.EditNameAsync(proof, body, ct);
+        var result = await bus.InvokeAsync<ErrorOr<BillingMemberV1>>(new EditBillingMemberNameCommand(proof, body), ct);
         return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
@@ -53,7 +54,7 @@ public sealed class BillingMemberController(
                 BillingInvitationsV1.MaximumRequestBytes, ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        var result = await invitationHandlers.LookupAsync(proof, body, ct);
+        var result = await bus.InvokeAsync<ErrorOr<BillingMemberLookupV1>>(new LookupBillingMemberQuery(proof, body), ct);
         return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 }

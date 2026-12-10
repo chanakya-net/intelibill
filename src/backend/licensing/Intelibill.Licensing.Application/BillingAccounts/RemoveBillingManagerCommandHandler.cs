@@ -4,14 +4,15 @@ using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.BillingAccounts;
 
-public sealed class RemoveBillingManagerHandler(IBillingDelegationAccess access, IBillingMemberRemovalStore store)
+public sealed class RemoveBillingManagerCommandHandler(IBillingDelegationAccess access, IBillingMemberRemovalStore store)
 {
-    public Task<ErrorOr<BillingManagerRemovalV1>> HandleAsync(VerifiedBillingDelegation delegation, Guid memberId,
-        RemoveBillingManagerV1 request, CancellationToken ct)
+    public Task<ErrorOr<BillingManagerRemovalV1>> Handle(RemoveBillingManagerCommand message, CancellationToken ct)
     {
+        var (delegation, memberId, request) = message;
         var reason = request.Reason?.Trim();
-        if (memberId == Guid.Empty || request.OperationKey == Guid.Empty || request.ExpectedVersion < 1 ||
-            reason is not { Length: > 0 and <= BillingInvitationsV1.MaximumRemovalReasonLength } || reason.Any(char.IsControl))
+        if (memberId == Guid.Empty || request.OperationKey == Guid.Empty || request.ExpectedVersion < 1
+            || reason is not { Length: > 0 and <= BillingInvitationsV1.MaximumRemovalReasonLength }
+            || reason.Any(char.IsControl))
             return Task.FromResult<ErrorOr<BillingManagerRemovalV1>>(BillingMemberRemovalErrors.Invalid);
 
         return access.ExecuteAsync(delegation, (scope, token) => store.RemoveAsync(new(
