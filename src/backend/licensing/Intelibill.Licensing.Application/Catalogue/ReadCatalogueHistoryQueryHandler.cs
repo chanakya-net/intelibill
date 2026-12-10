@@ -43,6 +43,13 @@ public sealed class ReadCatalogueHistoryQueryHandler(ICatalogueDraftStore drafts
 
     private static CatalogueHistoryItem ToItem(CataloguePreparation prep, CataloguePublication publication,
         CatalogueHistoryState version) =>
-        new(prep.PlanId, prep.VersionId, version.Revision, version.Status == CatalogueVersionStatus.Published ? "published" : "retired",
-            CataloguePublicationOperation.View(prep, publication.PublishedAt).Snapshot, publication.PublishedAt, prep.SnapshotHash, version.Retirement);
+        new(
+            prep.PlanId,
+            prep.VersionId,
+            version.Revision,
+            version.Status == CatalogueVersionStatus.Published ? "published" : "retired",
+            CataloguePublicationOperation.View(prep, publication.PublishedAt).Snapshot,
+            publication.PublishedAt,
+            prep.SnapshotHash,
+            version.Retirement);
 }

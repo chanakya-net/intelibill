@@ -42,7 +42,8 @@ internal sealed partial class CoverageTransferStore
         var command = new TransferCommandV1(1, Guid.NewGuid(), CoverageTransferApprovalsV1.Prepare, p.TransferId,
             p.SourceAccountId, p.DestinationAccountId, p.ShopId, p.SourceAffiliationId, p.SourceTermId, p.ProposalRevision,
             p.TermsDigest, owner.EventId, owner.ActorId, owner.MemberId, owner.AuthorityRevision, p.Treatment, p.CutoverAt,
-            p.SourcePaidThroughAt, fresh.Value.MemberAllowance.Value, observation.MerchantPermitDigest!, observation.MerchantProof!.EvaluatedAt);
+            p.SourcePaidThroughAt, fresh.Value.MemberAllowance.Value, observation.MerchantPermitDigest!,
+            observation.MerchantProof!.EvaluatedAt);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(command, EntitlementSnapshotsV1.Json);
         var bindings = current.Consents.Select(c => c.EventId).ToArray();
         var count = await db.Database.ExecuteSqlAsync($"""
