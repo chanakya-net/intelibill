@@ -44,7 +44,7 @@ public sealed partial class ScheduleCapacityReductionHandler
             var frozenShops = await store.ScheduleShopsAsync(account, scheduleId, token);
             var live = await observer.ObserveAsync(account, term, source.Shops, token);
             if (live.IsError) return live.Errors;
-            var drift = CheckLiveFit(schedule, frozenShops, live.Value);
+            var drift = ScheduledChangeValidator.CheckLiveFit(schedule, frozenShops, live.Value);
             if (drift is { } driftError) return driftError;
 
             var checkoutSource = await orders.SourceAsync(account, term, [], token);
@@ -93,28 +93,13 @@ public sealed partial class ScheduleCapacityReductionHandler
             var frozenShops = await store.ScheduleShopsAsync(account, scheduleId, token);
             var live = await observer.ObserveAsync(account, term, source.Shops, token);
             if (live.IsError) return live.Errors;
-            if (CheckLiveFit(schedule, frozenShops, live.Value) is { } drift) return drift;
+            if (ScheduledChangeValidator.CheckLiveFit(schedule, frozenShops, live.Value) is { } drift) return drift;
 
             var queued = await store.ResolveAndQueueAsync(schedule, frozenShops, live.Value, proof.ActorId,
                 request.OperationKey, hash, proof.ReplayId, now, token);
             if (!queued) return CapacityReductionErrors.SourceChanged;
             return (await store.FindScheduleAsync(account, term, scheduleId, token))!.Schedule;
         }, ct);
-
-    private static Error? CheckLiveFit(ScheduledCapacityReductionV1 schedule, StoredReductionShop[] frozenShops,
-        IReadOnlyDictionary<Guid, ReductionObservedShopV1> live)
-    {
-        if (live.Count != frozenShops.Length) return CapacityReductionErrors.SourceChanged;
-        foreach (var shop in frozenShops)
-        {
-            if (!live.TryGetValue(shop.ShopId, out var seen) || !seen.AffiliationMatched ||
-                seen.AffiliationRequestId != shop.AffiliationRequestId)
-                return CapacityReductionErrors.SourceChanged;
-            if (shop.Retained && (seen.ActiveMembers <= 0 || seen.ActiveMembers > schedule.TargetMemberAllowance))
-                return CapacityReductionErrors.MemberConflict;
-        }
-        return null;
-    }
 
     private static CheckoutQuoteV1 BuildOrder(ScheduledCapacityReductionV1 s, CheckoutSource fullSource,
         CheckoutRenewalSource prior, DateTimeOffset now)

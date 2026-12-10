@@ -131,4 +131,23 @@ public static class ScheduledChangeValidator
 
     public static string AnchorText(BillingAnchor anchor) =>
         anchor.LocalStart.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The live merchant observation still matches the shops a schedule froze, under the same affiliations, and every
+    /// retained shop's active members fit the target allowance. Checked again before a reduction is ordered or resolved.
+    /// </summary>
+    internal static Error? CheckLiveFit(ScheduledCapacityReductionV1 schedule, StoredReductionShop[] frozenShops,
+        IReadOnlyDictionary<Guid, ReductionObservedShopV1> live)
+    {
+        if (live.Count != frozenShops.Length) return CapacityReductionErrors.SourceChanged;
+        foreach (var shop in frozenShops)
+        {
+            if (!live.TryGetValue(shop.ShopId, out var seen) || !seen.AffiliationMatched ||
+                seen.AffiliationRequestId != shop.AffiliationRequestId)
+                return CapacityReductionErrors.SourceChanged;
+            if (shop.Retained && (seen.ActiveMembers <= 0 || seen.ActiveMembers > schedule.TargetMemberAllowance))
+                return CapacityReductionErrors.MemberConflict;
+        }
+        return null;
+    }
 }
