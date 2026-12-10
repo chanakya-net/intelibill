@@ -9,8 +9,8 @@ using Intelibill.Licensing.Application.Catalogue;
 namespace Intelibill.Licensing.Api.Catalogue;
 
 /// <summary>
-/// Provider-only draft catalogue. Reads and writes need a live provider session whose administrator holds the
-/// persisted Licensing Manager grant; writes also need the admin origin and CSRF proof. Drafts never leave here.
+/// The admin console's write gate (origin and CSRF proof), its bounded strict JSON body read and its problem answers,
+/// shared by the catalogue controllers and the provider routes that answer like them.
 /// </summary>
 internal static class CatalogueDraftEndpoints
 {
@@ -24,12 +24,6 @@ internal static class CatalogueDraftEndpoints
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowDuplicateProperties = false,
     };
-
-    internal static void MapCatalogueDrafts(this WebApplication app)
-    {
-        var group = app.MapGroup("/api/admin").RequireAuthorization(ProviderSessions.CataloguePolicy);
-        group.MapCataloguePublication();
-    }
 
     internal static async Task<IResult?> AcceptAsync(HttpContext context, AdminSignInHttp http)
     {
