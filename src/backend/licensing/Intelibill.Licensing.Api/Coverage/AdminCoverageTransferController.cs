@@ -1,0 +1,75 @@
+using ErrorOr;
+using Intelibill.Licensing.Api.AdminIdentities;
+using Intelibill.Licensing.Api.Catalogue;
+using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Coverage;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Intelibill.Licensing.Api.Coverage;
+
+/// <summary>
+/// Provider review and approval of coverage transfers between billing accounts, through a real provider session only.
+/// Writes need the admin origin, CSRF proof and strict bounded JSON; a pinned console session header must match the
+/// cookie's session. The Licensing Manager grant and recent MFA are re-checked in the handler.
+/// </summary>
+[Route("api/admin/accounts/{account:guid}/coverage-transfers")]
+[Authorize(Policy = ProviderSessions.GrantPolicy)]
+public sealed class AdminCoverageTransferController(AdminSignInHttp http, ApproveCoverageTransferHandler handler)
+    : ControllerBase
+{
+    private const string SessionHeader = "X-Admin-Session";
+
+    [HttpGet]
+    public async Task<IResult> ListAsync([FromRoute] Guid account)
+    {
+        if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
+            return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+        return Respond(HttpContext, await handler.ListAsync(caller, account, HttpContext.RequestAborted));
+    }
+
+    [HttpPost("{transferId:guid}/approve")]
+    public async Task<IResult> ApproveAsync([FromRoute] Guid account, [FromRoute] Guid transferId)
+    {
+        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        var body = await CatalogueDraftEndpoints.ReadAsync<TransferApprovalRequest>(HttpContext, 8192);
+        if (body.Refusal is not null) return body.Refusal;
+        if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+        var result = await handler.ApproveAsync(body.Caller!, account, transferId, body.Value, CancellationToken.None);
+        if (result.IsError) return Problem(HttpContext, result.FirstError);
+        Response.Headers.CacheControl = "no-store";
+        return Results.Json(result.Value.Approval, statusCode: result.Value.Created ? 201 : 200);
+    }
+
+    [HttpGet("{transferId:guid}/operations/{operationKey:guid}")]
+    public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid transferId,
+        [FromRoute] Guid operationKey)
+    {
+        if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
+            return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+        return Respond(HttpContext,
+            await handler.RecoverAsync(caller, account, transferId, operationKey, HttpContext.RequestAborted));
+    }
+
+    [HttpPost("{transferId:guid}/preview")]
+    public async Task<IResult> PreviewAsync([FromRoute] Guid account, [FromRoute] Guid transferId)
+    {
+        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
+            return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+        return Respond(HttpContext, await handler.PreviewAsync(caller, account, transferId, CancellationToken.None));
+    }
+
+    private static bool MatchesSession(HttpContext context, AdminSessionCaller caller) =>
+        !context.Request.Headers.TryGetValue(SessionHeader, out var value)
+        || Guid.TryParse(value.ToString(), out var sessionId) && sessionId == caller.SessionId;
+
+    private static IResult Respond<T>(HttpContext context, ErrorOr<T> result)
+    {
+        if (result.IsError) return Problem(context, result.FirstError);
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Json(result.Value);
+    }
+
+    private static IResult Problem(HttpContext context, Error error) => CatalogueDraftEndpoints.Problem(context, error);
+}
