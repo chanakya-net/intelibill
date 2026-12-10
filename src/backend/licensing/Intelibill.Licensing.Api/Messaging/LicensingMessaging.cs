@@ -46,6 +46,12 @@ internal static class LicensingMessaging
         typeof(SavePlanDraftCommandHandler),
         typeof(ReadTrialPolicyDraftQueryHandler),
         typeof(SaveTrialPolicyDraftCommandHandler),
+        typeof(PreviewTrialPolicyPublicationCommandHandler),
+        typeof(PublishTrialPolicyVersionCommandHandler),
+        typeof(PreviewPlanPublicationCommandHandler),
+        typeof(PublishPlanVersionCommandHandler),
+        typeof(ReadCatalogueHistoryQueryHandler),
+        typeof(RecoverCataloguePublicationQueryHandler),
         typeof(RetirePlanVersionCommandHandler),
         typeof(RecoverPlanRetirementQueryHandler),
     ];

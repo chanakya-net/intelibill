@@ -1,6 +1,5 @@
 using System.Text.Json;
 using ErrorOr;
-using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.Catalogue;
@@ -20,14 +19,17 @@ public interface ICatalogueHistoryStore
     Task<Guid?> CurrentTrialVersionIdAsync(CancellationToken token);
 }
 
-public sealed class ReadCatalogueHistoryHandler(ICatalogueDraftStore drafts, ICatalogueHistoryStore history, TimeProvider clock)
+public sealed class ReadCatalogueHistoryQueryHandler(ICatalogueDraftStore drafts, ICatalogueHistoryStore history,
+    ApplicationClock clock)
 {
     private const int PageSize = 50;
 
-    public Task<ErrorOr<CatalogueHistoryPage>> HandleAsync(AdminSessionCaller caller, Guid? after, CancellationToken token) =>
-        drafts.InTransactionAsync<CatalogueHistoryPage>(async ct =>
+    public Task<ErrorOr<CatalogueHistoryPage>> Handle(ReadCatalogueHistoryQuery query, CancellationToken token)
+    {
+        var (caller, after) = query;
+        return drafts.InTransactionAsync<CatalogueHistoryPage>(async ct =>
         {
-            if (await CatalogueAuthority.EnterAsync(drafts, caller, clock, ct) is { } denied) return denied;
+            if (await CatalogueAuthority.EnterAsync(drafts, caller, clock.Time, ct) is { } denied) return denied;
             var rows = await history.ListAsync(after, PageSize + 1, ct);
             var page = rows.Take(PageSize).ToArray();
             var statuses = await history.ReadStatusesAsync(
@@ -37,6 +39,7 @@ public sealed class ReadCatalogueHistoryHandler(ICatalogueDraftStore drafts, ICa
             return new CatalogueHistoryPage(items, rows.Count > items.Length ? items[^1].VersionId : null,
                 await history.CurrentTrialVersionIdAsync(ct));
         }, token);
+    }
 
     private static CatalogueHistoryItem ToItem(CataloguePreparation prep, CataloguePublication publication,
         CatalogueHistoryState version) =>

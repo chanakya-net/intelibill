@@ -5,6 +5,7 @@ using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Catalogue;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Catalogue;
 
@@ -16,37 +17,37 @@ namespace Intelibill.Licensing.Api.Catalogue;
 /// </summary>
 [Route("api/admin")]
 [Authorize(Policy = ProviderSessions.CataloguePolicy)]
-public sealed class CataloguePublicationController(AdminSignInHttp http, TimeProvider clock,
-    PublishTrialPolicyVersionHandler trials, PublishPlanVersionHandler plans, ReadCatalogueHistoryHandler history,
-    CataloguePublicationOperation operation) : ControllerBase
+public sealed class CataloguePublicationController(IMessageBus bus, AdminSignInHttp http, TimeProvider clock)
+    : ControllerBase
 {
     private const string Trial = "trial-policy/versions/{versionId:guid}";
     private const string Plan = "plans/{planId:guid}/versions/{versionId:guid}";
 
     [HttpPost(Trial + "/publish-preview")]
     public Task<IResult> PreviewTrialAsync([FromRoute] Guid versionId) => MutateAsync<PrepareCataloguePublication>(
-        (caller, request, ct) => trials.PrepareAsync(caller, versionId, request, ct));
+        (caller, request) => new PreviewTrialPolicyPublicationCommand(caller, versionId, request));
 
     [HttpPost(Trial + "/publish")]
     public Task<IResult> PublishTrialAsync([FromRoute] Guid versionId) => MutateAsync<ConfirmCataloguePublication>(
-        (caller, request, ct) => trials.ConfirmAsync(caller, versionId, request, ct));
+        (caller, request) => new PublishTrialPolicyVersionCommand(caller, versionId, request));
 
     [HttpPost(Plan + "/publish-preview")]
     public Task<IResult> PreviewPlanAsync([FromRoute] Guid planId, [FromRoute] Guid versionId) =>
         MutateAsync<PrepareCataloguePublication>(
-            (caller, request, ct) => plans.PrepareAsync(caller, planId, versionId, request, ct));
+            (caller, request) => new PreviewPlanPublicationCommand(caller, planId, versionId, request));
 
     [HttpPost(Plan + "/publish")]
     public Task<IResult> PublishPlanAsync([FromRoute] Guid planId, [FromRoute] Guid versionId) =>
         MutateAsync<ConfirmCataloguePublication>(
-            (caller, request, ct) => plans.ConfirmAsync(caller, planId, versionId, request, ct));
+            (caller, request) => new PublishPlanVersionCommand(caller, planId, versionId, request));
 
     [HttpGet("catalogue/history")]
     public async Task<IResult> ReadHistoryAsync([FromQuery] Guid? after)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        var page = await history.HandleAsync(caller, after, HttpContext.RequestAborted);
+        var query = new ReadCatalogueHistoryQuery(caller, after);
+        var page = await bus.InvokeAsync<ErrorOr<CatalogueHistoryPage>>(query, HttpContext.RequestAborted);
         return page.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, page.FirstError) : Results.Ok(page.Value);
     }
 
@@ -55,17 +56,20 @@ public sealed class CataloguePublicationController(AdminSignInHttp http, TimePro
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(await operation.RecoverAsync(caller, operationKey, HttpContext.RequestAborted));
+        var query = new RecoverCataloguePublicationQuery(caller, operationKey);
+        return Respond(await bus.InvokeAsync<ErrorOr<CataloguePublicationView>>(query, HttpContext.RequestAborted));
     }
 
-    private async Task<IResult> MutateAsync<T>(
-        Func<AdminSessionCaller, T?, CancellationToken, Task<ErrorOr<CataloguePublicationView>>> execute)
+    private async Task<IResult> MutateAsync<T>(Func<AdminSessionCaller, T?, object> message)
         where T : class
     {
         if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await CatalogueDraftEndpoints.ReadAsync<T>(HttpContext);
         if (body.Refusal is not null) return body.Refusal;
-        return Respond(await execute(body.Caller!, body.Value, CancellationToken.None));
+        // Previews and publications ran to completion behind Minimal API whatever the client did: they still ignore the
+        // request token.
+        var command = message(body.Caller!, body.Value);
+        return Respond(await bus.InvokeAsync<ErrorOr<CataloguePublicationView>>(command, CancellationToken.None));
     }
 
     private IResult Respond(ErrorOr<CataloguePublicationView> result)

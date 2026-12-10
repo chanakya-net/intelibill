@@ -42,10 +42,14 @@ internal static class ProviderSessions
         services.AddScoped<AdminSignInHttp>();
         services.AddScoped<AdminSignInHandler>();
         services.AddScoped<AdminRecoveryHandler>();
-        services.AddScoped<PublishTrialPolicyVersionHandler>();
-        services.AddScoped<PublishPlanVersionHandler>();
-        services.AddScoped<CataloguePublicationOperation>();
-        services.AddScoped<ReadCatalogueHistoryHandler>();
+        // Registered by a factory so a dispatched handler locates it from the message's scope instead of Wolverine
+        // constructing it itself.
+        services.AddScoped(provider => new CataloguePublicationOperation(
+            provider.GetRequiredService<ICatalogueDraftStore>(),
+            provider.GetRequiredService<ICataloguePublicationStore>(),
+            provider.GetRequiredService<ICataloguePublicationApproval>(),
+            provider.GetRequiredService<IAdminMfaVerifier>(),
+            provider.GetRequiredService<TimeProvider>()));
         services.AddScoped<AdminDeviceSessions>();
         services.AddScoped<AdminSignOutHandler>();
         services.AddAuthentication()

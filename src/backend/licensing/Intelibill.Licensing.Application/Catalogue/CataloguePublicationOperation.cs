@@ -123,23 +123,6 @@ public sealed class CataloguePublicationOperation(
         return CheckExistingPublication(caller, prepared!, request, existing);
     }
 
-    public Task<ErrorOr<CataloguePublicationView>> RecoverAsync(AdminSessionCaller caller, Guid key, CancellationToken token) =>
-        drafts.InTransactionAsync<CataloguePublicationView>(async ct =>
-        {
-            if (await AuthorizeAsync(caller, ct) is { } denied)
-            {
-                return denied;
-            }
-
-            var prepared = await store.ReadPreparationAsync(caller.AdminId, key, ct);
-            if (prepared is null)
-            {
-                return CataloguePublicationErrors.Missing;
-            }
-
-            return await ReadViewAsync(store, prepared, ct);
-        }, token);
-
     internal Task<Error?> AuthorizeAsync(AdminSessionCaller caller, CancellationToken token) =>
         CatalogueAuthority.EnterAsync(drafts, caller, clock, token, recentMfa: false);
 
