@@ -32,7 +32,7 @@ public sealed class ReadBillingDocumentHandler(IBillingDelegationAccess access, 
         if (beforeVersion is <= 1)
             return Error.Validation("BillingDocument.Invalid", "The version cursor must be greater than one.");
         if (await orders.FindAsync(account, order, false, ct) is null)
-            return Missing;
+            return BillingDocumentErrors.Missing;
         var rows = await documents.ListAsync(account, order, beforeVersion, BillingDocumentsV1.PageSize, ct);
         var mapped = rows.Select(ToContract).ToArray();
         return new BillingDocumentListV1(account, order, mapped);
@@ -43,9 +43,9 @@ public sealed class ReadBillingDocumentHandler(IBillingDelegationAccess access, 
     {
         var stored = await documents.FindContentAsync(account, order, version, ct);
         if (stored is null)
-            return Missing;
+            return BillingDocumentErrors.Missing;
         if (!MatchesIntegrity(stored, account, order, version))
-            return IntegrityFailure;
+            return BillingDocumentErrors.IntegrityFailed;
         return new BillingDocumentContent(stored.View.VersionId, stored.View.Sha256, stored.Content);
     }
 
@@ -65,7 +65,4 @@ public sealed class ReadBillingDocumentHandler(IBillingDelegationAccess access, 
         view.AccountId, view.OrderId, view.DocumentId, view.VersionId, view.Version, view.SupersedesVersionId,
         view.Kind, view.MediaType, view.ByteLength, view.Sha256, view.IssuerName, view.IssuerReference,
         view.IssuedOn, view.UploadedAt);
-
-    private static Error Missing => Error.NotFound(BillingDocumentsV1.NotFound, "The billing document was not found.");
-    private static Error IntegrityFailure => Error.Failure("Billing.DocumentIntegrityFailed", "The billing document could not be verified.");
 }

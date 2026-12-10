@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Documents;
 
@@ -108,4 +109,6 @@ public static class BillingDocumentErrors
     public static Error PredecessorStale => Error.Conflict("BillingDocument.PredecessorStale", "A newer accounting invoice version already exists. Review the current invoice before superseding.");
     public static Error PayloadMismatch => Error.Conflict("BillingDocument.PayloadMismatch", "This operation key belongs to different upload evidence.");
     public static Error PreviewStale => Error.Conflict("BillingDocument.PreviewStale", "Review the order and invoice again before attaching.");
+    public static Error Missing => Error.NotFound(BillingDocumentsV1.NotFound, "The billing document was not found.");
+    public static Error IntegrityFailed => Error.Failure("Billing.DocumentIntegrityFailed", "The billing document could not be verified.");
 }
