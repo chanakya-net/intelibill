@@ -3,6 +3,7 @@ using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Api.Payments;
 using Intelibill.Licensing.Api.Realtime;
+using Intelibill.Licensing.Application.Registrations;
 using Microsoft.AspNetCore.Http.Connections;
 using Intelibill.Licensing.Infrastructure.Entitlements;
 using Intelibill.Licensing.Infrastructure.Registrations;
