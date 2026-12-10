@@ -1,0 +1,47 @@
+using ErrorOr;
+using Intelibill.Licensing.Api.Billing;
+using Intelibill.Licensing.Application.Status;
+using Intelibill.Shared.Contracts.V1;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Intelibill.Licensing.Api.Status;
+
+/// <summary>
+/// Private signed status reads under the existing no-store delegation boundary. The assertion must name exactly
+/// this action, method, canonical path and an empty body; the shop read is actor-scoped and carries no account.
+/// </summary>
+[Route(MerchantBillingDelegationV1.InternalPrefix)]
+[Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
+public sealed class CustomerSubscriptionStatusController(ReadSubscriptionStatusHandler handler) : ControllerBase
+{
+    [HttpGet("shops/{shop:guid}/status")]
+    public async Task<IResult> ReadShopAsync([FromRoute] Guid shop)
+    {
+        var proof = MerchantDelegationRequest.ReadProof(HttpContext, null, SubscriptionStatusV1.ShopRead,
+            SubscriptionStatusV1.ShopPath(shop));
+        return proof is null
+            ? MerchantDelegationRequest.Invalid(HttpContext)
+            : Respond(await handler.ReadShopAsync(proof, shop, HttpContext.RequestAborted));
+    }
+
+    // The first page reads no cursor at all: unlike the other first pages, an after value in its query is not bound.
+    [HttpGet("accounts/{account:guid}/subscriptions")]
+    public Task<IResult> ReadAccountAsync([FromRoute] Guid account) => ReadAccountPageAsync(account, null);
+
+    [HttpGet("accounts/{account:guid}/subscriptions/after/{after:guid}")]
+    public Task<IResult> ReadAccountAfterAsync([FromRoute] Guid account, [FromRoute] Guid after) =>
+        ReadAccountPageAsync(account, after);
+
+    private async Task<IResult> ReadAccountPageAsync(Guid account, Guid? after)
+    {
+        var proof = MerchantDelegationRequest.ReadProof(HttpContext, account, SubscriptionStatusV1.AccountRead,
+            SubscriptionStatusV1.AccountPath(account, after));
+        return proof is null
+            ? MerchantDelegationRequest.Invalid(HttpContext)
+            : Respond(await handler.ReadAccountAsync(proof, account, after, HttpContext.RequestAborted));
+    }
+
+    private IResult Respond<T>(ErrorOr<T> result) =>
+        result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Json(result.Value);
+}

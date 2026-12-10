@@ -4,7 +4,6 @@ using Intelibill.Licensing.Api.Restrictions;
 using Intelibill.Licensing.Api.Payments;
 using Intelibill.Licensing.Api.Refunds;
 using Intelibill.Licensing.Api.Subscriptions;
-using Intelibill.Licensing.Api.Status;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Web.PublicErrors;
@@ -45,7 +44,6 @@ internal static class CustomerBillingEndpoints
         app.MapCoverageReplacements(Delegation);
         app.MapCoverageReplacementExceptions(Delegation);
         app.MapCoverageTransfers(Delegation);
-        app.MapCustomerSubscriptionStatus(Delegation);
         app.MapCustomerSubscriptionCancellation(Delegation);
         app.MapCustomerClosures(Delegation);
         app.MapAffiliationDelivery();
