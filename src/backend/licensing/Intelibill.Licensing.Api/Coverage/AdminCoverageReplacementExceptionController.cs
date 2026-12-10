@@ -37,8 +37,8 @@ public sealed class AdminCoverageReplacementExceptionController(IMessageBus bus,
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
             return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new PreviewCoverageExceptionCommand(caller, account, exceptionId);
-        // The preview and the approval ran to completion behind Minimal API whatever the client did: they still ignore
-        // the request token.
+        // The preview and the approval complete even if the client disconnects, so a confirmed change is never
+        // half-applied: they ignore the request token.
         return Respond(HttpContext,
             await bus.InvokeAsync<ErrorOr<AdminCoverageExceptionPreviewV1>>(command, CancellationToken.None));
     }

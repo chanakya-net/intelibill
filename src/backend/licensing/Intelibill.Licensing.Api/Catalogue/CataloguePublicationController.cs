@@ -66,8 +66,8 @@ public sealed class CataloguePublicationController(IMessageBus bus, AdminSignInH
         if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await CatalogueDraftEndpoints.ReadAsync<T>(HttpContext);
         if (body.Refusal is not null) return body.Refusal;
-        // Previews and publications ran to completion behind Minimal API whatever the client did: they still ignore the
-        // request token.
+        // Previews and publications complete even if the client disconnects, so a confirmed change is never
+        // half-applied: they ignore the request token.
         var command = message(body.Caller!, body.Value);
         return Respond(await bus.InvokeAsync<ErrorOr<CataloguePublicationView>>(command, CancellationToken.None));
     }

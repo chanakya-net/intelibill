@@ -37,8 +37,8 @@ public sealed class AdminCoverageTransferController(IMessageBus bus, AdminSignIn
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new ApproveCoverageTransferCommand(body.Caller!, account, transferId, body.Value);
-        // The approval and the preview ran to completion behind Minimal API whatever the client did: they still ignore
-        // the request token.
+        // The approval and the preview complete even if the client disconnects, so a confirmed change is never
+        // half-applied: they ignore the request token.
         var result = await bus.InvokeAsync<ErrorOr<StoredTransferApproval>>(command, CancellationToken.None);
         if (result.IsError) return Problem(HttpContext, result.FirstError);
         Response.Headers.CacheControl = "no-store";

@@ -44,8 +44,8 @@ public sealed class AdminManualPaymentController(IMessageBus bus, AdminSignInHtt
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
         var body = await CatalogueDraftEndpoints.ReadAsync<ConfirmManualPayment>(HttpContext, 4096);
         if (body.Refusal is not null) return body.Refusal;
-        // A started confirmation ran to completion behind Minimal API whatever the client did: it still ignores the
-        // request token.
+        // A started confirmation completes even if the client disconnects, so a confirmed change is never half-applied:
+        // it ignores the request token.
         var result = await bus.InvokeAsync<ErrorOr<ManualPaymentOutcome>>(
             new ConfirmManualPaymentCommand(caller, account, order, body.Value), CancellationToken.None);
         if (result.IsError) return CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError);

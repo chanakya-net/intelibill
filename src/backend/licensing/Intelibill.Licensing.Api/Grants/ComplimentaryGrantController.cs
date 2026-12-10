@@ -29,7 +29,8 @@ public sealed class ComplimentaryGrantController(IMessageBus bus, AdminSignInHtt
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new PreviewComplimentaryGrantCommand(body.Caller!, account, body.Value);
-        // Previews and grants ran to completion behind Minimal API whatever the client did: they still ignore the request token.
+        // Previews and grants complete even if the client disconnects, so a confirmed change is never half-applied:
+        // they ignore the request token.
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ComplimentaryGrantPreviewV1>>(command, CancellationToken.None));
     }
 

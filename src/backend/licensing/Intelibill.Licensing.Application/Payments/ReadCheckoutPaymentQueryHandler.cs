@@ -4,6 +4,9 @@ using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Payments;
 
+/// <summary>
+/// The payment state of a checkout order, for a delegated caller who may access the order; any other caller is denied.
+/// </summary>
 public sealed class ReadCheckoutPaymentQueryHandler(IBillingDelegationAccess access, CheckoutPaymentStatusReader status)
 {
     public Task<ErrorOr<CheckoutPaymentV1>> Handle(ReadCheckoutPaymentQuery message, CancellationToken ct)
