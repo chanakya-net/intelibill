@@ -303,6 +303,19 @@ assert(
   "a backend suite must test only its own test roots",
 )
 
+# The licensing unit-test projects sit under the licensing suite's root, so change detection already selects them
+# and the backend job already runs them; the solutions must list them so "Build backends" compiles them.
+%w[Domain Application Api].each do |layer|
+  project = "Intelibill.Licensing.#{layer}.Unit.Tests"
+  relative = "tests/backend/licensing/unit/#{project}/#{project}.csproj"
+  assert(File.exist?(File.join(root, relative)), "#{project} must exist under the licensing test root")
+  assert(File.read(File.join(root, "Intelibill.slnx")).include?(relative), "#{project} must be in the root solution")
+  assert(
+    File.read(File.join(root, "src/backend/licensing/Intelibill.Licensing.slnx")).include?("../../../#{relative}"),
+    "#{project} must be in the licensing solution",
+  )
+end
+
 # LicensingStack: both consumers of shared code are validated together. A change to
 # src/backend/shared (or the root workspace) must build and test the merchant
 # and licensing backends, and a shared web change both web apps, each exactly

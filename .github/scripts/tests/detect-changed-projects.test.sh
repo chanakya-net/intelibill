@@ -52,6 +52,12 @@ licensing_change=src/backend/licensing/Intelibill.Licensing.Api/Program.cs
 expect 'licensing API' backend_suites "[${licensing_suite}]" "${licensing_change}"
 expect 'licensing API' images "[${licensing_api_image},${licensing_migrate_image}]" "${licensing_change}"
 expect 'licensing API' merchant_web false "${licensing_change}"
+for project in Domain Application Api; do
+  expect "licensing ${project} unit tests" backend_suites "[${licensing_suite}]" \
+    "tests/backend/licensing/unit/Intelibill.Licensing.${project}.Unit.Tests/SomeTests.cs"
+  expect "licensing ${project} unit tests" images "[${licensing_api_image},${licensing_migrate_image}]" \
+    "tests/backend/licensing/unit/Intelibill.Licensing.${project}.Unit.Tests/SomeTests.cs"
+done
 expect 'licensing contracts' backend_suites "[${licensing_suite}]" \
   tests/contracts/licensing/billing-accounts-v1.json
 expect 'merchant contracts' backend_suites "[${merchant_suite}]" \
@@ -111,6 +117,15 @@ expect 'shared regressions' backend_suites "[${shared_suite}]" \
   tests/backend/shared/SafeDiagnosticsConsumerRegressionTests/SomeTests.cs
 expect 'shared regressions' images '[]' \
   tests/backend/shared/SafeDiagnosticsConsumerRegressionTests/SomeTests.cs
+
+# Test sources linked into both integration projects select both backend suites; consumer regression
+# project files select only the shared suite.
+for path in tests/backend/shared/RouteInventoryRows.cs tests/backend/shared/IntegrationTestRuntime.cs \
+  tests/backend/shared/FastPasswordHashing.cs tests/backend/shared/TestSales.cs; do
+  expect "${path}" backend_suites "${merchant_and_licensing_suites}" "${path}"
+  expect "${path}" images "[${api_image},${migrate_image},${licensing_api_image},${licensing_migrate_image}]" "${path}"
+  expect "${path}" merchant_web false "${path}"
+done
 
 # Repository-wide inputs select everything.
 for path in .github/workflows/build.yml .github/scripts/detect-changed-projects.sh \
