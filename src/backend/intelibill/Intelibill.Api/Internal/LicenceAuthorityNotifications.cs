@@ -6,7 +6,7 @@ namespace Intelibill.Api.Internal;
 
 /// <summary>Advisory refresh notices run separately from signed projection acknowledgements.</summary>
 [LicenceAction(LicenceAction.InternalService)]
-internal sealed partial class LicenceAuthorityNotifications(
+public sealed partial class LicenceAuthorityNotifications(
     IServiceScopeFactory services, TimeProvider clock, ILogger<LicenceAuthorityNotifications> logger) : BackgroundService
 {
     private readonly Channel<Guid> _shops = Channel.CreateBounded<Guid>(new BoundedChannelOptions(128)
