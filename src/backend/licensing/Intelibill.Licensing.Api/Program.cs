@@ -108,7 +108,6 @@ public sealed class Program
         app.MapShopRegistrations();
         app.UseAuthentication();
         app.UseAuthorization();
-        app.MapInvitations();
         app.MapControllers();
         app.MapFinanceUpdates();
         app.MapAdminManualPayments();
