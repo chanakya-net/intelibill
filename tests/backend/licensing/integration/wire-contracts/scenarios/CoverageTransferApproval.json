@@ -1,0 +1,168 @@
+{
+  "approved": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "transferId": "{guid1}",
+      "operationKey": "{guid2}",
+      "state": "Preparing",
+      "outcomeReason": null,
+      "cutoverAt": "{instant}",
+      "paidThroughAt": "{instant}"
+    },
+    "compactJson": false
+  },
+  "approved replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "transferId": "{guid1}",
+      "operationKey": "{guid2}",
+      "state": "Preparing",
+      "outcomeReason": null,
+      "cutoverAt": "{instant}",
+      "paidThroughAt": "{instant}"
+    },
+    "compactJson": false
+  },
+  "listed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [
+      {
+        "transferId": "{guid1}",
+        "shopId": "{guid2}",
+        "shopName": "North",
+        "destinationAccountId": "{guid3}",
+        "createdAt": "{instant}",
+        "expiresAt": "{instant}"
+      }
+    ],
+    "compactJson": false
+  },
+  "payload mismatch": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 409,
+      "code": "Billing.OperationPayloadMismatch",
+      "title": "This operation key was already used with different details.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/409"
+    },
+    "compactJson": true
+  },
+  "preview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "transferId": "{guid1}",
+      "proposalRevision": 1,
+      "termsDigest": "{digest}",
+      "sourceAccountId": "{guid2}",
+      "sourceAccountName": "Renewal Fixture",
+      "destinationAccountId": "{guid3}",
+      "destinationAccountName": "Destination Company",
+      "shopId": "{guid4}",
+      "shopName": "North",
+      "sourceAffiliationId": "{guid5}",
+      "sourceTermId": "{guid6}",
+      "treatment": "ReviewedAllocation",
+      "cutoverAt": "{instant}",
+      "sourcePaidThroughAt": "{instant}",
+      "expiresAt": "{instant}",
+      "memberAllowance": 5,
+      "sourceTerms": [
+        {
+          "termId": "{guid6}",
+          "startsAt": "{instant}",
+          "paidThroughAt": "{instant}",
+          "accessEndsAt": "{instant}"
+        }
+      ],
+      "destinationTerms": [
+        {
+          "termId": "{guid7}",
+          "startsAt": "{instant}",
+          "paidThroughAt": "{instant}",
+          "accessEndsAt": "{instant}"
+        }
+      ],
+      "consents": [
+        {
+          "purpose": "SourceBillingOwner",
+          "status": "Accepted",
+          "generation": 1,
+          "recordedAt": "{instant}"
+        },
+        {
+          "purpose": "DestinationBillingOwner",
+          "status": "Accepted",
+          "generation": 1,
+          "recordedAt": "{instant}"
+        },
+        {
+          "purpose": "ShopOwner",
+          "status": "Accepted",
+          "generation": 1,
+          "recordedAt": "{instant}"
+        }
+      ],
+      "observedPermitCount": 1,
+      "observedPermitDeadline": "{instant}",
+      "disconnectedQueuesUnknown": true,
+      "blocker": null,
+      "reviewDigest": "{digest}",
+      "approvalState": null
+    },
+    "compactJson": false
+  },
+  "recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "transferId": "{guid1}",
+      "operationKey": "{guid2}",
+      "state": "Preparing",
+      "outcomeReason": null,
+      "cutoverAt": "{instant}",
+      "paidThroughAt": "{instant}"
+    },
+    "compactJson": false
+  },
+  "unknown operation": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "Coverage.TransferNotFound",
+      "title": "The coverage transfer request could not be found.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true
+  }
+}

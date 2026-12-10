@@ -1,0 +1,167 @@
+{
+  "extended": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "shopId": "{guid2}",
+      "shopName": "Status Fixture Shop",
+      "termId": "{guid3}",
+      "startsAt": "{instant}",
+      "originalEndsAt": "{instant}",
+      "previousEndsAt": "{instant}",
+      "endsAt": "{instant}",
+      "reason": "Evaluation delayed by inventory count",
+      "reviewReference": "EVAL-857",
+      "currentVersion": 0,
+      "extendedVersion": 1,
+      "sourceHash": "{digest}",
+      "recordedAt": "{instant}",
+      "accountTrialCap": 1,
+      "accountTrialCapReached": false,
+      "operationKey": "{guid4}",
+      "extensionId": "{guid5}",
+      "schemaVersion": 1,
+      "basis": "Trial",
+      "timeZone": "Asia/Kolkata",
+      "paymentRecorded": false,
+      "graceEndsAt": null,
+      "policyVersion": "trial-extension/1"
+    },
+    "compactJson": false
+  },
+  "extended replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "shopId": "{guid2}",
+      "shopName": "Status Fixture Shop",
+      "termId": "{guid3}",
+      "startsAt": "{instant}",
+      "originalEndsAt": "{instant}",
+      "previousEndsAt": "{instant}",
+      "endsAt": "{instant}",
+      "reason": "Evaluation delayed by inventory count",
+      "reviewReference": "EVAL-857",
+      "currentVersion": 0,
+      "extendedVersion": 1,
+      "sourceHash": "{digest}",
+      "recordedAt": "{instant}",
+      "accountTrialCap": 1,
+      "accountTrialCapReached": false,
+      "operationKey": "{guid4}",
+      "extensionId": "{guid5}",
+      "schemaVersion": 1,
+      "basis": "Trial",
+      "timeZone": "Asia/Kolkata",
+      "paymentRecorded": false,
+      "graceEndsAt": null,
+      "policyVersion": "trial-extension/1"
+    },
+    "compactJson": false
+  },
+  "preview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "shopId": "{guid2}",
+      "shopName": "Status Fixture Shop",
+      "termId": "{guid3}",
+      "startsAt": "{instant}",
+      "originalEndsAt": "{instant}",
+      "currentEndsAt": "{instant}",
+      "endsAt": "{instant}",
+      "reason": "Evaluation delayed by inventory count",
+      "reviewReference": "EVAL-857",
+      "currentVersion": 0,
+      "sourceHash": "{digest}",
+      "evaluatedAt": "{instant}",
+      "accountTrialCap": 1,
+      "accountTrialCapReached": false,
+      "schemaVersion": 1,
+      "basis": "Trial",
+      "timeZone": "Asia/Kolkata",
+      "paymentRecorded": false,
+      "graceEndsAt": null,
+      "policyVersion": "trial-extension/1"
+    },
+    "compactJson": false
+  },
+  "recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "shopId": "{guid2}",
+      "shopName": "Status Fixture Shop",
+      "termId": "{guid3}",
+      "startsAt": "{instant}",
+      "originalEndsAt": "{instant}",
+      "previousEndsAt": "{instant}",
+      "endsAt": "{instant}",
+      "reason": "Evaluation delayed by inventory count",
+      "reviewReference": "EVAL-857",
+      "currentVersion": 0,
+      "extendedVersion": 1,
+      "sourceHash": "{digest}",
+      "recordedAt": "{instant}",
+      "accountTrialCap": 1,
+      "accountTrialCapReached": false,
+      "operationKey": "{guid4}",
+      "extensionId": "{guid5}",
+      "schemaVersion": 1,
+      "basis": "Trial",
+      "timeZone": "Asia/Kolkata",
+      "paymentRecorded": false,
+      "graceEndsAt": null,
+      "policyVersion": "trial-extension/1"
+    },
+    "compactJson": false
+  },
+  "stale preview": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 409,
+      "code": "TrialExtension.VersionConflict",
+      "title": "The trial or its account changed. Preview again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/409"
+    },
+    "compactJson": true
+  },
+  "unknown operation": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "TrialExtension.OperationNotFound",
+      "title": "The extension operation was not found.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true
+  }
+}

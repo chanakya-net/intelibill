@@ -1,0 +1,244 @@
+{
+  "approved": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "approvalId": "{guid1}",
+      "exceptionId": "{guid2}",
+      "accountId": "{guid3}",
+      "termId": "{guid4}",
+      "generation": 1,
+      "operationKey": "{guid5}",
+      "adminId": "{guid6}",
+      "disposition": "CourtesyBridge",
+      "reason": "Verified lease transfer and explicit owner consents",
+      "decidedAt": "{instant}",
+      "state": "Preparing",
+      "outcomeReason": null,
+      "merchantPermitCount": null,
+      "merchantMaxPermitEnd": null,
+      "courtesyGrantId": null,
+      "courtesyTermId": null,
+      "courtesyStartsAt": null,
+      "courtesyEndsAt": null,
+      "paidCutoverAt": "{instant}",
+      "normalRenewalAt": "{instant}",
+      "outgoingActivation": "Pending",
+      "incomingActivation": "Pending",
+      "courtesyActivation": "Pending",
+      "appliedAt": null
+    },
+    "compactJson": false
+  },
+  "approved replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "approvalId": "{guid1}",
+      "exceptionId": "{guid2}",
+      "accountId": "{guid3}",
+      "termId": "{guid4}",
+      "generation": 1,
+      "operationKey": "{guid5}",
+      "adminId": "{guid6}",
+      "disposition": "CourtesyBridge",
+      "reason": "Verified lease transfer and explicit owner consents",
+      "decidedAt": "{instant}",
+      "state": "Preparing",
+      "outcomeReason": null,
+      "merchantPermitCount": null,
+      "merchantMaxPermitEnd": null,
+      "courtesyGrantId": null,
+      "courtesyTermId": null,
+      "courtesyStartsAt": null,
+      "courtesyEndsAt": null,
+      "paidCutoverAt": "{instant}",
+      "normalRenewalAt": "{instant}",
+      "outgoingActivation": "Pending",
+      "incomingActivation": "Pending",
+      "courtesyActivation": "Pending",
+      "appliedAt": null
+    },
+    "compactJson": false
+  },
+  "listed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "evaluatedAt": "{instant}",
+      "items": [
+        {
+          "exceptionId": "{guid2}",
+          "accountId": "{guid1}",
+          "termId": "{guid3}",
+          "proposalRevision": 1,
+          "outgoingShopId": "{guid4}",
+          "outgoingShopName": "North",
+          "incomingShopId": "{guid5}",
+          "incomingShopName": "South",
+          "normalRenewalAt": "{instant}",
+          "requestedEarlyStartAt": "{instant}",
+          "paidCutoverAt": "{instant}",
+          "overlapDisposition": "CourtesyBridge",
+          "observedPermitDeadline": "{instant}",
+          "state": "ReadyForReview",
+          "outgoingConsentState": "Accepted",
+          "incomingConsentState": "Accepted",
+          "outgoingActivation": "Pending",
+          "incomingActivation": "Pending",
+          "courtesyActivation": "Pending",
+          "courtesyGrantId": null,
+          "createdAt": "{instant}"
+        }
+      ]
+    },
+    "compactJson": false
+  },
+  "payload mismatch": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 409,
+      "code": "Coverage.ExceptionPayloadMismatch",
+      "title": "This operation key was already used with different review details.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/409"
+    },
+    "compactJson": true
+  },
+  "preview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "exceptionId": "{guid1}",
+      "accountId": "{guid2}",
+      "termId": "{guid3}",
+      "proposalRevision": 1,
+      "sourceHash": "{digest}",
+      "termsDigest": "{digest}",
+      "grantScopeVersion": 0,
+      "outgoingShopId": "{guid4}",
+      "outgoingShopName": "North",
+      "outgoingAffiliationId": "{guid5}",
+      "incomingShopId": "{guid6}",
+      "incomingShopName": "South",
+      "incomingAffiliationId": "{guid7}",
+      "capacity": 3,
+      "memberAllowance": 5,
+      "normalRenewalAt": "{instant}",
+      "requestedEarlyStartAt": "{instant}",
+      "paidCutoverAt": "{instant}",
+      "overlapDisposition": "CourtesyBridge",
+      "observedPermitDeadline": "{instant}",
+      "observedAt": "{instant}",
+      "lastContactAt": "{instant}",
+      "lastSynchronizedAt": null,
+      "observedPermitCount": 1,
+      "disconnectedQueuesUnknown": true,
+      "disconnectedQueuesNotice": "Disconnected device queues are unknown. Observed permissions reflect only uploads and permits already reported to the server; existing permits cannot be remotely revoked.",
+      "billingOwnerUserId": "{guid8}",
+      "billingOwnerRevision": 1,
+      "billingOwnerCurrent": true,
+      "billingOwnerAcknowledged": true,
+      "outgoingConsent": {
+        "leg": "Outgoing",
+        "shopId": "{guid4}",
+        "shopName": "North",
+        "status": "Accepted",
+        "eventId": "{guid9}",
+        "actorId": "{guid10}",
+        "authorityVersion": 0,
+        "activeMembers": 1,
+        "recordedAt": "{instant}"
+      },
+      "incomingConsent": {
+        "leg": "Incoming",
+        "shopId": "{guid6}",
+        "shopName": "South",
+        "status": "Accepted",
+        "eventId": "{guid11}",
+        "actorId": "{guid12}",
+        "authorityVersion": 0,
+        "activeMembers": 1,
+        "recordedAt": "{instant}"
+      },
+      "requestReason": "Branch relocating mid-term before lease handback",
+      "state": "ReadyForReview",
+      "stateReason": null,
+      "canApprove": true,
+      "blockingReasons": [],
+      "courtesyGrantWillBeCreated": true,
+      "courtesyStartsAt": "{instant}",
+      "courtesyEndsAt": "{instant}",
+      "approval": null
+    },
+    "compactJson": false
+  },
+  "recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "approvalId": "{guid1}",
+      "exceptionId": "{guid2}",
+      "accountId": "{guid3}",
+      "termId": "{guid4}",
+      "generation": 1,
+      "operationKey": "{guid5}",
+      "adminId": "{guid6}",
+      "disposition": "CourtesyBridge",
+      "reason": "Verified lease transfer and explicit owner consents",
+      "decidedAt": "{instant}",
+      "state": "Preparing",
+      "outcomeReason": null,
+      "merchantPermitCount": null,
+      "merchantMaxPermitEnd": null,
+      "courtesyGrantId": null,
+      "courtesyTermId": null,
+      "courtesyStartsAt": null,
+      "courtesyEndsAt": null,
+      "paidCutoverAt": "{instant}",
+      "normalRenewalAt": "{instant}",
+      "outgoingActivation": "Pending",
+      "incomingActivation": "Pending",
+      "courtesyActivation": "Pending",
+      "appliedAt": null
+    },
+    "compactJson": false
+  },
+  "unknown operation": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "Coverage.ExceptionNotFound",
+      "title": "The early coverage-replacement exception could not be found.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true
+  }
+}

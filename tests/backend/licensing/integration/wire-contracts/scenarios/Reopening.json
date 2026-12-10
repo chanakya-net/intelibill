@@ -1,0 +1,107 @@
+{
+  "payload mismatch": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 409,
+      "code": "Reopening.PayloadMismatch",
+      "title": "This operation key belongs to a different reopening decision.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/409"
+    },
+    "compactJson": true
+  },
+  "preview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "closureId": "{guid1}",
+      "closureScope": "Shop",
+      "closedAt": "{instant}",
+      "shopId": "{guid2}",
+      "shopName": "Status Trading {suffix}",
+      "affiliationRequestId": "{guid3}",
+      "version": 1,
+      "evaluatedAt": "{instant}",
+      "coverage": {
+        "termId": "{guid4}",
+        "state": "Active",
+        "evidenceState": "Complete",
+        "basis": "Paid",
+        "billingPeriod": "Month",
+        "timeZone": "Asia/Kolkata",
+        "startsAt": "{instant}",
+        "paidThrough": "{instant}",
+        "graceEndsAt": "{instant}",
+        "accessEndsAt": "{instant}",
+        "nextDeadline": "{instant}",
+        "nextPeriodEndsAt": "{instant}",
+        "coverageMode": "Independent",
+        "purchasedCapacity": 1,
+        "memberAllowance": 5,
+        "sourceReference": "local-fixture-access-status",
+        "developmentFixture": true,
+        "commercial": null
+      },
+      "coverageAdequate": true,
+      "otherActiveClosures": 0,
+      "survivingSuspension": null,
+      "impactDigest": "{digest}",
+      "ownerConsents": []
+    },
+    "compactJson": false
+  },
+  "preview after reopening": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 409,
+      "code": "Reopening.AlreadyReopened",
+      "title": "This closure has already been reviewed and reopened.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/409"
+    },
+    "compactJson": true
+  },
+  "reopened": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "{guid1}",
+      "closureId": "{guid2}",
+      "shopId": "{guid3}",
+      "version": 2,
+      "reopenedAt": "{instant}"
+    },
+    "compactJson": false
+  },
+  "reopened replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "{guid1}",
+      "closureId": "{guid2}",
+      "shopId": "{guid3}",
+      "version": 2,
+      "reopenedAt": "{instant}"
+    },
+    "compactJson": false
+  }
+}

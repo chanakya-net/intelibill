@@ -1,0 +1,182 @@
+{
+  "granted": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "operationKey": "{guid1}",
+      "grantId": "{guid2}",
+      "termId": "{guid3}",
+      "accountId": "{guid4}",
+      "basis": "Complimentary",
+      "shopIds": [
+        "{guid5}",
+        "{guid6}"
+      ],
+      "startsAt": "{instant}",
+      "endsAt": "{instant}",
+      "timeZone": "Asia/Kolkata",
+      "coverageMode": "Grouped",
+      "shopCapacity": 2,
+      "memberAllowance": 4,
+      "reason": "Launch partner courtesy access",
+      "expectedVersion": 0,
+      "grantedVersion": 1,
+      "sourceHash": "{digest}",
+      "recordedAt": "{instant}",
+      "paymentRecorded": false,
+      "graceEndsAt": null,
+      "policyVersion": "complimentary-access/1"
+    },
+    "compactJson": false
+  },
+  "granted replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "operationKey": "{guid1}",
+      "grantId": "{guid2}",
+      "termId": "{guid3}",
+      "accountId": "{guid4}",
+      "basis": "Complimentary",
+      "shopIds": [
+        "{guid5}",
+        "{guid6}"
+      ],
+      "startsAt": "{instant}",
+      "endsAt": "{instant}",
+      "timeZone": "Asia/Kolkata",
+      "coverageMode": "Grouped",
+      "shopCapacity": 2,
+      "memberAllowance": 4,
+      "reason": "Launch partner courtesy access",
+      "expectedVersion": 0,
+      "grantedVersion": 1,
+      "sourceHash": "{digest}",
+      "recordedAt": "{instant}",
+      "paymentRecorded": false,
+      "graceEndsAt": null,
+      "policyVersion": "complimentary-access/1"
+    },
+    "compactJson": false
+  },
+  "preview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "basis": "Complimentary",
+      "shopIds": [
+        "{guid2}",
+        "{guid3}"
+      ],
+      "shops": [
+        {
+          "shopId": "{guid2}",
+          "shopName": "Status Fixture Shop",
+          "baselineState": "PendingActivation",
+          "baselineBasis": null,
+          "baselineAccessEndsAt": null
+        },
+        {
+          "shopId": "{guid3}",
+          "shopName": "Status Fixture Shop",
+          "baselineState": "PendingActivation",
+          "baselineBasis": null,
+          "baselineAccessEndsAt": null
+        }
+      ],
+      "startsAt": "{instant}",
+      "endsAt": "{instant}",
+      "timeZone": "Asia/Kolkata",
+      "coverageMode": "Grouped",
+      "shopCapacity": 2,
+      "memberAllowance": 4,
+      "reason": "Launch partner courtesy access",
+      "expectedVersion": 0,
+      "sourceHash": "{digest}",
+      "evaluatedAt": "{instant}",
+      "paymentRecorded": false,
+      "graceEndsAt": null,
+      "policyVersion": "complimentary-access/1"
+    },
+    "compactJson": false
+  },
+  "recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "operationKey": "{guid1}",
+      "grantId": "{guid2}",
+      "termId": "{guid3}",
+      "accountId": "{guid4}",
+      "basis": "Complimentary",
+      "shopIds": [
+        "{guid5}",
+        "{guid6}"
+      ],
+      "startsAt": "{instant}",
+      "endsAt": "{instant}",
+      "timeZone": "Asia/Kolkata",
+      "coverageMode": "Grouped",
+      "shopCapacity": 2,
+      "memberAllowance": 4,
+      "reason": "Launch partner courtesy access",
+      "expectedVersion": 0,
+      "grantedVersion": 1,
+      "sourceHash": "{digest}",
+      "recordedAt": "{instant}",
+      "paymentRecorded": false,
+      "graceEndsAt": null,
+      "policyVersion": "complimentary-access/1"
+    },
+    "compactJson": false
+  },
+  "stale preview": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 409,
+      "code": "Grant.VersionConflict",
+      "title": "The account's grants or named shops changed since the preview. Preview again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/409"
+    },
+    "compactJson": false
+  },
+  "unknown operation": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "Grant.OperationNotFound",
+      "title": "The grant operation was not found.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true
+  }
+}
