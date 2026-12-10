@@ -21,6 +21,10 @@ internal static class LicensingMessaging
     /// </summary>
     internal static readonly Type[] Handlers = [typeof(ReadAccountStatusQueryHandler)];
 
+    /// <summary>
+    /// Production passes <c>typeof(Program).Assembly</c> and <see cref="Handlers"/>. The parameters exist only so the
+    /// Api unit tests can run the same setup with their probe handlers; nothing else passes other values.
+    /// </summary>
     internal static IServiceCollection AddLicensingMessaging(
         this IServiceCollection services,
         Assembly hostAssembly,
