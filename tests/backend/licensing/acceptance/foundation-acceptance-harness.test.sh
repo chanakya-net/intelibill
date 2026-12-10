@@ -69,7 +69,10 @@ MOCK
 
 start_source_repo() {
   local source_repo="$fixture/source" path variable
-  for path in scripts/dev/licensing-stack-lib.sh scripts/licensing/foundation-acceptance-evidence.sh scripts/licensing/test-foundation-acceptance.sh; do
+  for path in \
+    scripts/dev/licensing-stack-lib.sh \
+    scripts/licensing/foundation-acceptance-evidence.sh \
+    scripts/licensing/test-foundation-acceptance.sh; do
     mkdir -p "$source_repo/$(dirname "$path")"
     cp "$path" "$source_repo/$path"
   done

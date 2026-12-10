@@ -244,7 +244,8 @@ case "$2" in
   all) run_all ;;
   cleanup)
     stage=fixture-cleanup
-    [[ -f "$destination/project" && "$(cat "$destination/project")" == "$project" ]] || refuse 'No fixture ownership record for this project in the evidence directory.'
+    [[ -f "$destination/project" && "$(cat "$destination/project")" == "$project" ]] ||
+      refuse 'No fixture ownership record for this project in the evidence directory.'
     run_stack_case cleanup
     printf '%s\n' 'PASS label-checked fixture cleanup'
     ;;

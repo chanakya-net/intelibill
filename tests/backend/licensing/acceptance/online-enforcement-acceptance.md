@@ -50,7 +50,7 @@ Use the repository root unless a different working directory is listed. Add `/us
 | C02 | root | `dotnet build src/backend/licensing/Intelibill.Licensing.slnx` |
 | C03 | root | `scripts/dev/test-integration.sh --licensing --filter 'FullyQualifiedName~EnforcementAcceptanceTests\|FullyQualifiedName~EnforcementAcceptanceTimingTests' --logger 'console;verbosity=normal'` |
 | C04 | root | `scripts/dev/test-integration.sh --licensing --filter 'FullyQualifiedName~RestrictionPropagationTests\|FullyQualifiedName~RestrictionReleaseTests\|FullyQualifiedName~ShopAccountClosureTests\|FullyQualifiedName~ReviewedShopReopeningTests' --logger 'console;verbosity=normal'` |
-| C05 | root | `scripts/dev/test-integration.sh --filter 'FullyQualifiedName~P04\|FullyQualifiedName~LicenceActionClassificationTests' --logger 'console;verbosity=normal'` |
+| C05 | root | `scripts/dev/test-integration.sh -- --filter-class '*GateLicensingTests' --filter-class '*EnforcementAcceptanceLicensingTests' --filter-class '*ExistingDuesSettlementLicensingTests' --filter-class '*LicenceActionFenceLicensingTests' --filter-class '*MemberSeatCapacityLicensingTests' --filter-class '*ProtectedHistoryAccessLicensingTests' --filter-class '*QuarantineDispositionLicensingTests' --filter-class '*VerifiedTradingAuthorityLicensingTests' --filter-class '*LicenceActionClassificationTests'` |
 | C06 | root | `dotnet test tests/backend/intelibill/unit/Intelibill.Application.Unit.Tests --filter FullyQualifiedName~MemberSeatPolicyTests` |
 | C07 | src/frontend/intelibill | `bun run build` |
 | C08 | root | `dotnet test tests/backend/licensing/integration/Intelibill.Licensing.Integration.Tests.csproj --no-build --filter FullyQualifiedName~EnforcementAcceptanceBrowserTests --logger 'console;verbosity=normal'` |
