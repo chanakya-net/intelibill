@@ -36,6 +36,7 @@ public static class BillingMemberRemovalErrors
 {
     public static Error Invalid => Error.Validation("Billing.MemberRemovalInvalid", "Enter valid removal details and a reason.");
     public static Error Unavailable => Error.NotFound("Billing.MemberUnavailable", "This billing member is unavailable.");
-    public static Error VersionConflict => Error.Conflict("Billing.MemberVersionConflict", "Billing membership changed. Reload and try again.");
+    public static Error VersionConflict =>
+        Error.Conflict("Billing.MemberVersionConflict", "Billing membership changed. Reload and try again.");
     public static Error OwnerForbidden => Error.Conflict("Billing.OwnerRemovalForbidden", "The Billing Owner cannot be removed.");
 }

@@ -42,13 +42,17 @@ internal static class EntitlementDeliveryRegistration
         services.AddScoped<CoverageTransferAcknowledgements>();
         services.AddScoped<CapacityReservationAcknowledgements>();
         services.AddScoped<ReductionReservationAcknowledgements>();
-        services.AddScoped(provider => new EntitlementMerchantEvents(provider.GetRequiredService<LicensingDbContext>(),
-            provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<EntitlementPublisher>(),
+        services.AddScoped(provider => new EntitlementMerchantEvents(
+            provider.GetRequiredService<LicensingDbContext>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<EntitlementPublisher>(),
             provider.GetRequiredService<CapacityReservationAcknowledgements>(),
-            provider.GetRequiredService<ReductionReservationAcknowledgements>(), provider.GetRequiredService<CoverageSlotConsentAcknowledgements>(),
+            provider.GetRequiredService<ReductionReservationAcknowledgements>(),
+            provider.GetRequiredService<CoverageSlotConsentAcknowledgements>(),
             provider.GetRequiredService<ReplacementConsentAcknowledgements>(),
             provider.GetRequiredService<CoverageExceptionAcknowledgements>(),
-            provider.GetRequiredService<Billing.CoverageTransferStore>(),provider.GetRequiredService<CoverageTransferAcknowledgements>()));
+            provider.GetRequiredService<Billing.CoverageTransferStore>(),
+            provider.GetRequiredService<CoverageTransferAcknowledgements>()));
         services.AddScoped<IEntitlementMerchantEvents>(provider => provider.GetRequiredService<EntitlementMerchantEvents>());
         services.AddScoped(provider => new LeasedHttpOutbox(provider.GetRequiredService<LicensingDbContext>()));
         services.AddScoped<ILeasedHttpDestination, LicensingEntitlementDelivery>();

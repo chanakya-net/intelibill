@@ -12,7 +12,9 @@ internal static class BootstrapAdminCommand
         if (args is not ["bootstrap-admin", "prepare", "--verified-email", var email,
             "--verification-reference", var reference, "--admin-origin", var origin])
         {
-            Console.Error.WriteLine("Usage: bootstrap-admin prepare --verified-email EMAIL --verification-reference REFERENCE --admin-origin ORIGIN");
+            Console.Error.WriteLine(
+                "Usage: bootstrap-admin prepare --verified-email EMAIL --verification-reference REFERENCE "
+                + "--admin-origin ORIGIN");
             return 2;
         }
 
