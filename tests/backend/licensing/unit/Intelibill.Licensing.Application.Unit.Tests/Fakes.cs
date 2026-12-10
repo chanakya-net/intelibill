@@ -24,7 +24,6 @@ internal sealed class PassThroughDelegation : IBillingDelegationAccess
     }
 }
 
-
 internal sealed class FakeDocumentStore(StoredBillingDocumentContent? stored) : IBillingDocumentStore
 {
     /// <summary>How many times any document was read, so a refusal can prove it read nothing.</summary>
@@ -55,7 +54,6 @@ internal sealed class FakeDocumentStore(StoredBillingDocumentContent? stored) : 
     public Task<bool> InsertAsync(StoredBillingDocument document, Guid session, byte[] content, CancellationToken ct) =>
         Task.FromResult(false);
 }
-
 
 internal sealed class UnusedOrderStore : ICheckoutOrderStore
 {

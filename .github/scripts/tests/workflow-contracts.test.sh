@@ -316,6 +316,11 @@ assert(
   )
 end
 
+assert(
+  detect_script.include?('"roots\\":\\"tests/backend/licensing${shared_roots}'),
+  "the licensing suite roots must cover tests/backend/licensing, which holds the unit projects",
+)
+
 # LicensingStack: both consumers of shared code are validated together. A change to
 # src/backend/shared (or the root workspace) must build and test the merchant
 # and licensing backends, and a shared web change both web apps, each exactly

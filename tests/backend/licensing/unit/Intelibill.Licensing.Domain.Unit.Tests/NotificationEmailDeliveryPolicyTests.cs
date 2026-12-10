@@ -4,8 +4,8 @@ using Intelibill.Licensing.Domain.ValueObjects;
 namespace Intelibill.Licensing.Domain.Unit.Tests;
 
 /// <summary>
-/// The claim, transition, retry and history reason rules of a notice email delivery, without a database. The P07
-/// delivery tests prove the same rules end to end against PostgreSQL.
+/// The claim, transition, retry and history reason rules of a notice email delivery, without a database. The
+/// delivery integration tests prove the same rules end to end against PostgreSQL.
 /// </summary>
 public sealed class NotificationEmailDeliveryPolicyTests
 {
