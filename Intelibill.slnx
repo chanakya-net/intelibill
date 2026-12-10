@@ -9,6 +9,9 @@
   <Project Path="src/backend/intelibill/Intelibill.Domain/Intelibill.Domain.csproj" />
   <Project Path="src/backend/intelibill/Intelibill.Infrastructure/Intelibill.Infrastructure.csproj" />
   <Project Path="tests/backend/licensing/integration/Intelibill.Licensing.Integration.Tests.csproj" />
+  <Project Path="tests/backend/licensing/unit/Intelibill.Licensing.Api.Unit.Tests/Intelibill.Licensing.Api.Unit.Tests.csproj" />
+  <Project Path="tests/backend/licensing/unit/Intelibill.Licensing.Application.Unit.Tests/Intelibill.Licensing.Application.Unit.Tests.csproj" />
+  <Project Path="tests/backend/licensing/unit/Intelibill.Licensing.Domain.Unit.Tests/Intelibill.Licensing.Domain.Unit.Tests.csproj" />
   <Project Path="tests/backend/shared/SafeDiagnosticsConsumerRegressionTests/Intelibill.Shared.SafeDiagnosticsConsumerRegressionTests.csproj" />
   <Project Path="src/backend/licensing/Intelibill.Licensing.Api/Intelibill.Licensing.Api.csproj" />
   <Project Path="src/backend/licensing/Intelibill.Licensing.Application/Intelibill.Licensing.Application.csproj" />

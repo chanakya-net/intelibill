@@ -1,7 +1,7 @@
 using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Licensing.Domain.ValueObjects;
 
-namespace Intelibill.Licensing.Integration.Tests;
+namespace Intelibill.Licensing.Domain.Unit.Tests;
 
 /// <summary>
 /// The claim, transition, retry and history reason rules of a notice email delivery, without a database. The P07
