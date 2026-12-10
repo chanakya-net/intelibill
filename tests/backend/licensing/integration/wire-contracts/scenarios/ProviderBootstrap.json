@@ -162,6 +162,22 @@
     },
     "compactJson": true
   },
+  "mfa verify rejected": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Mfa.RequestRejected",
+      "title": "The verification request was refused.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true
+  },
   "mfa verify too large": {
     "status": 413,
     "headers": {

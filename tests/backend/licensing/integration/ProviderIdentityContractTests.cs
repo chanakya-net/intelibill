@@ -72,6 +72,8 @@ public sealed partial class ProviderIdentityContractTests(LicensingPostgreSqlFix
         var wrong = MfaEnrollmentTests.SignInOtp(seed, clock.GetUtcNow().AddHours(-1));
         await MatchAsync(goldens, "mfa verify refused", await PostAsync(browser, MfaPath + "/verify", csrf, new { otp = wrong }));
         await MatchAsync(goldens, "mfa verify too large", await PostAsync(browser, MfaPath + "/verify", csrf, Oversized(1025)));
+        var rejected = await PostAsync(browser, MfaPath + "/verify", "not-the-token", new { otp = wrong });
+        await MatchAsync(goldens, "mfa verify rejected", rejected);
         var otp = MfaEnrollmentTests.SignInOtp(seed, clock.GetUtcNow());
         await MatchAsync(goldens, "mfa verify", await PostAsync(browser, MfaPath + "/verify", csrf, new { otp }));
     }
