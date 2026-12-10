@@ -14,6 +14,7 @@ using Intelibill.Licensing.Api.Grants;
 using Intelibill.Licensing.Api.Notifications;
 using Intelibill.Licensing.Api.Observability;
 using Intelibill.Licensing.Api.Status;
+using Intelibill.Licensing.Api.Mvc;
 using Intelibill.Licensing.Api.Realtime;
 using Intelibill.Licensing.Api.Reporting;
 using Intelibill.Licensing.Application;
@@ -67,6 +68,7 @@ public sealed class Program
         builder.Services.AddLicensingInfrastructure(builder.Configuration);
 
         builder.Services.AddSignalR();
+        builder.Services.AddLicensingControllers();
         builder.Services.AddSingleton<BillingChangeHintPublisher>();
         builder.Services.AddSingleton<IBillingChangeHintPublisher>(
             provider => provider.GetRequiredService<BillingChangeHintPublisher>());
@@ -120,6 +122,7 @@ public sealed class Program
         app.MapAdminAudit();
         app.MapCatalogueDrafts();
         app.MapAdminSubscriptionStatus();
+        app.MapControllers();
         app.MapAccessReporting();
         app.MapAdminLicenseNotices();
         app.MapComplimentaryGrants();

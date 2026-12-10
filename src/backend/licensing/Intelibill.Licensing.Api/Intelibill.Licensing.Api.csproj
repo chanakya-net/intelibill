@@ -21,4 +21,10 @@
     <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" />
     <PackageReference Include="WolverineFx.RuntimeCompilation" />
   </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>Intelibill.Licensing.Api.Unit.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
 </Project>
