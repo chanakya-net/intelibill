@@ -62,4 +62,79 @@ public sealed class CapacityReductionReceiverController : ControllerBase
             return Results.StatusCode(503);
         }
     }
+
+    [HttpPost(ReductionTransportV1.ManifestPath)]
+    [LicenceAction(LicenceAction.InternalService)]
+    public async Task<IResult> ReceiveManifestAsync(
+        [FromServices] MerchantEntitlementTransport transport,
+        [FromServices] IReductionReservationReceiver receiver)
+    {
+        var path = ReductionTransportV1.ManifestPath;
+        if (await PrivateIntegrationRequest.ReadAsync(HttpContext, path, ReductionTransportV1.BodyLimit) is not { } request
+            || transport.Verify(request.Token, request.Body, path) is not { } proof)
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            var page = JsonSerializer.Deserialize<ReductionManifestPageV1>(request.Body, EntitlementSnapshotsV1.Json);
+            if (page?.IsValid() != true)
+                return Results.BadRequest();
+            return SignedWriteAnswers.From(
+                await receiver.ReceiveManifestAsync(page, request.Body, proof, HttpContext.RequestAborted));
+        }
+        catch (JsonException)
+        {
+            return Results.BadRequest();
+        }
+        catch (NpgsqlException)
+        {
+            return Results.StatusCode(503);
+        }
+    }
+
+    [HttpPost(ReductionTransportV1.ReservePath)]
+    [LicenceAction(LicenceAction.InternalService)]
+    public Task<IResult> ReserveAsync(
+        [FromServices] MerchantEntitlementTransport transport,
+        [FromServices] IReductionReservationReceiver receiver) =>
+        ReceiveReservationAsync(transport, receiver, ReductionTransportV1.ReserveKind, ReductionTransportV1.ReservePath);
+
+    [HttpPost(ReductionTransportV1.ConsumePath)]
+    [LicenceAction(LicenceAction.InternalService)]
+    public Task<IResult> ConsumeAsync(
+        [FromServices] MerchantEntitlementTransport transport,
+        [FromServices] IReductionReservationReceiver receiver) =>
+        ReceiveReservationAsync(transport, receiver, ReductionTransportV1.ConsumeKind, ReductionTransportV1.ConsumePath);
+
+    private async Task<IResult> ReceiveReservationAsync(
+        MerchantEntitlementTransport transport,
+        IReductionReservationReceiver receiver,
+        string phase,
+        string path)
+    {
+        if (await PrivateIntegrationRequest.ReadAsync(HttpContext, path, ReductionTransportV1.BodyLimit) is not { } request
+            || transport.Verify(request.Token, request.Body, path) is not { } proof)
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            var command = JsonSerializer.Deserialize<ReductionReservationV1>(request.Body, EntitlementSnapshotsV1.Json);
+            if (command?.IsValid(phase) != true)
+                return Results.BadRequest();
+            return SignedWriteAnswers.From(
+                await receiver.ReceiveReservationAsync(command, request.Body, proof, HttpContext.RequestAborted));
+        }
+        catch (JsonException)
+        {
+            return Results.BadRequest();
+        }
+        catch (NpgsqlException)
+        {
+            return Results.StatusCode(503);
+        }
+    }
 }

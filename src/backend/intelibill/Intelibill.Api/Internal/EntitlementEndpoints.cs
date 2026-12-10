@@ -14,13 +14,6 @@ internal static class EntitlementEndpoints
 {
     internal static void MapEntitlementReceiver(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(ReductionTransportV1.ManifestPath, ReductionManifestAsync).AllowAnonymous()
-            .WithMetadata(new LicenceActionAttribute(LicenceAction.InternalService));
-        foreach (var (phase, path) in new[] { (ReductionTransportV1.ReserveKind, ReductionTransportV1.ReservePath),
-            (ReductionTransportV1.ConsumeKind, ReductionTransportV1.ConsumePath) })
-            endpoints.MapPost(path, (HttpContext context, MerchantEntitlementTransport transport, IReductionReservationReceiver receiver) =>
-                ReductionReservationAsync(context, transport, receiver, phase, path)).AllowAnonymous()
-                .WithMetadata(new LicenceActionAttribute(LicenceAction.InternalService));
         foreach (var (phase, path) in new[] {
             (CoverageReplacementExceptionsV1.PrepareKind, CoverageReplacementExceptionsV1.PreparePath),
             (CoverageReplacementExceptionsV1.ConsumeKind, CoverageReplacementExceptionsV1.ConsumePath),
@@ -34,39 +27,6 @@ internal static class EntitlementEndpoints
             .WithMetadata(new LicenceActionAttribute(LicenceAction.InternalService));
     }
 
-    private static async Task<IResult> ReductionManifestAsync(HttpContext context, MerchantEntitlementTransport transport,
-        IReductionReservationReceiver receiver)
-    {
-        var path = ReductionTransportV1.ManifestPath;
-        if (await PrivateIntegrationRequest.ReadAsync(context, path, ReductionTransportV1.BodyLimit) is not { } request ||
-            transport.Verify(request.Token, request.Body, path) is not { } proof)
-            return Results.Unauthorized();
-        try
-        {
-            var page = JsonSerializer.Deserialize<ReductionManifestPageV1>(request.Body, EntitlementSnapshotsV1.Json);
-            if (page?.IsValid() != true) return Results.BadRequest();
-            return MapInternalWrite(await receiver.ReceiveManifestAsync(page, request.Body, proof, context.RequestAborted));
-        }
-        catch (JsonException) { return Results.BadRequest(); }
-        catch (NpgsqlException) { return Results.StatusCode(503); }
-    }
-
-    private static async Task<IResult> ReductionReservationAsync(HttpContext context, MerchantEntitlementTransport transport,
-        IReductionReservationReceiver receiver, string phase, string path)
-    {
-        if (await PrivateIntegrationRequest.ReadAsync(context, path, ReductionTransportV1.BodyLimit) is not { } request ||
-            transport.Verify(request.Token, request.Body, path) is not { } proof)
-            return Results.Unauthorized();
-        try
-        {
-            var command = JsonSerializer.Deserialize<ReductionReservationV1>(request.Body, EntitlementSnapshotsV1.Json);
-            if (command?.IsValid(phase) != true) return Results.BadRequest();
-            return MapInternalWrite(await receiver.ReceiveReservationAsync(command, request.Body, proof, context.RequestAborted));
-        }
-        catch (JsonException) { return Results.BadRequest(); }
-        catch (NpgsqlException) { return Results.StatusCode(503); }
-    }
-
     private static async Task<IResult> CoverageExceptionAsync(HttpContext context, MerchantEntitlementTransport transport,
         ICoverageExceptionReceiver receiver, string phase, string path)
     {
@@ -77,7 +37,7 @@ internal static class EntitlementEndpoints
         {
             var command = JsonSerializer.Deserialize<CoverageExceptionCommandV1>(request.Body, EntitlementSnapshotsV1.Json);
             if (command?.IsValid(phase) != true) return Results.BadRequest();
-            return MapInternalWrite(await receiver.ReceiveAsync(command, request.Body, proof, context.RequestAborted));
+            return SignedWriteAnswers.From(await receiver.ReceiveAsync(command, request.Body, proof, context.RequestAborted));
         }
         catch (JsonException) { return Results.BadRequest(); }
         catch (NpgsqlException) { return Results.StatusCode(503); }
@@ -94,19 +54,11 @@ internal static class EntitlementEndpoints
         {
             var command = JsonSerializer.Deserialize<TransferCommandV1>(request.Body, EntitlementSnapshotsV1.Json);
             if (command?.IsValid() != true) return Results.BadRequest();
-            return MapInternalWrite(await receiver.ReceiveAsync(command, request.Body, proof, context.RequestAborted));
+            return SignedWriteAnswers.From(await receiver.ReceiveAsync(command, request.Body, proof, context.RequestAborted));
         }
         catch (JsonException) { return Results.BadRequest(); }
         catch (NpgsqlException) { return Results.StatusCode(503); }
     }
-
-    private static IResult MapInternalWrite(ErrorOr<Success> result) => !result.IsError ? Results.NoContent()
-        : result.FirstError.Type switch
-        {
-            ErrorType.Unauthorized => Results.Unauthorized(),
-            ErrorType.Conflict when result.FirstError.Code != LicenceErrors.BusyCode => Results.Conflict(),
-            _ => Results.StatusCode(503),
-        };
 
     private static async Task<IResult> ApplyAsync(HttpContext context, MerchantEntitlementTransport transport,
         EntitlementProjectionStore projection, LicenceAuthorityNotifications notifications)
