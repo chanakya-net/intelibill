@@ -61,7 +61,7 @@ positive charge after credit. Licensing owns the credit calculation and the deci
    [safe error path](../../shared/architecture_doc/architecture.md#error-path).
 
 The host maps MVC controllers, SignalR hubs, health checks and, in Development, the OpenAPI document and Scalar; it
-maps no Wolverine HTTP endpoints.
+maps no Wolverine HTTP endpoints and no business route outside a controller (`MerchantBusinessRouteDeclarationTests`).
 
 ### Signed receivers
 
