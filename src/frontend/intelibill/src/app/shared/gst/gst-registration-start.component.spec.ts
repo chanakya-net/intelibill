@@ -130,4 +130,29 @@ describe('GstRegistrationStartComponent', () => {
     component.find();
     expect(component.lookupError()).toBe('errors.auth.sessionVerificationFailed');
   });
+
+  it('blocks choice continuation and manual entry while blocked and keeps cancel enabled when allowed', () => {
+    const { fixture, component } = setup();
+    const completed = vi.fn();
+    component.completed.subscribe(completed);
+    fixture.componentRef.setInput('blocked', true);
+    fixture.componentRef.setInput('canCancel', true);
+    component.previous();
+    fixture.detectChanges();
+
+    const host: HTMLElement = fixture.nativeElement;
+    const form = host.querySelector<HTMLFormElement>('form');
+    const continueBtn = host.querySelector<HTMLButtonElement>('[data-testid="create-gst-continue"]');
+    expect(form?.hasAttribute('inert')).toBe(false);
+    expect(continueBtn?.disabled).toBe(true);
+
+    component.hasGstin.setValue('unregistered');
+    component.continue();
+    component.manual();
+    expect(completed).not.toHaveBeenCalled();
+
+    fixture.componentRef.setInput('canCancel', false);
+    fixture.detectChanges();
+    expect(form?.hasAttribute('inert')).toBe(true);
+  });
 });

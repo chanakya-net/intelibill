@@ -5,8 +5,10 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 
+import { AuthService } from '../../../core/auth/auth.service';
+import { ShopContextService } from '../../../core/context/shop-context.service';
 import { CreateShopOverlayComponent } from './create-shop-overlay.component';
-import { ShopService } from '../services/shop.service';
+import { ShopService, type ShopDetails } from '../services/shop.service';
 import { ShopsActions } from '../state/shops.actions';
 import {
   selectShopsErrorMessage,
@@ -16,6 +18,7 @@ import {
 describe('CreateShopOverlayComponent', () => {
   const dispatch = vi.fn();
   const lookupGstRegistration = vi.fn();
+  const getShopDetails = vi.fn();
   const gstLookup = {
     lookupId: 'ec6b62b1-75a0-44c6-99ca-a3e2a905cd96',
     gstin: '29ABCDE1234F1ZW',
@@ -50,10 +53,34 @@ describe('CreateShopOverlayComponent', () => {
     }),
   };
 
-  function setup(startAtGst = false): {
+  function setup(
+    startAtGst = false,
+    options?: { readonly firstShop?: boolean; readonly canCreateAdditionalShop?: boolean; readonly accessStatus?: string },
+  ): {
     component: CreateShopOverlayComponent;
     fixture: ReturnType<typeof TestBed.createComponent<CreateShopOverlayComponent>>;
   } {
+    const firstShop = options?.firstShop ?? true;
+    const scopeSignal = signal({ userId: 'user-1', shopId: 'shop-1', epoch: 1 });
+    const sessionSignal = signal({ activeShopId: 'shop-1' });
+    if (!firstShop) {
+      getShopDetails.mockReturnValue(of({
+        shopId: 'shop-1',
+        setupAccess: {
+          contractVersion: 1,
+          shopId: 'shop-1',
+          enforced: options?.accessStatus !== undefined && options.accessStatus !== 'ObserveOnly',
+          status: options?.accessStatus ?? 'ObserveOnly',
+          writableProfileFields: [],
+          canPrepareTax: true,
+          canSavePreferences: true,
+          canEditOperatingSettings: true,
+          hasOperatingAccess: options?.canCreateAdditionalShop ?? true,
+          canCreateAdditionalShop: options?.canCreateAdditionalShop ?? true,
+        },
+      } as unknown as ShopDetails));
+    }
+
     TestBed.configureTestingModule({
       imports: [
         CreateShopOverlayComponent,
@@ -61,11 +88,14 @@ describe('CreateShopOverlayComponent', () => {
       ],
       providers: [
         { provide: Store, useValue: store },
-        { provide: ShopService, useValue: { lookupGstRegistration } },
+        { provide: ShopService, useValue: { lookupGstRegistration, getShopDetails } },
+        { provide: ShopContextService, useValue: { scope: scopeSignal } },
+        { provide: AuthService, useValue: { session: sessionSignal } },
       ],
     });
 
     const fixture = TestBed.createComponent(CreateShopOverlayComponent);
+    fixture.componentInstance.firstShop = firstShop;
     fixture.detectChanges();
     if (!startAtGst) {
       fixture.componentInstance.activeStep.set(1);
@@ -77,6 +107,7 @@ describe('CreateShopOverlayComponent', () => {
   beforeEach(() => {
     dispatch.mockReset();
     lookupGstRegistration.mockReset();
+    getShopDetails.mockReset();
     store.selectSignal.mockClear();
     isSubmittingSignal.set(false);
     errorSignal.set('');
@@ -489,5 +520,48 @@ describe('CreateShopOverlayComponent', () => {
     expect(component.shopForm.controls.address.value.length).toBe(320);
     expect(component.shopForm.controls.address.valid).toBe(true);
     expect(component.shopForm.controls.taxRegime.value).toBe('Composition');
+  });
+
+  it('uses the same GST start, lookup prefill, and back navigation for additional shops', () => {
+    lookupGstRegistration.mockReturnValue(of(gstLookup));
+    const { component, fixture } = setup(true, { firstShop: false });
+
+    expect(component.activeStep()).toBe(0);
+    expect(document.querySelector('[role="dialog"] [data-testid="create-step-gst"]')).not.toBeNull();
+
+    openGstinEntry(fixture);
+    enterGstin(fixture, gstLookup.gstin);
+    click(fixture, 'create-gst-find');
+
+    expect(lookupGstRegistration).toHaveBeenCalledWith(gstLookup.gstin);
+    expect(component.activeStep()).toBe(1);
+    expect(component.shopForm.controls.name.value).toBe(gstLookup.tradeName);
+
+    click(fixture, 'create-step-gst');
+    expect(component.activeStep()).toBe(0);
+
+    openGstinEntry(fixture);
+    enterGstin(fixture, gstLookup.gstin);
+    click(fixture, 'create-gst-find');
+    component.continueToTax();
+    component.shopForm.controls.eInvoiceStatus.setValue('BelowThreshold');
+    component.submit();
+
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: ShopsActions.createShopRequested.type,
+      payload: expect.objectContaining({ gstLookupId: gstLookup.lookupId, gstNumber: gstLookup.gstin }),
+    }));
+  });
+
+  it('shows the licence status notice and blocks step 0 when an additional shop cannot be created', () => {
+    const { component } = setup(true, { firstShop: false, canCreateAdditionalShop: false, accessStatus: 'Pending' });
+
+    expect(component.activeStep()).toBe(0);
+    expect(component.canCreate()).toBe(false);
+    expect(document.querySelector('[role="dialog"] .create-shop-notice')).not.toBeNull();
+    const form = document.querySelector<HTMLFormElement>('[role="dialog"] form');
+    expect(form?.hasAttribute('inert')).toBe(true);
+    const continueButton = document.querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="create-gst-continue"]');
+    expect(continueButton?.disabled).toBe(true);
   });
 });

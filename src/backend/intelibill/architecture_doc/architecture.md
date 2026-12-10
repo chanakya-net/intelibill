@@ -297,18 +297,19 @@ the fact that an offline invoice has already been handed to a customer:
 | Barcode master API | Outbound | Product lookup by barcode. |
 | SMTP, SMS | Outbound | Through encrypted outboxes. |
 
-### First-shop GST registration lookup
+### Shop GST registration lookup
 
-The merchant API checks the live session and first-shop eligibility and validates the GSTIN before calling the
-Finder. The pre-shop route has an account rate limit. Only the prefill fields, e-invoicing indicator and a
-lookup ID reach the browser. The full Finder response stays in bounded process memory for up to 20 minutes,
-bound to the account, device session and GSTIN. The merchant API runs one replica. A restart or expired entry
-requires a fresh lookup or the manual path.
+The merchant API checks the live session and shop-creation eligibility (first-shop account with no membership history,
+or authorized active source shop for additional shops) and validates the GSTIN before calling the Finder. The route has
+an account rate limit. Only the prefill fields, e-invoicing indicator and a lookup ID reach the browser. The full Finder
+response stays in bounded process memory for up to 20 minutes, bound to the account, device session, active source shop
+scope (null for first shop), and GSTIN. The merchant API runs one replica. A restart or expired entry requires a fresh
+lookup or the manual path.
 
-On Create Shop the command checks that the draft belongs to the session and matches the reviewed GSTIN.
-The shop aggregate adds the JSONB snapshot to `shop_gst_lookup_snapshots` under the new shop's transaction-local
-tenant scope. The response, GSTIN, provider and retrieval time commit with the shop and the owner's reviewed
-details. The original response has no browser read endpoint and is excluded from audit capture.
+On Create Shop the command checks that the draft belongs to the session, matches the active source shop scope, and
+matches the reviewed GSTIN. The shop aggregate adds the JSONB snapshot to `shop_gst_lookup_snapshots` under the new
+shop's transaction-local tenant scope. The response, GSTIN, provider and retrieval time commit with the shop and the
+owner's reviewed details. The original response has no browser read endpoint and is excluded from audit capture.
 
 ## Realtime
 

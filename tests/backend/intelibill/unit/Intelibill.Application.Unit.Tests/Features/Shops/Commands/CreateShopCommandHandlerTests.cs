@@ -16,6 +16,7 @@ public class CreateShopCommandHandlerTests
     private readonly ISupplierRepository _supplierRepository = Substitute.For<ISupplierRepository>();
     private readonly IAuthSessionService _sessions = Substitute.For<IAuthSessionService>();
     private readonly ITenantWriteScope _tenantWriteScope = Substitute.For<ITenantWriteScope>();
+    private readonly IShopGstLookupDrafts _gstLookups = Substitute.For<IShopGstLookupDrafts>();
     private IUnitOfWork _unitOfWork => _setup.UnitOfWork;
 
     private CreateShopCommandHandler Handler() => new(
@@ -30,7 +31,7 @@ public class CreateShopCommandHandlerTests
             Substitute.For<IExpiryPolicyRepository>(),
             Substitute.For<IShopSetupPreferencesRepository>()),
         _setup.Access,
-        Substitute.For<IShopGstLookupDrafts>());
+        _gstLookups);
 
     [Fact]
     public async Task HandleAsync_FirstShop_AssignsDefaultAndMovesTheRequestingSessionIntoIt()
@@ -131,5 +132,81 @@ public class CreateShopCommandHandlerTests
         Assert.Equal(Domain.Enums.ShopRole.Owner, seat.Role);
         Assert.Equal(Domain.Enums.MembershipStatus.Active, seat.Status);
         Assert.Equal(result.Value.ActiveShopId, seat.ShopId);
+    }
+
+    [Fact]
+    public async Task HandleAsync_AdditionalShopWithMatchingLookup_ConsumesDraftAndCreatesShop()
+    {
+        var user = User.CreateWithEmail("owner@test.com", "hash", "Owner", "One");
+        var sourceShopId = Guid.NewGuid();
+        var session = _setup.Member(sourceShopId, user, Domain.Enums.ShopRole.Owner);
+        var lookupId = Guid.NewGuid();
+        _userRepository.GetByIdWithDetailsAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _sessions.RescopeAsync(user.Id, session.SessionId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(call => AuthResults.Scope(call.ArgAt<Guid>(2)));
+        _gstLookups.Find(lookupId, user.Id, session.SessionId).Returns(
+            new ShopGstLookupDraft(user.Id, session.SessionId, "27AAPFU0939F1ZV", "IndiaCos", DateTimeOffset.UtcNow, "{}")
+            {
+                SourceShopId = sourceShopId,
+            });
+
+        var command = new CreateShopCommand(
+            user.Id,
+            session.SessionId,
+            "Second Shop",
+            "42 MG Road",
+            "Pune",
+            "Maharashtra",
+            "411001",
+            null,
+            null,
+            "27AAPFU0939F1ZV")
+        {
+            Session = session,
+            GstLookupId = lookupId,
+        };
+
+        var result = await Handler().HandleAsync(command, CancellationToken.None);
+
+        Assert.False(result.IsError);
+        Assert.NotEqual(sourceShopId, result.Value.ActiveShopId);
+        _gstLookups.Received(1).Remove(lookupId);
+    }
+
+    [Fact]
+    public async Task HandleAsync_AdditionalShopWithLookupFromAnotherScope_ReturnsGstLookupExpired()
+    {
+        var user = User.CreateWithEmail("owner@test.com", "hash", "Owner", "One");
+        var sourceShopId = Guid.NewGuid();
+        var session = _setup.Member(sourceShopId, user, Domain.Enums.ShopRole.Owner);
+        var lookupId = Guid.NewGuid();
+        _userRepository.GetByIdWithDetailsAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _gstLookups.Find(lookupId, user.Id, session.SessionId).Returns(
+            new ShopGstLookupDraft(user.Id, session.SessionId, "27AAPFU0939F1ZV", "IndiaCos", DateTimeOffset.UtcNow, "{}")
+            {
+                SourceShopId = null,
+            });
+
+        var command = new CreateShopCommand(
+            user.Id,
+            session.SessionId,
+            "Second Shop",
+            "42 MG Road",
+            "Pune",
+            "Maharashtra",
+            "411001",
+            null,
+            null,
+            "27AAPFU0939F1ZV")
+        {
+            Session = session,
+            GstLookupId = lookupId,
+        };
+
+        var result = await Handler().HandleAsync(command, CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Equal("Shop.GstLookupExpired", result.FirstError.Code);
+        _gstLookups.DidNotReceive().Remove(lookupId);
     }
 }

@@ -120,7 +120,7 @@ test('manage and create use the selected target and authenticated source respect
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText(pendingStatus)).toBeVisible();
     await expect(dialog.locator('form')).toHaveAttribute('inert', '');
-    await expect(dialog.getByTestId('create-continue-tax')).toBeDisabled();
+    await expect(dialog.getByTestId('create-gst-continue')).toBeDisabled();
     expect(fixture.requests.filter(({ method }) => method === 'POST' || method === 'PUT')).toHaveLength(0);
     await page.screenshot({ path: info.outputPath('source-shop-pending.png') });
   } finally {

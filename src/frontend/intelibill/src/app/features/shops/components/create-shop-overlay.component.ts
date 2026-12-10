@@ -90,7 +90,7 @@ export class CreateShopOverlayComponent implements OnInit {
   readonly checkingAccess = signal(false);
   readonly lookupStartGstin = signal('');
   private readonly lookup = signal<ShopGstLookupResult | null>(null);
-  readonly activeStep = signal<CreateShopStep>(1);
+  readonly activeStep = signal<CreateShopStep>(0);
   readonly isSubmitting = this.store.selectSignal(selectShopsSubmitting);
   readonly serverError = this.store.selectSignal(selectShopsErrorMessage);
 
@@ -100,6 +100,7 @@ export class CreateShopOverlayComponent implements OnInit {
   @Output() readonly accountSecurityRequested = new EventEmitter<void>();
 
   readonly licenceStatusKey = computed(() => (this.firstShop ? null : shopSetupStatusKey(this.sourceAccess())));
+  readonly hasTopBanner = computed(() => Boolean(this.licenceStatusKey() || this.serverError()));
 
   readonly shopForm = createShopForm(this.formBuilder);
   private readonly gstNumber = toSignal(this.shopForm.controls.gstNumber.valueChanges, { initialValue: '' });
@@ -149,7 +150,7 @@ export class CreateShopOverlayComponent implements OnInit {
   }
 
   selectStep(step: CreateShopStep): void {
-    if (this.isSubmitting() || this.activeStep() === 0 || (step === 0 && !this.firstShop)) {
+    if (this.isSubmitting() || this.activeStep() === 0) {
       return;
     }
     if (step === 0) {
@@ -217,9 +218,8 @@ export class CreateShopOverlayComponent implements OnInit {
   ngOnInit(): void {
     this.store.dispatch(ShopsActions.clearError());
     this.store.dispatch(ShopsActions.clearMutationStatus());
-    if (this.firstShop) {
-      this.activeStep.set(0);
-    } else {
+    this.activeStep.set(0);
+    if (!this.firstShop) {
       this.refreshAccess();
     }
   }

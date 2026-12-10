@@ -83,6 +83,10 @@ export class GstRegistrationStartComponent implements OnInit {
   }
 
   continue(): void {
+    if (this.blocked()) {
+      return;
+    }
+
     const choice = this.hasGstin.value;
     if (choice === 'registered') {
       this.showingLookup.set(true);
@@ -97,6 +101,10 @@ export class GstRegistrationStartComponent implements OnInit {
   }
 
   manual(): void {
+    if (this.blocked()) {
+      return;
+    }
+
     this.cancelLookup();
     this.completed.emit({ kind: 'manual' });
   }
@@ -175,6 +183,8 @@ function lookupErrorKey(error: { error?: unknown; status?: number }): string {
       return 'shops.createGst.notFound';
     case 'Supplier.UserIsNotOwner':
       return 'errors.suppliers.onlyOwnerCanManageSuppliers';
+    case 'Shop.MembershipNotFound':
+      return 'errors.shops.membershipNotFound';
     case 'Auth.SessionInvalidated':
       return 'errors.auth.sessionVerificationFailed';
     default:

@@ -79,17 +79,18 @@ Boundaries:
   [merchant architecture](../../../backend/intelibill/architecture_doc/architecture.md#offline-selling).
 - **One language at a time, every language complete.** Every user-visible text exists in all shipped locales.
 
-### First-shop GST setup
+### New-shop GST setup
 
-The first-shop overlay starts with GST registration. A registered owner can look up the GSTIN through the
-merchant API or enter details manually. The lookup returns form fields and an opaque lookup ID. The form stays
-editable, and only passes the ID to Create Shop while the GSTIN matches. The provider's e-invoicing indicator
-is informational and the owner confirms applicability. The browser holds the lookup in dialog memory, so
-leaving the lookup screen or dialog cancels its pending request. A pending registration response starts a
-countdown based on the server's retry delay. The form announces that delay once to assistive technology,
-calculates the remaining time from the deadline and re-enables lookup when it passes. The owner starts the
-next request. The merchant API stores the source
-snapshot when it creates the shop.
+The create-shop overlay (for both first-shop registration and adding an additional shop) starts with GST registration.
+A registered owner can look up the GSTIN through the merchant API or enter details manually. When adding an additional
+shop, the overlay also displays the active source shop's licence status and blocks creation while additional-shop
+access is unavailable. The lookup returns form fields and an opaque lookup ID. The form stays editable, and only passes
+the ID to Create Shop while the GSTIN matches. The provider's e-invoicing indicator is informational and the owner
+confirms applicability. The browser holds the lookup in dialog memory, so leaving the lookup screen or dialog cancels
+its pending request. A pending registration response starts a countdown based on the server's retry delay. The form
+announces that delay once to assistive technology, calculates the remaining time from the deadline and re-enables
+lookup when it passes. The owner starts the next request. The merchant API stores the source snapshot when it creates
+the shop.
 
 ### Customer and supplier GST setup
 

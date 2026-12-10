@@ -141,11 +141,12 @@ locking, transactions, dependency registration or persistence must pass the whol
 or change a classified entry point, update the enforcement inventory that `LicenceActionClassificationTests`
 checks (`tests/backend/intelibill/integration/Intelibill.Integration.Tests/p04-enforcement-inventory.tsv`).
 
-## First-shop GST lookup
+## Shop GST lookup
 
-A signed-in account creating its first shop can call `POST /api/shops/gst-lookup` with a GSTIN before it has an
-active shop. The endpoint returns the prefill fields and a short-lived lookup ID. A 202 response carries
-`Retry-After` when the provider is still preparing the registration.
+A signed-in account creating its first shop or an additional shop can call `POST /api/shops/gst-lookup` with a GSTIN
+(first-shop accounts before they have an active shop; existing-shop accounts authorized on their active source shop).
+The endpoint returns the prefill fields and a short-lived lookup ID. A 202 response carries `Retry-After` when the
+provider is still preparing the registration.
 
 `POST /api/shops` accepts the optional `gstLookupId` with the reviewed shop form. Shop creation stores the
 complete Finder JSON, GSTIN, provider and lookup time together with the shop in the same transaction. The

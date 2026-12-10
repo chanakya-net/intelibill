@@ -204,6 +204,52 @@ public sealed class ShopGstLookupTests : IAsyncLifetime, IDisposable
         Assert.Equal(300, (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("retryAfterSeconds").GetInt32());
     }
 
+    [Fact]
+    public async Task AdditionalShop_LookupAndCreateStoreTheFullResponseAndReviewedDetailsTogether()
+    {
+        using var client = CreateClient(_factory);
+        var firstToken = await RegisterAsync(client);
+        var shopToken = await CreateShopAsync(client, firstToken);
+        var lookupId = await LookupIdAsync(client, shopToken);
+
+        using var created = await client.SendAsync(AuthedPost("/api/shops", shopToken, CreateRequest(lookupId)));
+        created.EnsureSuccessStatusCode();
+        var secondShop = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("activeShopId").GetGuid();
+
+        await using var db = new NpgsqlConnection(_factory.MigratorConnectionString);
+        await db.OpenAsync();
+        await using var select = new NpgsqlCommand("""
+            SELECT shops.name, shops.address, snapshot.gstin, snapshot.provider, snapshot.response_json::text
+            FROM shop_gst_lookup_snapshots snapshot JOIN shops ON shops.id = snapshot.shop_id
+            WHERE shops.id = @shop
+            """, db);
+        select.Parameters.AddWithValue("shop", secondShop);
+        await using var record = await select.ExecuteReaderAsync();
+        Assert.True(await record.ReadAsync());
+        Assert.Equal("Reviewed shop name", record.GetString(0));
+        Assert.Equal("Reviewed shop address", record.GetString(1));
+        Assert.Equal(Gstin, record.GetString(2));
+        Assert.Equal("IndiaCos", record.GetString(3));
+        using var expected = JsonDocument.Parse(FinderJson);
+        using var stored = JsonDocument.Parse(record.GetString(4));
+        Assert.True(JsonElement.DeepEquals(expected.RootElement, stored.RootElement));
+        Assert.Equal(1, _upstream.CallCount);
+    }
+
+    [Fact]
+    public async Task AdditionalShop_RejectsFirstShopLookupIdAcrossScopeChange()
+    {
+        using var client = CreateClient(_factory);
+        var firstToken = await RegisterAsync(client);
+        var firstLookupId = await LookupIdAsync(client, firstToken);
+        var shopToken = await CreateShopAsync(client, firstToken);
+
+        using var rejected = await client.SendAsync(AuthedPost("/api/shops", shopToken, CreateRequest(firstLookupId)));
+
+        Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+        Assert.Contains("Shop.GstLookupExpired", await rejected.Content.ReadAsStringAsync());
+    }
+
     private static async Task<Guid> LookupIdAsync(HttpClient client, string token)
     {
         using var response = await client.SendAsync(AuthedPost(LookupRoute, token, new { gstin = Gstin }));
