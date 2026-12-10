@@ -50,12 +50,18 @@ internal static class CheckoutRegistration
         services.AddScoped(provider => ActivatorUtilities.CreateInstance<Application.Refunds.CreateRefundRequestHandler>(
             provider, CheckoutClock(provider)));
         services.AddScoped<Application.Refunds.IRefundApprovalStore, Refunds.RefundApprovalStore>();
+        // Registered by a factory so a dispatched handler locates it from the message's scope instead of Wolverine
+        // constructing it itself.
+        services.AddScoped(provider => new Application.Refunds.RefundApprovalReviews(
+            provider.GetRequiredService<Application.Refunds.IRefundApprovalStore>(),
+            provider.GetRequiredService<Application.Refunds.RefundApprovalClocks>()));
         services.AddScoped(provider => new Application.Refunds.ApproveRefundHandler(
             provider.GetRequiredService<IManualPaymentStore>(),
             provider.GetRequiredService<Application.Refunds.IRefundApprovalStore>(),
             provider.GetRequiredService<Application.Entitlements.IEntitlementPublisher>(),
             new(provider.GetRequiredService<TimeProvider>(),
-                provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey))));
+                provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey)),
+            provider.GetRequiredService<Application.Refunds.RefundApprovalReviews>()));
     }
 
     // Capacity previews share the checkout clock and quote lifetime, and the provider selection of new attempts.

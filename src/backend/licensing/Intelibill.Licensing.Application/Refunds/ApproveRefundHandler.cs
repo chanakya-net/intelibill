@@ -17,7 +17,7 @@ public sealed record RefundApprovalClocks(TimeProvider Session, TimeProvider Lif
 /// Nothing is dispatched to a provider here and no access changes unless the operator chose an effective treatment.
 /// </summary>
 public sealed class ApproveRefundHandler(IManualPaymentStore admins, IRefundApprovalStore store,
-    IEntitlementPublisher publisher, RefundApprovalClocks clocks)
+    IEntitlementPublisher publisher, RefundApprovalClocks clocks, RefundApprovalReviews reviews)
 {
     public Task<ErrorOr<RefundApprovalPreview>> PreviewAsync(AdminSessionCaller caller, Guid account, Guid request,
         PreviewRefundApproval? command, CancellationToken ct) =>
@@ -31,7 +31,7 @@ public sealed class ApproveRefundHandler(IManualPaymentStore admins, IRefundAppr
                 if (await store.SourceAsync(account, request, token) is not { } source)
                     return RefundApprovalErrors.RequestMissing;
                 if (source.Decided) return RefundApprovalErrors.AlreadyDecided;
-                return await ReviewAsync(source, command.AmountPaise, command.Treatment!, command.EffectiveAt, token);
+                return await reviews.ReviewAsync(source, command.AmountPaise, command.Treatment!, command.EffectiveAt, token);
             }, ct);
 
     public Task<ErrorOr<RefundApprovalOutcome>> ApproveAsync(AdminSessionCaller caller, Guid account, Guid request,
@@ -71,7 +71,7 @@ public sealed class ApproveRefundHandler(IManualPaymentStore admins, IRefundAppr
         var authorized = BillingAccountRules.StorageInstant(clocks.Session.GetUtcNow());
         if (!new ProviderActor(caller.AdminId, mfa).HasRecentMfa(authorized)) return ManualPaymentErrors.RecentMfa;
         if ((await store.SourceAsync(account, request, ct))!.Decided) return RefundApprovalErrors.AlreadyDecided;
-        var review = await ReviewAsync(source, command.AmountPaise, command.Treatment!, command.EffectiveAt, ct,
+        var review = await reviews.ReviewAsync(source, command.AmountPaise, command.Treatment!, command.EffectiveAt, ct,
             command.ExpectedVersion, command.ImpactDigest);
         if (review.IsError) return review.Errors;
 
@@ -91,29 +91,4 @@ public sealed class ApproveRefundHandler(IManualPaymentStore admins, IRefundAppr
                 await publisher.PublishAsync(account, shop.ShopId, ct, decided);
         return new RefundApprovalOutcome(receipt, true);
     }
-
-    private async Task<ErrorOr<RefundApprovalPreview>> ReviewAsync(RefundApprovalSource source, long amount,
-        string treatment, DateTimeOffset? effectiveAt, CancellationToken ct, long? expectedVersion = null,
-        string? expectedDigest = null)
-    {
-        var ledger = await store.LedgerAsync(source.AccountId, source.ConfirmationId, ct);
-        var at = Now();
-        var target = await store.TargetAsync(source, at, ct);
-        var access = RefundAccessPolicy.Impact(target, treatment, effectiveAt, at);
-        // A reviewed preview that no longer matches is stale before any amount or treatment judgement.
-        var digest = access is null ? null : RefundAccessPolicy.Digest(source, target, access, amount, ledger);
-        if (expectedVersion is { } version && (version != ledger.Revision || digest != expectedDigest))
-            return RefundApprovalErrors.PreviewStale;
-        if (access is null) return RefundApprovalErrors.TreatmentUnavailable;
-
-        var remaining = source.PaymentAmountPaise - ledger.OccupiedPaise;
-        if (amount > source.RequestedAmountPaise || amount > remaining) return RefundApprovalErrors.AmountExceeds(remaining);
-        return new RefundApprovalPreview(source.AccountId, source.RefundRequestId, source.OrderId, source.ConfirmationId,
-            RefundRequestsV1.Requested, source.PaymentAmountPaise, source.RequestedAmountPaise, ledger.OccupiedPaise,
-            remaining, amount, remaining - amount, source.Currency, source.AttemptId is null ? "Manual" : "Online",
-            source.ProviderId, source.ProviderAccountId, source.Environment, source.ConfigurationVersion,
-            source.RefundPolicyVersion, ledger.Revision, digest!, access) { Target = target, ReviewedAt = at };
-    }
-
-    private DateTimeOffset Now() => BillingAccountRules.StorageInstant(clocks.Lifecycle.GetUtcNow());
 }
