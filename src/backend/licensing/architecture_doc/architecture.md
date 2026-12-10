@@ -38,6 +38,11 @@ Boundaries with the merchant API:
 | `Intelibill.Licensing.Infrastructure` | Domain, Application, `Shared.Web`, `Shared.Security` | `LicensingDbContext`, migrations, PostgreSQL stores, gateway adapters, entitlement transport, background workers |
 | `Intelibill.Licensing.Api` | Application, Infrastructure, `Shared.Web` | Minimal-API endpoints, authentication and policies, request gates, the `bootstrap-admin` command |
 
+The API registers Wolverine through the shared `AddInteliBillWolverine` (in-process dispatch only: no transport,
+message store, retry policy or transactional middleware, and no database objects). Conventional handler
+discovery is off; handlers are listed explicitly while routes move to it. `codegen write` is the only JasperFx
+command the host accepts, so a failed start still prints only the safe `Licensing host failed (<type>).` line.
+
 ## Surfaces
 
 | Surface | Prefix | Authentication |

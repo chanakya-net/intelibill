@@ -21,7 +21,9 @@ using Intelibill.Licensing.Infrastructure;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Web;
+using Intelibill.Shared.Web.Messaging;
 using Intelibill.Shared.Web.Middleware;
+using JasperFx;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authorization;
 
@@ -36,7 +38,13 @@ public sealed class Program
             if (args is ["bootstrap-admin", ..])
                 return await BootstrapAdminCommand.RunAsync(args);
 
-            await BuildApplication(args).RunAsync();
+            var app = BuildApplication(args);
+            // Only code generation goes through the JasperFx command line. Its run command would write a failed
+            // start's exception text to the console and return 1 itself, bypassing the safe line below.
+            if (args is ["codegen", ..])
+                return await app.RunJasperFxCommands(args);
+
+            await app.RunAsync();
             return 0;
         }
         // Host discovery (for example, WebApplicationFactory) uses HostAbortedException to stop the entry point.
@@ -79,6 +87,8 @@ public sealed class Program
             options.Cookie.Path = BootstrapHttp.Path;
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         });
+        // In-process dispatch only. Handlers are listed explicitly until every route is converted.
+        builder.Services.AddInteliBillWolverine(typeof(Program).Assembly, opts => opts.Discovery.DisableConventionalDiscovery());
 
         var app = builder.Build();
         // First, so every failure — probes included — answers the shared safe envelope.
