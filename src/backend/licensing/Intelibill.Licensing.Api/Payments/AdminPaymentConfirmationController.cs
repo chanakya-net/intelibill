@@ -1,8 +1,11 @@
+using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Application.Payments;
+using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 using static Intelibill.Licensing.Api.Payments.AdminManualPaymentEndpoints;
 
 namespace Intelibill.Licensing.Api.Payments;
@@ -13,7 +16,7 @@ namespace Intelibill.Licensing.Api.Payments;
 /// </summary>
 [Route("api/admin/accounts/{account:guid}/orders/{order:guid}/payment-confirmations")]
 [Authorize(Policy = ProviderSessions.PaymentPolicy)]
-public sealed class AdminPaymentConfirmationController(ReadPaymentConfirmationHandler handler) : ControllerBase
+public sealed class AdminPaymentConfirmationController(IMessageBus bus) : ControllerBase
 {
     [HttpGet]
     public Task<IResult> ListAsync([FromRoute] Guid account, [FromRoute] Guid order, [FromQuery] Guid? after) =>
@@ -28,13 +31,15 @@ public sealed class AdminPaymentConfirmationController(ReadPaymentConfirmationHa
     public async Task<IResult> DocumentAsync([FromRoute] Guid account, [FromRoute] Guid order, [FromRoute] Guid id)
     {
         if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
-        var result = await handler.DocumentAsync(caller, account, order, id, HttpContext.RequestAborted);
+        var result = await bus.InvokeAsync<ErrorOr<PaymentConfirmationDocument>>(
+            new ReadPaymentConfirmationDocumentQuery(caller, account, order, id), HttpContext.RequestAborted);
         if (result.IsError) return CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError);
         return AdminPaymentConfirmationEndpoints.Attachment(HttpContext, result.Value, id);
     }
 
     private async Task<IResult> ReadPageAsync(Guid account, Guid order, Guid? after) =>
         Caller(HttpContext) is { } caller
-            ? Respond(HttpContext, await handler.ListAsync(caller, account, order, after, HttpContext.RequestAborted))
+            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<PaymentConfirmationV1[]>>(
+                new ListPaymentConfirmationsQuery(caller, account, order, after), HttpContext.RequestAborted))
             : SessionEnded(HttpContext);
 }
