@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <Compile Include="../../shared/CapturingSpans.cs" Link="Observability/CapturingSpans.cs" />
+    <Compile Include="../../shared/ActivityCaptureTests.cs" Link="Observability/ActivityCaptureTests.cs" />
   </ItemGroup>
 
   <ItemGroup>

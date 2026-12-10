@@ -220,6 +220,10 @@ jobs:
               --no-restore
           done
 
+      - name: Test licensing startup without generated handlers
+        if: ${{ matrix.suite.name == 'licensing' }}
+        run: bash .github/scripts/test-licensing-startup-without-handlers.sh
+
   merchant_web:
     name: Build and test merchant web
     needs: changes

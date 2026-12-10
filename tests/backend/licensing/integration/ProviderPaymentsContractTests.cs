@@ -12,13 +12,31 @@ namespace Intelibill.Licensing.Integration.Tests;
 /// its route writes itself. Recorded in <c>wire-contracts/scenarios/</c> (<c>ManualPayments</c>,
 /// <c>PaymentProviders</c>, <c>ProviderRefunds</c> and <c>BillingDocuments</c>).
 /// </summary>
-public sealed partial class ProviderPaymentsContractTests(LicensingPostgreSqlFixture database)
-    : IClassFixture<LicensingPostgreSqlFixture>
+public sealed partial class ProviderPaymentsContractTests(
+    LicensingPostgreSqlFixture database,
+    ProviderPaymentsContractTests.Goldens recorded)
+    : IClassFixture<LicensingPostgreSqlFixture>, IClassFixture<ProviderPaymentsContractTests.Goldens>
 {
+    public sealed class Goldens : IAsyncDisposable
+    {
+        internal ScenarioGoldens ManualPayments { get; } = new("ManualPayments");
+        internal ScenarioGoldens PaymentProviders { get; } = new("PaymentProviders");
+        internal ScenarioGoldens ProviderRefunds { get; } = new("ProviderRefunds");
+        internal ScenarioGoldens BillingDocuments { get; } = new("BillingDocuments");
+
+        public async ValueTask DisposeAsync()
+        {
+            await ManualPayments.DisposeAsync();
+            await PaymentProviders.DisposeAsync();
+            await ProviderRefunds.DisposeAsync();
+            await BillingDocuments.DisposeAsync();
+        }
+    }
+
     [Fact]
     public async Task Manual_payment_routes_answer_billing_as_recorded()
     {
-        await using var goldens = new ScenarioGoldens("ManualPayments");
+        var goldens = recorded.ManualPayments;
         var now = ShopTrialFixture.Start;
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(database,
             new BillingDelegationClock { Now = now }, ManualPaymentTests.Settings);

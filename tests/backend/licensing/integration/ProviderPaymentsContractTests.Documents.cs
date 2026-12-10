@@ -7,7 +7,7 @@ public sealed partial class ProviderPaymentsContractTests
     [Fact]
     public async Task Billing_document_routes_answer_billing_as_recorded()
     {
-        await using var goldens = new ScenarioGoldens("BillingDocuments");
+        var goldens = recorded.BillingDocuments;
         await using var fixture = await InvoiceAttachmentTests.StartAsync(database);
         var purchase = await PaymentConfirmationTests.VerifiedAsync(fixture);
         using var billing = await InvoiceAttachmentTests.SignInBillingAsync(fixture);

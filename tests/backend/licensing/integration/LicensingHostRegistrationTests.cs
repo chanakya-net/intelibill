@@ -39,7 +39,8 @@ public sealed class LicensingHostRegistrationTests
         var isService = api.Services.GetRequiredService<IServiceProviderIsService>();
         Assert.NotNull(registered);
         var merchant = registered
-            .SelectMany(descriptor => new[] { descriptor.ServiceType, Implementation(descriptor), FactoryOwner(descriptor) })
+            .SelectMany(descriptor => new[] { descriptor.ServiceType, Implementation(descriptor) }
+                .Concat(RegistrationFactoryTypes.For(descriptor)))
             .OfType<Type>()
             .Where(type => MerchantAssemblies.Contains(type.Assembly.GetName().Name, StringComparer.Ordinal))
             .Select(type => type.FullName);
@@ -48,13 +49,33 @@ public sealed class LicensingHostRegistrationTests
         Assert.All(MerchantConcerns, concern => Assert.False(isService.IsService(concern), concern.FullName));
     }
 
-    /// <summary>
-    /// The type that declares a factory registration's delegate. A factory's return type says only what it is registered
-    /// as, so a merchant implementation built by a merchant registration helper is found by where its factory lives.
-    /// </summary>
-    private static Type? FactoryOwner(ServiceDescriptor descriptor) => descriptor.IsKeyedService
-        ? descriptor.KeyedImplementationFactory?.Method.DeclaringType
-        : descriptor.ImplementationFactory?.Method.DeclaringType;
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_factory_declared_outside_the_merchant_still_exposes_its_merchant_implementation(bool keyed)
+    {
+        var services = new ServiceCollection();
+        if (keyed)
+            services.AddKeyedSingleton<object>("probe", (_, _) => new RateLimitPolicyResolver(null!));
+        else
+            services.AddSingleton<object>(_ => new RateLimitPolicyResolver(null!));
+
+        var types = RegistrationFactoryTypes.For(Assert.Single(services));
+
+        Assert.Contains(typeof(RateLimitPolicyResolver), types);
+    }
+
+    [Fact]
+    public void A_factory_exposes_a_captured_merchant_even_when_the_capture_is_typed_as_object()
+    {
+        object merchant = new RateLimitPolicyResolver(null!);
+        var services = new ServiceCollection();
+        services.AddSingleton<object>(_ => merchant);
+
+        var types = RegistrationFactoryTypes.For(Assert.Single(services));
+
+        Assert.Contains(typeof(RateLimitPolicyResolver), types);
+    }
 
     private static Type? Implementation(ServiceDescriptor descriptor) => descriptor.IsKeyedService
         ? descriptor.KeyedImplementationType ?? descriptor.KeyedImplementationInstance?.GetType()

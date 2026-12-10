@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Reflection;
 using System.Text.Json.Nodes;
 using Intelibill.Tests.Integration;
 using Microsoft.AspNetCore.Authorization;
@@ -13,7 +12,7 @@ namespace Intelibill.Licensing.Integration.Tests;
 /// a well-formed call by the route's caller, a malformed route value, bad and repeated typed query values, and for
 /// routes that take a body an empty body, malformed JSON, a wrong or missing media type and JSON that only some
 /// serializer settings accept. Provider routes are also called by an operator who holds every capability, so the
-/// body is judged after the authority check. Used only when recording; the recorded files then drive the replay.
+/// body is judged after the authority check. Built during replay to require coverage as well as when recording new cases.
 /// </summary>
 internal static class RouteBadInputCases
 {
@@ -198,7 +197,7 @@ internal static class RouteBadInputCases
     {
         var routeNames = endpoint.RoutePattern.Parameters.Select(parameter => parameter.Name)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var method = endpoint.Metadata.OfType<MethodInfo>().FirstOrDefault();
+        var method = EndpointMethods.Get(endpoint);
         return method?.GetParameters()
             .Where(parameter => parameter.Name is not null && !routeNames.Contains(parameter.Name))
             .Where(parameter => IsTypedQuery(parameter.ParameterType))
@@ -225,7 +224,7 @@ internal static class RouteBadInputCases
 
     private static string Group(RouteEndpoint endpoint)
     {
-        var type = endpoint.Metadata.OfType<MethodInfo>().FirstOrDefault()?.DeclaringType;
+        var type = EndpointMethods.Get(endpoint)?.DeclaringType;
         while (type?.DeclaringType is not null)
             type = type.DeclaringType;
         return type?.Name ?? "Unattributed";

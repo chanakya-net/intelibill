@@ -64,11 +64,12 @@ internal static class WireContractFiles
 /// Named golden answers for one scenario class, kept in <c>wire-contracts/&lt;folder&gt;/&lt;name&gt;.json</c>. Each
 /// test records its answers in order; the file is written once, when the class finishes in update mode.
 /// </summary>
-internal sealed class ScenarioGoldens(string name, string folder = "scenarios") : IAsyncDisposable
+internal sealed class ScenarioGoldens(string name, string folder = "scenarios", JsonObject? expected = null) : IAsyncDisposable
 {
     private readonly string _relative = Path.Combine(folder, name + ".json");
     private readonly SortedDictionary<string, JsonNode?> _recorded = new(StringComparer.Ordinal);
-    private JsonObject? _expected;
+    private JsonObject? _expected = expected;
+    private readonly HashSet<string> _matched = new(StringComparer.Ordinal);
 
     internal async Task MatchAsync(string caseName, HttpResponseMessage response) =>
         await MatchAsync(caseName, await WireResponseSnapshot.CaptureAsync(response));
@@ -94,22 +95,22 @@ internal sealed class ScenarioGoldens(string name, string folder = "scenarios") 
             $"No recorded answer for {caseName}. Run with {WireContractFiles.UpdateVariable}=1 to record it.");
         var difference = WireContractFiles.Difference(caseName, expected, actual);
         Assert.True(difference is null, difference);
+        Assert.True(_matched.Add(caseName), $"Case {caseName} matched twice.");
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (!WireContractFiles.Updating || _recorded.Count == 0)
+        if (!WireContractFiles.Updating)
+        {
+            _expected ??= await WireContractFiles.ReadAsync(_relative);
+            var missed = _expected.Select(pair => pair.Key).Except(_matched, StringComparer.Ordinal).Order(StringComparer.Ordinal);
+            Assert.Empty(missed);
             return;
-        var existing = File.Exists(WireContractFiles.PathOf(_relative))
-            ? await WireContractFiles.ReadAsync(_relative)
-            : new JsonObject();
-        var merged = new SortedDictionary<string, JsonNode?>(StringComparer.Ordinal);
-        foreach (var (key, value) in existing)
-            merged[key] = value?.DeepClone();
-        foreach (var (key, value) in _recorded)
-            merged[key] = value;
+        }
+
+        Assert.NotEmpty(_recorded);
         var content = new JsonObject();
-        foreach (var (key, value) in merged)
+        foreach (var (key, value) in _recorded)
             content[key] = value;
         await WireContractFiles.WriteAsync(_relative, content);
     }

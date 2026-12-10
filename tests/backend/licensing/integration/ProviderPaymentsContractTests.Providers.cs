@@ -9,7 +9,7 @@ public sealed partial class ProviderPaymentsContractTests
     [Fact]
     public async Task Provider_selection_and_routing_answer_the_platform_owner_as_recorded()
     {
-        await using var goldens = new ScenarioGoldens("PaymentProviders");
+        var goldens = recorded.PaymentProviders;
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(database,
             new BillingDelegationClock { Now = SimulatorPurchaseFixture.WholeSecondStart }, ProviderSwitchTests.Settings());
         using var owner = await fixture.Trial.Catalogue.SignInOwnerAsync();

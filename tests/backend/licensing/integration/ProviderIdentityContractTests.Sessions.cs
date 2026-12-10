@@ -10,7 +10,7 @@ public sealed partial class ProviderIdentityContractTests
     [Fact]
     public async Task Sign_in_refresh_and_reuse_answer_as_recorded()
     {
-        await using var goldens = new ScenarioGoldens("ProviderSignIn");
+        var goldens = recorded.ProviderSignIn;
         await using var console = await StartAsync();
         using var browser = console.Browser();
         console.Clock.Advance(TimeSpan.FromSeconds(30));
@@ -35,7 +35,7 @@ public sealed partial class ProviderIdentityContractTests
     [Fact]
     public async Task Sign_in_throttles_an_account_after_five_attempts_as_recorded()
     {
-        await using var goldens = new ScenarioGoldens("ProviderSignIn");
+        var goldens = recorded.ProviderSignIn;
         await using var console = await StartAsync();
         using var browser = console.Browser();
         var csrf = await CatalogueAdminFixture.ProofAsync(browser);
@@ -49,7 +49,7 @@ public sealed partial class ProviderIdentityContractTests
     [Fact]
     public async Task Device_sessions_and_sign_out_answer_as_recorded()
     {
-        await using var goldens = new ScenarioGoldens("ProviderSignIn");
+        var goldens = recorded.ProviderSignIn;
         await using var console = await StartAsync();
         using var current = await console.OwnerAsync();
         using var other = await console.OwnerAsync();
@@ -72,7 +72,7 @@ public sealed partial class ProviderIdentityContractTests
     [Fact]
     public async Task Sign_in_without_a_session_key_answers_as_recorded()
     {
-        await using var goldens = new ScenarioGoldens("ProviderSignIn");
+        var goldens = recorded.ProviderSignIn;
         await using var console = await StartAsync(sessions: false);
         using var browser = console.Browser();
 

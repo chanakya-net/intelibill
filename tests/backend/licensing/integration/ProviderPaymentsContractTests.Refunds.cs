@@ -7,7 +7,7 @@ public sealed partial class ProviderPaymentsContractTests
     [Fact]
     public async Task Refund_routes_answer_billing_as_recorded()
     {
-        await using var goldens = new ScenarioGoldens("ProviderRefunds");
+        var goldens = recorded.ProviderRefunds;
         await using var fixture = await RefundApprovalTests.StartAsync(database, Instant);
         var (package, request, _, _) = await RefundApprovalTests.RequestedAsync(fixture, 6000);
         using var billing = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);

@@ -54,6 +54,7 @@ public sealed class WolverineDispatchCancellationTests : IAsyncLifetime
 
     /// <summary><c>InvokeAsync</c> takes a 5 s default timeout; it does not apply to an inline (local) invocation.</summary>
     [Fact]
+    [Trait("Category", "Timing")]
     public async Task A_handler_slower_than_the_default_invoke_timeout_is_not_cut_off()
     {
         var client = _host.GetTestClient();
@@ -71,6 +72,7 @@ public sealed class WolverineDispatchCancellationTests : IAsyncLifetime
     /// one second here so the test does not wait a minute: a two-second handler still finishes.
     /// </summary>
     [Fact]
+    [Trait("Category", "Timing")]
     public async Task A_handler_slower_than_the_execution_timeout_is_not_cut_off()
     {
         await using var host = await ProbeHosts.StartAsync(services =>

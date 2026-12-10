@@ -67,10 +67,10 @@ public sealed partial class LicenceActionClassificationTests
     }
 
     // Keyed by the canonical path a caller addresses, so a route keeps its row whether it is a Minimal API
-    // mapping or an MVC action, and an attribute repeated on a controller and its action counts once.
+    // mapping or an MVC action. Each route must carry exactly one classification attribute.
     private static IEnumerable<string> DescribeRoute(RouteEndpoint route)
     {
-        var action = Assert.Single(route.Metadata.OfType<LicenceActionAttribute>().Select(item => item.Action).Distinct());
+        var action = Assert.Single(route.Metadata.OfType<LicenceActionAttribute>()).Action;
         var source = route.Metadata.GetMetadata<SuspensionAtSourceAttribute>() is { } atSource
             ? atSource.CheckRecovery ? "recover-then-source" : "source" : "request";
         var auth = route.Metadata.GetMetadata<IAllowAnonymous>() is null ? "protected" : "anonymous";

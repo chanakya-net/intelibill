@@ -31,6 +31,8 @@ public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture databa
         var groups = await ReadCasesAsync(allowEmpty: WireContractFiles.Updating);
         if (WireContractFiles.Updating)
             groups = await MergeNewCasesAsync(host, groups);
+        else
+            await RequireBuiltCasesAsync(host, groups);
 
         var differences = new List<string>();
         foreach (var (group, cases) in groups)
@@ -71,6 +73,18 @@ public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture databa
         var unknown = recorded.Keys.Where(route => !required.ContainsKey(route)).Order(StringComparer.Ordinal).ToArray();
         Assert.True(missing.Length == 0, $"{missing.Length} required cases are not recorded:\n" + string.Join('\n', missing.Take(40)));
         Assert.True(unknown.Length == 0, "Recorded cases for routes that no longer exist:\n" + string.Join('\n', unknown));
+    }
+
+    private static async Task RequireBuiltCasesAsync(ContractHost host, List<(string Group, List<JsonObject> Cases)> groups)
+    {
+        var services = host.Fixture.Api.Services;
+        var built = await RouteBadInputCases.BuildAsync(services.GetRequiredService<EndpointDataSource>(),
+            services.GetRequiredService<IAuthorizationPolicyProvider>());
+        var recorded = groups.SelectMany(group => group.Cases).Select(Key).ToHashSet(StringComparer.Ordinal);
+        var missing = built.Select(item => Key(item.Case)).Where(key => !recorded.Contains(key))
+            .Order(StringComparer.Ordinal).ToArray();
+        Assert.True(missing.Length == 0,
+            $"{missing.Length} built bad-input cases are not recorded:\n" + string.Join('\n', missing));
     }
 
     // Answers whose order or row version PostgreSQL decides: audit events recorded in the same instant and the

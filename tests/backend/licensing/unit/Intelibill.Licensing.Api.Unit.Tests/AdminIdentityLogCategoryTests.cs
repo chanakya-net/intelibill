@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Api.Payments;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -18,12 +19,14 @@ public sealed class AdminIdentityLogCategoryTests
         // Only the logger factory is read while a controller is constructed; the other collaborators are never touched.
         _ = new AdminInvitationController(null!, null!, null!, null!, loggers);
         _ = new AdminRecoveryController(null!, null!, null!, null!, loggers);
+        _ = new GatewayWebhookController(null!, loggers);
 
         Assert.Equal(
             [
                 "Intelibill.Licensing.Application.AdminIdentities.InviteAdminHandler",
                 "Intelibill.Licensing.Application.AdminIdentities.AcceptAdminInvitationHandler",
                 "Intelibill.Licensing.Application.AdminIdentities.AdminRecoveryHandler",
+                "Intelibill.Licensing.Application.Payments.ReceiveGatewayWebhookHandler",
             ],
             loggers.Categories);
     }

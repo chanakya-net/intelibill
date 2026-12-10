@@ -594,18 +594,28 @@ dev_commands = commands(deploy_jobs.fetch("dev"))
 assert(dev_commands.include?("needs.prepare_dev.outputs.images"), "Deploy the verified immutable digests")
 assert(dev_commands.include?("deploy-dev-release.sh"), "Use the tested Dev deploy helper")
 
+startup = YAML.load_file(File.join(root, ".github/workflows/build.yml")).fetch("jobs").fetch("backend").fetch("steps").find do |step|
+  step["run"].to_s.include?("test-licensing-startup-without-handlers.sh")
+end
+assert(startup && startup.fetch("if").include?("matrix.suite.name == 'licensing'"),
+       "Run the isolated missing-handler process check in the licensing backend job")
+
 # Tests, fixtures and scripts are named for the behaviour they check, never for a phase or slice code such as P04.
-phase_path = /(?<![A-Za-z0-9])[Pp]\d{2,4}(?![A-Za-z0-9])/
-phase_identifier = /(?<![A-Za-z0-9])[Pp]\d{2,4}(?![A-Za-z0-9])|(?<=[a-z0-9])P\d{2,4}(?=[A-Z_]|\z)/
+phase_path = /(?<![A-Za-z0-9])[Pp]0\d{1,3}(?![A-Za-z0-9])/
+phase_identifier = /(?<![A-Za-z0-9])[Pp]0\d{1,3}(?![A-Za-z0-9])|(?<=[a-z0-9])P0\d{1,3}(?=[A-Z_]|\z)/
 declaration = /
   ^\s*(?:\[[^\]]*\]\s*)*(?:public|internal|private|protected)\b[^=;{]*?\b
   (?:(?:class|record|struct|interface|enum)\s+(\w+)|(\w+)\s*(?:<[^>(]*>)?\s*\()
 /x
+assert(!"Latency_p95 P256".match?(phase_path), "Performance and curve names are not phase codes")
+assert("Tests.P04.cs".match?(phase_path), "The naming guard must still refuse zero-padded phase codes")
 tracked = Dir.chdir(root) { `git ls-files -z -- tests scripts .github/scripts`.split("\0") }
 assert(!tracked.empty?, "Naming check found no tracked test or script files")
 coded_paths = tracked.select { |path| path.match?(phase_path) }
 assert(coded_paths.empty?, "Name these for what they check, not a phase code: #{coded_paths.join(', ')}")
-test_sources = tracked.select { |path| path.start_with?("tests/") && path.end_with?(".cs") }
+test_sources = tracked.select do |path|
+  path.start_with?("tests/") && path.end_with?(".cs") && File.file?(File.join(root, path))
+end
 coded_identifiers = []
 test_sources.each do |path|
   File.foreach(File.join(root, path), encoding: "UTF-8").with_index(1) do |line, number|

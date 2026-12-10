@@ -14,9 +14,27 @@ namespace Intelibill.Licensing.Integration.Tests;
 /// invitations and recovery. Recorded in <c>wire-contracts/scenarios/Provider*.json</c>; refusals before the handler are
 /// in the bad-input and gate-order files.
 /// </summary>
-public sealed partial class ProviderIdentityContractTests(LicensingPostgreSqlFixture database)
-    : IClassFixture<LicensingPostgreSqlFixture>
+public sealed partial class ProviderIdentityContractTests(
+    LicensingPostgreSqlFixture database,
+    ProviderIdentityContractTests.Goldens recorded)
+    : IClassFixture<LicensingPostgreSqlFixture>, IClassFixture<ProviderIdentityContractTests.Goldens>
 {
+    public sealed class Goldens : IAsyncDisposable
+    {
+        internal ScenarioGoldens ProviderBootstrap { get; } = new("ProviderBootstrap");
+        internal ScenarioGoldens ProviderSignIn { get; } = new("ProviderSignIn");
+        internal ScenarioGoldens ProviderInvitations { get; } = new("ProviderInvitations");
+        internal ScenarioGoldens ProviderRecovery { get; } = new("ProviderRecovery");
+
+        public async ValueTask DisposeAsync()
+        {
+            await ProviderBootstrap.DisposeAsync();
+            await ProviderSignIn.DisposeAsync();
+            await ProviderInvitations.DisposeAsync();
+            await ProviderRecovery.DisposeAsync();
+        }
+    }
+
     private const string OwnerEmail = AdminRecoveryTests.OwnerEmail;
     private const string Password = "Fixture-golden-password-0001";
     private const string BootstrapPath = "/api/admin/auth/bootstrap";
@@ -26,7 +44,7 @@ public sealed partial class ProviderIdentityContractTests(LicensingPostgreSqlFix
     [Fact]
     public async Task Bootstrap_and_authenticator_enrollment_answer_as_recorded()
     {
-        await using var goldens = new ScenarioGoldens("ProviderBootstrap");
+        var goldens = recorded.ProviderBootstrap;
         var clock = new OwnerBootstrapTests.TestClock();
         var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync();
         await using var api = new LicensingApiFactory(runtime, clock: clock, settings: Settings());

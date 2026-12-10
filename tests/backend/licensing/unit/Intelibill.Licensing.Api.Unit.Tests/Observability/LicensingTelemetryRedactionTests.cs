@@ -20,6 +20,7 @@ namespace Intelibill.Licensing.Api.Unit.Tests.Observability;
 /// Licensing traces a request and the HTTP calls it makes without their query strings, headers or bodies: a sentinel in
 /// each reaches neither a span where an exporter would see it nor an activity a listener on every source sees.
 /// </summary>
+[Collection(ActivityCaptureTests.Name)]
 public sealed class LicensingTelemetryRedactionTests : IAsyncLifetime
 {
     private const string Sentinel = "SENTINEL-telemetry-3a90d5";

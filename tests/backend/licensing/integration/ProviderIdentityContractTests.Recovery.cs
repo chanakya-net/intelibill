@@ -11,7 +11,7 @@ public sealed partial class ProviderIdentityContractTests
     [Fact]
     public async Task Reviewed_reset_answers_as_recorded()
     {
-        await using var goldens = new ScenarioGoldens("ProviderRecovery");
+        var goldens = recorded.ProviderRecovery;
         await using var console = await StartAsync();
         using var owner = await console.OwnerAsync();
         await EnrollInviteeAsync(console, owner);
@@ -36,7 +36,7 @@ public sealed partial class ProviderIdentityContractTests
     [Fact]
     public async Task Recovery_codes_and_continuation_answer_as_recorded()
     {
-        await using var goldens = new ScenarioGoldens("ProviderRecovery");
+        var goldens = recorded.ProviderRecovery;
         await using var console = await StartAsync();
         using var recovering = console.Browser();
         var proof = await CatalogueAdminFixture.ProofAsync(recovering);

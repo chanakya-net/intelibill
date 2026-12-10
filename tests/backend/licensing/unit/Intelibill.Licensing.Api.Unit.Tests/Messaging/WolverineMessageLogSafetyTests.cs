@@ -20,6 +20,7 @@ namespace Intelibill.Licensing.Api.Unit.Tests.Messaging;
 /// (Wolverine's own failure log nor the safe error middleware's) nor a span the exporter sees, nor any activity a
 /// listener on every source sees.
 /// </summary>
+[Collection(ActivityCaptureTests.Name)]
 public sealed class WolverineMessageLogSafetyTests : IAsyncLifetime
 {
     private readonly CapturingSink _sink = new();

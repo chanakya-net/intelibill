@@ -28,7 +28,7 @@ internal static class RequestBodyShapes
 
     internal static IEnumerable<(string Name, string Body)> For(RouteEndpoint endpoint)
     {
-        if (endpoint.Metadata.OfType<MethodInfo>().FirstOrDefault() is not { } handler
+        if (EndpointMethods.Get(endpoint) is not { } handler
             || RequestType(handler) is not { } type)
             yield break;
         var properties = Properties(type).ToArray();

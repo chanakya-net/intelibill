@@ -21,6 +21,7 @@ namespace Intelibill.Licensing.Integration.Tests;
 /// nor an activity a listener on every source sees. Each request names its own trace through <c>traceparent</c>, so
 /// spans of other tests' hosts in this process are left out.
 /// </summary>
+[Collection(ActivityCaptureTests.Name)]
 public sealed class LicensingLogSafetyTests(LicensingPostgreSqlFixture database, ITestOutputHelper output)
     : IClassFixture<LicensingPostgreSqlFixture>
 {

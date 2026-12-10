@@ -9,7 +9,7 @@ public sealed partial class ProviderIdentityContractTests
     [Fact]
     public async Task Invitations_answer_as_recorded()
     {
-        await using var goldens = new ScenarioGoldens("ProviderInvitations");
+        var goldens = recorded.ProviderInvitations;
         await using var console = await StartAsync();
         using var owner = await console.OwnerAsync();
 

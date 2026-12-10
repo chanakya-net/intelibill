@@ -68,6 +68,7 @@ public sealed class TwoHostsGeneratedHandlersTests(LicensingPostgreSqlFixture da
             Console.SetError(standardError);
         }
 
+        started.Stop();
         // The workers that started before Wolverine refused are cancelled while the half-started host is disposed.
         await Record.ExceptionAsync(() => api.DisposeAsync().AsTask());
 

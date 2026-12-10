@@ -117,9 +117,8 @@ public sealed partial class LicensingErrorCatalogueTests
 
         var literals = Directory.EnumerateFiles(sources, "*.cs", SearchOption.AllDirectories)
             .Where(file => !file.StartsWith(catalogue, StringComparison.Ordinal) && !IsBuildOutput(file))
-            .SelectMany(file => File.ReadLines(file).Select((line, index) => (file, line, number: index + 1)))
-            .Where(entry => ErrorDefinition().IsMatch(entry.line))
-            .Select(entry => $"{Path.GetRelativePath(sources, entry.file)}:{entry.number}");
+            .Where(file => ErrorDefinition().IsMatch(File.ReadAllText(file)))
+            .Select(file => Path.GetRelativePath(sources, file));
 
         Assert.Empty(literals);
     }

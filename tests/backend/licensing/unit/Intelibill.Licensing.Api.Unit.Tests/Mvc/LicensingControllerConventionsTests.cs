@@ -1,3 +1,16 @@
+using System.Text.RegularExpressions;
+using Intelibill.Licensing.Api.AdminIdentities;
+using Intelibill.Licensing.Api.Bootstrap;
+using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Bootstrap;
+using Intelibill.Licensing.Application.Notifications;
+using Intelibill.Licensing.Infrastructure.Billing;
+using Intelibill.Licensing.Infrastructure.Entitlements;
+using Intelibill.Licensing.Infrastructure.Notifications;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Wolverine;
 using System.Reflection;
 using Intelibill.Licensing.Api.Mvc;
 using Microsoft.AspNetCore.Http;
@@ -9,7 +22,8 @@ namespace Intelibill.Licensing.Api.Unit.Tests.Mvc;
 
 /// <summary>
 /// Every licensing controller keeps the shape that makes it answer like the Minimal API endpoint it replaced
-/// (conversion rules 5 and 6): no <c>[ApiController]</c>; every value parameter bound explicitly from the route, query
+/// (licensing architecture: bad input and JSON options): no <c>[ApiController]</c>; each value binds explicitly
+/// from the route, query
 /// or a header and of a type <see cref="MinimalApiValueParser"/> parses; a JSON body only on an action that consumes
 /// <c>application/json</c> (as a Minimal API body's accepts metadata does, during endpoint selection); and an
 /// <see cref="IResult"/> answer, which serializes with the Minimal API JSON options.
@@ -26,7 +40,15 @@ public sealed class LicensingControllerConventionsTests
         .ToArray();
 
     /// <summary>Data access stays in the handler, behind the message: a controller only reads the request and dispatches.</summary>
-    private static readonly string[] DataAccessSuffixes = ["Store", "Repository", "DbContext", "UnitOfWork"];
+    // Budgets may read storage at an existing request gate; admitting another dependency requires an explicit review.
+    private static readonly Type[] AllowedDependencies =
+    [
+        typeof(IMessageBus), typeof(AdminAccessTokens), typeof(AdminSignInHttp), typeof(BillingContactVerificationPage),
+        typeof(BootstrapRequestGate), typeof(IAdminSignInBudget), typeof(IAntiforgery), typeof(IBootstrapSecrets),
+        typeof(IContactProofBudget), typeof(IHostEnvironment), typeof(ILoggerFactory), typeof(IShopAffiliationDeliveryVerifier),
+        typeof(ITrialDeliveryVerifier), typeof(InvitationRequestGate), typeof(LicensingEntitlementTransport),
+        typeof(MfaEnrollmentGate), typeof(TimeProvider),
+    ];
 
     [Fact]
     public void Controllers_are_sealed_and_answer_bad_input_themselves()
@@ -52,8 +74,8 @@ public sealed class LicensingControllerConventionsTests
             Assert.Empty(bound);
             Assert.Null(controller.GetCustomAttribute<BindPropertiesAttribute>());
             var dependencies = controller.GetConstructors().SelectMany(constructor => constructor.GetParameters())
-                .Select(parameter => parameter.ParameterType.Name);
-            Assert.DoesNotContain(dependencies, name => DataAccessSuffixes.Any(suffix => name.EndsWith(suffix, StringComparison.Ordinal)));
+                .Select(parameter => parameter.ParameterType);
+            Assert.All(dependencies, dependency => Assert.Contains(dependency, AllowedDependencies));
         });
     }
 
@@ -62,8 +84,8 @@ public sealed class LicensingControllerConventionsTests
     {
         var problems = Actions().SelectMany(action => action.GetParameters()
                 .Where(parameter => parameter.GetCustomAttribute<FromRouteAttribute>() is not null)
-                .Where(parameter => !Template(action).Contains("{" + (parameter.GetCustomAttribute<FromRouteAttribute>()!.Name
-                    ?? parameter.Name), StringComparison.Ordinal))
+                .Where(parameter => !Regex.IsMatch(Template(action), @"\{\*{0,2}" + Regex.Escape(
+                    parameter.GetCustomAttribute<FromRouteAttribute>()!.Name ?? parameter.Name!) + @"(?=[:?}=])"))
                 .Select(parameter => $"{action.DeclaringType!.Name}.{action.Name}({parameter.Name})"))
             .ToArray();
 

@@ -65,6 +65,11 @@ expect 'merchant contracts' backend_suites "[${merchant_suite}]" \
 expect 'merchant contracts' merchant_web true tests/contracts/offline-invoice-document-v3.json
 expect 'merchant contracts' admin_web false tests/contracts/offline-invoice-document-v3.json
 
+expect 'linked observability capture' backend_suites "${merchant_and_licensing_suites}" \
+  tests/backend/shared/CapturingSpans.cs
+expect 'isolated licensing startup check' backend_suites "${all_suites}" \
+  .github/scripts/test-licensing-startup-without-handlers.sh
+
 # A web change runs that web app and no backend.
 merchant_web_change=src/frontend/intelibill/src/app/app.ts
 expect 'merchant web' merchant_web true "${merchant_web_change}"

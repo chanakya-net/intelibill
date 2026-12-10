@@ -64,6 +64,8 @@ public sealed class WriteAfterDisconnectTests(LicensingPostgreSqlFixture databas
         using var retried = await RefundRequestTests.PostRefundAsync(client, purchase.Account, body);
         Assert.Equal(HttpStatusCode.OK, retried.StatusCode);
         Assert.Equal(1L, await fixture.CountAsync("refund_requests"));
+        // A replay returns 200 too; a second store write proves this retry created the request.
+        Assert.Equal(2, cut.WriteCalls);
     }
 
     [Fact]

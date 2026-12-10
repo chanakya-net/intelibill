@@ -44,6 +44,5 @@ public sealed class IdentityMessageTextTests
 
         Assert.Equal(name, message.GetType().Name);
         Assert.Equal(name, text);
-        Assert.DoesNotContain(Secret, text, StringComparison.Ordinal);
     }
 }

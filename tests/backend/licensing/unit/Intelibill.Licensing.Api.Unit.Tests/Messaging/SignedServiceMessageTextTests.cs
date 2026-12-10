@@ -65,7 +65,6 @@ public sealed class SignedServiceMessageTextTests
 
         Assert.Equal(name, message.GetType().Name);
         Assert.Equal(name, text);
-        Assert.DoesNotContain(Secret, text, StringComparison.Ordinal);
     }
 
     private static T Body<T>() where T : class => CanaryBodies.Create<T>(Secret);

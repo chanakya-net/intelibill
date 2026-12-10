@@ -8,12 +8,23 @@ namespace Intelibill.Licensing.Integration.Tests;
 /// authority check, and a route whose storage is unavailable. Recorded in
 /// <c>wire-contracts/scenarios/ProviderBoundary.json</c>.
 /// </summary>
-public sealed class ProviderBoundaryContractTests
+public sealed class ProviderBoundaryContractTests(ProviderBoundaryContractTests.Goldens recorded)
+    : IClassFixture<ProviderBoundaryContractTests.Goldens>
 {
+    public sealed class Goldens : IAsyncDisposable
+    {
+        internal ScenarioGoldens ProviderBoundary { get; } = new("ProviderBoundary");
+
+        public async ValueTask DisposeAsync()
+        {
+            await ProviderBoundary.DisposeAsync();
+        }
+    }
+
     [Fact]
     public async Task A_request_outside_the_console_authority_answers_as_recorded()
     {
-        await using var goldens = new ScenarioGoldens("ProviderBoundary");
+        var goldens = recorded.ProviderBoundary;
         await using var api = DispatchHosts.Licensing(settings: new Dictionary<string, string?>
         {
             ["AdminConsole:PrivateOrigin"] = "https://admin-private.licensing.test",
@@ -28,7 +39,7 @@ public sealed class ProviderBoundaryContractTests
     [Fact]
     public async Task Unavailable_provider_storage_answers_as_recorded()
     {
-        await using var goldens = new ScenarioGoldens("ProviderBoundary");
+        var goldens = recorded.ProviderBoundary;
         var store = AccountStatusFailuresRunOnceTests.ThrowingStatusStore.Create(
             new NpgsqlException("fixture transient failure", new TimeoutException()));
         await using var api = DispatchHosts.Licensing(services => services.AddScoped(_ => store));

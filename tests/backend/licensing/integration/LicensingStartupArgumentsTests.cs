@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 
@@ -20,6 +19,7 @@ public sealed class LicensingStartupArgumentsTests
     public async Task Bootstrap_admin_runs_before_the_JasperFx_command_line(string jasperFxCommand)
     {
         var outcome = await LicensingApiProcess.RunAsync(
+
             ["bootstrap-admin", jasperFxCommand],
             new Dictionary<string, string> { ["DOTNET_ENVIRONMENT"] = "Development" });
 
@@ -31,18 +31,52 @@ public sealed class LicensingStartupArgumentsTests
     [Fact]
     public async Task A_development_start_with_urls_serves_requests()
     {
-        var origin = $"http://127.0.0.1:{FreePort().ToString(CultureInfo.InvariantCulture)}";
-        await using var api = LicensingApiProcess.Start(["--urls", origin], DispatchHosts.ProcessEnvironment("Development"));
-        using var client = new HttpClient { BaseAddress = new Uri(origin) };
+        Assert.SkipUnless(Socket.OSSupportsUnixDomainSockets, "The process probe needs Unix domain sockets.");
+        var directory = Directory.CreateTempSubdirectory("intelibill-urls-");
+        try
+        {
+            var socket = Path.Combine(directory.FullName, "http.sock");
+            await using var api = LicensingApiProcess.Start(
+                ["--urls", "http://unix:" + socket],
+                DispatchHosts.ProcessEnvironment("Development"));
+            using var handler = new SocketsHttpHandler
+            {
+                ConnectCallback = (_, ct) => ConnectAsync(socket, ct),
+            };
+            using var client = new HttpClient(handler) { BaseAddress = new Uri("http://localhost") };
 
-        var live = await WaitForLiveAsync(api, client);
-        var outcome = await api.StopAsync();
+            var live = await WaitForLiveAsync(api, client);
+            var outcome = await api.StopAsync();
 
-        Assert.True(live == HttpStatusCode.OK, $"live: {live}\n{outcome.Errors}");
-        Assert.DoesNotContain("Licensing host failed", outcome.Errors, StringComparison.Ordinal);
+            Assert.True(live == HttpStatusCode.OK, $"live: {live}\n{outcome.Errors}");
+            Assert.DoesNotContain("Licensing host failed", outcome.Errors, StringComparison.Ordinal);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 
-    private static async Task<HttpStatusCode?> WaitForLiveAsync(LicensingApiProcess.Running api, HttpClient client)
+    private static async ValueTask<Stream> ConnectAsync(
+        string path,
+        CancellationToken ct)
+    {
+        var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        try
+        {
+            await socket.ConnectAsync(new UnixDomainSocketEndPoint(path), ct);
+            return new NetworkStream(socket, ownsSocket: true);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+    }
+
+    private static async Task<HttpStatusCode?> WaitForLiveAsync(
+        LicensingApiProcess.Running api,
+        HttpClient client)
     {
         for (var attempt = 0; attempt < 240 && !api.HasExited; attempt++)
         {
@@ -60,10 +94,4 @@ public sealed class LicensingStartupArgumentsTests
         return null;
     }
 
-    private static int FreePort()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
-    }
 }
