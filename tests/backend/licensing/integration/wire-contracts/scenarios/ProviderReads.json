@@ -1,0 +1,1956 @@
+{
+  "billing access-attention": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Provider",
+      "evaluatedAt": "{instant}",
+      "allowedKinds": [
+        "PendingCapacity",
+        "StaleAcknowledgement",
+        "DeliveryDeadLetter"
+      ],
+      "selection": {
+        "accountId": null,
+        "kind": null,
+        "itemId": null,
+        "endingWithinMinutes": null,
+        "ackAgeMinutes": null
+      },
+      "counts": {
+        "total": 1,
+        "endingException": 0,
+        "pendingCapacity": 0,
+        "staleAcknowledgement": 1,
+        "deliveryDeadLetter": 0,
+        "reviewedRecovery": 0
+      },
+      "items": [
+        {
+          "itemKind": "StaleAcknowledgement",
+          "subKind": "OrdinarySnapshotPending",
+          "itemId": "{guid1}",
+          "accountId": "{guid2}",
+          "shopId": "{guid3}",
+          "affiliationId": "{guid4}",
+          "termId": null,
+          "affectedShopCount": 1,
+          "sourceAt": "{instant}",
+          "expiresAt": null,
+          "status": "Pending",
+          "detail": null,
+          "actorGuidance": null,
+          "freshness": {
+            "savedState": "SavedPendingAcknowledgement",
+            "savedAccountRevision": 1,
+            "savedShopRevision": 1,
+            "savedAt": "{instant}",
+            "appliedAccountRevision": null,
+            "appliedShopRevision": null,
+            "merchantAppliedAt": null
+          },
+          "delivery": {
+            "eventId": "{guid1}",
+            "messageKind": "Snapshot",
+            "outboxStatus": "Pending",
+            "failureCode": null,
+            "attempts": 0,
+            "generation": null
+          },
+          "permit": null,
+          "recovery": null,
+          "action": {
+            "kind": "InspectShopTimeline",
+            "accountId": "{guid2}",
+            "shopId": "{guid3}",
+            "termId": null,
+            "exceptionId": null,
+            "transferId": null,
+            "caseId": null,
+            "recoveryId": null,
+            "focus": null
+          }
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "billing access-attention limit-0": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "billing access-attention unknown-cursor": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "billing finance-attention": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Provider",
+      "accountId": null,
+      "kind": null,
+      "evaluatedAt": "{instant}",
+      "invoiceIssuancePolicy": {
+        "status": "NotConfigured",
+        "targetDuration": null
+      },
+      "counts": {
+        "total": 0,
+        "unknownCapture": 0,
+        "unmatchedMoney": 0,
+        "refundAttention": 0,
+        "missingInvoice": 0
+      },
+      "items": [],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "billing finance-attention limit-0": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "billing lookup accounts": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": null,
+      "items": [
+        {
+          "id": "{guid1}",
+          "name": "Status Fixture Payer",
+          "reference": "ACC-{reference}",
+          "amountPaise": null,
+          "currency": null,
+          "createdAt": null,
+          "state": null
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": true
+  },
+  "billing lookup accounts denied-purpose": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Reporting.AccessDenied",
+      "title": "Only Support, Billing, Licensing Manager or Security administrators can read access reporting.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true
+  },
+  "billing lookup accounts unknown-cursor": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "billing lookup descriptors": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [
+        {
+          "accountId": "{guid1}",
+          "accountName": "Status Fixture Payer",
+          "accountReference": "ACC-{reference}",
+          "orderId": null,
+          "orderName": null,
+          "orderReference": null
+        }
+      ]
+    },
+    "compactJson": true
+  },
+  "billing lookup descriptors too-many": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "billing lookup orders": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "items": [],
+      "nextCursor": null
+    },
+    "compactJson": true
+  },
+  "billing lookup shops": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Reporting.AccessDenied",
+      "title": "Only Support, Billing, Licensing Manager or Security administrators can read access reporting.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true
+  },
+  "billing money": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Provider",
+      "accountId": null,
+      "currency": "INR",
+      "from": "{instant}",
+      "to": "{instant}",
+      "evaluatedAt": "{instant}",
+      "summary": {
+        "verifiedGross": {
+          "amountPaise": "0",
+          "count": 0
+        },
+        "confirmedRefunds": {
+          "amountPaise": "0",
+          "count": 0
+        },
+        "netConfirmed": {
+          "amountPaise": "0"
+        },
+        "bankSettlement": {
+          "status": "Unavailable",
+          "amountPaise": null,
+          "reason": "NoSettlementEvidence"
+        },
+        "uncertainRefunds": [],
+        "unpaidOrders": {
+          "count": 0,
+          "amountPaise": "0",
+          "byStatus": []
+        },
+        "forecast": {
+          "basis": "IfOpenOrdersPaidInFull",
+          "count": 0,
+          "amountPaise": "0"
+        }
+      },
+      "items": [],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "billing money limit-0": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "billing money limit-101": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "billing money unknown-cursor": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "billing overview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Account",
+      "accountId": "{guid1}",
+      "shopId": null,
+      "evaluatedAt": "{instant}",
+      "partitions": [
+        "Access",
+        "Commercial",
+        "Finance",
+        "Closures",
+        "Propagation"
+      ],
+      "account": {
+        "blocked": false
+      },
+      "items": [
+        {
+          "shopId": "{guid2}",
+          "shopName": "Status Fixture Shop",
+          "trading": "Allowed",
+          "blockedBy": [],
+          "access": {
+            "state": "Active",
+            "basis": "Paid",
+            "evidenceState": "Complete",
+            "termId": "{guid3}",
+            "timeZone": "Asia/Kolkata",
+            "startsAt": "{instant}",
+            "paidThrough": "{instant}",
+            "graceEndsAt": null,
+            "accessEndsAt": "{instant}",
+            "graceBoundary": "Computed",
+            "revision": {
+              "source": "paid",
+              "termId": "{guid3}",
+              "cancellationId": "{guid4}",
+              "cancellationRevision": 1,
+              "decisions": [
+                {
+                  "source": "scheduled-change",
+                  "id": "{guid4}",
+                  "revision": 1
+                }
+              ]
+            },
+            "nextChange": {
+              "at": "{instant}",
+              "causes": [
+                "AgreementChanges"
+              ],
+              "stateAfter": "Expired",
+              "basisAfter": "Paid"
+            },
+            "commercial": {
+              "pricePaise": 149900,
+              "currency": "INR",
+              "planVersionId": null
+            }
+          },
+          "closure": {
+            "state": "Open",
+            "closureId": null,
+            "closedAt": null
+          },
+          "propagation": {
+            "state": "Pending",
+            "delivery": "Queued",
+            "desiredAccountRevision": 1,
+            "desiredShopRevision": 1,
+            "sourceVerifiedAt": "{instant}",
+            "acknowledgedAccountRevision": null,
+            "acknowledgedShopRevision": null,
+            "merchantAppliedAt": null,
+            "attention": null,
+            "enforcementActivatedAt": null
+          }
+        },
+        {
+          "shopId": "{guid5}",
+          "shopName": "Status Fixture Shop",
+          "trading": "Allowed",
+          "blockedBy": [],
+          "access": {
+            "state": "Active",
+            "basis": "Paid",
+            "evidenceState": "Complete",
+            "termId": "{guid6}",
+            "timeZone": "Asia/Kolkata",
+            "startsAt": "{instant}",
+            "paidThrough": "{instant}",
+            "graceEndsAt": "{instant}",
+            "accessEndsAt": "{instant}",
+            "graceBoundary": "Computed",
+            "revision": {
+              "source": "paid",
+              "termId": "{guid6}",
+              "decisions": []
+            },
+            "nextChange": {
+              "at": "{instant}",
+              "causes": [
+                "PaidThroughEnds"
+              ],
+              "stateAfter": "Grace",
+              "basisAfter": "Paid"
+            },
+            "commercial": {
+              "pricePaise": 149900,
+              "currency": "INR",
+              "planVersionId": null
+            }
+          },
+          "closure": {
+            "state": "Open",
+            "closureId": null,
+            "closedAt": null
+          }
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "billing overview limit-0": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "billing overview limit-1": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Account",
+      "accountId": "{guid1}",
+      "shopId": null,
+      "evaluatedAt": "{instant}",
+      "partitions": [
+        "Access",
+        "Commercial",
+        "Finance",
+        "Closures",
+        "Propagation"
+      ],
+      "account": {
+        "blocked": false
+      },
+      "items": [
+        {
+          "shopId": "{guid2}",
+          "shopName": "Status Fixture Shop",
+          "trading": "Allowed",
+          "blockedBy": [],
+          "access": {
+            "state": "Active",
+            "basis": "Paid",
+            "evidenceState": "Complete",
+            "termId": "{guid3}",
+            "timeZone": "Asia/Kolkata",
+            "startsAt": "{instant}",
+            "paidThrough": "{instant}",
+            "graceEndsAt": null,
+            "accessEndsAt": "{instant}",
+            "graceBoundary": "Computed",
+            "revision": {
+              "source": "paid",
+              "termId": "{guid3}",
+              "cancellationId": "{guid4}",
+              "cancellationRevision": 1,
+              "decisions": [
+                {
+                  "source": "scheduled-change",
+                  "id": "{guid4}",
+                  "revision": 1
+                }
+              ]
+            },
+            "nextChange": {
+              "at": "{instant}",
+              "causes": [
+                "AgreementChanges"
+              ],
+              "stateAfter": "Expired",
+              "basisAfter": "Paid"
+            },
+            "commercial": {
+              "pricePaise": 149900,
+              "currency": "INR",
+              "planVersionId": null
+            }
+          },
+          "closure": {
+            "state": "Open",
+            "closureId": null,
+            "closedAt": null
+          },
+          "propagation": {
+            "state": "Pending",
+            "delivery": "Queued",
+            "desiredAccountRevision": 1,
+            "desiredShopRevision": 1,
+            "sourceVerifiedAt": "{instant}",
+            "acknowledgedAccountRevision": null,
+            "acknowledgedShopRevision": null,
+            "merchantAppliedAt": null,
+            "attention": null,
+            "enforcementActivatedAt": null
+          }
+        }
+      ],
+      "nextCursor": "{cursor}"
+    },
+    "compactJson": false
+  },
+  "billing overview limit-101": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "billing overview next-page": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Account",
+      "accountId": "{guid1}",
+      "shopId": null,
+      "evaluatedAt": "{instant}",
+      "partitions": [
+        "Access",
+        "Commercial",
+        "Finance",
+        "Closures",
+        "Propagation"
+      ],
+      "account": {
+        "blocked": false
+      },
+      "items": [
+        {
+          "shopId": "{guid2}",
+          "shopName": "Status Fixture Shop",
+          "trading": "Allowed",
+          "blockedBy": [],
+          "access": {
+            "state": "Active",
+            "basis": "Paid",
+            "evidenceState": "Complete",
+            "termId": "{guid3}",
+            "timeZone": "Asia/Kolkata",
+            "startsAt": "{instant}",
+            "paidThrough": "{instant}",
+            "graceEndsAt": "{instant}",
+            "accessEndsAt": "{instant}",
+            "graceBoundary": "Computed",
+            "revision": {
+              "source": "paid",
+              "termId": "{guid3}",
+              "decisions": []
+            },
+            "nextChange": {
+              "at": "{instant}",
+              "causes": [
+                "PaidThroughEnds"
+              ],
+              "stateAfter": "Grace",
+              "basisAfter": "Paid"
+            },
+            "commercial": {
+              "pricePaise": 149900,
+              "currency": "INR",
+              "planVersionId": null
+            }
+          },
+          "closure": {
+            "state": "Open",
+            "closureId": null,
+            "closedAt": null
+          }
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "billing overview shop": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Shop",
+      "accountId": "{guid1}",
+      "shopId": "{guid2}",
+      "evaluatedAt": "{instant}",
+      "partitions": [
+        "Access",
+        "Commercial",
+        "Finance",
+        "Closures",
+        "Propagation"
+      ],
+      "account": {
+        "blocked": false
+      },
+      "items": [
+        {
+          "shopId": "{guid2}",
+          "shopName": "Status Fixture Shop",
+          "trading": "Allowed",
+          "blockedBy": [],
+          "access": {
+            "state": "Active",
+            "basis": "Paid",
+            "evidenceState": "Complete",
+            "termId": "{guid3}",
+            "timeZone": "Asia/Kolkata",
+            "startsAt": "{instant}",
+            "paidThrough": "{instant}",
+            "graceEndsAt": null,
+            "accessEndsAt": "{instant}",
+            "graceBoundary": "Computed",
+            "revision": {
+              "source": "paid",
+              "termId": "{guid3}",
+              "cancellationId": "{guid4}",
+              "cancellationRevision": 1,
+              "decisions": [
+                {
+                  "source": "scheduled-change",
+                  "id": "{guid4}",
+                  "revision": 1
+                }
+              ]
+            },
+            "nextChange": {
+              "at": "{instant}",
+              "causes": [
+                "AgreementChanges"
+              ],
+              "stateAfter": "Expired",
+              "basisAfter": "Paid"
+            },
+            "commercial": {
+              "pricePaise": 149900,
+              "currency": "INR",
+              "planVersionId": null
+            }
+          },
+          "closure": {
+            "state": "Open",
+            "closureId": null,
+            "closedAt": null
+          },
+          "propagation": {
+            "state": "Pending",
+            "delivery": "Queued",
+            "desiredAccountRevision": 1,
+            "desiredShopRevision": 1,
+            "sourceVerifiedAt": "{instant}",
+            "acknowledgedAccountRevision": null,
+            "acknowledgedShopRevision": null,
+            "merchantAppliedAt": null,
+            "attention": null,
+            "enforcementActivatedAt": null
+          }
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "billing overview unknown-cursor": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "billing timeline": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Account",
+      "accountId": "{guid1}",
+      "shopId": null,
+      "evaluatedAt": "{instant}",
+      "partitions": [
+        "Access",
+        "Commercial",
+        "Finance",
+        "Closures",
+        "Propagation"
+      ],
+      "items": [
+        {
+          "family": "Commercial",
+          "kind": "CancellationScheduled",
+          "sourceId": "{guid2}",
+          "recordedAt": "{instant}",
+          "effectiveAt": "{instant}",
+          "endsAt": null,
+          "previousEndsAt": null,
+          "scope": "Shop",
+          "shopIds": [
+            "{guid3}"
+          ],
+          "revisionSource": "scheduled-change",
+          "revision": 1,
+          "termId": "{guid4}"
+        },
+        {
+          "family": "Commercial",
+          "kind": "PaidTermRecorded",
+          "sourceId": "{guid5}",
+          "recordedAt": "{instant}",
+          "effectiveAt": "{instant}",
+          "endsAt": "{instant}",
+          "previousEndsAt": null,
+          "scope": "Shop",
+          "shopIds": [
+            "{guid6}"
+          ],
+          "revisionSource": "term-id",
+          "revision": null,
+          "termId": "{guid5}",
+          "commercial": {
+            "pricePaise": 149900,
+            "currency": "INR"
+          }
+        },
+        {
+          "family": "Commercial",
+          "kind": "PaidTermRecorded",
+          "sourceId": "{guid4}",
+          "recordedAt": "{instant}",
+          "effectiveAt": "{instant}",
+          "endsAt": "{instant}",
+          "previousEndsAt": null,
+          "scope": "Shop",
+          "shopIds": [
+            "{guid3}"
+          ],
+          "revisionSource": "term-id",
+          "revision": null,
+          "termId": "{guid4}",
+          "commercial": {
+            "pricePaise": 149900,
+            "currency": "INR"
+          }
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "billing timeline limit-1": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Account",
+      "accountId": "{guid1}",
+      "shopId": null,
+      "evaluatedAt": "{instant}",
+      "partitions": [
+        "Access",
+        "Commercial",
+        "Finance",
+        "Closures",
+        "Propagation"
+      ],
+      "items": [
+        {
+          "family": "Commercial",
+          "kind": "CancellationScheduled",
+          "sourceId": "{guid2}",
+          "recordedAt": "{instant}",
+          "effectiveAt": "{instant}",
+          "endsAt": null,
+          "previousEndsAt": null,
+          "scope": "Shop",
+          "shopIds": [
+            "{guid3}"
+          ],
+          "revisionSource": "scheduled-change",
+          "revision": 1,
+          "termId": "{guid4}"
+        }
+      ],
+      "nextCursor": "{cursor}"
+    },
+    "compactJson": false
+  },
+  "billing timeline next-page": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Account",
+      "accountId": "{guid1}",
+      "shopId": null,
+      "evaluatedAt": "{instant}",
+      "partitions": [
+        "Access",
+        "Commercial",
+        "Finance",
+        "Closures",
+        "Propagation"
+      ],
+      "items": [
+        {
+          "family": "Commercial",
+          "kind": "PaidTermRecorded",
+          "sourceId": "{guid2}",
+          "recordedAt": "{instant}",
+          "effectiveAt": "{instant}",
+          "endsAt": "{instant}",
+          "previousEndsAt": null,
+          "scope": "Shop",
+          "shopIds": [
+            "{guid3}"
+          ],
+          "revisionSource": "term-id",
+          "revision": null,
+          "termId": "{guid2}",
+          "commercial": {
+            "pricePaise": 149900,
+            "currency": "INR"
+          }
+        }
+      ],
+      "nextCursor": "{cursor}"
+    },
+    "compactJson": false
+  },
+  "billing timeline unknown-cursor": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "manager access-attention": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Provider",
+      "evaluatedAt": "{instant}",
+      "allowedKinds": [
+        "EndingException",
+        "PendingCapacity",
+        "StaleAcknowledgement",
+        "DeliveryDeadLetter"
+      ],
+      "selection": {
+        "accountId": null,
+        "kind": null,
+        "itemId": null,
+        "endingWithinMinutes": null,
+        "ackAgeMinutes": null
+      },
+      "counts": {
+        "total": 1,
+        "endingException": 0,
+        "pendingCapacity": 0,
+        "staleAcknowledgement": 1,
+        "deliveryDeadLetter": 0,
+        "reviewedRecovery": 0
+      },
+      "items": [
+        {
+          "itemKind": "StaleAcknowledgement",
+          "subKind": "OrdinarySnapshotPending",
+          "itemId": "{guid1}",
+          "accountId": "{guid2}",
+          "shopId": "{guid3}",
+          "affiliationId": "{guid4}",
+          "termId": null,
+          "affectedShopCount": 1,
+          "sourceAt": "{instant}",
+          "expiresAt": null,
+          "status": "Pending",
+          "detail": null,
+          "actorGuidance": null,
+          "freshness": {
+            "savedState": "SavedPendingAcknowledgement",
+            "savedAccountRevision": 1,
+            "savedShopRevision": 1,
+            "savedAt": "{instant}",
+            "appliedAccountRevision": null,
+            "appliedShopRevision": null,
+            "merchantAppliedAt": null
+          },
+          "delivery": {
+            "eventId": "{guid1}",
+            "messageKind": "Snapshot",
+            "outboxStatus": "Pending",
+            "failureCode": null,
+            "attempts": 0,
+            "generation": null
+          },
+          "permit": {
+            "observationState": "Unavailable",
+            "devices": 0,
+            "outstandingPermits": 0,
+            "knownPermitEnd": null,
+            "lastContactAt": null,
+            "lastSynchronizedAt": null,
+            "lastPermitIssuedAt": null,
+            "authorityVerifiedAt": null,
+            "accountRevision": null,
+            "shopRevision": null,
+            "disconnectedQueues": "Unavailable"
+          },
+          "recovery": null,
+          "action": {
+            "kind": "InspectShopTimeline",
+            "accountId": "{guid2}",
+            "shopId": "{guid3}",
+            "termId": null,
+            "exceptionId": null,
+            "transferId": null,
+            "caseId": null,
+            "recoveryId": null,
+            "focus": null
+          }
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "manager access-attention limit-0": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "manager access-attention unknown-cursor": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "manager cancellation": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "termId": "{guid2}",
+      "version": 1,
+      "changeId": "{guid3}",
+      "effectiveAt": "{instant}",
+      "policyVersion": "term-boundary/1",
+      "timeZone": "Asia/Kolkata",
+      "basis": "Paid",
+      "commercial": {
+        "pricePaise": 149900,
+        "currency": "INR",
+        "planVersionId": null
+      },
+      "sourceHash": null,
+      "affectedShopSetHash": "{hash}",
+      "affectedShopCount": 1,
+      "affectedShops": [
+        {
+          "shopId": "{guid4}",
+          "shopName": "Status Fixture Shop"
+        }
+      ],
+      "nextCursor": null,
+      "noRefund": true,
+      "noGrace": true
+    },
+    "compactJson": false
+  },
+  "manager lookup shops": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "items": [],
+      "nextCursor": null
+    },
+    "compactJson": true
+  },
+  "manager money": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Reporting.FinanceDenied",
+      "title": "Only Billing administrators can read the money report.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true
+  },
+  "manager overview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Account",
+      "accountId": "{guid1}",
+      "shopId": null,
+      "evaluatedAt": "{instant}",
+      "partitions": [
+        "Access",
+        "Commercial",
+        "CoverageReview",
+        "Closures",
+        "Devices",
+        "Propagation"
+      ],
+      "account": {
+        "blocked": false
+      },
+      "items": [
+        {
+          "shopId": "{guid2}",
+          "shopName": "Status Fixture Shop",
+          "trading": "Allowed",
+          "blockedBy": [],
+          "access": {
+            "state": "Active",
+            "basis": "Paid",
+            "evidenceState": "Complete",
+            "termId": "{guid3}",
+            "timeZone": "Asia/Kolkata",
+            "startsAt": "{instant}",
+            "paidThrough": "{instant}",
+            "graceEndsAt": null,
+            "accessEndsAt": "{instant}",
+            "graceBoundary": "Computed",
+            "revision": {
+              "source": "paid",
+              "termId": "{guid3}",
+              "cancellationId": "{guid4}",
+              "cancellationRevision": 1,
+              "decisions": [
+                {
+                  "source": "scheduled-change",
+                  "id": "{guid4}",
+                  "revision": 1
+                }
+              ]
+            },
+            "nextChange": {
+              "at": "{instant}",
+              "causes": [
+                "AgreementChanges"
+              ],
+              "stateAfter": "Expired",
+              "basisAfter": "Paid"
+            },
+            "commercial": {
+              "pricePaise": 149900,
+              "currency": "INR",
+              "planVersionId": null
+            }
+          },
+          "closure": {
+            "state": "Open",
+            "closureId": null,
+            "closedAt": null
+          },
+          "propagation": {
+            "state": "Pending",
+            "delivery": "Queued",
+            "desiredAccountRevision": 1,
+            "desiredShopRevision": 1,
+            "sourceVerifiedAt": "{instant}",
+            "acknowledgedAccountRevision": null,
+            "acknowledgedShopRevision": null,
+            "merchantAppliedAt": null,
+            "attention": null,
+            "enforcementActivatedAt": null
+          },
+          "devices": {
+            "devices": 0,
+            "outstandingPermits": 0,
+            "knownPermitEnd": null,
+            "lastContactAt": null,
+            "lastSynchronizedAt": null,
+            "lastPermitIssuedAt": null,
+            "authorityVerifiedAt": null,
+            "accountRevision": null,
+            "shopRevision": null,
+            "disconnectedQueues": "Unknown"
+          }
+        },
+        {
+          "shopId": "{guid5}",
+          "shopName": "Status Fixture Shop",
+          "trading": "Allowed",
+          "blockedBy": [],
+          "access": {
+            "state": "Active",
+            "basis": "Paid",
+            "evidenceState": "Complete",
+            "termId": "{guid6}",
+            "timeZone": "Asia/Kolkata",
+            "startsAt": "{instant}",
+            "paidThrough": "{instant}",
+            "graceEndsAt": "{instant}",
+            "accessEndsAt": "{instant}",
+            "graceBoundary": "Computed",
+            "revision": {
+              "source": "paid",
+              "termId": "{guid6}",
+              "decisions": []
+            },
+            "nextChange": {
+              "at": "{instant}",
+              "causes": [
+                "PaidThroughEnds"
+              ],
+              "stateAfter": "Grace",
+              "basisAfter": "Paid"
+            },
+            "commercial": {
+              "pricePaise": 149900,
+              "currency": "INR",
+              "planVersionId": null
+            }
+          },
+          "closure": {
+            "state": "Open",
+            "closureId": null,
+            "closedAt": null
+          },
+          "devices": {
+            "devices": 0,
+            "outstandingPermits": 0,
+            "knownPermitEnd": null,
+            "lastContactAt": null,
+            "lastSynchronizedAt": null,
+            "lastPermitIssuedAt": null,
+            "authorityVerifiedAt": null,
+            "accountRevision": null,
+            "shopRevision": null,
+            "disconnectedQueues": "Unknown"
+          }
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "manager overview limit-0": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "manager overview limit-1": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Account",
+      "accountId": "{guid1}",
+      "shopId": null,
+      "evaluatedAt": "{instant}",
+      "partitions": [
+        "Access",
+        "Commercial",
+        "CoverageReview",
+        "Closures",
+        "Devices",
+        "Propagation"
+      ],
+      "account": {
+        "blocked": false
+      },
+      "items": [
+        {
+          "shopId": "{guid2}",
+          "shopName": "Status Fixture Shop",
+          "trading": "Allowed",
+          "blockedBy": [],
+          "access": {
+            "state": "Active",
+            "basis": "Paid",
+            "evidenceState": "Complete",
+            "termId": "{guid3}",
+            "timeZone": "Asia/Kolkata",
+            "startsAt": "{instant}",
+            "paidThrough": "{instant}",
+            "graceEndsAt": null,
+            "accessEndsAt": "{instant}",
+            "graceBoundary": "Computed",
+            "revision": {
+              "source": "paid",
+              "termId": "{guid3}",
+              "cancellationId": "{guid4}",
+              "cancellationRevision": 1,
+              "decisions": [
+                {
+                  "source": "scheduled-change",
+                  "id": "{guid4}",
+                  "revision": 1
+                }
+              ]
+            },
+            "nextChange": {
+              "at": "{instant}",
+              "causes": [
+                "AgreementChanges"
+              ],
+              "stateAfter": "Expired",
+              "basisAfter": "Paid"
+            },
+            "commercial": {
+              "pricePaise": 149900,
+              "currency": "INR",
+              "planVersionId": null
+            }
+          },
+          "closure": {
+            "state": "Open",
+            "closureId": null,
+            "closedAt": null
+          },
+          "propagation": {
+            "state": "Pending",
+            "delivery": "Queued",
+            "desiredAccountRevision": 1,
+            "desiredShopRevision": 1,
+            "sourceVerifiedAt": "{instant}",
+            "acknowledgedAccountRevision": null,
+            "acknowledgedShopRevision": null,
+            "merchantAppliedAt": null,
+            "attention": null,
+            "enforcementActivatedAt": null
+          },
+          "devices": {
+            "devices": 0,
+            "outstandingPermits": 0,
+            "knownPermitEnd": null,
+            "lastContactAt": null,
+            "lastSynchronizedAt": null,
+            "lastPermitIssuedAt": null,
+            "authorityVerifiedAt": null,
+            "accountRevision": null,
+            "shopRevision": null,
+            "disconnectedQueues": "Unknown"
+          }
+        }
+      ],
+      "nextCursor": "{cursor}"
+    },
+    "compactJson": false
+  },
+  "manager overview limit-101": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "manager overview next-page": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Account",
+      "accountId": "{guid1}",
+      "shopId": null,
+      "evaluatedAt": "{instant}",
+      "partitions": [
+        "Access",
+        "Commercial",
+        "CoverageReview",
+        "Closures",
+        "Devices",
+        "Propagation"
+      ],
+      "account": {
+        "blocked": false
+      },
+      "items": [
+        {
+          "shopId": "{guid2}",
+          "shopName": "Status Fixture Shop",
+          "trading": "Allowed",
+          "blockedBy": [],
+          "access": {
+            "state": "Active",
+            "basis": "Paid",
+            "evidenceState": "Complete",
+            "termId": "{guid3}",
+            "timeZone": "Asia/Kolkata",
+            "startsAt": "{instant}",
+            "paidThrough": "{instant}",
+            "graceEndsAt": "{instant}",
+            "accessEndsAt": "{instant}",
+            "graceBoundary": "Computed",
+            "revision": {
+              "source": "paid",
+              "termId": "{guid3}",
+              "decisions": []
+            },
+            "nextChange": {
+              "at": "{instant}",
+              "causes": [
+                "PaidThroughEnds"
+              ],
+              "stateAfter": "Grace",
+              "basisAfter": "Paid"
+            },
+            "commercial": {
+              "pricePaise": 149900,
+              "currency": "INR",
+              "planVersionId": null
+            }
+          },
+          "closure": {
+            "state": "Open",
+            "closureId": null,
+            "closedAt": null
+          },
+          "devices": {
+            "devices": 0,
+            "outstandingPermits": 0,
+            "knownPermitEnd": null,
+            "lastContactAt": null,
+            "lastSynchronizedAt": null,
+            "lastPermitIssuedAt": null,
+            "authorityVerifiedAt": null,
+            "accountRevision": null,
+            "shopRevision": null,
+            "disconnectedQueues": "Unknown"
+          }
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "manager overview shop": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Shop",
+      "accountId": "{guid1}",
+      "shopId": "{guid2}",
+      "evaluatedAt": "{instant}",
+      "partitions": [
+        "Access",
+        "Commercial",
+        "CoverageReview",
+        "Closures",
+        "Devices",
+        "Propagation"
+      ],
+      "account": {
+        "blocked": false
+      },
+      "items": [
+        {
+          "shopId": "{guid2}",
+          "shopName": "Status Fixture Shop",
+          "trading": "Allowed",
+          "blockedBy": [],
+          "access": {
+            "state": "Active",
+            "basis": "Paid",
+            "evidenceState": "Complete",
+            "termId": "{guid3}",
+            "timeZone": "Asia/Kolkata",
+            "startsAt": "{instant}",
+            "paidThrough": "{instant}",
+            "graceEndsAt": null,
+            "accessEndsAt": "{instant}",
+            "graceBoundary": "Computed",
+            "revision": {
+              "source": "paid",
+              "termId": "{guid3}",
+              "cancellationId": "{guid4}",
+              "cancellationRevision": 1,
+              "decisions": [
+                {
+                  "source": "scheduled-change",
+                  "id": "{guid4}",
+                  "revision": 1
+                }
+              ]
+            },
+            "nextChange": {
+              "at": "{instant}",
+              "causes": [
+                "AgreementChanges"
+              ],
+              "stateAfter": "Expired",
+              "basisAfter": "Paid"
+            },
+            "commercial": {
+              "pricePaise": 149900,
+              "currency": "INR",
+              "planVersionId": null
+            }
+          },
+          "closure": {
+            "state": "Open",
+            "closureId": null,
+            "closedAt": null
+          },
+          "propagation": {
+            "state": "Pending",
+            "delivery": "Queued",
+            "desiredAccountRevision": 1,
+            "desiredShopRevision": 1,
+            "sourceVerifiedAt": "{instant}",
+            "acknowledgedAccountRevision": null,
+            "acknowledgedShopRevision": null,
+            "merchantAppliedAt": null,
+            "attention": null,
+            "enforcementActivatedAt": null
+          },
+          "devices": {
+            "devices": 0,
+            "outstandingPermits": 0,
+            "knownPermitEnd": null,
+            "lastContactAt": null,
+            "lastSynchronizedAt": null,
+            "lastPermitIssuedAt": null,
+            "authorityVerifiedAt": null,
+            "accountRevision": null,
+            "shopRevision": null,
+            "disconnectedQueues": "Unknown"
+          }
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "manager overview unknown-cursor": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "manager timeline": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Account",
+      "accountId": "{guid1}",
+      "shopId": null,
+      "evaluatedAt": "{instant}",
+      "partitions": [
+        "Access",
+        "Commercial",
+        "CoverageReview",
+        "Closures",
+        "Devices",
+        "Propagation"
+      ],
+      "items": [
+        {
+          "family": "Commercial",
+          "kind": "CancellationScheduled",
+          "sourceId": "{guid2}",
+          "recordedAt": "{instant}",
+          "effectiveAt": "{instant}",
+          "endsAt": null,
+          "previousEndsAt": null,
+          "scope": "Shop",
+          "shopIds": [
+            "{guid3}"
+          ],
+          "revisionSource": "scheduled-change",
+          "revision": 1,
+          "termId": "{guid4}"
+        },
+        {
+          "family": "Commercial",
+          "kind": "PaidTermRecorded",
+          "sourceId": "{guid5}",
+          "recordedAt": "{instant}",
+          "effectiveAt": "{instant}",
+          "endsAt": "{instant}",
+          "previousEndsAt": null,
+          "scope": "Shop",
+          "shopIds": [
+            "{guid6}"
+          ],
+          "revisionSource": "term-id",
+          "revision": null,
+          "termId": "{guid5}",
+          "commercial": {
+            "pricePaise": 149900,
+            "currency": "INR"
+          }
+        },
+        {
+          "family": "Commercial",
+          "kind": "PaidTermRecorded",
+          "sourceId": "{guid4}",
+          "recordedAt": "{instant}",
+          "effectiveAt": "{instant}",
+          "endsAt": "{instant}",
+          "previousEndsAt": null,
+          "scope": "Shop",
+          "shopIds": [
+            "{guid3}"
+          ],
+          "revisionSource": "term-id",
+          "revision": null,
+          "termId": "{guid4}",
+          "commercial": {
+            "pricePaise": 149900,
+            "currency": "INR"
+          }
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "manager timeline limit-1": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Account",
+      "accountId": "{guid1}",
+      "shopId": null,
+      "evaluatedAt": "{instant}",
+      "partitions": [
+        "Access",
+        "Commercial",
+        "CoverageReview",
+        "Closures",
+        "Devices",
+        "Propagation"
+      ],
+      "items": [
+        {
+          "family": "Commercial",
+          "kind": "CancellationScheduled",
+          "sourceId": "{guid2}",
+          "recordedAt": "{instant}",
+          "effectiveAt": "{instant}",
+          "endsAt": null,
+          "previousEndsAt": null,
+          "scope": "Shop",
+          "shopIds": [
+            "{guid3}"
+          ],
+          "revisionSource": "scheduled-change",
+          "revision": 1,
+          "termId": "{guid4}"
+        }
+      ],
+      "nextCursor": "{cursor}"
+    },
+    "compactJson": false
+  },
+  "manager timeline next-page": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "scope": "Account",
+      "accountId": "{guid1}",
+      "shopId": null,
+      "evaluatedAt": "{instant}",
+      "partitions": [
+        "Access",
+        "Commercial",
+        "CoverageReview",
+        "Closures",
+        "Devices",
+        "Propagation"
+      ],
+      "items": [
+        {
+          "family": "Commercial",
+          "kind": "PaidTermRecorded",
+          "sourceId": "{guid2}",
+          "recordedAt": "{instant}",
+          "effectiveAt": "{instant}",
+          "endsAt": "{instant}",
+          "previousEndsAt": null,
+          "scope": "Shop",
+          "shopIds": [
+            "{guid3}"
+          ],
+          "revisionSource": "term-id",
+          "revision": null,
+          "termId": "{guid2}",
+          "commercial": {
+            "pricePaise": 149900,
+            "currency": "INR"
+          }
+        }
+      ],
+      "nextCursor": "{cursor}"
+    },
+    "compactJson": false
+  },
+  "manager timeline unknown-cursor": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Reporting.InvalidPage",
+      "title": "Choose a page size from 1 to 100 and a valid cursor.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "merchant order-lookup": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "items": [],
+      "nextCursor": null
+    },
+    "compactJson": true
+  },
+  "merchant order-lookup unknown-cursor": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Billing.CheckoutInvalid",
+      "title": "Choose a supported full-payment package and confirm its terms.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "platform-owner overview": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Reporting.AccessDenied",
+      "title": "Only Support, Billing, Licensing Manager or Security administrators can read access reporting.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true
+  },
+  "stale-grant money": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "stale-grant overview": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "support cancellation": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "termId": "{guid2}",
+      "version": 1,
+      "changeId": "{guid3}",
+      "effectiveAt": "{instant}",
+      "policyVersion": "term-boundary/1",
+      "timeZone": "Asia/Kolkata",
+      "basis": "Paid",
+      "commercial": null,
+      "sourceHash": null,
+      "affectedShopSetHash": "{hash}",
+      "affectedShopCount": 1,
+      "affectedShops": [
+        {
+          "shopId": "{guid4}",
+          "shopName": "Status Fixture Shop"
+        }
+      ],
+      "nextCursor": null,
+      "noRefund": true,
+      "noGrace": true
+    },
+    "compactJson": false
+  },
+  "support money": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Reporting.FinanceDenied",
+      "title": "Only Billing administrators can read the money report.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true
+  }
+}
