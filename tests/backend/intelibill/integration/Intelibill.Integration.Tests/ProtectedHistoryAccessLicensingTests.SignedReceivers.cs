@@ -95,9 +95,9 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
     {
         var endpoints = host.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
-            .Where(endpoint => endpoint.RoutePattern.RawText?.StartsWith("/internal/", StringComparison.Ordinal) == true)
+            .Where(endpoint => RouteOf(endpoint).StartsWith("/internal/", StringComparison.Ordinal))
             .ToArray();
-        Assert.Equal(SignedReceiverPaths.Order(), endpoints.Select(endpoint => endpoint.RoutePattern.RawText!).Order());
+        Assert.Equal(SignedReceiverPaths.Order(), endpoints.Select(RouteOf).Order());
         foreach (var endpoint in endpoints)
         {
             var actions = endpoint.Metadata.OfType<LicenceActionAttribute>().ToArray();
@@ -106,6 +106,9 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
             Assert.Null(endpoint.Metadata.GetMetadata<AuditedReadAttribute>());
         }
     }
+
+    // MVC keeps an absolute attribute route without its leading slash; a mapped route keeps it.
+    private static string RouteOf(RouteEndpoint endpoint) => "/" + endpoint.RoutePattern.RawText?.TrimStart('/');
 
     private static async Task<List<string>> ReadRowsAsync(ApiWebApplicationFactory host, string sql)
     {
