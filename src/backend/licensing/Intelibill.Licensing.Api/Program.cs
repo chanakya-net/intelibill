@@ -110,7 +110,6 @@ public sealed class Program
         app.UseAuthorization();
         app.MapControllers();
         app.MapFinanceUpdates();
-        app.MapAdminBillingDocuments();
         app.MapGatewayWebhooks();
         return app;
     }
