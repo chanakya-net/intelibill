@@ -49,13 +49,6 @@ internal static class MerchantDelegationRequest
     internal static VerifiedBillingDelegation? ReadGetProof(HttpContext context, Guid? account, string action, string path) =>
         BindEmpty(context, account, action, HttpMethods.Get, path);
 
-    /// <summary><see cref="BindEmpty"/> for a GET, <see cref="Bind"/> for any other method, which reads its body next.</summary>
-    internal static VerifiedBillingDelegation? ReadProof(HttpContext context, Guid? account, string action, string method,
-        string path) =>
-        method == HttpMethods.Get
-            ? BindEmpty(context, account, action, method, path)
-            : Bind(context, account, action, method, path);
-
     /// <summary>The request has no body and announces none.</summary>
     internal static bool HasNoBody(HttpContext context) =>
         context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody != true
