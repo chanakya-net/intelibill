@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using static Intelibill.Licensing.Integration.Tests.CapacityIncreaseQuoteTests;
 using static Intelibill.Licensing.Integration.Tests.CoverageTransferConsentTests;
 using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
