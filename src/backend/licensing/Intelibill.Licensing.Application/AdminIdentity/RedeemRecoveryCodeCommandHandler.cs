@@ -22,7 +22,7 @@ public sealed class RedeemRecoveryCodeCommandHandler(IAdminRecoveryStore store, 
         {
             await store.LockOwnerFenceAsync(token);
             var admin = await store.LockByEmailAsync(normalizedEmail, token);
-            var verified = AdminRecoveryProofs.PasswordMatches(secrets.Secrets, password, admin?.PasswordHash);
+            var verified = AdminPasswordCheck.PasswordMatches(secrets.Secrets, password, admin?.PasswordHash);
             var now = clock.Time.GetUtcNow();
             if (!verified || admin is not { DeactivatedAt: null } || code is null)
                 return AdminRecoveryProofs.Refuse(store, audit, admin?.Id, now);
