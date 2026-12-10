@@ -6,8 +6,9 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 /// <summary>
 /// Captures licensing's answer to a merchant-delegated call for a scenario golden. Instants come from run-dependent
-/// clocks, change stamps, digests, member references and fixture e-mail addresses are fresh per run, so their presence
-/// and place are the contract, not their text.
+/// clocks, change stamps, digests, member references, fixture e-mail addresses and fixture shop name suffixes are fresh
+/// per run, so their presence and place are the contract, not their text. Shop lists come in shop identifier order, and
+/// shop identifiers are fresh per run too, so a golden holds them in shop name order.
 /// </summary>
 internal static partial class DelegationAnswers
 {
@@ -39,6 +40,7 @@ internal static partial class DelegationAnswers
     {
         if (node is JsonArray array)
         {
+            OrderShopsByName(array);
             foreach (var item in array)
                 Stabilize(item);
             return;
@@ -55,6 +57,19 @@ internal static partial class DelegationAnswers
         }
     }
 
+    private static void OrderShopsByName(JsonArray array)
+    {
+        if (array.Count < 2 || !array.All(item => item is JsonObject shop && shop.ContainsKey("shopId") && ShopName(shop) is not null))
+            return;
+        var ordered = array.OrderBy(item => ShopName((JsonObject)item!), StringComparer.Ordinal).ToArray();
+        array.Clear();
+        foreach (var item in ordered)
+            array.Add(item);
+    }
+
+    private static string? ShopName(JsonObject shop) =>
+        (shop["name"] ?? shop["shopName"]) is JsonValue value && value.TryGetValue<string>(out var name) ? name : null;
+
     private static string? Placeholder(string name, JsonNode? value)
     {
         if (value is not JsonValue text || !text.TryGetValue<string>(out var s))
@@ -68,6 +83,8 @@ internal static partial class DelegationAnswers
             return "{stamp}";
         if (Email().IsMatch(s))
             return "{email}";
+        if (FixtureShopName().IsMatch(s))
+            return FixtureShopName().Replace(s, match => match.Groups["name"].Value + " {suffix}");
         return Reference().IsMatch(s) ? Reference().Replace(s, match => match.Groups["kind"].Value + "-{reference}") : null;
     }
 
@@ -82,6 +99,9 @@ internal static partial class DelegationAnswers
 
     [GeneratedRegex(@"^[^@\s]+@[^@\s]+$")]
     private static partial Regex Email();
+
+    [GeneratedRegex("^(?<name>Status Trading) [0-9a-f]{8}$")]
+    private static partial Regex FixtureShopName();
 
     [GeneratedRegex("(?<kind>[A-Z]{3})-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}")]
     private static partial Regex Reference();

@@ -1,0 +1,220 @@
+{
+  "account closure confirmed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "{guid1}",
+      "accountId": "{guid2}",
+      "operationKey": "{guid3}",
+      "scope": "Account",
+      "savedAt": "{instant}",
+      "financialTreatment": "NoFinancialChange",
+      "shops": [
+        {
+          "shopId": "{guid4}",
+          "affiliationRequestId": "{guid5}",
+          "closureVersion": 1,
+          "shopName": "Status Trading {suffix}"
+        }
+      ]
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/closures/{id}/confirm"
+  },
+  "account closure notice recorded #1": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "{guid1}",
+      "accountId": "{guid2}",
+      "scopeDigest": "{digest}",
+      "expiresAt": "{instant}",
+      "shopCount": 1,
+      "target": {
+        "shopId": "{guid3}",
+        "affiliationRequestId": "{guid4}",
+        "closureVersion": 0,
+        "shopName": "Status Trading {suffix}"
+      },
+      "consentRecorded": false
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/shops/{id}/closure/account/{id}/{id}"
+  },
+  "account closure notice recorded #2": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "{guid1}",
+      "accountId": "{guid2}",
+      "scopeDigest": "{digest}",
+      "expiresAt": "{instant}",
+      "shopCount": 1,
+      "target": {
+        "shopId": "{guid3}",
+        "affiliationRequestId": "{guid4}",
+        "closureVersion": 0,
+        "shopName": "Status Trading {suffix}"
+      },
+      "consentRecorded": true
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/shops/{id}/closure/consent"
+  },
+  "account closure proposed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "{guid1}",
+      "accountId": "{guid2}",
+      "operationKey": "{guid3}",
+      "scopeDigest": "{digest}",
+      "expiresAt": "{instant}",
+      "financialTreatment": "NoFinancialChange",
+      "shops": [
+        {
+          "shopId": "{guid4}",
+          "shopName": "Status Trading {suffix}",
+          "consentRecorded": false
+        }
+      ]
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/closures"
+  },
+  "account closure read": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "proposal": {
+        "id": "{guid1}",
+        "accountId": "{guid2}",
+        "operationKey": "{guid3}",
+        "scopeDigest": "{digest}",
+        "expiresAt": "{instant}",
+        "financialTreatment": "NoFinancialChange",
+        "shops": [
+          {
+            "shopId": "{guid4}",
+            "shopName": "Status Trading {suffix}",
+            "consentRecorded": false
+          }
+        ]
+      },
+      "closed": null
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/closures"
+  },
+  "account closure read by the shop owner": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "{guid1}",
+      "accountId": "{guid2}",
+      "scopeDigest": "{digest}",
+      "expiresAt": "{instant}",
+      "shopCount": 1,
+      "target": {
+        "shopId": "{guid3}",
+        "affiliationRequestId": "{guid4}",
+        "closureVersion": 0,
+        "shopName": "Status Trading {suffix}"
+      },
+      "consentRecorded": false
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/shops/{id}/closure/account/{id}/{id}"
+  },
+  "account closure read without a proposal": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "Closure.ProposalUnavailable",
+      "title": "No current account closure proposal is available.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/closures"
+  },
+  "reopening consent recorded": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "reference": "CNS-{reference}",
+      "displayName": "Billing Fixture",
+      "consentedAt": "{instant}"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/shops/{id}/reopening-requests/{id}"
+  },
+  "reopening requests listed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [
+      {
+        "closureId": "{guid1}",
+        "scope": "Shop",
+        "closedAt": "{instant}",
+        "shopName": "Status Trading {suffix}"
+      }
+    ],
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/shops/{id}/reopening-requests"
+  },
+  "shop closed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "{guid1}",
+      "accountId": "{guid2}",
+      "operationKey": "{guid3}",
+      "scope": "Shop",
+      "savedAt": "{instant}",
+      "financialTreatment": "NoFinancialChange",
+      "shops": [
+        {
+          "shopId": "{guid4}",
+          "affiliationRequestId": "{guid5}",
+          "closureVersion": 1,
+          "shopName": "Status Trading {suffix}"
+        }
+      ]
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/shops/{id}/closure"
+  }
+}

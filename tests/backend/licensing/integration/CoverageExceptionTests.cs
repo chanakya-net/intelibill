@@ -124,10 +124,11 @@ public sealed partial class CoverageExceptionTests(LicensingPostgreSqlFixture da
     };
 
     internal static async Task<SubscriptionRenewalFixture> StartPermitFixtureAsync(LicensingPostgreSqlFixture db, RSA key, DateTimeOffset at,
-        bool browser = false, IReadOnlyDictionary<string, string?>? licensingSettings = null)
+        bool browser = false, IReadOnlyDictionary<string, string?>? licensingSettings = null, bool observeDelegation = false)
     {
         var business = new BillingDelegationClock { Now = at };
         var checkout = await SimulatorPurchaseFixture.StartAsync(db, business, licensingSettings, browser: browser,
+            observeDelegation: observeDelegation,
             merchantExtras: new Dictionary<string, string?>
         {
             ["Jwt:AccessTokenExpiryMinutes"] = "360",
