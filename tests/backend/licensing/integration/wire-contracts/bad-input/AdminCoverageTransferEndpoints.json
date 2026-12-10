@@ -1,0 +1,304 @@
+{
+  "cases": [
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/coverage-transfers",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/coverage-transfers",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/malformed/coverage-transfers",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/coverage-transfers/{transferId:guid}/operations/{operationKey:guid}",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers/00000002-0000-4000-8000-000000000001/operations/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/coverage-transfers/{transferId:guid}/operations/{operationKey:guid}",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/malformed/coverage-transfers/00000002-0000-4000-8000-000000000001/operations/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/coverage-transfers/{transferId:guid}/approve",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers/00000002-0000-4000-8000-000000000001/approve",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/coverage-transfers/{transferId:guid}/approve",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/malformed/coverage-transfers/00000002-0000-4000-8000-000000000001/approve",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/coverage-transfers/{transferId:guid}/approve",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers/00000002-0000-4000-8000-000000000001/approve",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Coverage.TransferInvalid",
+          "title": "Check the destination account, shop, remaining-access treatment, reason and acknowledgements.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/coverage-transfers/{transferId:guid}/approve",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers/00000002-0000-4000-8000-000000000001/approve",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Coverage.TransferInvalid",
+          "title": "Check the destination account, shop, remaining-access treatment, reason and acknowledgements.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/coverage-transfers/{transferId:guid}/approve",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers/00000002-0000-4000-8000-000000000001/approve",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Coverage.TransferInvalid",
+          "title": "Check the destination account, shop, remaining-access treatment, reason and acknowledgements.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/coverage-transfers/{transferId:guid}/preview",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers/00000002-0000-4000-8000-000000000001/preview",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/coverage-transfers/{transferId:guid}/preview",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/malformed/coverage-transfers/00000002-0000-4000-8000-000000000001/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/coverage-transfers/{transferId:guid}/preview",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers/00000002-0000-4000-8000-000000000001/preview",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Coverage.ExceptionAccessDenied",
+          "title": "Only a Licensing Manager can review or approve early coverage-replacement exceptions.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/coverage-transfers/{transferId:guid}/preview",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers/00000002-0000-4000-8000-000000000001/preview",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Coverage.ExceptionAccessDenied",
+          "title": "Only a Licensing Manager can review or approve early coverage-replacement exceptions.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/coverage-transfers/{transferId:guid}/preview",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/coverage-transfers/00000002-0000-4000-8000-000000000001/preview",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Coverage.ExceptionAccessDenied",
+          "title": "Only a Licensing Manager can review or approve early coverage-replacement exceptions.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    }
+  ]
+}

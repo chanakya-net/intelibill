@@ -1,0 +1,240 @@
+{
+  "cases": [
+    {
+      "route": "GET /api/admin/sessions",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/sessions",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/auth/sign-out",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/auth/sign-out",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Admin.RequestRejected",
+          "title": "The request was refused. Reload the page and try again.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/auth/sign-out",
+      "case": "empty-body",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/auth/sign-out",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Admin.RequestRejected",
+          "title": "The request was refused. Reload the page and try again.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/auth/sign-out",
+      "case": "malformed-json",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/auth/sign-out",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Admin.RequestRejected",
+          "title": "The request was refused. Reload the page and try again.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/auth/sign-out",
+      "case": "wrong-media-type",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/auth/sign-out",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Admin.RequestRejected",
+          "title": "The request was refused. Reload the page and try again.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/sessions/{sessionId:guid}/revoke",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/sessions/00000001-0000-4000-8000-000000000001/revoke",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/sessions/{sessionId:guid}/revoke",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/sessions/malformed/revoke",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/sessions/{sessionId:guid}/revoke",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/sessions/00000001-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Admin.SessionReasonRequired",
+          "title": "Select a device revocation reason.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/sessions/{sessionId:guid}/revoke",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/sessions/00000001-0000-4000-8000-000000000001/revoke",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Admin.SessionReasonRequired",
+          "title": "Select a device revocation reason.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/sessions/{sessionId:guid}/revoke",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/sessions/00000001-0000-4000-8000-000000000001/revoke",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Admin.SessionReasonRequired",
+          "title": "Select a device revocation reason.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,532 @@
+{
+  "cases": [
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/restrictions",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/restrictions",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/malformed/restrictions",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/restrictions/{id:guid}",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/restrictions/{id:guid}",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/malformed/restrictions/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/malformed/restrictions",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/malformed/restrictions/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/preview",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/preview",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/malformed/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release/preview",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release/preview",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release/preview",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/malformed/restrictions/00000002-0000-4000-8000-000000000001/release/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release/preview",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release/preview",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release/preview",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release/preview",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/restrictions/{id:guid}/release/preview",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/restrictions/00000002-0000-4000-8000-000000000001/release/preview",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Suspension.AccessDenied",
+          "title": "A 'Forbidden' error has occurred.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    }
+  ]
+}

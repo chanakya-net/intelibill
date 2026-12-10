@@ -1,0 +1,532 @@
+{
+  "cases": [
+    {
+      "route": "GET /api/admin/catalogue/history",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/catalogue/history",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/catalogue/history",
+      "case": "bad-query-after",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/catalogue/history?after=abc",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/catalogue/operations/{operationKey:guid}",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/catalogue/operations/00000001-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/catalogue/operations/{operationKey:guid}",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/catalogue/operations/malformed",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/plans/{planId:guid}/versions/{versionId:guid}/publish",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/versions/00000002-0000-4000-8000-000000000001/publish",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/plans/{planId:guid}/versions/{versionId:guid}/publish",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/plans/malformed/versions/00000002-0000-4000-8000-000000000001/publish",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/plans/{planId:guid}/versions/{versionId:guid}/publish",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/versions/00000002-0000-4000-8000-000000000001/publish",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/plans/{planId:guid}/versions/{versionId:guid}/publish",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/versions/00000002-0000-4000-8000-000000000001/publish",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/plans/{planId:guid}/versions/{versionId:guid}/publish",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/versions/00000002-0000-4000-8000-000000000001/publish",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/plans/{planId:guid}/versions/{versionId:guid}/publish-preview",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/versions/00000002-0000-4000-8000-000000000001/publish-preview",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/plans/{planId:guid}/versions/{versionId:guid}/publish-preview",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/plans/malformed/versions/00000002-0000-4000-8000-000000000001/publish-preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/plans/{planId:guid}/versions/{versionId:guid}/publish-preview",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/versions/00000002-0000-4000-8000-000000000001/publish-preview",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/plans/{planId:guid}/versions/{versionId:guid}/publish-preview",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/versions/00000002-0000-4000-8000-000000000001/publish-preview",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/plans/{planId:guid}/versions/{versionId:guid}/publish-preview",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/versions/00000002-0000-4000-8000-000000000001/publish-preview",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/trial-policy/versions/{versionId:guid}/publish",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/trial-policy/versions/00000001-0000-4000-8000-000000000001/publish",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/trial-policy/versions/{versionId:guid}/publish",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/trial-policy/versions/malformed/publish",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/trial-policy/versions/{versionId:guid}/publish",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/trial-policy/versions/00000001-0000-4000-8000-000000000001/publish",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/trial-policy/versions/{versionId:guid}/publish",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/trial-policy/versions/00000001-0000-4000-8000-000000000001/publish",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/trial-policy/versions/{versionId:guid}/publish",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/trial-policy/versions/00000001-0000-4000-8000-000000000001/publish",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/trial-policy/versions/{versionId:guid}/publish-preview",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/trial-policy/versions/00000001-0000-4000-8000-000000000001/publish-preview",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/trial-policy/versions/{versionId:guid}/publish-preview",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/trial-policy/versions/malformed/publish-preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/trial-policy/versions/{versionId:guid}/publish-preview",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/trial-policy/versions/00000001-0000-4000-8000-000000000001/publish-preview",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/trial-policy/versions/{versionId:guid}/publish-preview",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/trial-policy/versions/00000001-0000-4000-8000-000000000001/publish-preview",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    },
+    {
+      "route": "POST /api/admin/trial-policy/versions/{versionId:guid}/publish-preview",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/trial-policy/versions/00000001-0000-4000-8000-000000000001/publish-preview",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        }
+      }
+    }
+  ]
+}

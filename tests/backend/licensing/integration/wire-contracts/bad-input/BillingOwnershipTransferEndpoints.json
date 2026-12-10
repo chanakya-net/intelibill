@@ -1,0 +1,430 @@
+{
+  "cases": [
+    {
+      "route": "GET /internal/licensing/v1/customer/ownership-transfer-operations/{operation}/{key:guid}",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/ownership-transfer-operations/fixture/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json",
+          "www-authenticate": "Bearer"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/ownership-transfer-operations/{operation}/{key:guid}",
+      "case": "malformed-route-value",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/ownership-transfer-operations/fixture/malformed",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/ownership-transfers",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/ownership-transfers",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json",
+          "www-authenticate": "Bearer"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/ownership-transfers",
+      "case": "bad-query-after",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/ownership-transfers?after=abc",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/ownership-transfers/after/{after:guid}",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/ownership-transfers/after/00000001-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json",
+          "www-authenticate": "Bearer"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/ownership-transfers/after/{after:guid}",
+      "case": "malformed-route-value",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/ownership-transfers/after/malformed",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/ownership-transfers/{transfer:guid}",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/ownership-transfers/00000001-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json",
+          "www-authenticate": "Bearer"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/ownership-transfers/{transfer:guid}",
+      "case": "malformed-route-value",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/ownership-transfers/malformed",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{accountId:guid}/ownership-transfers",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/ownership-transfers",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json",
+          "www-authenticate": "Bearer"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{accountId:guid}/ownership-transfers",
+      "case": "malformed-route-value",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/malformed/ownership-transfers",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{accountId:guid}/ownership-transfers",
+      "case": "empty-body",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/ownership-transfers",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{accountId:guid}/ownership-transfers",
+      "case": "malformed-json",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/ownership-transfers",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{accountId:guid}/ownership-transfers",
+      "case": "wrong-media-type",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/ownership-transfers",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/ownership-transfers/{transfer:guid}/accept",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/ownership-transfers/00000001-0000-4000-8000-000000000001/accept",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json",
+          "www-authenticate": "Bearer"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/ownership-transfers/{transfer:guid}/accept",
+      "case": "malformed-route-value",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/ownership-transfers/malformed/accept",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/ownership-transfers/{transfer:guid}/accept",
+      "case": "empty-body",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/ownership-transfers/00000001-0000-4000-8000-000000000001/accept",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/ownership-transfers/{transfer:guid}/accept",
+      "case": "malformed-json",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/ownership-transfers/00000001-0000-4000-8000-000000000001/accept",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        }
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/ownership-transfers/{transfer:guid}/accept",
+      "case": "wrong-media-type",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/ownership-transfers/00000001-0000-4000-8000-000000000001/accept",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        }
+      }
+    }
+  ]
+}

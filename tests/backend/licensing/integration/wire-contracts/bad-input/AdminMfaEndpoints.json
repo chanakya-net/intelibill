@@ -1,0 +1,166 @@
+{
+  "cases": [
+    {
+      "route": "GET /api/admin/auth/bootstrap/enrollment/mfa",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/auth/bootstrap/enrollment/mfa",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/auth/bootstrap/enrollment/mfa/start",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/auth/bootstrap/enrollment/mfa/start",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/auth/bootstrap/enrollment/mfa/start",
+      "case": "empty-body",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/auth/bootstrap/enrollment/mfa/start",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/auth/bootstrap/enrollment/mfa/start",
+      "case": "malformed-json",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/auth/bootstrap/enrollment/mfa/start",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/auth/bootstrap/enrollment/mfa/start",
+      "case": "wrong-media-type",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/auth/bootstrap/enrollment/mfa/start",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/auth/bootstrap/enrollment/mfa/verify",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/auth/bootstrap/enrollment/mfa/verify",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/auth/bootstrap/enrollment/mfa/verify",
+      "case": "empty-body",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/auth/bootstrap/enrollment/mfa/verify",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/auth/bootstrap/enrollment/mfa/verify",
+      "case": "malformed-json",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/auth/bootstrap/enrollment/mfa/verify",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/auth/bootstrap/enrollment/mfa/verify",
+      "case": "wrong-media-type",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/auth/bootstrap/enrollment/mfa/verify",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    }
+  ]
+}

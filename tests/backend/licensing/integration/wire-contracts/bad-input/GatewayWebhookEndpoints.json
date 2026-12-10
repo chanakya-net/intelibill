@@ -1,0 +1,76 @@
+{
+  "cases": [
+    {
+      "route": "POST /api/payments/webhooks/{provider}",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/payments/webhooks/fixture",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/payments/webhooks/{provider}",
+      "case": "empty-body",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/payments/webhooks/fixture",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/payments/webhooks/{provider}",
+      "case": "malformed-json",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/payments/webhooks/fixture",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/payments/webhooks/{provider}",
+      "case": "wrong-media-type",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/payments/webhooks/fixture",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    }
+  ]
+}

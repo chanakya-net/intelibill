@@ -1,0 +1,154 @@
+{
+  "cases": [
+    {
+      "route": "GET /api/admin/users",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/users",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/users",
+      "case": "bad-query-cursor",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/users?cursor=abc",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/malformed/capabilities",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Admin.CapabilityUpdateInvalid",
+          "title": "Select valid grants and a reason, then confirm the change.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Admin.CapabilityUpdateInvalid",
+          "title": "Select valid grants and a reason, then confirm the change.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    },
+    {
+      "route": "PUT /api/admin/users/{adminId:guid}/capabilities",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/users/00000001-0000-4000-8000-000000000001/capabilities",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Admin.CapabilityUpdateInvalid",
+          "title": "Select valid grants and a reason, then confirm the change.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        }
+      }
+    }
+  ]
+}
