@@ -40,9 +40,6 @@ internal static class CheckoutRegistration
         services.AddScoped<Application.Refunds.IRefundRequestStore, Refunds.RefundRequestStore>();
         services.AddScoped(p => new Application.Refunds.RefundApprovalClocks(p.GetRequiredService<TimeProvider>(),
             p.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey)));
-        services.AddScoped<Application.Refunds.ReadRefundRequestsHandler>();
-        services.AddScoped(provider => ActivatorUtilities.CreateInstance<Application.Refunds.CreateRefundRequestHandler>(
-            provider, CheckoutClock(provider)));
         services.AddScoped<Application.Refunds.IRefundApprovalStore, Refunds.RefundApprovalStore>();
         // Registered by a factory so a dispatched handler locates it from the message's scope instead of Wolverine
         // constructing it itself.

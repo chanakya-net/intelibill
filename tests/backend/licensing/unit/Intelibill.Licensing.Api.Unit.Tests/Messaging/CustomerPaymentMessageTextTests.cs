@@ -1,12 +1,13 @@
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Payments;
+using Intelibill.Licensing.Application.Refunds;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Api.Unit.Tests.Messaging;
 
 /// <summary>
 /// Customer payment messages carry the verified delegation (its key, path and body digest) and request bodies that
-/// hold snapshot hashes, terms versions and the launcher's payment proof. Each one, built with a secret in every member
+/// hold snapshot hashes, terms versions, the launcher's payment proof and refund reasons. Each one, built with a secret in every member
 /// that can hold one, prints only its type name, so no log, span or audit row that names the message can carry it.
 /// </summary>
 public sealed class CustomerPaymentMessageTextTests
@@ -35,6 +36,9 @@ public sealed class CustomerPaymentMessageTextTests
             Guid.NewGuid(), new VerifyCheckoutPaymentV1(Secret, new Dictionary<string, string> { [Secret] = Secret })),
         [nameof(SimulateCheckoutCaptureCommand)] = () => new SimulateCheckoutCaptureCommand(Proof, Guid.NewGuid(),
             Guid.NewGuid(), Guid.NewGuid(), new SimulateCheckoutCaptureV1(Secret)),
+        [nameof(CreateRefundRequestCommand)] = () => new CreateRefundRequestCommand(Proof, Guid.NewGuid(),
+            new CreateRefundRequestV1(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, Secret)),
+        [nameof(ListRefundRequestsQuery)] = () => new ListRefundRequestsQuery(Proof, Guid.NewGuid(), Guid.NewGuid()),
     };
 
     [Theory]
@@ -48,6 +52,8 @@ public sealed class CustomerPaymentMessageTextTests
     [InlineData(nameof(StartCheckoutPaymentCommand))]
     [InlineData(nameof(VerifyCheckoutPaymentCommand))]
     [InlineData(nameof(SimulateCheckoutCaptureCommand))]
+    [InlineData(nameof(CreateRefundRequestCommand))]
+    [InlineData(nameof(ListRefundRequestsQuery))]
     public void A_message_holding_a_secret_prints_only_its_type_name(string name)
     {
         var message = Messages[name]();
