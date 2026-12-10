@@ -1,6 +1,10 @@
 using System.Runtime.CompilerServices;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Changes;
+using Intelibill.Licensing.Application.Coverage;
+using Intelibill.Licensing.Application.Restrictions;
+using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Licensing.Application.Trials;
 using Intelibill.Shared.Contracts.V1;
 
@@ -38,6 +42,33 @@ public sealed class DelegationMessageTextTests
         [nameof(ApplyShopTrialConsentCommand)] = () => new ApplyShopTrialConsentCommand(
             (ShopTrialConsentV1)RuntimeHelpers.GetUninitializedObject(typeof(ShopTrialConsentV1)),
             new TrialDeliveryProof(Guid.NewGuid(), DateTimeOffset.UnixEpoch, Secret)),
+        [nameof(AssignCoverageSlotCommand)] = () => new AssignCoverageSlotCommand(
+            Proof, Guid.NewGuid(), Guid.NewGuid(), Body<AssignUnusedCoverageSlotV1>()),
+        [nameof(ScheduleCoverageReplacementCommand)] = () => new ScheduleCoverageReplacementCommand(
+            Proof, Guid.NewGuid(), Guid.NewGuid(), Body<ScheduleCoverageReplacementV1>()),
+        [nameof(RequestCoverageReplacementExceptionCommand)] = () => new RequestCoverageReplacementExceptionCommand(
+            Proof, Guid.NewGuid(), Guid.NewGuid(), Body<RequestCoverageReplacementExceptionV1>()),
+        [nameof(RequestCoverageTransferCommand)] = () => new RequestCoverageTransferCommand(
+            Proof, Guid.NewGuid(), Guid.NewGuid(), Body<RequestCoverageTransferV1>()),
+        [nameof(DecideCoverageTransferConsentCommand)] = () => new DecideCoverageTransferConsentCommand(
+            Proof, Guid.NewGuid(), Guid.NewGuid(), Secret, Secret, Body<CoverageTransferDecisionV1>()),
+        [nameof(CreateCapacityChangeQuoteCommand)] = () => new CreateCapacityChangeQuoteCommand(
+            Proof, Guid.NewGuid(), Guid.NewGuid(), Body<CreateCapacityChangeQuoteV1>()),
+        [nameof(ConvertCapacityQuoteCommand)] = () => new ConvertCapacityQuoteCommand(
+            Proof, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Body<ConvertCapacityQuoteV1>()),
+        [nameof(CreateCapacityReductionOrderCommand)] = () => new CreateCapacityReductionOrderCommand(
+            Proof, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Body<CreateReductionOrderV1>()),
+        [nameof(ResolveCapacityReductionCommand)] = () => new ResolveCapacityReductionCommand(
+            Proof, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Body<ResolveCapacityReductionV1>()),
+        [nameof(ScheduleSubscriptionCancellationCommand)] = () => new ScheduleSubscriptionCancellationCommand(
+            Proof, Guid.NewGuid(), Guid.NewGuid(), Body<ScheduleSubscriptionCancellationV1>()),
+        [nameof(WithdrawSubscriptionCancellationCommand)] = () => new WithdrawSubscriptionCancellationCommand(
+            Proof, Guid.NewGuid(), Guid.NewGuid(), Body<WithdrawSubscriptionCancellationV1>()),
+        [nameof(CloseShopCommand)] = () => new CloseShopCommand(Proof, Guid.NewGuid(), Body<ShopClosureRequestV1>()),
+        [nameof(ConfirmAccountClosureCommand)] = () => new ConfirmAccountClosureCommand(
+            Proof, Guid.NewGuid(), Guid.NewGuid(), Body<ConfirmAccountClosureV1>()),
+        [nameof(RecordReopeningConsentCommand)] = () => new RecordReopeningConsentCommand(
+            Proof, Guid.NewGuid(), Guid.NewGuid(), Body<ReopeningOwnerRequestV1>()),
     };
 
     [Theory]
@@ -50,6 +81,20 @@ public sealed class DelegationMessageTextTests
     [InlineData(nameof(IssueBillingOwnershipTransferCommand))]
     [InlineData(nameof(AcceptBillingOwnershipTransferCommand))]
     [InlineData(nameof(ApplyShopTrialConsentCommand))]
+    [InlineData(nameof(AssignCoverageSlotCommand))]
+    [InlineData(nameof(ScheduleCoverageReplacementCommand))]
+    [InlineData(nameof(RequestCoverageReplacementExceptionCommand))]
+    [InlineData(nameof(RequestCoverageTransferCommand))]
+    [InlineData(nameof(DecideCoverageTransferConsentCommand))]
+    [InlineData(nameof(CreateCapacityChangeQuoteCommand))]
+    [InlineData(nameof(ConvertCapacityQuoteCommand))]
+    [InlineData(nameof(CreateCapacityReductionOrderCommand))]
+    [InlineData(nameof(ResolveCapacityReductionCommand))]
+    [InlineData(nameof(ScheduleSubscriptionCancellationCommand))]
+    [InlineData(nameof(WithdrawSubscriptionCancellationCommand))]
+    [InlineData(nameof(CloseShopCommand))]
+    [InlineData(nameof(ConfirmAccountClosureCommand))]
+    [InlineData(nameof(RecordReopeningConsentCommand))]
     public void A_message_holding_a_secret_prints_only_its_type_name(string name)
     {
         var message = Messages[name]();
@@ -71,4 +116,7 @@ public sealed class DelegationMessageTextTests
 
         Assert.Equal(Messages.Keys.Order(StringComparer.Ordinal), cases.Order(StringComparer.Ordinal));
     }
+
+    // A request body is built without running its constructor: the proof's canary is what each case must not print.
+    private static T Body<T>() where T : class => (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
 }
