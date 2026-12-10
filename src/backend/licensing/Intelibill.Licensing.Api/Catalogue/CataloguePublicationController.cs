@@ -68,8 +68,8 @@ public sealed class CataloguePublicationController(IMessageBus bus, AdminSignInH
         if (await ProviderConsoleWrites.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await ProviderConsoleWrites.ReadAsync<T>(HttpContext);
         if (body.Refusal is not null) return body.Refusal;
-        // Previews and publications ignore the request token, as these routes always did: a confirmed publication
-        // completes even if the client disconnects, and a preview confirms nothing.
+        // Publication attempts persist their outcome even if the client disconnects. Previews retain the same
+        // cancellation policy for contract parity, but publish nothing.
         var command = message(body.Caller!, body.Value);
         return Respond(await bus.InvokeAsync<ErrorOr<CataloguePublicationView>>(command, CancellationToken.None));
     }

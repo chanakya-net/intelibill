@@ -45,7 +45,7 @@ public static class WolverineHostExtensions
         // produced noise and startup delay and no behaviour.
         services.AddWolverine(ExtensionDiscovery.ManualOnly, opts =>
         {
-            // Keep resolving internal validators and repositories from the request scope.
+            // Resolve internal validators and repositories from the message scope, not a second root scope.
             opts.ServiceLocationPolicy = ServiceLocationPolicy.AllowedButWarn;
             opts.UseRuntimeCompilation();
             opts.UseFluentValidation(RegistrationBehavior.ExplicitRegistration);
