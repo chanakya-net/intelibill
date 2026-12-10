@@ -71,19 +71,19 @@ internal static partial class InvitationEndpoints
     private static Task AuditRefusalAsync(HttpContext context, AuditReason reason) =>
         AdminAuditAccessDeniedHandler.RecordAsync(context, BootstrapAuditAction.InvitationManagementDenied, reason);
 
-    private static async Task<IResult> AcceptanceContextAsync(HttpContext context, IAdminInvitationStore store,
+    private static async Task<IResult> AcceptanceContextAsync(HttpContext context, InvitationRequestGate gate,
         IAntiforgery antiforgery, IHostEnvironment environment)
     {
-        var origin = await store.FindProviderOriginAsync(context.RequestAborted);
+        var origin = await gate.ReadProviderOriginAsync(context);
         if (origin is null || !BootstrapHttp.MatchesHost(context, origin, environment))
             return Results.Ok(new { available = false });
         return Results.Ok(new { available = true, requestToken = IssueRequestToken(context, antiforgery, origin, AcceptancePath) });
     }
 
     private static async Task<IResult> AcceptAsync(HttpContext context, AcceptAdminInvitationHandler handler,
-        IAdminInvitationStore store, InvitationRequestGate gate, ILogger<AcceptAdminInvitationHandler> logger)
+        InvitationRequestGate gate, ILogger<AcceptAdminInvitationHandler> logger)
     {
-        var origin = await store.FindProviderOriginAsync(context.RequestAborted);
+        var origin = await gate.ReadProviderOriginAsync(context);
         if (origin is null) return InvitationRequestGate.Refused(context);
         var rejection = await CheckAsync(context, gate, origin, isAcceptance: true);
         if (rejection is not null) return rejection;
