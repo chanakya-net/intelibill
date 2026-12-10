@@ -64,6 +64,14 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   that must read one before any dispatch (the setup origin in `BootstrapRequestGate` and `MfaEnrollmentGate`, the
   provider origin in `InvitationRequestGate`) owns that read. `LicensingControllerConventionsTests` enforces the
   controller shape.
+- **Request adapters**: each kind of caller binds its request through its own adapter before anything is dispatched.
+  Merchant-delegated actions use `MerchantDelegationRequest`: `Bind` ties the verified delegation to the account (or
+  none, for an actor-scoped call), action, method, path and request ID; `BindEmpty` and `ReadProof` add the
+  empty-body digest and a request without a body; `ReadBoundBodyAsync` reads the bounded body the digest names;
+  `Invalid` and `Respond` write the refusal and the answer. Service-signed deliveries (the shop trial consent, the shop
+  affiliation decision) verify their own bearer and read the digest-bound body through `SignedJsonBody`; a delivery
+  whose endpoint carried no authorization metadata keeps none on its controller (`ShopTrialDeliveryController`).
+  Provider-admin actions read their caller through `ProviderSessions` and their own gates.
 - **Route names** (an intended difference): an MVC route template has no leading `/`, so the `Route` the safe
   diagnostic writer logs and the request span's `http.route` read `api/admin/accounts/{account:guid}/status`, as
   merchant controller routes already do. No dashboard reads them (the licensing exporter is off).
@@ -84,14 +92,17 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   `LicensingMessaging.Handlers`; conventional discovery stays off. Licensing.Application references no Wolverine
   type. Wolverine builds a handler from its constructor in a DI scope of its own (never the request's) and ignores
   service keys: a handler never takes a service that has keyed registrations, such as `TimeProvider`, but a registered
-  wrapper (`SubscriptionStatusClocks`, `ApplicationClock` for the unkeyed clock, `BillingLookupClock`). It would resolve
+  wrapper (`SubscriptionStatusClocks`, `ApplicationClock` for the unkeyed clock, `BillingLookupClock`,
+  `TrialDeliveryClock`). It would resolve
   a singleton once into the generated class, so a handler takes a scoped wrapper of one instead (`ReportingCursors`,
   `InvoiceIssuanceTargets`, `AdminCredentialSecrets`, `AdminInvitationMail`), and it would construct a public class registered by type itself, so such a dependency is
   registered by a factory (`AuditEvidenceFactory`, `CataloguePublicationOperation`, `CoverageTransferAuthority`).
+  An Infrastructure reader a handler needs sits behind an Application port registered from the scoped reader
+  (`IBillingChangeStampReader`).
 - **Splitting a handler class**: a plain handler with several operations becomes one handler per message. What the
   operations shared moves, unchanged, to an internal static class first (`CoverageAdminAuthority`,
   `SuspensionImpacts`, `LicenseNoticeProjections`, `AdminRecoveryProofs`, `BootstrapEnrollments`,
-  `InvitationAuthority`), in its own behaviour-preserving commit. A handler that shared a
+  `InvitationAuthority`, `ShopTrialCapacity`), in its own behaviour-preserving commit. A handler that shared a
   transaction helper opens its own transaction in `Handle`, so the transaction stays in the top-level method. Local
   and parameter names that become anonymous-type member names in a digest or audit payload (the suspension and
   reopening impacts) keep their names, or the digest changes. A message whose natural name is already a request
@@ -101,7 +112,9 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   (`ILoggerFactory.CreateLogger`): the recovery events under `AdminRecoveryHandler`, the invitation events under
   `InviteAdminHandler` and `AcceptAdminInvitationHandler`.
 - **Shared endpoint helpers** (`CatalogueDraftEndpoints.Problem`, `AcceptAsync`, `ReadAsync`, `TooLarge`) stay where
-  they are until every caller has moved; the class no longer maps a route.
+  they are until every caller has moved; the class no longer maps a route. `CustomerBillingEndpoints` keeps the
+  delegation policy, `Failure` and `Problem`, the no-store branch for every `/internal/licensing/v1/customer` response,
+  and the registrations of the customer routes not yet moved.
 - **Cancellation**: the action passes the token the endpoint passed (`RequestAborted` or `CancellationToken.None`)
   and no timeout argument. A local `InvokeAsync` ignores that argument and applies no execution timeout.
 - **Failures**: a handler runs once. Its exception reaches `AdminRequestBoundary` and `ExceptionHandlingMiddleware`
