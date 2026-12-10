@@ -239,6 +239,8 @@ internal static class LicensingMessaging
         typeof(SimulateCheckoutCaptureCommandHandler),
         typeof(CreateRefundRequestCommandHandler),
         typeof(ListRefundRequestsQueryHandler),
+        typeof(ListCustomerBillingDocumentsQueryHandler),
+        typeof(ReadCustomerBillingDocumentContentQueryHandler),
     ];
 
     /// <summary>

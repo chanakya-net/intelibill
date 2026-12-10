@@ -23,7 +23,6 @@ internal static class CheckoutRegistration
         services.AddCapacityChangeQuotes();
         services.AddRefundRequests();
         services.AddScoped<IBillingDocumentStore, BillingDocumentStore>();
-        services.AddScoped<ReadBillingDocumentHandler>();
         // Registered by factories so a dispatched handler locates them from the message's scope instead of Wolverine
         // constructing them itself.
         services.AddScoped(_ => new BillingDocumentMetadataValidator());

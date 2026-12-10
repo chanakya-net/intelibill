@@ -1,4 +1,5 @@
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Documents;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Application.Refunds;
 using Intelibill.Shared.Contracts.V1;
@@ -39,6 +40,10 @@ public sealed class CustomerPaymentMessageTextTests
         [nameof(CreateRefundRequestCommand)] = () => new CreateRefundRequestCommand(Proof, Guid.NewGuid(),
             new CreateRefundRequestV1(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, Secret)),
         [nameof(ListRefundRequestsQuery)] = () => new ListRefundRequestsQuery(Proof, Guid.NewGuid(), Guid.NewGuid()),
+        [nameof(ListCustomerBillingDocumentsQuery)] = () =>
+            new ListCustomerBillingDocumentsQuery(Proof, Guid.NewGuid(), Guid.NewGuid(), 2),
+        [nameof(ReadCustomerBillingDocumentContentQuery)] = () =>
+            new ReadCustomerBillingDocumentContentQuery(Proof, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()),
     };
 
     [Theory]
@@ -54,6 +59,8 @@ public sealed class CustomerPaymentMessageTextTests
     [InlineData(nameof(SimulateCheckoutCaptureCommand))]
     [InlineData(nameof(CreateRefundRequestCommand))]
     [InlineData(nameof(ListRefundRequestsQuery))]
+    [InlineData(nameof(ListCustomerBillingDocumentsQuery))]
+    [InlineData(nameof(ReadCustomerBillingDocumentContentQuery))]
     public void A_message_holding_a_secret_prints_only_its_type_name(string name)
     {
         var message = Messages[name]();

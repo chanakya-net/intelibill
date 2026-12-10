@@ -1,9 +1,11 @@
+using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Documents;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Documents;
 
@@ -13,7 +15,7 @@ namespace Intelibill.Licensing.Api.Documents;
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}/orders/{order:guid}/billing-documents")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerBillingDocumentController(ReadBillingDocumentHandler handler) : ControllerBase
+public sealed class CustomerBillingDocumentController(IMessageBus bus) : ControllerBase
 {
     [HttpGet]
     public async Task<IResult> ListAsync([FromRoute] Guid account, [FromRoute] Guid order)
@@ -21,7 +23,8 @@ public sealed class CustomerBillingDocumentController(ReadBillingDocumentHandler
         var proof = ReadProof(account, BillingDocumentsV1.List, BillingDocumentsV1.ListPath(account, order));
         if (proof is null)
             return Invalid();
-        var result = await handler.ListAsync(proof, account, order, HttpContext.RequestAborted);
+        var result = await bus.InvokeAsync<ErrorOr<BillingDocumentListV1>>(
+            new ListCustomerBillingDocumentsQuery(proof, account, order, null), HttpContext.RequestAborted);
         return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
@@ -31,7 +34,8 @@ public sealed class CustomerBillingDocumentController(ReadBillingDocumentHandler
         var proof = ReadProof(account, BillingDocumentsV1.List, BillingDocumentsV1.ListBeforePath(account, order, beforeVersion));
         if (proof is null)
             return Invalid();
-        var result = await handler.ListAsync(proof, account, order, HttpContext.RequestAborted, beforeVersion);
+        var result = await bus.InvokeAsync<ErrorOr<BillingDocumentListV1>>(
+            new ListCustomerBillingDocumentsQuery(proof, account, order, beforeVersion), HttpContext.RequestAborted);
         return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
@@ -41,7 +45,8 @@ public sealed class CustomerBillingDocumentController(ReadBillingDocumentHandler
         var proof = ReadProof(account, BillingDocumentsV1.Download, BillingDocumentsV1.ContentPath(account, order, version));
         if (proof is null)
             return Invalid();
-        var result = await handler.ContentAsync(proof, account, order, version, HttpContext.RequestAborted);
+        var result = await bus.InvokeAsync<ErrorOr<BillingDocumentContent>>(
+            new ReadCustomerBillingDocumentContentQuery(proof, account, order, version), HttpContext.RequestAborted);
         if (result.IsError)
             return CustomerBillingEndpoints.Failure(HttpContext, result.FirstError);
         Response.Headers.CacheControl = "no-store";

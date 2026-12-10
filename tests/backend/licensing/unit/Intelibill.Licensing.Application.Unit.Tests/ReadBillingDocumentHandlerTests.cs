@@ -23,7 +23,8 @@ public sealed class ReadBillingDocumentHandlerTests
         var store = new FakeDocumentStore(new StoredBillingDocumentContent(view, tampered));
         var sut = CreateSut(store);
 
-        var result = await sut.ContentAsync(ids.Proof(), ids.Account, ids.Order, ids.Version, CancellationToken.None);
+        var result = await sut.Content.Handle(
+            new ReadCustomerBillingDocumentContentQuery(ids.Proof(), ids.Account, ids.Order, ids.Version), CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal("Billing.DocumentIntegrityFailed", result.FirstError.Code);
@@ -37,7 +38,8 @@ public sealed class ReadBillingDocumentHandlerTests
         var store = new FakeDocumentStore(new StoredBillingDocumentContent(ids.View(pdf), pdf));
         var sut = CreateSut(store);
 
-        var result = await sut.ContentAsync(ids.Proof(), ids.Account, ids.Order, ids.Version, CancellationToken.None);
+        var result = await sut.Content.Handle(
+            new ReadCustomerBillingDocumentContentQuery(ids.Proof(), ids.Account, ids.Order, ids.Version), CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal(pdf, result.Value.Bytes);
@@ -49,7 +51,8 @@ public sealed class ReadBillingDocumentHandlerTests
         var ids = new Ids();
         var sut = CreateSut(new FakeDocumentStore(null));
 
-        var result = await sut.ContentAsync(ids.Proof(), ids.Account, ids.Order, ids.Version, CancellationToken.None);
+        var result = await sut.Content.Handle(
+            new ReadCustomerBillingDocumentContentQuery(ids.Proof(), ids.Account, ids.Order, ids.Version), CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(BillingDocumentsV1.NotFound, result.FirstError.Code);
@@ -62,15 +65,22 @@ public sealed class ReadBillingDocumentHandlerTests
         var store = new FakeDocumentStore(null);
         var sut = CreateSut(store);
 
-        var result = await sut.ListAsync(ids.Proof(), ids.Account, ids.Order, CancellationToken.None, beforeVersion: 1);
+        var result = await sut.List.Handle(
+            new ListCustomerBillingDocumentsQuery(ids.Proof(), ids.Account, ids.Order, BeforeVersion: 1), CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal("BillingDocument.Invalid", result.FirstError.Code);
         Assert.Equal(0, store.Reads);
     }
 
-    private static ReadBillingDocumentHandler CreateSut(FakeDocumentStore store) =>
-        new(new PassThroughDelegation(), new UnusedOrderStore(), store);
+    private static Handlers CreateSut(FakeDocumentStore store) => new(
+        new ListCustomerBillingDocumentsQueryHandler(new PassThroughDelegation(), new UnusedOrderStore(), store),
+        new ReadCustomerBillingDocumentContentQueryHandler(new PassThroughDelegation(), new UnusedOrderStore(), store));
+
+    /// <summary>The document list and the document content reads, over the same fake ports.</summary>
+    private sealed record Handlers(
+        ListCustomerBillingDocumentsQueryHandler List,
+        ReadCustomerBillingDocumentContentQueryHandler Content);
 
     private sealed class Ids
     {
