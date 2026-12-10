@@ -53,7 +53,11 @@ answers exactly as its Minimal API endpoint did; the route inventory, bad-input 
 is framework plumbing: the health probes, the SignalR hubs (`BillingChangeHintsHub`, and in `Realtime/` the registered
 shop hub of `MapShopRegistrations` and the finance hub of `MapFinanceUpdates`) and the no-store branch for every
 `/internal/licensing/v1/customer` answer (`UseCustomerBillingNoStore`). `BusinessRouteDeclarationTests` fails when
-anything else is mapped outside a controller.
+anything else is mapped outside a controller. Every route carries an authorization policy unless
+`licensing-route-protocols.tsv` lists it with the protocol that admits its caller instead (setup proof, sign-in,
+invitation token, recovery proof, gateway signature, billing-contact proof, merchant signature or health probe);
+`LicensingRouteAuthorizationTests` holds the reason for each protocol. `LicensingHostRegistrationTests` fails if the
+host registers the merchant's shop suspension, tenant rate limits or audit storage.
 
 - **Controllers** are sealed `ControllerBase` classes, never `[ApiController]`, with the route, policy and name of
   the endpoint they replace. An inline policy becomes a named one with the same scheme and requirements (the customer
@@ -117,7 +121,8 @@ anything else is mapped outside a controller.
   `ToString()` so that none of it is printed.
 - **Handlers** are public sealed classes in Licensing.Application named `*Handler`, with a
   `Handle(message, CancellationToken)` method. `LicensingMessaging` adds that assembly to Wolverine's conventional
-  discovery, and `WolverineHandlerGraphTests` pins the exact list of handled messages. A workflow that is not
+  discovery, and `WolverineHandlerGraphTests` pins the exact list of handled messages, one chain and one handler per
+  message, and that the controllers construct exactly the handled messages. A workflow that is not
   dispatched is an `*Operation`, and its entry points never take the name `Handle`: `FulfilPaidOrderOperation`,
   `ReconcilePaymentOperation` and `ProcessGatewayInboxOperation` run through `RunAsync`,
   `ApplyCapacityIncreaseOperation` and `PrepareBootstrapAdminOperation` (called by the `bootstrap-admin` command)

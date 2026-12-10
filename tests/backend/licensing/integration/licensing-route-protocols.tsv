@@ -1,0 +1,36 @@
+# Licensing routes with no authorization metadata (none, or [AllowAnonymous]), and the protocol that admits a caller instead.
+# LicensingRouteAuthorizationTests requires every such route here, every row to match a route, and states why each protocol suffices.
+# methods	path	protocol
+GET	/api/admin/auth/bootstrap/context	setup-proof
+POST	/api/admin/auth/bootstrap	setup-proof
+POST	/api/admin/auth/bootstrap/enrollment/resume	setup-proof
+GET	/api/admin/auth/sign-in/context	console-sign-in
+POST	/api/admin/auth/sign-in	console-sign-in
+POST	/api/admin/auth/refresh	console-sign-in
+POST	/api/admin/auth/sign-out	console-sign-in
+GET	/api/admin/auth/invitation/context	invitation-token
+POST	/api/admin/auth/invitation/accept	invitation-token
+POST	/api/admin/auth/recovery/code	recovery-code
+POST	/api/admin/auth/recovery/reset	recovery-code
+POST	/api/admin/auth/recovery/continue	recovery-code
+POST	/api/payments/webhooks/{provider}	gateway-signature
+GET	/billing-contact/verify	billing-contact-proof
+POST	/billing-contact/verify	billing-contact-proof
+POST	/internal/licensing/v1/customer/affiliation-decisions	merchant-signed
+POST	/internal/licensing/v1/customer/shop-trial-consents	merchant-signed
+POST	/internal/licensing/v1/merchant-events/acknowledgement	merchant-signed
+POST	/internal/licensing/v1/merchant-events/capacity-reduction	merchant-signed
+POST	/internal/licensing/v1/merchant-events/capacity-reservation	merchant-signed
+POST	/internal/licensing/v1/merchant-events/coverage-replacement-consent	merchant-signed
+POST	/internal/licensing/v1/merchant-events/coverage-replacement-exception-consent	merchant-signed
+POST	/internal/licensing/v1/merchant-events/coverage-replacement-exception-receipt	merchant-signed
+POST	/internal/licensing/v1/merchant-events/coverage-slot-consent	merchant-signed
+POST	/internal/licensing/v1/merchant-events/coverage-transfer-consent	merchant-signed
+POST	/internal/licensing/v1/merchant-events/coverage-transfer-receipt	merchant-signed
+POST	/internal/licensing/v1/merchant-events/device-observation	merchant-signed
+POST	/internal/licensing/v1/merchant-events/reconciliation	merchant-signed
+POST	/internal/licensing/v1/shop-registrations	merchant-signed
+*	/internal/licensing/v1/billing-change-hints	merchant-signed
+*	/internal/licensing/v1/billing-change-hints/negotiate	merchant-signed
+GET	/health/live	health-probe
+GET	/health/ready	health-probe

@@ -238,6 +238,50 @@ public sealed partial class WolverineHandlerGraphTests
     }
 
     /// <summary>
+    /// A message dispatches to exactly one handler: one chain per message type, one handler call per chain. A second
+    /// <c>Handle</c> for the same message (in another class, or an overload) would run both or fail at dispatch.
+    /// </summary>
+    [Fact]
+    public async Task Every_message_type_has_one_chain_with_one_handler()
+    {
+        await using var api = DispatchHosts.Licensing();
+
+        var chains = DispatchHosts.Chains(api.Services);
+
+        Assert.Equal(Expected.Length, chains.Length);
+        Assert.Empty(chains
+            .GroupBy(chain => chain.MessageType)
+            .Where(type => type.Count() > 1)
+            .Select(type => type.Key.Name));
+        Assert.Empty(chains.Where(chain => chain.Handlers.Count != 1).Select(chain => chain.MessageType.Name));
+    }
+
+    /// <summary>
+    /// The messages the licensing controllers construct are exactly the handled ones: none is dispatched without a
+    /// handler chain, and no handler waits for a message nothing sends. Only controllers dispatch, so their sources are
+    /// the dispatch sites.
+    /// </summary>
+    [Fact]
+    public async Task Controllers_dispatch_exactly_the_handled_messages()
+    {
+        await using var api = DispatchHosts.Licensing();
+        var handled = DispatchHosts.Chains(api.Services)
+            .Select(chain => chain.MessageType.Name)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var sources = Path.Combine(ProjectPaths.Root, "src/backend/licensing/Intelibill.Licensing.Api");
+        var constructed = Directory.EnumerateFiles(sources, "*Controller.cs", SearchOption.AllDirectories)
+            .SelectMany(file => ConstructedMessage().Matches(File.ReadAllText(file)))
+            .Select(match => match.Groups["type"].Value)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.Equal(handled.Order(StringComparer.Ordinal), constructed.Order(StringComparer.Ordinal));
+    }
+
+    [GeneratedRegex(@"\bnew\s+(?<type>\w+(?:Command|Query))\s*\(")]
+    private static partial Regex ConstructedMessage();
+
+    /// <summary>
     /// Wolverine builds a handler from its constructor and ignores service keys: it resolved an unkeyed
     /// <see cref="TimeProvider"/> to a keyed billing clock. A handler takes such a service through a registered wrapper.
     /// </summary>
