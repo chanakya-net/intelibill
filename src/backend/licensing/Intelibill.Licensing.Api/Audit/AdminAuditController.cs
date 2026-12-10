@@ -5,6 +5,7 @@ using Intelibill.Licensing.Application.Audit;
 using Intelibill.Licensing.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Audit;
 
@@ -14,7 +15,7 @@ namespace Intelibill.Licensing.Api.Audit;
 /// </summary>
 [Route("api/admin")]
 [Authorize(Policy = ProviderSessions.AuditPolicy)]
-public sealed class AdminAuditController(ReadAdminAuditQueryHandler query) : ControllerBase
+public sealed class AdminAuditController(IMessageBus bus) : ControllerBase
 {
     [HttpGet("audit")]
     [AuditDenial(BootstrapAuditAction.AuditReadDenied)]
@@ -23,8 +24,9 @@ public sealed class AdminAuditController(ReadAdminAuditQueryHandler query) : Con
         var actor = ProviderSessions.ToActor(User)!;
         var parameters = Request.Query;
         var scope = parameters.TryGetValue("scope", out var named) ? named.ToArray() : null;
-        var page = await query.ReadAsync(actor.AdminId, scope, Filter("action"), Filter("fromUtc"), Filter("toUtc"),
-            Filter("pageSize"), Filter("cursor"), HttpContext.RequestAborted);
+        var query = new ReadAdminAuditQuery(actor.AdminId, scope, Filter("action"), Filter("fromUtc"), Filter("toUtc"),
+            Filter("pageSize"), Filter("cursor"));
+        var page = await bus.InvokeAsync<ErrorOr<AdminAuditPage>>(query, HttpContext.RequestAborted);
         if (!page.IsError)
             return Results.Ok(page.Value);
         var status = page.FirstError.Type == ErrorType.Forbidden ? 403 : 400;

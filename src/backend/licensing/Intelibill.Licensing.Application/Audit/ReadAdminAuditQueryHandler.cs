@@ -9,12 +9,12 @@ public sealed class ReadAdminAuditQueryHandler(IAdminAuditStore store)
     public const int MaxPageSize = 100;
 
     /// <summary>
-    /// A named <paramref name="scope"/> other than exactly the provider identity audit is refused and the refusal is
+    /// A named scope other than exactly the provider identity audit is refused and the refusal is
     /// audited, before any filter is read.
     /// </summary>
-    public async Task<ErrorOr<AdminAuditPage>> ReadAsync(Guid actor, IReadOnlyList<string?>? scope, string? action,
-        string? fromUtc, string? toUtc, string? pageSize, string? cursor, CancellationToken token)
+    public async Task<ErrorOr<AdminAuditPage>> Handle(ReadAdminAuditQuery query, CancellationToken token)
     {
+        var (actor, scope, action, fromUtc, toUtc, pageSize, cursor) = query;
         if (scope is not null && (scope.Count != 1 || scope[0] != IdentityScope))
         {
             await store.DeniedAsync(actor, BootstrapAuditAction.AuditReadDenied, AuditReason.ScopeUnavailable, token);
