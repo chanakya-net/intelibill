@@ -3,6 +3,7 @@ using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Audit;
 using Intelibill.Licensing.Api.Bootstrap;
 using Intelibill.Licensing.Api.Observability;
+using Intelibill.Licensing.Api.OpenApi;
 using Intelibill.Licensing.Api.Messaging;
 using Intelibill.Licensing.Api.Mvc;
 using Intelibill.Licensing.Api.Realtime;
@@ -57,6 +58,7 @@ public sealed class Program
 
         builder.Services.AddSignalR();
         builder.Services.AddLicensingControllers();
+        builder.Services.AddLicensingApiReference(builder.Environment);
         builder.Services.AddSingleton<BillingChangeHintPublisher>();
         builder.Services.AddSingleton<IBillingChangeHintPublisher>(
             provider => provider.GetRequiredService<BillingChangeHintPublisher>());
@@ -90,6 +92,7 @@ public sealed class Program
             var ready = await database.IsReadyAsync(context.RequestAborted);
             return ready ? Probe(context, "ready") : Probe(context, "unavailable", StatusCodes.Status503ServiceUnavailable);
         }).AllowAnonymous();
+        app.MapLicensingApiReference();
 
         app.UseRouting();
         app.UseMiddleware<AdminRequestBoundary>();
