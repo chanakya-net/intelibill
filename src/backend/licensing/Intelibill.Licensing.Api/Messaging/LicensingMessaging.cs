@@ -15,17 +15,12 @@ using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Licensing.Application.Trials;
 using Intelibill.Shared.Web.Messaging;
-using JasperFx;
-using JasperFx.CodeGeneration;
-using Wolverine.Configuration;
-using Wolverine.Runtime.Handlers;
 
 namespace Intelibill.Licensing.Api.Messaging;
 
 /// <summary>
 /// Licensing's in-process Wolverine dispatch: controllers call <c>IMessageBus.InvokeAsync</c> and a handler in
-/// Licensing.Application answers. Nothing else is added to the shared setup but what keeps a dispatched request
-/// logged and traced as it was before dispatch.
+/// Licensing.Application answers. Nothing is added to the shared setup but the list of handlers.
 /// </summary>
 internal static class LicensingMessaging
 {
@@ -197,20 +192,5 @@ internal static class LicensingMessaging
             opts.Discovery.DisableConventionalDiscovery();
             foreach (var handler in handlers)
                 opts.Discovery.IncludeType(handler);
-            // A failed handler's exception reaches ExceptionHandlingMiddleware, which logs it through the redactor as
-            // it did for a Minimal API endpoint. Wolverine's own failure log would add the message's ToString() (a
-            // caller, a signed proof, a payload) and the exception's text.
-            opts.Policies.Add(new HandlerFailuresNotLogged());
-            // Exception messages can carry request data; the span keeps the error status and exception type only.
-            opts.Tracking.RecordExceptionsOnSpans = false;
         });
-
-    private sealed class HandlerFailuresNotLogged : IHandlerPolicy
-    {
-        public void Apply(IReadOnlyList<HandlerChain> chains, GenerationRules rules, IServiceContainer container)
-        {
-            foreach (var chain in chains)
-                chain.FailureLogLevel = LogLevel.None;
-        }
-    }
 }

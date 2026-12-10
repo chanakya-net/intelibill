@@ -100,8 +100,10 @@ tables and SQL functions are owned by each consumer's migrations.
 `AddInteliBillWolverine(applicationAssembly, configureHost)` holds the Wolverine settings both hosts share:
 manual extension discovery, `ServiceLocationPolicy.AllowedButWarn`, runtime compilation, FluentValidation
 middleware for explicitly registered validators, and, in Production, handlers loaded only from pre-generated code
-(`TypeLoadMode.Static`, startup fails if one is missing). It adds no transport, message store, retry policy or
-transactional middleware. `applicationAssembly` is the API assembly that `codegen write` compiles the generated
+(`TypeLoadMode.Static`, startup fails if one is missing). It turns off Wolverine's own handler failure log and
+exception span events: the log prints the message (a caller, a signed proof, a payload) and both print the
+exception's text, while the failure still reaches each host's safe error path. It adds no transport, message
+store, retry policy or transactional middleware. `applicationAssembly` is the API assembly that `codegen write` compiles the generated
 handlers into; it is named, not inferred, because Wolverine otherwise takes it from the caller's stack and keeps
 the first answer for the whole process. Handler discovery and host middleware go in `configureHost`.
 `WolverineFx.RuntimeCompilation` is a compile-time reference here, so each API host references it itself.

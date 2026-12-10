@@ -123,8 +123,8 @@ prove it and are never re-recorded for a move. Each route's registration lives i
 - **Cancellation**: the action passes the token the endpoint passed (`RequestAborted` or `CancellationToken.None`)
   and no timeout argument. A local `InvokeAsync` ignores that argument and applies no execution timeout.
 - **Failures**: a handler runs once. Its exception reaches `AdminRequestBoundary` and `ExceptionHandlingMiddleware`
-  unchanged. `LicensingMessaging` turns off Wolverine's own failure log and exception span events, which would print
-  the message and the exception text.
+  unchanged. The shared `AddInteliBillWolverine` turns off Wolverine's own failure log and exception span events,
+  which would print the message and the exception text.
 - **Telemetry**: a dispatch starts Wolverine's own activity under the request span, tagged with the message and handler
   type names, and records Wolverine's meters. Licensing's tracer subscribes only to ASP.NET Core, so neither is exported
   today; adding Wolverine's source later needs no change to messages.
