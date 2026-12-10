@@ -69,9 +69,19 @@ internal sealed class ScenarioGoldens(string name) : IAsyncDisposable
     private readonly SortedDictionary<string, JsonNode?> _recorded = new(StringComparer.Ordinal);
     private JsonObject? _expected;
 
-    internal async Task MatchAsync(string caseName, HttpResponseMessage response)
+    internal async Task MatchAsync(string caseName, HttpResponseMessage response) =>
+        await MatchAsync(caseName, await WireResponseSnapshot.CaptureAsync(response));
+
+    /// <summary>Matches an answer together with what the test observed beside it (for example rows charged).</summary>
+    internal async Task MatchAsync(string caseName, HttpResponseMessage response, JsonObject observed)
     {
         var actual = await WireResponseSnapshot.CaptureAsync(response);
+        actual["observed"] = observed;
+        await MatchAsync(caseName, actual);
+    }
+
+    internal async Task MatchAsync(string caseName, JsonObject actual)
+    {
         if (WireContractFiles.Updating)
         {
             Assert.True(_recorded.TryAdd(caseName, actual), $"Case {caseName} recorded twice.");

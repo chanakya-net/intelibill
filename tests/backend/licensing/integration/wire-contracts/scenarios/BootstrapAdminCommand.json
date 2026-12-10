@@ -1,0 +1,57 @@
+{
+  "invalid-email": {
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "A verified email, attestation reference and valid origin are required.\n"
+  },
+  "invalid-origin": {
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "A verified email, attestation reference and valid origin are required.\n"
+  },
+  "invalid-reference": {
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "A verified email, attestation reference and valid origin are required.\n"
+  },
+  "prepared": {
+    "exitCode": 0,
+    "stdout": "{setup-proof}",
+    "stderr": ""
+  },
+  "prepared-again": {
+    "exitCode": 0,
+    "stdout": "{setup-proof}",
+    "stderr": ""
+  },
+  "unreachable-database": {
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "Licensing host failed (NpgsqlException).\n"
+  },
+  "usage-1": {
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "Usage: bootstrap-admin prepare --verified-email EMAIL --verification-reference REFERENCE --admin-origin ORIGIN\n"
+  },
+  "usage-2": {
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "Usage: bootstrap-admin prepare --verified-email EMAIL --verification-reference REFERENCE --admin-origin ORIGIN\n"
+  },
+  "usage-3": {
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "Usage: bootstrap-admin prepare --verified-email EMAIL --verification-reference REFERENCE --admin-origin ORIGIN\n"
+  },
+  "usage-4": {
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "Usage: bootstrap-admin prepare --verified-email EMAIL --verification-reference REFERENCE --admin-origin ORIGIN\n"
+  },
+  "usage-5": {
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "Usage: bootstrap-admin prepare --verified-email EMAIL --verification-reference REFERENCE --admin-origin ORIGIN\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "fixture-sessions-outside-development": {
+    "exitCode": 1,
+    "stderr": "Licensing host failed (OptionsValidationException).\n"
+  },
+  "invalid-session-signing-key": {
+    "exitCode": 1,
+    "stderr": "Licensing host failed (OptionsValidationException).\n"
+  },
+  "no-database-configuration": {
+    "exitCode": 1,
+    "stderr": "Licensing host failed (OptionsValidationException).\n"
+  }
+}
