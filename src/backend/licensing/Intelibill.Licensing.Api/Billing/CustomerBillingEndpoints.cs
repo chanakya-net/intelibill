@@ -39,7 +39,6 @@ internal static class CustomerBillingEndpoints
                 await next(context);
             }));
         app.MapCustomerBillingDocuments(Delegation);
-        app.MapCustomerRefundRequests(Delegation);
     }
 
     internal static IResult Failure(HttpContext context, Error error)
