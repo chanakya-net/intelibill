@@ -1,6 +1,7 @@
 using System.Reflection;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Domain.Enums;
+using Intelibill.Tests.Integration;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,6 +37,12 @@ public sealed partial class LicenceActionClassificationTests
             root.FullName,
             "tests/backend/intelibill/integration/Intelibill.Integration.Tests/" +
             "licence-action-classification-inventory.tsv");
+        if (RouteInventoryRows.Updating)
+        {
+            var header = (await File.ReadAllLinesAsync(path)).Where(line => line.StartsWith('#'));
+            await File.WriteAllLinesAsync(path, [.. header, .. actual]);
+        }
+
         var expected = (await File.ReadAllLinesAsync(path)).Where(line => !line.StartsWith('#')).ToArray();
         AssertInventory(expected, actual);
     }
@@ -59,14 +66,17 @@ public sealed partial class LicenceActionClassificationTests
             $"Removed or changed:\n{string.Join('\n', missing)}\nAdded or changed:\n{string.Join('\n', newEntries)}");
     }
 
+    // Keyed by the canonical path a caller addresses, so a route keeps its row whether it is a Minimal API
+    // mapping or an MVC action, and an attribute repeated on a controller and its action counts once.
     private static IEnumerable<string> DescribeRoute(RouteEndpoint route)
     {
-        var action = Assert.Single(route.Metadata.OfType<LicenceActionAttribute>()).Action;
+        var action = Assert.Single(route.Metadata.OfType<LicenceActionAttribute>().Select(item => item.Action).Distinct());
         var source = route.Metadata.GetMetadata<SuspensionAtSourceAttribute>() is { } atSource
             ? atSource.CheckRecovery ? "recover-then-source" : "source" : "request";
         var auth = route.Metadata.GetMetadata<IAllowAnonymous>() is null ? "protected" : "anonymous";
         var methods = route.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["*"];
-        return methods.Select(method => Entry("route", $"{method} {route.RoutePattern.RawText}", action, $"{auth}/{source}"));
+        var path = RouteInventoryRows.CanonicalPath(route.RoutePattern);
+        return methods.Select(method => Entry("route", $"{method} {path}", action, $"{auth}/{source}"));
     }
 
     private static string DescribeMember(string kind, MemberInfo member)
