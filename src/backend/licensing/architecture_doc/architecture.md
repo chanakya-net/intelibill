@@ -44,10 +44,13 @@ command the host accepts, so a failed start still prints only the safe `Licensin
 
 ## HTTP to Wolverine
 
-Routes move one at a time from Minimal API endpoints to MVC controllers that dispatch through Wolverine:
+Every business route is an MVC controller that dispatches through Wolverine:
 controller → `IMessageBus.InvokeAsync<ErrorOr<T>>(message, token)` → handler in Licensing.Application. A moved route
-answers exactly as before; the route inventory, bad-input and wire goldens under `tests/backend/licensing/integration/`
-prove it and are never re-recorded for a move. Each route's registration lives in one place in every commit.
+answers exactly as its Minimal API endpoint did; the route inventory, bad-input and wire goldens under
+`tests/backend/licensing/integration/` prove it and are never re-recorded for a move. What `Program` still maps itself
+is framework plumbing: the health probes, the SignalR hubs (`BillingChangeHintsHub`, the registered shop hub of
+`MapShopRegistrations`, the finance hub of `MapFinanceUpdates`) and the no-store branch for every
+`/internal/licensing/v1/customer` answer (`UseCustomerBillingNoStore`).
 
 - **Controllers** are sealed `ControllerBase` classes, never `[ApiController]`, with the route, policy and name of
   the endpoint they replace. An inline policy becomes a named one with the same scheme and requirements (the customer
@@ -65,8 +68,9 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   invitation acceptance request tokens) is an action that dispatches nothing. A controller takes no store: a gate
   that must read one before any dispatch (the setup origin in `BootstrapRequestGate` and `MfaEnrollmentGate`, the
   provider origin in `InvitationRequestGate`) owns that read. A route mapped only in Development and Testing (the
-  refund simulator) is an action marked `[LocalOnly]`: `LocalOnlyActions` removes it from the application model in
-  every other environment, so its path answers as one never mapped (`LocalOnlyActionTests`).
+  refund simulator, the checkout simulator capture) is an action marked `[LocalOnly]`: `LocalOnlyActions` removes it
+  from the application model in every other environment, so its path answers as one never mapped
+  (`LocalOnlyActionTests`).
   `LicensingControllerConventionsTests` enforces the controller shape.
 - **Request adapters**: each kind of caller binds its request through its own adapter before anything is dispatched.
   Merchant-delegated actions use `MerchantDelegationRequest`: `Bind` ties the verified delegation to the account (or
@@ -82,6 +86,11 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   then dispatches the decoded body with the verified assertion (`VerifiedServiceAssertion`) and, for an event, the
   exact signed bytes. Their bare 204, 400, 401, 409 and 503 answers, and the catches that turn a JSON error into 400
   and a storage failure into 503, stay in the controller around the dispatch.
+  The payment gateway webhook (`GatewayWebhookController`) is `[AllowAnonymous]` too: it reads the bounded raw body
+  itself, before anything is dispatched, and its bare 204, 401, 404, 413 and 503 answers and the storage-failure catch
+  stay in the controller. The billing contact proof page (`BillingContactVerificationController`) answers without a
+  dispatch; its confirmation keeps the proof budget, the origin check and the bounded JSON read in the action, in that
+  order, before it dispatches.
   Provider-admin actions read their caller through `ProviderSessions` and their own gates; the provider payment,
   refund and billing document actions share `AdminManualPaymentEndpoints.Caller` (the pinned console session header),
   `SessionEnded` and `Respond` (the no-store answer).
@@ -128,20 +137,24 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   and parameter names that become anonymous-type member names in a digest or audit payload (the suspension and
   reopening impacts) keep their names, or the digest changes. A message whose natural name is already a request
   body record takes another verb (`ConfirmSuspensionCommand` beside the `SuspendAccessCommand` body) or a suffix
-  (`ConfirmManualPaymentCommand` beside the `ConfirmManualPayment` body). A plain class some caller outside HTTP, or
-  a route not yet moved, still uses keeps only that operation (`BillingContactConsentHandler`'s standalone proof, the
-  merchant-delegated reads in `ReadPaymentConfirmationHandler` and `ReadRefundRequestsHandler`).
+  (`ConfirmManualPaymentCommand` beside the `ConfirmManualPayment` body). A plain class some caller outside HTTP still uses
+  keeps only that operation, and the dispatched handler calls it (`BillingContactConsentHandler`'s standalone proof,
+  behind `ConfirmBillingContactProofCommandHandler`).
   Events the route logged under the old handler class's category keep that category by name
   (`ILoggerFactory.CreateLogger`): the recovery events under `AdminRecoveryHandler`, the invitation events under
-  `InviteAdminHandler` and `AcceptAdminInvitationHandler`.
+  `InviteAdminHandler` and `AcceptAdminInvitationHandler`, the payment webhook events under
+  `ReceiveGatewayWebhookHandler`.
 - **Shared endpoint helpers** (`CatalogueDraftEndpoints.Problem`, `AcceptAsync`, `ReadAsync`, `TooLarge`) stay where
   they are until every caller has moved; the class no longer maps a route. `AdminManualPaymentEndpoints` keeps the
   provider request steps above and `AdminPaymentConfirmationEndpoints` the confirmation download answer, which the
   merchant-delegated document route shares. `CustomerBillingEndpoints` keeps the
-  delegation policy, `Failure` and `Problem`, the no-store branch for every `/internal/licensing/v1/customer` response,
-  and the registrations of the customer routes not yet moved.
+  delegation policy, `Failure` and `Problem`, and the no-store branch for every `/internal/licensing/v1/customer`
+  response.
 - **Cancellation**: the action passes the token the endpoint passed (`RequestAborted` or `CancellationToken.None`)
   and no timeout argument. A local `InvokeAsync` ignores that argument and applies no execution timeout.
+  `WriteAfterDisconnectTests` drops the caller once a durable write has started: a checkout creation or a refund
+  request (`RequestAborted`) keeps nothing and its key records it afterwards; an invoice upload
+  (`CancellationToken.None`) still commits and its key replays.
 - **Failures**: a handler runs once. Its exception reaches `AdminRequestBoundary` and `ExceptionHandlingMiddleware`
   unchanged. `LicensingMessaging` turns off Wolverine's own failure log and exception span events, which would print
   the message and the exception text.
@@ -157,7 +170,10 @@ The Api unit tests under `Messaging/` and the integration classes `WolverineHand
 `RefusedRequestsNeverDispatchTests`, `AccountStatusFailuresRunOnceTests`, `ValidatedMessageTypesTests`,
 `TwoHostsGeneratedHandlersTests`, `LicensingStartupArgumentsTests`, `ConvertedRouteDiagnosticsTests` and
 `AuditDenialRoutesTests` pin this behaviour. `SignedReceiverSuccessTests` pins the success bytes of every signed call
-the merchant makes to licensing, and of the same request sent again.
+the merchant makes to licensing, and of the same request sent again. `CustomerPaymentsContractTests` pins the
+merchant's answers on the checkout, payment, refund request and billing document routes,
+`GatewayWebhookContractTests` every webhook answer, and `BillingContactProofContractTests` the proof page and its
+confirmation.
 
 ## Surfaces
 
