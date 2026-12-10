@@ -18,6 +18,10 @@ How code in the merchant API is written. Repository-wide rules are in [`AGENTS.m
 - Errors live in `Intelibill.Application/Common/Errors/`, one `partial class Errors` file per area
   (`Errors.Customer.cs`).
 - Controllers return `.ToActionResult(…)` or `.ToProblemResult()` and never switch on error types.
+- The signed licensing receivers in `Intelibill.Api/Internal/` are the exception: their answers are status codes the
+  licensing contract pins, so they map a receiver's result to bare `IResult` statuses themselves (`SignedWriteAnswers`
+  for write commands). A new receiver copies one of them, keeps `[AllowAnonymous]`, `[DisableRateLimit]` and one
+  `[LicenceAction(LicenceAction.InternalService)]`, and verifies the raw body before reading any typed input.
 
 ## Persistence
 
