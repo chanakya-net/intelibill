@@ -59,8 +59,11 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   `BootstrapHttp.Problem`, `CustomerBillingEndpoints.Failure`, `Results.Json`), so JSON responses keep the Minimal API
   options. Endpoint metadata the Minimal API route carried moves with it: `AuditDenial` (listed by
   `AuditDenialRoutesTests`) is an attribute on the action or controller. A route that only answers (the
-  `/api/admin/access` business probe) is an action that dispatches nothing. `LicensingControllerConventionsTests`
-  enforces the controller shape.
+  `/api/admin/access` business probe, the provider session and pending enrollment views, the sign-in, enrollment and
+  invitation acceptance request tokens) is an action that dispatches nothing. A controller takes no store: a gate
+  that must read one before any dispatch (the setup origin in `BootstrapRequestGate` and `MfaEnrollmentGate`, the
+  provider origin in `InvitationRequestGate`) owns that read. `LicensingControllerConventionsTests` enforces the
+  controller shape.
 - **Route names** (an intended difference): an MVC route template has no leading `/`, so the `Route` the safe
   diagnostic writer logs and the request span's `http.route` read `api/admin/accounts/{account:guid}/status`, as
   merchant controller routes already do. No dashboard reads them (the licensing exporter is off).
@@ -83,16 +86,20 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   service keys: a handler never takes a service that has keyed registrations, such as `TimeProvider`, but a registered
   wrapper (`SubscriptionStatusClocks`, `ApplicationClock` for the unkeyed clock, `BillingLookupClock`). It would resolve
   a singleton once into the generated class, so a handler takes a scoped wrapper of one instead (`ReportingCursors`,
-  `InvoiceIssuanceTargets`), and it would construct a public class registered by type itself, so such a dependency is
+  `InvoiceIssuanceTargets`, `AdminCredentialSecrets`, `AdminInvitationMail`), and it would construct a public class registered by type itself, so such a dependency is
   registered by a factory (`AuditEvidenceFactory`, `CataloguePublicationOperation`, `CoverageTransferAuthority`).
 - **Splitting a handler class**: a plain handler with several operations becomes one handler per message. What the
   operations shared moves, unchanged, to an internal static class first (`CoverageAdminAuthority`,
-  `SuspensionImpacts`, `LicenseNoticeProjections`), in its own behaviour-preserving commit. A handler that shared a
+  `SuspensionImpacts`, `LicenseNoticeProjections`, `AdminRecoveryProofs`, `BootstrapEnrollments`,
+  `InvitationAuthority`), in its own behaviour-preserving commit. A handler that shared a
   transaction helper opens its own transaction in `Handle`, so the transaction stays in the top-level method. Local
   and parameter names that become anonymous-type member names in a digest or audit payload (the suspension and
   reopening impacts) keep their names, or the digest changes. A message whose natural name is already a request
   body record takes another verb (`ConfirmSuspensionCommand` beside the `SuspendAccessCommand` body). A plain class
   some caller outside HTTP still uses keeps only that operation (`BillingContactConsentHandler`'s standalone proof).
+  Events the route logged under the old handler class's category keep that category by name
+  (`ILoggerFactory.CreateLogger`): the recovery events under `AdminRecoveryHandler`, the invitation events under
+  `InviteAdminHandler` and `AcceptAdminInvitationHandler`.
 - **Shared endpoint helpers** (`CatalogueDraftEndpoints.Problem`, `AcceptAsync`, `ReadAsync`, `TooLarge`) stay where
   they are until every caller has moved; the class no longer maps a route.
 - **Cancellation**: the action passes the token the endpoint passed (`RequestAborted` or `CancellationToken.None`)
