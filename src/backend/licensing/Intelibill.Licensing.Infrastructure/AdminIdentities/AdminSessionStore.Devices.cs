@@ -69,9 +69,9 @@ internal sealed partial class AdminSessionStore
         AuditReason reason, CancellationToken token)
     {
         if (scope.Target is null)
-            return Denied(caller, scope.Now, AuditReason.ScopeUnavailable, AdminDeviceSessions.TargetUnavailable);
+            return Denied(caller, scope.Now, AuditReason.ScopeUnavailable, AdminDeviceSessionErrors.TargetUnavailable);
         if (scope.Target.Id != caller.SessionId && !new ProviderActor(caller.AdminId, scope.Caller!.MfaVerifiedAt).HasRecentMfa(scope.Now))
-            return Denied(caller, scope.Now, AuditReason.RecentMfaRequired, AdminDeviceSessions.RecentMfaRequired);
+            return Denied(caller, scope.Now, AuditReason.RecentMfaRequired, AdminDeviceSessionErrors.RecentMfaRequired);
         await AdminSessionRevocation.StageAsync(context, audit, scope.Target, scope.Now,
             BootstrapAuditAction.DeviceSessionRevoked, reason, token);
         return Result.Success;

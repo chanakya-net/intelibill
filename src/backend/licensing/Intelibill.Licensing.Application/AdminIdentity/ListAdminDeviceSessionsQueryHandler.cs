@@ -12,10 +12,10 @@ public sealed class ListAdminDeviceSessionsQueryHandler(IAdminSessionStore sessi
         var pageSize = 25;
         if (size is not null && (!int.TryParse(size, NumberStyles.None, CultureInfo.InvariantCulture, out pageSize)
             || pageSize is < 1 or > 100))
-            return Task.FromResult<ErrorOr<AdminDeviceSessionPage>>(AdminDeviceSessions.InvalidQuery);
+            return Task.FromResult<ErrorOr<AdminDeviceSessionPage>>(AdminDeviceSessionErrors.InvalidQuery);
         var seek = cursor is null ? null : AdminDeviceSessionSeek.Parse(cursor);
         return cursor is not null && seek is null
-            ? Task.FromResult<ErrorOr<AdminDeviceSessionPage>>(AdminDeviceSessions.InvalidQuery)
+            ? Task.FromResult<ErrorOr<AdminDeviceSessionPage>>(AdminDeviceSessionErrors.InvalidQuery)
             : sessions.ListDevicesAsync(caller, pageSize, seek, token);
     }
 }
