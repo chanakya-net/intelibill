@@ -103,7 +103,6 @@ public sealed class Program
         app.MapBillingContactVerification();
         app.UseMiddleware<AdminRequestBoundary>();
         app.MapCustomerBilling();
-        app.MapEntitlementIntegration();
         app.MapHub<BillingChangeHintsHub>(BillingChangeHintV1.Path).AllowAnonymous();
         app.MapShopRegistrations();
         app.UseAuthentication();
