@@ -52,6 +52,18 @@ internal static class HostProbes
             services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.SetSampler(new AlwaysOnSampler()).AddProcessor(spans));
         });
 
+    internal static void ConfigureHandlerLoading(IServiceCollection services)
+    {
+        // Testing uses the Production profile; cold test builds have no generated handlers.
+        if (Environment.GetEnvironmentVariable("INTEGRATION_TEST_PREGENERATED_HANDLERS") == "1")
+            return;
+        services.CritterStackDefaults(options =>
+        {
+            options.Production.GeneratedCodeMode = TypeLoadMode.Dynamic;
+            options.Production.AssertAllPreGeneratedTypesExist = false;
+        });
+    }
+
     internal static HttpClient HttpsClient<T>(WebApplicationFactory<T> factory)
         where T : class =>
         factory.CreateClient(new WebApplicationFactoryClientOptions
@@ -150,18 +162,7 @@ internal sealed class LicensingHost(NpgsqlConnectionStringBuilder runtime, bool 
             settings["Observability:Logging:MinimumLevel"] = minimumLevel;
             configuration.AddInMemoryCollection(settings);
         });
-        builder.ConfigureTestServices(services =>
-        {
-            // Testing runs Wolverine's Production profile, which loads the handler classes `codegen write` compiled
-            // into the API. Unless this run generated them, compile at run time.
-            if (Environment.GetEnvironmentVariable("INTEGRATION_TEST_PREGENERATED_HANDLERS") == "1")
-                return;
-            services.CritterStackDefaults(options =>
-            {
-                options.Production.GeneratedCodeMode = TypeLoadMode.Dynamic;
-                options.Production.AssertAllPreGeneratedTypesExist = false;
-            });
-        });
+        builder.ConfigureTestServices(HostProbes.ConfigureHandlerLoading);
         HostProbes.Install(builder, Sink, Spans);
     }
 }
