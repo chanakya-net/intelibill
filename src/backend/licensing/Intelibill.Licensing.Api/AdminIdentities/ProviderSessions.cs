@@ -23,6 +23,7 @@ internal static class ProviderSessions
     internal const string StatusPolicy = "ProviderSubscriptionStatus";
     internal const string GrantPolicy = "ProviderComplimentaryGrants";
     internal const string PaymentPolicy = "ProviderManualPayments";
+    internal const string ShopRegistrationReadPolicy = "ProviderShopRegistrationRead";
     internal const string CapabilityClaim = "provider_capability";
     internal const string MfaVerifiedAtClaim = "provider_mfa_at";
 
@@ -91,6 +92,9 @@ internal static class ProviderSessions
                 .RequireAuthenticatedUser()
                 .RequireClaim(BusinessClaim, "true")
                 .RequireClaim(CapabilityClaim, ProviderActor.RecoveryReviewCapability))
+            // Only the capability claim: it is combined with StatusPolicy, as the registered shop search's inline policy was.
+            .AddPolicy(ShopRegistrationReadPolicy, policy => policy
+                .RequireClaim(CapabilityClaim, "shop-registrations.read"))
             .AddPolicy(InvitationPolicy, policy => policy
             .AddAuthenticationSchemes(Scheme, FixtureScheme)
             .RequireAuthenticatedUser()
