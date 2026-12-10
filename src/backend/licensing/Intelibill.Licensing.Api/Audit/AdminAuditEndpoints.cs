@@ -11,12 +11,12 @@ internal static class AdminAuditEndpoints
         app.MapGet("/api/admin/audit", ReadAsync).RequireAuthorization(ProviderSessions.AuditPolicy)
             .WithMetadata(new AuditDenial(BootstrapAuditAction.AuditReadDenied));
 
-    private static async Task<IResult> ReadAsync(HttpContext context, AdminAuditQuery query, IAdminAuditStore store)
+    private static async Task<IResult> ReadAsync(HttpContext context, ReadAdminAuditQueryHandler query, IAdminAuditStore store)
     {
         var actor = ProviderSessions.ToActor(context.User)!;
         var parameters = context.Request.Query;
         if (parameters.TryGetValue("scope", out var scope)
-            && (scope.Count != 1 || scope[0] != AdminAuditQuery.IdentityScope))
+            && (scope.Count != 1 || scope[0] != ReadAdminAuditQueryHandler.IdentityScope))
         {
             await store.DeniedAsync(actor.AdminId, BootstrapAuditAction.AuditReadDenied, AuditReason.ScopeUnavailable,
                 context.RequestAborted);

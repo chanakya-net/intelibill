@@ -10,7 +10,7 @@ namespace Intelibill.Licensing.Application.Reporting;
 /// grant is re-read under the identity → session lock order and must include Finance; the first page freezes the
 /// evaluation instant, and a later page restarts when any selected fact as of that instant changed.
 /// </summary>
-public sealed class BillingMoneyReportQuery(ISubscriptionStatusStore store, IBillingMoneyReportReader reader,
+public sealed class ReadMoneyReportQueryHandler(ISubscriptionStatusStore store, IBillingMoneyReportReader reader,
     IReportingCursorProtector protector, TimeProvider statusClock, TimeProvider sessionClock)
 {
     private const string Receipt = "Receipt";

@@ -16,23 +16,23 @@ internal static class AccessReportingRegistration
             provider.GetRequiredKeyedService<TimeProvider>(Intelibill.Shared.Contracts.V1.CheckoutOrdersV1.Policy)));
         services.AddScoped<IAccessReportingReader, AccessReportingReader>();
         services.AddSingleton<IReportingCursorProtector, ReportingCursorProtector>();
-        services.AddScoped(provider => new AccessOverviewQuery(provider.GetRequiredService<ISubscriptionStatusStore>(),
+        services.AddScoped(provider => new ReadAccessOverviewQueryHandler(provider.GetRequiredService<ISubscriptionStatusStore>(),
             provider.GetRequiredService<IAccessReportingReader>(), provider.GetRequiredService<ISubscriptionAccessFactsReader>(),
             provider.GetRequiredService<IEntitlementSynchronizationReader>(), provider.GetRequiredService<IReportingCursorProtector>(),
             provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
             provider.GetRequiredService<TimeProvider>()));
-        services.AddScoped(provider => new AccountTimelineQuery(provider.GetRequiredService<ISubscriptionStatusStore>(),
+        services.AddScoped(provider => new ReadAccountTimelineQueryHandler(provider.GetRequiredService<ISubscriptionStatusStore>(),
             provider.GetRequiredService<IAccessReportingReader>(), provider.GetRequiredService<IReportingCursorProtector>(),
             provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
             provider.GetRequiredService<TimeProvider>()));
         services.AddScoped<IBillingMoneyReportReader, BillingMoneyReportReader>();
-        services.AddScoped(provider => new BillingMoneyReportQuery(provider.GetRequiredService<ISubscriptionStatusStore>(),
+        services.AddScoped(provider => new ReadMoneyReportQueryHandler(provider.GetRequiredService<ISubscriptionStatusStore>(),
             provider.GetRequiredService<IBillingMoneyReportReader>(), provider.GetRequiredService<IReportingCursorProtector>(),
             provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
             provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IInvoiceIssuanceTargetPolicy, InvoiceIssuanceTarget>();
         services.AddScoped<IFinanceAttentionReader, FinanceAttentionReader>();
-        services.AddScoped(provider => new FinanceAttentionQuery(
+        services.AddScoped(provider => new ReadFinanceAttentionQueryHandler(
             provider.GetRequiredService<ISubscriptionStatusStore>(),
             provider.GetRequiredService<IFinanceAttentionReader>(),
             provider.GetRequiredService<IInvoiceIssuanceTargetPolicy>(),
@@ -40,7 +40,7 @@ internal static class AccessReportingRegistration
             provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
             provider.GetRequiredService<TimeProvider>()));
         services.AddScoped<IAccessAttentionReader, AccessAttentionReader>();
-        services.AddScoped(provider => new AccessAttentionQuery(
+        services.AddScoped(provider => new ReadAccessAttentionQueryHandler(
             provider.GetRequiredService<ISubscriptionStatusStore>(),
             provider.GetRequiredService<IAccessAttentionReader>(),
             provider.GetRequiredService<IReportingCursorProtector>(),

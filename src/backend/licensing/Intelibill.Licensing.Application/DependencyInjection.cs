@@ -12,7 +12,7 @@ public static class DependencyInjection
     {
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<AuditEvidenceFactory>();
-        services.AddScoped<AdminAuditQuery>();
+        services.AddScoped<ReadAdminAuditQueryHandler>();
         services.AddScoped<PrepareBootstrapAdminHandler>();
         services.AddScoped<BootstrapAdminHandler>();
         services.AddScoped<InviteAdminHandler>();

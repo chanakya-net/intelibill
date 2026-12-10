@@ -4,7 +4,7 @@ using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.AdminIdentities;
 
-public sealed class UpdateAdminCapabilitiesHandler(IAdminCapabilitiesStore store, TimeProvider clock,
+public sealed class UpdateAdminCapabilitiesCommandHandler(IAdminCapabilitiesStore store, TimeProvider clock,
     AuditEvidenceFactory audit)
 {
     private const int PageSize = 50;

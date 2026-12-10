@@ -54,7 +54,7 @@ internal sealed class AdminAuditStore(LicensingDbContext context, TimeProvider c
         };
         var actorId = kind is "administrator" or "enrollment" ? row.OwnerId : null;
         var reason = row.Reason is { } code && Enum.IsDefined(code) ? code.ToString() : null;
-        return new(row.Id, AdminAuditQuery.IdentityScope, action.Name, action.Outcome, row.OccurredAt,
+        return new(row.Id, ReadAdminAuditQueryHandler.IdentityScope, action.Name, action.Outcome, row.OccurredAt,
             kind, actorId, reason, row.CorrelationId, ProjectReference(row.Before), ProjectReference(row.After));
     }
 

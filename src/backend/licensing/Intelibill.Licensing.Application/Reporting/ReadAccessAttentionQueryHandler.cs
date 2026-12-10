@@ -9,7 +9,7 @@ namespace Intelibill.Licensing.Application.Reporting;
 /// Authorizes under the identity → session lock before parsing filters or cursors and re-checks the session deadline
 /// before emitting any row.
 /// </summary>
-public sealed class AccessAttentionQuery(
+public sealed class ReadAccessAttentionQueryHandler(
     ISubscriptionStatusStore store,
     IAccessAttentionReader reader,
     IReportingCursorProtector protector,

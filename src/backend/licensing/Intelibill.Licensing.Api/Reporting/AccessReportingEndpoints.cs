@@ -33,7 +33,7 @@ internal static class AccessReportingEndpoints
         string? ackAgeMinutes,
         string? limit,
         string? after,
-        AccessAttentionQuery query)
+        ReadAccessAttentionQueryHandler query)
     {
         context.Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(context.User) is not { } caller)
@@ -56,7 +56,7 @@ internal static class AccessReportingEndpoints
         string? kind,
         string? limit,
         string? after,
-        FinanceAttentionQuery query)
+        ReadFinanceAttentionQueryHandler query)
     {
         context.Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(context.User) is not { } caller)
@@ -74,7 +74,7 @@ internal static class AccessReportingEndpoints
 
     /// <summary>Every filter arrives as text so a malformed value is judged only after the live Finance grant.</summary>
     private static async Task<IResult> ReadMoneyAsync(HttpContext context, string? from, string? to, string? currency,
-        string? accountId, string? limit, string? after, BillingMoneyReportQuery query)
+        string? accountId, string? limit, string? after, ReadMoneyReportQueryHandler query)
     {
         context.Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(context.User) is not { } caller)
@@ -84,7 +84,7 @@ internal static class AccessReportingEndpoints
     }
 
     private static async Task<IResult> ReadOverviewAsync(HttpContext context, Guid account, Guid? shop, int? limit, string? after,
-        AccessOverviewQuery query)
+        ReadAccessOverviewQueryHandler query)
     {
         context.Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(context.User) is not { } caller)
@@ -94,7 +94,7 @@ internal static class AccessReportingEndpoints
     }
 
     private static async Task<IResult> ReadTimelineAsync(HttpContext context, Guid account, Guid? shop, int? limit, string? after,
-        AccountTimelineQuery query)
+        ReadAccountTimelineQueryHandler query)
     {
         context.Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(context.User) is not { } caller)

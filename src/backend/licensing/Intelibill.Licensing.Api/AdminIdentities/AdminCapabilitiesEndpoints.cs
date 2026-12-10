@@ -20,7 +20,7 @@ internal static class AdminCapabilitiesEndpoints
         users.MapPut("/{adminId:guid}/capabilities", UpdateAsync);
     }
 
-    private static async Task<IResult> ListAsync(HttpContext context, UpdateAdminCapabilitiesHandler handler,
+    private static async Task<IResult> ListAsync(HttpContext context, UpdateAdminCapabilitiesCommandHandler handler,
         Guid? cursor)
     {
         if (ProviderSessions.ReadCaller(context.User) is not { } caller)
@@ -30,7 +30,7 @@ internal static class AdminCapabilitiesEndpoints
     }
 
     private static async Task<IResult> UpdateAsync(HttpContext context, Guid adminId,
-        UpdateAdminCapabilitiesHandler handler, AdminSignInHttp http)
+        UpdateAdminCapabilitiesCommandHandler handler, AdminSignInHttp http)
     {
         var origin = await http.ReadOriginAsync(context);
         if (origin is null || ProviderSessions.ReadCaller(context.User) is not { } caller

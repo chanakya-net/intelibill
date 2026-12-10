@@ -34,9 +34,10 @@ public sealed partial class AccessTimelineTests
         var (_, cursor) = await PageAsync(support, OverviewPath(account, query: "limit=1"));
         Assert.NotNull(cursor);
         var protector = fixture.Hosts.Licensing.Services.GetRequiredService<IReportingCursorProtector>();
-        var incomplete = new ReportingCursor(1, AccessOverviewQuery.Kind, account, null, Expected["support"], LastShop: owner.ShopId)
+        const string kind = ReadAccessOverviewQueryHandler.Kind;
+        var incomplete = new ReportingCursor(1, kind, account, null, Expected["support"], LastShop: owner.ShopId)
             .Encode(protector);
-        var plain = Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(new ReportingCursor(1, AccessOverviewQuery.Kind,
+        var plain = Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(new ReportingCursor(1, kind,
             account, null, Expected["support"], "forged", owner.ShopId), WebJson));
         foreach (var forged in new[] { Tamper(cursor!), incomplete, plain })
         {

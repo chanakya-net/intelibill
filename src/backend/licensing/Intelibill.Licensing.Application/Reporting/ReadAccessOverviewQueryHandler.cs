@@ -10,7 +10,7 @@ namespace Intelibill.Licensing.Application.Reporting;
 /// One repeatable-read transaction and one evaluation instant per response; only licensing-owned facts are read,
 /// and a section's facts are read only when the live grant may see that section.
 /// </summary>
-public sealed class AccessOverviewQuery(ISubscriptionStatusStore store, IAccessReportingReader reader,
+public sealed class ReadAccessOverviewQueryHandler(ISubscriptionStatusStore store, IAccessReportingReader reader,
     ISubscriptionAccessFactsReader facts, IEntitlementSynchronizationReader synchronization, IReportingCursorProtector protector,
     TimeProvider statusClock, TimeProvider sessionClock)
 {

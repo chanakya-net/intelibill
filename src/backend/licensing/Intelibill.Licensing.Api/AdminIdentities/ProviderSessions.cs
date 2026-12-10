@@ -42,7 +42,7 @@ internal static class ProviderSessions
         services.AddScoped<AdminSignInHttp>();
         services.AddScoped<AdminSignInHandler>();
         services.AddScoped<AdminRecoveryHandler>();
-        services.AddScoped<UpdateAdminCapabilitiesHandler>();
+        services.AddScoped<UpdateAdminCapabilitiesCommandHandler>();
         services.AddScoped<SavePlanDraftHandler>();
         services.AddScoped<SaveTrialPolicyDraftHandler>();
         services.AddScoped<PublishTrialPolicyVersionHandler>();

@@ -9,7 +9,7 @@ namespace Intelibill.Licensing.Application.Reporting;
 /// key and the number of visible decisions at or below it; a later page restarts if either view changed.
 /// Hidden families are excluded before ordering, counting and limiting.
 /// </summary>
-public sealed class AccountTimelineQuery(ISubscriptionStatusStore store, IAccessReportingReader reader,
+public sealed class ReadAccountTimelineQueryHandler(ISubscriptionStatusStore store, IAccessReportingReader reader,
     IReportingCursorProtector protector, TimeProvider statusClock, TimeProvider sessionClock)
 {
     public const string Kind = "timeline";

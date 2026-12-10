@@ -9,7 +9,7 @@ namespace Intelibill.Licensing.Application.Reporting;
 /// Live Billing-only query of current unresolved finance attention items in one repeatable-read transaction per page.
 /// Re-checks live authority before and after reading so ended sessions or downgraded grants never leak finance rows.
 /// </summary>
-public sealed class FinanceAttentionQuery(
+public sealed class ReadFinanceAttentionQueryHandler(
     ISubscriptionStatusStore store,
     IFinanceAttentionReader reader,
     IInvoiceIssuanceTargetPolicy policy,

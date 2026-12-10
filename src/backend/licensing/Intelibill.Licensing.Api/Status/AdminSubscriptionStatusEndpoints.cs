@@ -32,7 +32,7 @@ internal static class AdminSubscriptionStatusEndpoints
 
     /// <summary>Observed device contact and known offline permission; Support, Licensing Manager or Security only.</summary>
     private static async Task<IResult> ReadDevicePermitsAsync(HttpContext context, Guid account, Guid? shop, string? after,
-        ReadDevicePermitsHandler handler)
+        ReadDevicePermitsQueryHandler handler)
     {
         context.Response.Headers.CacheControl = "no-store";
         if (ProviderSessions.ReadCaller(context.User) is not { } caller)
