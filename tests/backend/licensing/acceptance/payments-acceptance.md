@@ -1,4 +1,4 @@
-# P03 full-payment acceptance
+# Full-payment acceptance
 
 This gate covers Part 3 purchases, reconciliation, renewal and provider switching. Passing local checks does not authorize payment activation or enforcement. Money, licensing fulfilment and merchant acknowledgement are separate facts. A confirmation proves a verified receipt; it never proves applied access.
 
@@ -45,7 +45,7 @@ Use the repository SDK pin (`global.json`, .NET 10 with latestMinor roll-forward
 From the assigned worktree, set an **absolute external** evidence directory, and precreate every output directory:
 
 ```bash
-export FULL_PAYMENT_ACCEPTANCE_EVIDENCE_ROOT="${FULL_PAYMENT_ACCEPTANCE_EVIDENCE_ROOT:-${TMPDIR:-/tmp}/intelibill-p03-evidence/final-$(git rev-parse HEAD)}"
+export FULL_PAYMENT_ACCEPTANCE_EVIDENCE_ROOT="${FULL_PAYMENT_ACCEPTANCE_EVIDENCE_ROOT:-${TMPDIR:-/tmp}/intelibill-payments-evidence/final-$(git rev-parse HEAD)}"
 export FULL_PAYMENT_ACCEPTANCE_SOURCE_SHA="$(git rev-parse HEAD)"
 mkdir -p "$FULL_PAYMENT_ACCEPTANCE_EVIDENCE_ROOT"/{checkout-quote,simulator-purchase,checkout-recovery,razorpay-checkout,payment-webhooks,manual-payment,payment-review,subscription-renewal,fresh-paid-start,provider-switch,payment-confirmation,full-payment-acceptance}
 ```

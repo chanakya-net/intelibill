@@ -139,7 +139,7 @@ To rebuild daily audit Azure Tables from the immutable Blob archive, run `audit-
 A change must pass the unit tests of every layer it touches and the integration tests for its area. A change to
 locking, transactions, dependency registration or persistence must pass the whole integration suite. When you add
 or change a classified entry point, update the enforcement inventory that `LicenceActionClassificationTests`
-checks (`tests/backend/intelibill/integration/Intelibill.Integration.Tests/p04-enforcement-inventory.tsv`).
+checks (`tests/backend/intelibill/integration/Intelibill.Integration.Tests/licence-action-classification-inventory.tsv`).
 
 ## Shop GST lookup
 

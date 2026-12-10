@@ -1,4 +1,4 @@
-# P02 lifecycle acceptance
+# Subscription lifecycle acceptance
 
 Use the repository's PostgreSQL/Testcontainers fixtures and both shipping web builds. The fixtures provision separate licensing and merchant databases with their own migrations and runtime roles. Status reads, consent, sales, snapshots and acknowledgements use the normal HTTP endpoints. The focused integration tests control delivery timing and lifecycle time. The Chromium tests run the shipping merchant and provider apps against local HTTP hosts.
 
@@ -36,7 +36,7 @@ Baseline `0e2f3c25fccd592c75ee7f02166b21afef6cad81` contains direct blockers #84
 
 The issue #863 run evidence directory contains `verification/results.md`, the PR command/result matrix with tested commit, counts, exit statuses and links to per-command logs. The local Chromium folders hold fixture observations, and `baseline.log`, `commerce-continuity-negative-control.log` and `commerce-continuity-restored.log` capture the regression drill. Each browser check requires one executed xUnit fact, zero skipped, and passing Playwright phases. Browser bootstrap material and storage state belong only in the local fixture's working files.
 
-## P03 contracts
+## Payment contracts
 
 | Contract | Version and operational meaning |
 | --- | --- |

@@ -1,4 +1,4 @@
-# BoundedOfflineAcceptance Bounded Offline, Clock, and Legacy Recovery Acceptance
+# Bounded Offline, Clock, and Legacy Recovery Acceptance
 
 This acceptance record closes slice **BoundedOfflineAcceptance** ([#908](https://github.com/chanakya-net/intelibill/issues/908)) under parent PRD [#827](https://github.com/chanakya-net/intelibill/issues/827) (InteliBill Licensing P05 — Bounded Offline Access and Historical Recovery, user stories 1–10).
 

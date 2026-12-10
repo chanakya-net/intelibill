@@ -1,0 +1,572 @@
+# kind	entry point	licence action	action group	request classification
+handler	Intelibill.Application.Features.Audit.Commands.RebuildAuditTable.RebuildAuditTableCommandHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Audit.Queries.ListRecentAuditEvents.ListRecentAuditEventsQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Auth.Commands.Login.LoginCommandHandler.HandleAsync	Authentication	authentication	-
+handler	Intelibill.Application.Features.Auth.Commands.RefreshToken.RefreshTokenCommandHandler.HandleAsync	Authentication	authentication	-
+handler	Intelibill.Application.Features.Auth.Commands.RequestPasswordReset.RequestPasswordResetCommandHandler.HandleAsync	Authentication	authentication	-
+handler	Intelibill.Application.Features.Auth.Commands.ResetPassword.ResetPasswordCommandHandler.HandleAsync	Authentication	authentication	-
+handler	Intelibill.Application.Features.Auth.Commands.RevokeToken.RevokeTokenCommandHandler.HandleAsync	Authentication	authentication	-
+handler	Intelibill.Application.Features.BankAccounts.Commands.AddBankAccount.AddBankAccountCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.BankAccounts.Commands.DeleteBankAccount.DeleteBankAccountCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.BankAccounts.Commands.UpdateBankAccount.UpdateBankAccountCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.BankAccounts.Queries.GetBankAccounts.GetBankAccountsQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.CreditNotes.Commands.VoidCreditNote.VoidCreditNoteCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.CreditNotes.Queries.GetCreditNoteByCode.GetCreditNoteByCodeQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.CreditNotes.Queries.GetCreditNotePrintByCode.GetCreditNotePrintByCodeQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.CreditNotes.Queries.GetCreditNotes.GetCreditNotesQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Customers.Commands.AddCustomer.AddCustomerCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Customers.Commands.EditCustomer.EditCustomerCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Customers.Commands.RecordCustomerPayment.RecordCustomerPaymentCommandHandler.HandleAsync	DueSettlement	due-settlement	-
+handler	Intelibill.Application.Features.Customers.Queries.GetCustomer.GetCustomerQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Customers.Queries.GetCustomerAccount.GetCustomerAccountQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Customers.Queries.GetCustomerCredit.GetCustomerCreditQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Customers.Queries.GetCustomerDirectory.GetCustomerDirectoryQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Customers.Queries.GetCustomers.GetCustomersQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Dashboard.Queries.GetDashboard.GetDashboardQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Discounts.Commands.CreateDiscountRule.CreateDiscountRuleCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Discounts.Commands.DisableDiscountRule.DisableDiscountRuleCommandHandler.Handle	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.Discounts.Commands.ReplaceDiscountRule.ReplaceDiscountRuleCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Discounts.Events.DiscountRuleChangedDomainHandler.HandleAsync	InternalService	internal	-
+handler	Intelibill.Application.Features.Discounts.Queries.GetDiscountRuleDetail.GetDiscountRuleDetailQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Discounts.Queries.GetDiscountRules.GetDiscountRulesQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Discounts.Queries.PreviewDiscountRule.PreviewDiscountRuleQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Expenses.Commands.CorrectExpense.CorrectExpenseCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.Expenses.Commands.RecordExpense.RecordExpenseCommandHandler.HandleAsync	NewTrading	new-trading	-
+handler	Intelibill.Application.Features.Expenses.Queries.GetExpenseCategories.GetExpenseCategoriesQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Expenses.Queries.GetExpenseDetail.GetExpenseDetailQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Expenses.Queries.GetExpenses.GetExpensesQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Exports.Jobs.Commands.RequestExportJob.RequestExportJobCommandHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Exports.Jobs.Queries.DownloadExportJobFile.DownloadExportJobFileQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Exports.Jobs.Queries.GetExportJob.GetExportJobQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Exports.Jobs.Queries.ListExportJobs.ListExportJobsQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Exports.ProfitLoss.Queries.ExportProfitLoss.ExportProfitLossQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Exports.Sales.Queries.ExportSales.ExportSalesQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Exports.Tally.CreateTallyExportBatchCommandHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Exports.Tally.ExportTallyOpeningBalancesQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Exports.Tally.ExportTallyQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Exports.Tally.GetTallyExportBatchFileQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Exports.Tally.GetTallyExportBatchesQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Exports.Tally.GetTallyProfileQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Exports.Tally.SetTallyLedgerMappingsCommandHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Exports.Tally.UpdateTallyProfileCommandHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.FinancialOperations.Queries.GetFinancialOperation.GetFinancialOperationQueryHandler.Handle	Recovery	recovery	-
+handler	Intelibill.Application.Features.GstLedger.BackfillGstOutwardLinesCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.GstLedger.GetGstOutwardLedgerGapsQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.GstReturns.Gstr1.Queries.ExportGstr1.ExportGstr1QueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.GstReturns.Gstr1.Queries.GetGstr1Summary.GetGstr1SummaryQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Commands.ImportGstr2bCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Commands.RematchGstr2bCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Commands.TakeGstr2bCaseActionCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.ExportGstr2bQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bCaseQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bCasesQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bImportsQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bMatchesQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.GstReturns.Gstr2b.Queries.GetGstr2bSummaryQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.GstReturns.Gstr3b.ExportGstr3bWorksheetQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.GstReturns.Gstr3b.GetGstr3bWorksheetQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.GstReturns.Gstr3b.RecordGstr3bAdjustmentCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.GstReturns.Gstr3b.ReverseGstr3bAdjustmentCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.GstReturns.Periods.Commands.FileGstReturn.FileGstReturnCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.GstReturns.Periods.Commands.PrepareGstReturn.PrepareGstReturnCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.GstReturns.Periods.Queries.GetGstReturnPeriod.GetGstReturnPeriodQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.GstReturns.Periods.Queries.GetGstReturnPeriods.GetGstReturnPeriodsQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Hsn.Queries.LookupHsn.LookupHsnHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Inventory.Commands.AddInventory.AddInventoryCommandHandler.HandleAsync	NewTrading	new-trading	-
+handler	Intelibill.Application.Features.Inventory.Commands.AddInventoryBatch.AddInventoryBatchCommandHandler.HandleAsync	NewTrading	new-trading	-
+handler	Intelibill.Application.Features.Inventory.Commands.CorrectStockCount.CorrectStockCountCommandHandler.HandleAsync	GeneralStock	general-stock	-
+handler	Intelibill.Application.Features.Inventory.Commands.CreateAdjustment.CreateAdjustmentCommandHandler.HandleAsync	GeneralStock	general-stock	-
+handler	Intelibill.Application.Features.Inventory.Commands.ReassignBatchSupplier.ReassignBatchSupplierCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.Inventory.Commands.UpdateBatchPrices.UpdateBatchPricesCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Inventory.Commands.VoidAdjustment.VoidAdjustmentCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.Inventory.Commands.VoidBatch.VoidBatchCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.Inventory.Events.InventoryBatchPricingChangedDomainHandler.HandleAsync	InternalService	internal	-
+handler	Intelibill.Application.Features.Inventory.Events.InventoryBatchVoidedDomainHandler.HandleAsync	InternalService	internal	-
+handler	Intelibill.Application.Features.Inventory.Events.InventoryStockChangedDomainHandler.HandleAsync	InternalService	internal	-
+handler	Intelibill.Application.Features.Inventory.Queries.GetAdjustmentHistory.GetAdjustmentHistoryQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Inventory.Queries.GetAvailableBatches.GetAvailableBatchesQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Inventory.Queries.GetInventoryBatches.GetInventoryBatchesQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Items.Barcodes.GenerateItemBarcode.GenerateItemBarcodeCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Items.Barcodes.PrintBarcodeLabels.PrintBarcodeLabelsCommandHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Items.Commands.AddItem.AddItemCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Items.Commands.UpdateItem.UpdateItemCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Items.Events.ItemApplicabilityChangedDomainHandler.HandleAsync	InternalService	internal	-
+handler	Intelibill.Application.Features.Items.Events.ItemCreatedDomainHandler.HandleAsync	InternalService	internal	-
+handler	Intelibill.Application.Features.Items.Queries.GetItems.GetItemsQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Items.Queries.GetProductDetails.GetProductDetailsByNameOrBarcodeQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.OfflineReconciliation.Commands.ResolveReconciliationCase.ResolveReconciliationCaseCommandHandler.HandleAsync	Recovery	recovery	-
+handler	Intelibill.Application.Features.OfflineReconciliation.Commands.SubmitRecoveryBundle.SubmitRecoveryBundleCommandHandler.HandleAsync	Recovery	recovery	-
+handler	Intelibill.Application.Features.OfflineReconciliation.Queries.GetReconciliationCase.GetReconciliationCaseQueryHandler.HandleAsync	Recovery	recovery	-
+handler	Intelibill.Application.Features.OfflineReconciliation.Queries.GetReconciliationCases.GetReconciliationCasesQueryHandler.HandleAsync	Recovery	recovery	-
+handler	Intelibill.Application.Features.Parties.PreparePartyGstLookupHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Payments.Commands.AllocatePayment.AllocatePaymentCommandHandler.HandleAsync	ExistingPayment	existing-payment	-
+handler	Intelibill.Application.Features.Payments.Commands.ReversePayment.ReversePaymentCommandHandler.HandleAsync	ExistingPayment	existing-payment	-
+handler	Intelibill.Application.Features.Payments.Queries.GetPartyBalances.GetPartyBalancesQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Payments.Queries.GetPaymentReceipt.GetPaymentReceiptQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.PostingPeriods.Commands.ClosePostingPeriod.ClosePostingPeriodCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.PostingPeriods.Commands.ReopenPostingPeriod.ReopenPostingPeriodCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.PostingPeriods.Queries.GetPostingPeriods.GetPostingPeriodsQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.PurchaseOrders.Commands.CancelPurchaseOrder.CancelPurchaseOrderCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.PurchaseOrders.Commands.ClosePurchaseOrder.ClosePurchaseOrderCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.PurchaseOrders.Commands.CreatePurchaseOrderDraft.CreatePurchaseOrderDraftCommandHandler.HandleAsync	NewTrading	new-trading	-
+handler	Intelibill.Application.Features.PurchaseOrders.Commands.DeletePurchaseOrderDraft.DeletePurchaseOrderDraftCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.PurchaseOrders.Commands.PlacePurchaseOrder.PlacePurchaseOrderCommandHandler.HandleAsync	NewTrading	new-trading	-
+handler	Intelibill.Application.Features.PurchaseOrders.Commands.ReceivePurchaseOrder.ReceivePurchaseOrderCommandHandler.HandleAsync	NewTrading	new-trading	-
+handler	Intelibill.Application.Features.PurchaseOrders.Commands.UpdatePurchaseOrderDraft.UpdatePurchaseOrderDraftCommandHandler.HandleAsync	NewTrading	new-trading	-
+handler	Intelibill.Application.Features.PurchaseOrders.Queries.GetPurchaseOrderDetail.GetPurchaseOrderDetailQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.PurchaseOrders.Queries.GetPurchaseOrders.GetPurchaseOrdersQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.PurchaseReceipts.Commands.CorrectReceiptCost.CorrectReceiptCostCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.Sales.Commands.RecordSale.RecordSaleCommandHandler.HandleAsync	NewTrading	new-trading	-
+handler	Intelibill.Application.Features.Sales.Commands.RecordSaleReturn.RecordSaleReturnCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.Sales.Commands.ReserveInvoiceLease.ReserveInvoiceLeaseCommandHandler.HandleAsync	NewTrading	new-trading	-
+handler	Intelibill.Application.Features.Sales.Commands.SyncOfflineSales.SyncOfflineSalesCommandHandler.HandleAsync	Recovery	recovery	-
+handler	Intelibill.Application.Features.Sales.Commands.VoidSaleReturn.VoidSaleReturnCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.Sales.Queries.GetProfitLossReport.GetProfitLossReportQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Sales.Queries.GetSaleByIdempotencyKey.GetSaleByIdempotencyKeyQueryHandler.Handle	Recovery	recovery	-
+handler	Intelibill.Application.Features.Sales.Queries.GetSaleByReturnNumber.GetSaleByReturnNumberQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Sales.Queries.GetSaleDetail.GetSaleDetailQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Sales.Queries.GetSaleReturnCreditNote.GetSaleReturnCreditNoteQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Sales.Queries.GetSales.GetSalesQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Sales.Queries.PreviewSale.PreviewSaleQueryHandler.Handle	History	history	-
+handler	Intelibill.Application.Features.Sales.Queries.PreviewSaleReturn.PreviewSaleReturnQueryHandler.Handle	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.Sales.Queries.SearchSellables.SearchSellablesQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Services.Commands.ActivateService.ActivateServiceCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Services.Commands.AddService.AddServiceCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Services.Commands.DeactivateService.DeactivateServiceCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Services.Commands.UpdateService.UpdateServiceCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Services.Queries.GetServices.GetServicesQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Shops.Commands.CreateShop.CreateShopCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Shops.Commands.DeclareShopTaxProfile.DeclareShopTaxProfileCommandHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Shops.Commands.SetDefaultShop.SetDefaultShopCommandHandler.HandleAsync	Authentication	authentication	-
+handler	Intelibill.Application.Features.Shops.Commands.SwitchActiveShop.SwitchActiveShopCommandHandler.HandleAsync	Authentication	authentication	-
+handler	Intelibill.Application.Features.Shops.Commands.UpdateShop.UpdateShopCommandHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Shops.Commands.UpdateShopBankDetails.UpdateShopBankDetailsCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Shops.GstFilingProfile.DeclareGstFilingProfileCommandHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Shops.GstFilingProfile.GetGstFilingProfileQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Shops.GstLookup.PrepareShopGstLookupHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Shops.PurchaseBasis.GetShopPurchaseBasisQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Shops.PurchaseBasis.SwitchShopPurchaseBasisCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Shops.Queries.GetMyShops.GetMyShopsQueryHandler.HandleAsync	Authentication	authentication	-
+handler	Intelibill.Application.Features.Shops.Queries.GetShopDetails.GetShopDetailsQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Shops.Setup.GetShopSetupPreferencesQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Shops.Setup.GetShopSetupQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Shops.Setup.GetShopSetupSampleQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Shops.Setup.UpdateShopSetupPreferencesCommandHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Shops.TallySettings.GetShopTallySettingsQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Shops.TallySettings.UpdateShopTallySettingsCommandHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Shops.TillSettings.GetShopTillSettingsQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Shops.TillSettings.UpdateShopTillSettingsCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.SupplierBills.Commands.RecordSupplierBillCommandHandler.HandleAsync	NewTrading	new-trading	-
+handler	Intelibill.Application.Features.SupplierBills.Commands.VoidSupplierBillCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.SupplierBills.Queries.GetSupplierBillsQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.SupplierBills.Queries.GetSupplierBillDetailQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.SupplierBills.Queries.GetUnbilledReceiptLotsQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.SupplierBills.Queries.PreviewSupplierBillQueryHandler.HandleAsync	NewTrading	new-trading	-
+handler	Intelibill.Application.Features.SupplierLedger.Commands.MakeSupplierPayment.MakeSupplierPaymentCommandHandler.HandleAsync	DueSettlement	due-settlement	-
+handler	Intelibill.Application.Features.SupplierLedger.Queries.GetSupplierEntries.GetSupplierEntriesQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Suppliers.Commands.AddSupplier.AddSupplierCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Suppliers.Commands.DeleteSupplier.DeleteSupplierCommandHandler.HandleAsync	SourceCorrection	source-correction	-
+handler	Intelibill.Application.Features.Suppliers.Commands.EditSupplier.EditSupplierCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Suppliers.Queries.GetSupplier.GetSupplierQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Suppliers.Queries.GetSupplierDirectory.GetSupplierDirectoryQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Suppliers.Queries.GetSuppliers.GetSuppliersQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Tills.Commands.CloseTill.CloseTillCommandHandler.HandleAsync	TillCompletion	till-completion	-
+handler	Intelibill.Application.Features.Tills.Commands.CreateTill.CreateTillCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Tills.Commands.OpenTill.OpenTillCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Tills.Commands.RecordTillCashMovement.RecordTillCashMovementCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Tills.Commands.ReviewTillClose.ReviewTillCloseCommandHandler.HandleAsync	TillCompletion	till-completion	-
+handler	Intelibill.Application.Features.Tills.Queries.GetTillCapabilities.GetTillCapabilitiesQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Tills.Queries.GetTillOperation.GetTillOperationQueryHandler.HandleAsync	Recovery	recovery	-
+handler	Intelibill.Application.Features.Tills.Queries.GetTillSession.GetTillSessionQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Tills.Queries.GetTillSessions.GetTillSessionsQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Tills.Queries.GetTills.GetTillsQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Users.Commands.AcceptShopInvitation.AcceptShopInvitationCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Users.Commands.ChangeMyPassword.ChangeMyPasswordCommandHandler.HandleAsync	Authentication	authentication	-
+handler	Intelibill.Application.Features.Users.Commands.CompleteInvitationOnboarding.CompleteInvitationOnboardingCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Users.Commands.InviteShopMember.InviteShopMemberCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Users.Commands.RevokeShopInvitation.RevokeShopInvitationCommandHandler.HandleAsync	MemberRemoval	billing-and-member-removal	-
+handler	Intelibill.Application.Features.Users.Commands.UpdateMyProfile.UpdateMyProfileCommandHandler.HandleAsync	Authentication	authentication	-
+handler	Intelibill.Application.Features.Users.Commands.UpdateShopMembership.UpdateShopMembershipCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Users.Queries.GetInvitationOnboardingContext.GetInvitationOnboardingContextQueryHandler.HandleAsync	Authentication	authentication	-
+handler	Intelibill.Application.Features.Users.Queries.GetShopInvitations.GetShopInvitationsQueryHandler.HandleAsync	History	history	-
+handler	Intelibill.Application.Features.Users.Queries.GetShopUsers.GetShopUsersQueryHandler.HandleAsync	History	history	-
+reconciliation	AcknowledgeVariance	Recovery	recovery	-
+reconciliation	Escalate	Recovery	recovery	-
+reconciliation	LinkExistingSale	Recovery	recovery	-
+reconciliation	LinkStockCorrection	Recovery	recovery	-
+reconciliation	ReconcileTillSale	Recovery	recovery	-
+reconciliation	RetryHistoricalLease	Recovery	recovery	-
+route	* /health/live	Health	health	anonymous/request
+route	* /health/ready	Health	health	anonymous/request
+route	* /hubs/billing-updates	Billing	authentication-or-billing	protected/request
+route	* /hubs/billing-updates/negotiate	Billing	authentication-or-billing	protected/request
+route	* /hubs/products	History	history	protected/request
+route	* /hubs/products/negotiate	History	history	protected/request
+route	* /hubs/shop-updates	History	history	protected/request
+route	* /hubs/shop-updates/negotiate	History	history	protected/request
+route	DELETE api/bank-accounts/{id:guid}	OperationalCapacity	operational-capacity	protected/source
+route	DELETE api/purchase-orders/{purchaseOrderId:guid}	SourceCorrection	source-correction	protected/request
+route	DELETE api/shops/{shopId:guid}/invitations/{invitationId:guid}	MemberRemoval	billing-and-member-removal	protected/request
+route	DELETE api/suppliers/{supplierId:guid}	SourceCorrection	source-correction	protected/request
+route	DELETE api/users/me/sessions/{sessionId:guid}	Authentication	authentication	protected/request
+route	GET /openapi/{documentName}.json	InternalService	internal	protected/request
+route	GET /scalar/favicon.svg	InternalService	internal	anonymous/request
+route	GET /scalar/scalar.aspnetcore.js	InternalService	internal	anonymous/request
+route	GET /scalar/scalar.js	InternalService	internal	anonymous/request
+route	GET /scalar/{documentName?}	InternalService	internal	protected/request
+route	GET api/audit/events	History	history	protected/request
+route	GET api/auth/phone/availability	Authentication	authentication	protected/request
+route	GET api/auth/sign-in-methods	Authentication	authentication	protected/request
+route	GET api/bank-accounts	History	history	protected/request
+route	GET api/billing/accounts	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/access	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/affiliations	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/affiliations/{shopId:guid}/{requestId:guid}/consent	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/closures	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/members	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/orders/eligible-shops	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/orders/operations/{kind}/{key:guid}	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/orders/{orderId:guid}	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/orders/{orderId:guid}/payment	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/orders/{orderId:guid}/payment/confirmations	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/orders/{orderId:guid}/payment/confirmations/after/{after:guid}	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/orders/{orderId:guid}/payment/confirmations/{id:guid}/document	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/orders/{orderId:guid}/shops	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/refund-requests	Billing	billing-and-member-removal	protected/request
+route	GET api/billing/accounts/{accountId:guid}/coverage-replacement-exceptions/{shopId:guid}/{exceptionId:guid}/consent	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/coverage-replacements/{shopId:guid}/{replacementId:guid}/consent	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/slot-assignments/{shopId:guid}/{assignmentId:guid}/consent	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/subscriptions	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/cancellation	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/cancellation/operations/{operation:guid}	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/cancellation/withdrawal/operations/{operation:guid}	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/capacity-change-quotes/{quoteId:guid}/shops	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/capacity-reductions	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/capacity-reductions/operations/{operationKey:guid}	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/capacity-reductions/previews/{previewId:guid}/shops	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/capacity-reductions/{scheduleId:guid}/shops	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/coverage-replacement-exceptions	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/coverage-replacement-exceptions/operations/{key:guid}	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/coverage-replacements	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/slot-assignments	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/coverage-replacements/operations/{key:guid}	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/slot-assignments/operations/{key:guid}	Billing	authentication-or-billing	protected/request
+route	GET api/billing/invitations	Billing	authentication-or-billing	protected/request
+route	GET api/billing/ownership-transfer-operations/{operation}/{key:guid}	Billing	authentication-or-billing	protected/request
+route	GET api/billing/ownership-transfers	Billing	authentication-or-billing	protected/request
+route	GET api/billing/ownership-transfers/{transfer:guid}	Billing	authentication-or-billing	protected/request
+route	GET api/billing/plans	Billing	authentication-or-billing	protected/request
+route	GET api/billing/plans/versions/{versionId:guid}	Billing	authentication-or-billing	protected/request
+route	GET api/credit-notes	History	history	protected/request
+route	GET api/credit-notes/{code}	History	history	protected/request
+route	GET api/credit-notes/{code}/print	History	history	protected/request
+route	GET api/customers	History	history	protected/request
+route	GET api/customers/directory	History	history	protected/request
+route	GET api/customers/{customerId:guid}	History	history	protected/request
+route	GET api/customers/{customerId:guid}/account	History	history	protected/request
+route	GET api/customers/{customerId:guid}/credit	History	history	protected/request
+route	GET api/dashboard	History	history	protected/request
+route	GET api/discounts	History	history	protected/request
+route	GET api/discounts/{id:guid}	History	history	protected/request
+route	GET api/expenses	History	history	protected/request
+route	GET api/expenses/categories	History	history	protected/request
+route	GET api/expenses/{id:guid}	History	history	protected/request
+route	GET api/expiry-policies	History	history	protected/request
+route	GET api/expiry-policies/items/{id:guid}	History	history	protected/request
+route	GET api/expiry-policies/readiness	History	history	protected/request
+route	GET api/exports/jobs	History	history	protected/request
+route	GET api/exports/jobs/{id:guid}	History	history	protected/request
+route	GET api/exports/jobs/{id:guid}/file	History	history	protected/request
+route	GET api/exports/profit-loss	History	history	protected/request
+route	GET api/exports/sales	History	history	protected/request
+route	GET api/shops/{shopId:guid}/tally-profile	History	history	protected/request
+route	GET api/exports/tally/batches/{id:guid}/file	History	history	protected/request
+route	GET api/exports/tally/batches	History	history	protected/request
+route	GET api/exports/tally	History	history	protected/request
+route	GET api/financial-operations/{operationType}/{operationKey}	Recovery	recovery	protected/request
+route	GET api/gst-returns/gstr2b/cases	History	history	protected/request
+route	GET api/gst-returns/gstr2b/cases/{caseId:guid}	History	history	protected/request
+route	GET api/gst-returns/gstr2b/export	History	history	protected/request
+route	GET api/gst-returns/gstr2b/imports	History	history	protected/request
+route	GET api/gst-returns/gstr2b/matches	History	history	protected/request
+route	GET api/gst-returns/gstr2b/summary	History	history	protected/request
+route	POST api/gst-returns/gstr2b/cases/{caseId:guid}/actions	SourceCorrection	source-correction	protected/recover-then-source
+route	POST api/gst-returns/gstr2b/imports	SourceCorrection	source-correction	protected/recover-then-source
+route	POST api/gst-returns/gstr2b/{period}/rematch	SourceCorrection	source-correction	protected/recover-then-source
+route	GET api/gst-returns/gstr3b	History	history	protected/request
+route	GET api/gst-returns/gstr3b/export	History	history	protected/request
+route	POST api/gst-returns/gstr3b/adjustments/{adjustmentId:guid}/reverse	SourceCorrection	source-correction	protected/request
+route	POST api/gst-returns/gstr3b/{period}/adjustments	SourceCorrection	source-correction	protected/request
+route	GET api/gst-returns/periods	History	history	protected/request
+route	GET api/gst-returns/{returnType}/{period}	History	history	protected/request
+route	GET api/gst-returns/{returnType}/{period}/gstr1	History	history	protected/request
+route	GET api/gst-returns/{returnType}/{period}/gstr1/export	History	history	protected/request
+route	GET api/gst/outward-ledger/gaps	History	history	protected/request
+route	GET api/inventory/adjustments	History	history	protected/request
+route	GET api/inventory/batches	History	history	protected/request
+route	GET api/inventory/batches/available	History	history	protected/request
+route	GET api/inventory/batches/page	History	history	protected/request
+route	GET api/inventory/batches/{id:guid}/dispositions	History	history	protected/request
+route	GET api/items	History	history	protected/request
+route	GET api/items/details	History	history	protected/request
+route	GET api/items/stream	History	history	protected/request
+route	GET api/licensing/shops/{shopId:guid}/account-closure	History	history	protected/request
+route	GET api/licensing/shops/{shopId:guid}/closure-preview	History	history	protected/request
+route	GET api/licensing/shops/{shopId:guid}/reopening-requests	History	history	protected/request
+route	GET api/licensing/shops/{shopId:guid}/status	Billing	authentication-or-billing	protected/request
+route	GET api/licensing/shops/{shopId:guid}/trading-authority	Billing	authentication-or-billing	protected/request
+route	GET api/licensing/shops/{shopId:guid}/trial	Billing	authentication-or-billing	protected/request
+route	GET api/licensing/shops/{shopId:guid}/trial/operations/{operation:guid}	Billing	authentication-or-billing	protected/request
+route	GET api/offline-reconciliation	Recovery	recovery	protected/request
+route	GET api/offline-reconciliation/{caseId:guid}	Recovery	recovery	protected/request
+route	GET api/payments/balances	History	history	protected/request
+route	GET api/payments/{receiptId:guid}	History	history	protected/request
+route	GET api/ping	Health	health	protected/request
+route	GET api/posting-periods	History	history	protected/request
+route	GET api/purchase-orders	History	history	protected/request
+route	GET api/purchase-orders/{purchaseOrderId:guid}	History	history	protected/request
+route	GET api/purchase-receipts/{id:guid}	History	history	protected/request
+route	GET api/sales	History	history	protected/request
+route	GET api/sales/by-idempotency-key/{idempotencyKey}	Recovery	recovery	protected/request
+route	GET api/sales/offline-snapshot/stream	NewTrading	new-trading	protected/request
+route	GET api/sales/profit-loss	History	history	protected/request
+route	GET api/sales/returns/{returnNumber}	History	history	protected/request
+route	GET api/sales/returns/{saleReturnId:guid}/credit-note	History	history	protected/request
+route	GET api/sales/sellables	History	history	protected/request
+route	GET api/sales/{saleId:guid}	History	history	protected/request
+route	GET api/services	History	history	protected/request
+route	GET api/shops/current/purchase-basis	History	history	protected/request
+route	GET api/shops/me	Authentication	authentication	protected/request
+route	GET api/shops/{shopId:guid}	History	history	protected/request
+route	GET api/shops/{shopId:guid}/gst-filing-profile	History	history	protected/request
+route	GET api/shops/{shopId:guid}/invitations	History	history	protected/request
+route	GET api/shops/{shopId:guid}/setup	History	history	protected/request
+route	GET api/shops/{shopId:guid}/setup/preferences	History	history	protected/request
+route	GET api/shops/{shopId:guid}/setup/sample	History	history	protected/request
+route	GET api/shops/{shopId:guid}/tally-settings	History	history	protected/request
+route	GET api/shops/{shopId:guid}/till-settings	History	history	protected/request
+route	GET api/supplier-bills	History	history	protected/request
+route	GET api/supplier-bills/{id:guid}	History	history	protected/request
+route	GET api/supplier-bills/unbilled-lots	History	history	protected/request
+route	GET api/supplier-bills/unbilled-lots/page	History	history	protected/request
+route	GET api/supplier-returns	History	history	protected/request
+route	GET api/supplier-returns/page	History	history	protected/request
+route	GET api/supplier-returns/{id:guid}/debit-note	History	history	protected/request
+route	GET api/supplier-returns/{id:guid}	History	history	protected/request
+route	GET api/suppliers	History	history	protected/request
+route	GET api/suppliers/directory	History	history	protected/request
+route	GET api/suppliers/{supplierId:guid}	History	history	protected/request
+route	GET api/suppliers/{supplierId:guid}/ledger	History	history	protected/request
+route	GET api/tills	History	history	protected/request
+route	GET api/tills/capabilities	History	history	protected/request
+route	GET api/tills/operations/{type}/{key}	Recovery	recovery	protected/request
+route	GET api/tills/sessions	History	history	protected/request
+route	GET api/tills/sessions/{id:guid}	History	history	protected/request
+route	GET api/users	History	history	protected/request
+route	GET api/users/me/sessions	Authentication	authentication	protected/request
+route	PATCH api/items/{itemId:guid}	OperationalCapacity	operational-capacity	protected/request
+route	PATCH api/services/{serviceId:guid}	OperationalCapacity	operational-capacity	protected/request
+route	PATCH api/shops/{shopId:guid}/members/{targetUserId:guid}	OperationalCapacity	operational-capacity	protected/source
+route	POST /internal/licensing/v1/capacity-reductions/consume	InternalService	internal	anonymous/request
+route	POST /internal/licensing/v1/capacity-reductions/manifest	InternalService	internal	anonymous/request
+route	POST /internal/licensing/v1/capacity-reductions/reserve	InternalService	internal	anonymous/request
+route	POST /internal/licensing/v1/capacity-reservations/consume	InternalService	internal	anonymous/request
+route	POST /internal/licensing/v1/capacity-reservations/reserve	InternalService	internal	anonymous/request
+route	POST /internal/licensing/v1/coverage-replacement-exceptions/abort	InternalService	internal	anonymous/request
+route	POST /internal/licensing/v1/coverage-replacement-exceptions/consume	InternalService	internal	anonymous/request
+route	POST /internal/licensing/v1/coverage-replacement-exceptions/prepare	InternalService	internal	anonymous/request
+route	POST /internal/licensing/v1/entitlements	InternalService	internal	anonymous/request
+route	POST /internal/merchant/v1/capacity-reductions/observe	InternalService	internal	anonymous/request
+route	POST /internal/merchant/v1/closures/validate	InternalService	internal	anonymous/request
+route	POST api/audit/tables/rebuild	History	history	protected/request
+route	POST api/auth/email-change/confirm	Authentication	authentication	protected/request
+route	POST api/auth/email-change/request	Authentication	authentication	protected/request
+route	POST api/auth/enrollment/email/confirm	Authentication	authentication	protected/request
+route	POST api/auth/enrollment/email/request	Authentication	authentication	protected/request
+route	POST api/auth/login	Authentication	authentication	protected/request
+route	POST api/auth/password-reset/confirm	Authentication	authentication	protected/request
+route	POST api/auth/password-reset/request	Authentication	authentication	protected/request
+route	POST api/auth/phone/change/confirm	Authentication	authentication	protected/request
+route	POST api/auth/phone/change/request	Authentication	authentication	protected/request
+route	POST api/auth/phone/enrollment/confirm	Authentication	authentication	protected/request
+route	POST api/auth/phone/enrollment/request	Authentication	authentication	protected/request
+route	POST api/auth/phone/login/confirm	Authentication	authentication	protected/request
+route	POST api/auth/phone/login/request	Authentication	authentication	protected/request
+route	POST api/auth/reauthenticate	Authentication	authentication	protected/request
+route	POST api/auth/token/refresh	Authentication	authentication	protected/request
+route	POST api/auth/token/revoke	Authentication	authentication	protected/request
+route	POST api/bank-accounts	OperationalCapacity	operational-capacity	protected/source
+route	POST api/billing/accounts	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/affiliations	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/affiliations/{shopId:guid}/{requestId:guid}/consent/{decision}	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/closures	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/closures/{proposal:guid}/confirm	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/invitations	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/lookups/orders	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/members/lookup	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/members/me/name	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/members/{memberId:guid}/remove	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/orders	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/orders/{orderId:guid}/accept	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/orders/{orderId:guid}/payment/attempts	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/orders/{orderId:guid}/payment/attempts/{attemptId:guid}/simulator/capture	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/orders/{orderId:guid}/payment/attempts/{attemptId:guid}/verify	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/ownership-transfers	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/refund-requests	Billing	billing-and-member-removal	protected/request
+route	POST api/billing/accounts/{accountId:guid}/coverage-replacement-exceptions/{shopId:guid}/{exceptionId:guid}/consent/{decision}	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/coverage-replacements/{shopId:guid}/{replacementId:guid}/consent/{decision}	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/slot-assignments/{shopId:guid}/{assignmentId:guid}/consent/{decision}	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/cancellation	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/cancellation/withdrawal	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/capacity-change-quotes	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/capacity-change-quotes/{quoteId:guid}/order	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/capacity-reductions	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/capacity-reductions/previews	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/capacity-reductions/{scheduleId:guid}/order	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/capacity-reductions/{scheduleId:guid}/resolve	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/coverage-replacement-exceptions	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/coverage-replacements	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/slot-assignments	Billing	authentication-or-billing	protected/request
+route	POST api/billing/invitations/{invitationId:guid}/accept	Billing	authentication-or-billing	protected/request
+route	POST api/billing/ownership-transfers/{transfer:guid}/accept	Billing	authentication-or-billing	protected/request
+route	POST api/credit-notes/{code}/void	SourceCorrection	source-correction	protected/request
+route	POST api/customers	OperationalCapacity	operational-capacity	protected/recover-then-source
+route	POST api/customers/{customerId:guid}/payments	DueSettlement	due-settlement	protected/request
+route	POST api/discounts	OperationalCapacity	operational-capacity	protected/request
+route	POST api/discounts/preview	History	history	protected/request
+route	POST api/discounts/{id:guid}/disable	SourceCorrection	source-correction	protected/request
+route	POST api/expenses	NewTrading	new-trading	protected/recover-then-source
+route	POST api/expenses/{id:guid}/correct	SourceCorrection	source-correction	protected/request
+route	POST api/gst-returns/{returnType}/{period}/file	SourceCorrection	source-correction	protected/request
+route	POST api/gst-returns/{returnType}/{period}/prepare	SourceCorrection	source-correction	protected/request
+route	POST api/gst/outward-ledger/backfill	OperationalCapacity	operational-capacity	protected/source
+route	POST api/hsn/lookup	BasicShopSetup	basic-shop-setup	protected/request
+route	POST api/inventory/adjustments/{adjustmentId:guid}/void	SourceCorrection	source-correction	protected/request
+route	POST api/inventory/batches/{batchId:guid}/adjust	GeneralStock	general-stock	protected/request
+route	POST api/inventory/batches/{batchId:guid}/count	GeneralStock	general-stock	protected/recover-then-source
+route	POST api/inventory/batches/{batchId:guid}/reassign-supplier	SourceCorrection	source-correction	protected/request
+route	POST api/inventory/batches/{batchId:guid}/void	SourceCorrection	source-correction	protected/request
+route	POST api/inventory/batches/{id:guid}/dispositions	SafetyDisposition	safety-disposition	protected/source
+route	POST api/inventory/inbound	NewTrading	new-trading	protected/request
+route	POST api/inventory/inbound/batch	NewTrading	new-trading	protected/recover-then-source
+route	POST api/inventory/receipts/{receiptValueId:guid}/cost-corrections	SourceCorrection	source-correction	protected/request
+route	POST api/invitations/{invitationId:guid}/accept	OperationalCapacity	operational-capacity	protected/source
+route	POST api/invitations/{invitationId:guid}/onboarding/complete	OperationalCapacity	operational-capacity	anonymous/source
+route	POST api/invitations/{invitationId:guid}/onboarding/context	Authentication	authentication	anonymous/request
+route	POST api/items	OperationalCapacity	operational-capacity	protected/recover-then-source
+route	POST api/items/barcodes/generate	OperationalCapacity	operational-capacity	protected/request
+route	POST api/items/barcodes/labels	History	history	protected/request
+route	POST api/licensing/shops/{shopId:guid}/account-closure/{proposal:guid}	Billing	authentication-or-billing	protected/request
+route	POST api/licensing/shops/{shopId:guid}/closure	Billing	authentication-or-billing	protected/request
+route	POST api/licensing/shops/{shopId:guid}/reopening-requests/{closure:guid}	History	history	protected/request
+route	POST api/licensing/shops/{shopId:guid}/trial	Billing	authentication-or-billing	protected/request
+route	POST api/offline-reconciliation/recovery-submissions	Recovery	recovery	protected/request
+route	POST api/offline-reconciliation/{caseId:guid}/resolve	Recovery	recovery	protected/request
+route	POST api/parties/gst-lookup	OperationalCapacity	operational-capacity	protected/request
+route	POST api/payments/{receiptId:guid}/allocations	ExistingPayment	existing-payment	protected/request
+route	POST api/payments/{receiptId:guid}/reversal	ExistingPayment	existing-payment	protected/request
+route	POST api/posting-periods/{period}/close	SourceCorrection	source-correction	protected/request
+route	POST api/posting-periods/{period}/reopen	SourceCorrection	source-correction	protected/request
+route	POST api/purchase-order-receipts/{id:guid}/reversal	SourceCorrection	source-correction	protected/request
+route	POST api/purchase-orders	NewTrading	new-trading	protected/request
+route	POST api/purchase-orders/{purchaseOrderId:guid}/cancel	SourceCorrection	source-correction	protected/request
+route	POST api/purchase-orders/{purchaseOrderId:guid}/close	SourceCorrection	source-correction	protected/request
+route	POST api/purchase-orders/{purchaseOrderId:guid}/place	NewTrading	new-trading	protected/request
+route	POST api/purchase-orders/{purchaseOrderId:guid}/receipts	NewTrading	new-trading	protected/recover-then-source
+route	POST api/purchase-receipts/{id:guid}/reversal	SourceCorrection	source-correction	protected/request
+route	POST api/sales	NewTrading	new-trading	protected/recover-then-source
+route	POST api/sales/invoice-leases/reserve	NewTrading	new-trading	protected/request
+route	POST api/sales/offline-sync	Recovery	recovery	protected/request
+route	POST api/sales/preview	History	history	protected/request
+route	POST api/sales/returns/{saleReturnId:guid}/void	SourceCorrection	source-correction	protected/recover-then-source
+route	POST api/sales/{saleId:guid}/cancellation-preview	SourceCorrection	source-correction	protected/request
+route	POST api/sales/{saleId:guid}/cancellations	SourceCorrection	source-correction	protected/recover-then-source
+route	POST api/sales/{saleId:guid}/returns	SourceCorrection	source-correction	protected/recover-then-source
+route	POST api/sales/{saleId:guid}/returns/preview	SourceCorrection	source-correction	protected/request
+route	POST api/services	OperationalCapacity	operational-capacity	protected/recover-then-source
+route	POST api/services/{serviceId:guid}/activate	OperationalCapacity	operational-capacity	protected/request
+route	POST api/services/{serviceId:guid}/deactivate	OperationalCapacity	operational-capacity	protected/request
+route	POST api/shops	OperationalCapacity	operational-capacity	protected/source
+route	POST api/shops/default	Authentication	authentication	protected/request
+route	POST api/shops/gst-lookup	OperationalCapacity	operational-capacity	protected/source
+route	POST api/shops/switch	Authentication	authentication	protected/request
+route	POST api/shops/{shopId:guid}/invitations	OperationalCapacity	operational-capacity	protected/request
+route	POST api/supplier-bills	NewTrading	new-trading	protected/recover-then-source
+route	POST api/supplier-bills/preview	NewTrading	new-trading	protected/request
+route	POST api/supplier-bills/{id:guid}/void	SourceCorrection	source-correction	protected/recover-then-source
+route	POST api/supplier-returns	SourceCorrection	source-correction	protected/request
+route	POST api/supplier-returns/preview	SourceCorrection	source-correction	protected/request
+route	POST api/supplier-returns/{id:guid}/credit	SourceCorrection	source-correction	protected/request
+route	POST api/suppliers	OperationalCapacity	operational-capacity	protected/recover-then-source
+route	POST api/suppliers/{supplierId:guid}/payments	DueSettlement	due-settlement	protected/request
+route	POST api/tills	OperationalCapacity	operational-capacity	protected/source
+route	POST api/tills/sessions/{id:guid}/cash-movements	OperationalCapacity	operational-capacity	protected/source
+route	POST api/tills/sessions/{id:guid}/close	TillCompletion	till-completion	protected/source
+route	POST api/tills/sessions/{id:guid}/review	TillCompletion	till-completion	protected/source
+route	POST api/tills/{id:guid}/sessions	OperationalCapacity	operational-capacity	protected/source
+route	POST api/users/me/change-password	Authentication	authentication	protected/request
+route	POST api/users/me/sessions/revoke-all	Authentication	authentication	protected/request
+route	PUT api/bank-accounts/{id:guid}	OperationalCapacity	operational-capacity	protected/source
+route	PUT api/customers/{customerId:guid}	OperationalCapacity	operational-capacity	protected/request
+route	PUT api/discounts/{id:guid}	OperationalCapacity	operational-capacity	protected/request
+route	PUT api/expiry-policies	OperationalCapacity	operational-capacity	protected/source
+route	PUT api/expiry-policies/items/{id:guid}	OperationalCapacity	operational-capacity	protected/source
+route	PUT api/inventory/batches/{batchId:guid}/prices	OperationalCapacity	operational-capacity	protected/request
+route	PUT api/purchase-orders/{purchaseOrderId:guid}	NewTrading	new-trading	protected/request
+route	PUT api/shops/current/inventory-cost-basis	OperationalCapacity	operational-capacity	protected/source
+route	PUT api/shops/current/supplier-payable-basis	OperationalCapacity	operational-capacity	protected/source
+route	PUT api/shops/{shopId:guid}	BasicShopSetup	basic-shop-setup	protected/source
+route	PUT api/shops/{shopId:guid}/bank-details	OperationalCapacity	operational-capacity	protected/source
+route	PUT api/shops/{shopId:guid}/gst-filing-profile	BasicShopSetup	basic-shop-setup	protected/source
+route	PUT api/shops/{shopId:guid}/setup/preferences	BasicShopSetup	basic-shop-setup	protected/source
+route	PUT api/shops/{shopId:guid}/tally-settings	BasicShopSetup	basic-shop-setup	protected/source
+route	PUT api/shops/{shopId:guid}/tax-profile	BasicShopSetup	basic-shop-setup	protected/source
+route	PUT api/shops/{shopId:guid}/till-settings	OperationalCapacity	operational-capacity	protected/source
+route	PUT api/suppliers/{supplierId:guid}	OperationalCapacity	operational-capacity	protected/request
+route	PUT api/users/me	Authentication	authentication	protected/request
+route	GET api/billing/accounts/{accountId:guid}/coverage-transfer-shops/{shopId:guid}/{transferId:guid}/consent	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/orders/{orderId:guid}/billing-documents	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/orders/{orderId:guid}/billing-documents/before/{beforeVersion:int}	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/orders/{orderId:guid}/billing-documents/{versionId:guid}/content	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/coverage-transfers	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/coverage-transfers/{transferId:guid}	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/coverage-transfers/{transferId:guid}/consents/{purpose}/operations/{key:guid}	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/coverage-transfers/operations/{key:guid}	Billing	authentication-or-billing	protected/request
+route	POST /internal/licensing/v1/coverage-transfers/apply	InternalService	internal	anonymous/request
+route	POST /internal/licensing/v1/coverage-transfers/check-shop-authority	InternalService	internal	anonymous/request
+route	POST api/billing/accounts/{accountId:guid}/coverage-transfer-shops/{shopId:guid}/{transferId:guid}/consent/{decision}	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/coverage-transfers/{transferId:guid}/consents/{purpose}/{decision}	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/coverage-transfers	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/subscriptions/{termId:guid}/coverage-transfers/preview	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/notices	Billing	authentication-or-billing	protected/request
+route	GET api/billing/accounts/{accountId:guid}/notice-contacts	Billing	authentication-or-billing	protected/request
+route	GET api/licensing/shops/{shopId:guid}/notices	Billing	authentication-or-billing	protected/request
+route	POST /internal/merchant/v1/licensing/notice-recipients	InternalService	internal	anonymous/request
+route	POST api/billing/accounts/{accountId:guid}/notice-contacts	Billing	authentication-or-billing	protected/request
+route	POST api/billing/accounts/{accountId:guid}/notice-contacts/{contactId:guid}/revoke	Billing	authentication-or-billing	protected/request
+route	POST api/billing/notice-contacts/{contactId:guid}/consent	Billing	authentication-or-billing	protected/request
+route	POST api/billing/notice-contacts/{contactId:guid}/revoke	Billing	authentication-or-billing	protected/request
+writer	Intelibill.Api.Internal.LicenceAuthorityNotifications	InternalService	internal	-
+writer	Intelibill.Api.Services.Realtime.RealtimeRevocationWorker	InternalService	internal	-
+writer	Intelibill.Api.Startup.ApplicationModelWarmupService	InternalService	internal	-
+writer	Intelibill.Application.Features.Sales.Commands.SyncOfflineSales.OfflineSalePoster	Recovery	recovery	-
+writer	Intelibill.Infrastructure.Billing.BillingChangeHintListener	InternalService	internal	-
+writer	Intelibill.Infrastructure.Billing.ShopAffiliationDeliveryWorker	InternalService	internal	-
+writer	Intelibill.Infrastructure.Billing.ShopRegistrationWorker	InternalService	internal	-
+writer	Intelibill.Infrastructure.Billing.TrialActivationDeliveryWorker	InternalService	internal	-
+writer	Intelibill.Infrastructure.Data.RuntimeRoleGuard	InternalService	internal	-
+writer	Intelibill.Infrastructure.Licensing.MerchantEntitlementDelivery	InternalService	internal	-
+writer	Intelibill.Infrastructure.Services.Auth.IdentityMailWorker	InternalService	internal	-
+writer	Intelibill.Infrastructure.Services.Auth.IdentitySmsWorker	InternalService	internal	-
+writer	Intelibill.Infrastructure.Services.Auth.PendingInvitationUserCleanupWorker	InternalService	internal	-
+writer	Intelibill.Infrastructure.Services.RateLimiting.RateLimitBucketCleanupWorker	InternalService	internal	-
+writer	Intelibill.Infrastructure.Services.StockIntake.InboundRowExecutor	NewTrading	new-trading	-
+route	POST api/exports/jobs	History	history	protected/request
+route	POST api/exports/tally/batches	History	history	protected/request
+route	POST api/exports/tally/opening-balances	History	history	protected/request
+route	PUT api/shops/{shopId:guid}/tally-profile	BasicShopSetup	basic-shop-setup	protected/source
+route	PUT api/shops/{shopId:guid}/tally-profile/ledger-mappings	BasicShopSetup	basic-shop-setup	protected/source
+writer	Intelibill.Infrastructure.Services.Exports.ExportJobRetentionWorker	InternalService	internal	-
+writer	Intelibill.Infrastructure.Services.Exports.ExportJobWorker	InternalService	internal	-
+writer	Intelibill.Infrastructure.Services.Exports.TallyExportRetentionWorker	InternalService	internal	-
+writer	Intelibill.Infrastructure.Services.Audit.AuditShipperWorker	InternalService	internal	-

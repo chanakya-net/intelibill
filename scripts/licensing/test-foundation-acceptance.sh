@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 1 acceptance on the shipping local Compose stack.
+# Foundation acceptance on the shipping local Compose stack.
 set +x
 set -euo pipefail
 umask 077
@@ -232,13 +232,13 @@ run_all() {
   write_summary
 }
 
-[[ "$#" = 2 && "$1" = --case && "$2" =~ ^(all|cleanup)$ ]] || refuse 'Usage: test-p01-foundation.sh --case all|cleanup'
+[[ "$#" = 2 && "$1" = --case && "$2" =~ ^(all|cleanup)$ ]] || refuse 'Usage: test-foundation-acceptance.sh --case all|cleanup'
 validate_input
 scratch="$(mktemp -d "$destination/.foundation-authority.XXXXXX")"
 evidence="$scratch/licensing-stack"
 mkdir "$evidence"
 source scripts/dev/licensing-stack-lib.sh
-source scripts/licensing/p01-foundation-evidence.sh
+source scripts/licensing/foundation-acceptance-evidence.sh
 for variable in ${!INTELIBILL_@}; do unset "$variable"; done
 case "$2" in
   all) run_all ;;

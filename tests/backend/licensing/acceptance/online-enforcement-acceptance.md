@@ -1,6 +1,6 @@
-# P04 online enforcement acceptance
+# Online enforcement acceptance
 
-[P04 §8](https://github.com/chanakya-net/intelibill/issues/826) defines the action matrix. [The entry-point inventory](../../intelibill/integration/Intelibill.Integration.Tests/p04-enforcement-inventory.tsv) pins merchant routes, Wolverine handler calls, writer types, and reconciliation actions. The writer entries include the scheduled writers, offline poster, and bulk row executors. `LicenceActionClassificationTests` compares live discovery against that inventory. Mixed entry points still decide from the actual source action, including a member removal, quarantine disposal, or existing committed outcome.
+[Issue 826 §8](https://github.com/chanakya-net/intelibill/issues/826) defines the action matrix. [The entry-point inventory](../../intelibill/integration/Intelibill.Integration.Tests/licence-action-classification-inventory.tsv) pins merchant routes, Wolverine handler calls, writer types, and reconciliation actions. The writer entries include the scheduled writers, offline poster, and bulk row executors. `LicenceActionClassificationTests` compares live discovery against that inventory. Mixed entry points still decide from the actual source action, including a member removal, quarantine disposal, or existing committed outcome.
 
 ## Matrix and regression evidence
 
@@ -36,7 +36,7 @@ The merchant billing inventory includes orders, versioned payment confirmation d
 - The shipping merchant browser preserves an existing cart across a real restriction and release in one signed-in Chromium context. The owner recorded invoice `A/2627/000001`, received a 403 on the next checkout, opened the sales list and original invoice print, then chose **Check again** and recorded `A/2627/000002`. PostgreSQL held two sales and an unchanged original invoice snapshot. The provider restriction passed through Pending and Acknowledged.
 - One five-sample pre-commit run on loopback Kestrel and PostgreSQL with fixture keys measured enforcement at 1,836–2,002 ms and acknowledgement at 2,229–2,413 ms, median 2,345 ms. The delivery workers ticked every 2,000 ms and the test polled every 50 ms. Each sample observed Pending before acknowledgement. The target is 60 seconds under healthy connectivity.
 
-## P05 and P08 enrollment prerequisites
+## Enrollment prerequisites
 
 The preserved P04 base `c454b4f09ee716e097d82a498d6330751a4dd5b4` posted a legacy lease invoice sold at the trading deadline and synced five minutes later. PostgreSQL recorded one sale and zero held envelopes. This is a P05 rollout blocker assigned to historical permit validation and `LicenseHistoryReview` in [#903](https://github.com/chanakya-net/intelibill/issues/903) and [#904](https://github.com/chanakya-net/intelibill/issues/904). It supplies no passing P04 coverage. The P04 recovery regression submits a pre-deadline invoice from an already issued lease, replays the frozen payload, confirms its original hash, and verifies that security suspension refuses ordinary recovery. P05 permit/review compatibility and P08 migration and enrollment approvals remain required.
 

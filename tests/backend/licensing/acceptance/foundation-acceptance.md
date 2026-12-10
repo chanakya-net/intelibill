@@ -1,4 +1,4 @@
-# Phase 1 foundation acceptance
+# Foundation acceptance
 
 Issue [#845](https://github.com/chanakya-net/intelibill/issues/845) closes the local foundation gate defined by [#823](https://github.com/chanakya-net/intelibill/issues/823).
 
@@ -17,8 +17,8 @@ bun install --frozen-lockfile
 export FOUNDATION_AUTHORITY_PROJECT="intelibill-licensing-stack-845-$(date -u +%Y%m%d%H%M%S)"
 export FOUNDATION_AUTHORITY_ARTIFACTS="$(mktemp -d /tmp/intelibill-foundation-authority.XXXXXX)"
 chmod 700 "$FOUNDATION_AUTHORITY_ARTIFACTS"
-bash scripts/licensing/test-p01-foundation.sh --case all
-bash scripts/licensing/test-p01-foundation.sh --case cleanup
+bash scripts/licensing/test-foundation-acceptance.sh --case all
+bash scripts/licensing/test-foundation-acceptance.sh --case cleanup
 ```
 
 Use a fresh project and evidence directory each run. The primary fixture uses merchant web 14000, admin web 14001, the APIs on 14277 and 14278, PostgreSQL on 14432 and Mailpit on 14025 and 14825, all on loopback. The LicensingStack migration cases use distinct loopback ports. The cleanup command checks the evidence directory's project record and the Compose resource labels before removing the fixture volumes.
@@ -95,7 +95,7 @@ Local checks ran from clean source `8f4b2e50ac77b83befd7fb2d6587798733942a18` in
 | I04 | 06:17:41 | `bash .github/scripts/tests/migration-image-contract.test.sh` | 0 | Merchant and licensing migration image contracts |
 | I05 | 06:12:38 | `bash .github/scripts/tests/validate-phase-11-workflows.test.sh` | 0 | Release workflow contracts |
 | I06 | 06:12:38 | `node --test src/frontend/licensing/tests/server.test.mjs` | 0 | Admin runtime server tests |
-| S01 | 06:22:20 | `bash tests/backend/licensing/acceptance/p01-foundation-harness.test.sh` | 0 | Exit propagation, safe evidence, scope and source provenance |
+| S01 | 06:22:20 | `bash tests/backend/licensing/acceptance/foundation-acceptance-harness.test.sh` | 0 | Exit propagation, safe evidence, scope and source provenance |
 | W00 | 06:12:34 | `bun install --frozen-lockfile` | 0 | Frozen workspace install with Bun 1.3.11 |
 | W01 | 06:12:35 | `(cd src/frontend/intelibill && bun run test --run scripts/tests/web-workspace.spec.ts)` | 0 | Web workspace boundary tests (3 passed) |
 | W02 | 06:12:35 | `(cd src/frontend/intelibill && bun run test --watch=false)` | 0 | Merchant test suites (2998 Angular and 107 Bun tests passed) |
@@ -105,8 +105,8 @@ Local checks ran from clean source `8f4b2e50ac77b83befd7fb2d6587798733942a18` in
 | W06 | 06:13:21 | `(cd src/frontend/licensing && bun run test --watch=false)` | 0 | Admin Angular unit tests (48 passed) |
 | W07 | 06:13:25 | `(cd src/frontend/licensing && bun run build)` | 0 | Admin production build |
 | W08 | 06:13:28 | `(cd src/frontend/licensing && bun run audit:release)` | 0 | Admin production Chromium release audit (1 passed) |
-| G01 | 06:22:00 | `bash scripts/licensing/test-p01-foundation.sh --case all` | 0 | 4 merchant and 2 provider Chromium passes, database isolation, startup jobs, persistence and credential scan |
-| G02 | 06:29:28 | `bash scripts/licensing/test-p01-foundation.sh --case cleanup` | 0 | Label-checked fixture cleanup |
+| G01 | 06:22:00 | `bash scripts/licensing/test-foundation-acceptance.sh --case all` | 0 | 4 merchant and 2 provider Chromium passes, database isolation, startup jobs, persistence and credential scan |
+| G02 | 06:29:28 | `bash scripts/licensing/test-foundation-acceptance.sh --case cleanup` | 0 | Label-checked fixture cleanup |
 
 In Chromium, the merchant enrolled through Mailpit and signed back into the same shop after Compose recreation. The owner completed provider bootstrap, TOTP and recovery-code acknowledgement, then invited a second administrator at 390px. A new sign-in reflected the delegated Support grant and revoked access and refresh credentials stayed invalid across restart. The provider audit UI showed the grant change and the audit API returned denied reads. Both runtime database roles remained restricted.
 

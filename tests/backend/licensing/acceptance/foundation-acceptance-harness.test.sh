@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "${BASH_SOURCE[0]}")/../../../.."
-source scripts/licensing/p01-foundation-evidence.sh
+source scripts/licensing/foundation-acceptance-evidence.sh
 
 fixture="$(mktemp -d /tmp/foundation-authority-harness.XXXXXX)"
 listener=
@@ -69,7 +69,7 @@ MOCK
 
 start_source_repo() {
   local source_repo="$fixture/source" path variable
-  for path in scripts/dev/licensing-stack-lib.sh scripts/licensing/p01-foundation-evidence.sh scripts/licensing/test-p01-foundation.sh; do
+  for path in scripts/dev/licensing-stack-lib.sh scripts/licensing/foundation-acceptance-evidence.sh scripts/licensing/test-foundation-acceptance.sh; do
     mkdir -p "$source_repo/$(dirname "$path")"
     cp "$path" "$source_repo/$path"
   done
@@ -87,7 +87,7 @@ start_source_repo() {
 
 expect_exit() {
   local expected="$1" diagnostic="$2" status=0
-  /bin/bash scripts/licensing/test-p01-foundation.sh --case all >"$fixture/output" 2>&1 || status=$?
+  /bin/bash scripts/licensing/test-foundation-acceptance.sh --case all >"$fixture/output" 2>&1 || status=$?
   [[ "$status" == "$expected" ]] || die "expected exit $expected, got $status"
   grep -Fq "$diagnostic" "$fixture/output" || die "missing stage diagnostic: $diagnostic"
   [[ ! -e "$FOUNDATION_AUTHORITY_ARTIFACTS/summary.txt" ]] || die 'failure published a summary'

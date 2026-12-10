@@ -1,4 +1,4 @@
-# CommercialAcceptance Commercial Management Acceptance — Changes, Transfers, Refunds and Documents
+# Commercial Management Acceptance — Changes, Transfers, Refunds and Documents
 
 This record closes slice **CommercialAcceptance** ([#923](https://github.com/chanakya-net/intelibill/issues/923)) under parent PRD [#828](https://github.com/chanakya-net/intelibill/issues/828) (InteliBill Licensing P06 — Subscription Changes, Refunds and Billing Documents, user stories 1–11). It composes the merged P06 slices (#909–#922) on shared shop, term and receipt identities and records what is proven, what remains a known prerequisite gap, and what is still a human input.
 

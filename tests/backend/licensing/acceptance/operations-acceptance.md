@@ -1,4 +1,4 @@
-# OperationsReconciliation Operations Acceptance — Notifications, Reporting and Operator Workflows
+# Operations Acceptance — Notifications, Reporting and Operator Workflows
 
 This record closes slice **OperationsReconciliation** ([#932](https://github.com/chanakya-net/intelibill/issues/932)) under parent PRD [#829](https://github.com/chanakya-net/intelibill/issues/829) (InteliBill Licensing P07 — Reminders, Reporting and Operator Workflows, user stories 1–10). It composes the merged P07 slices (#924–#931) across fixed-clock PostgreSQL, local Mailpit capture, both shipping Angular web builds, live loopback browser journeys, and an isolated full-stack Docker Compose demonstration. Fresh-start scope only: newly created shops and newly generated facts, with no legacy migration or pre-release backfill paths.
 
@@ -9,7 +9,7 @@ This record closes slice **OperationsReconciliation** ([#932](https://github.com
   - `tests/backend/licensing/integration/OperationsReconciliationTests.cs` — composed paid-before-send renewal, Mailpit capture, duplicate dispatcher scopes, and current access reconciliation.
   - `tests/backend/licensing/integration/OperationsReconciliationTests.Finance.cs` — composed multi-shop receipt, equal-value control account, partial refund `Timeout` → `Processed`, SQL reconciliation, authorized resolution reads, and `401` session revocation vs `403` Support denial.
   - `tests/backend/licensing/acceptance/notice-email-delivery/fixture-transport.py`, `notice-email-delivery/demo.sh`, `tests/backend/licensing/browser/notice-email-delivery.spec.ts`, and `tests/backend/licensing/browser/operations-reconciliation-operator-checkout.ts` — opt-in (`OPERATIONS_RECONCILIATION_COMPOSE=1`) full Compose multi-shop checkout, money report, missing-invoice keyboard navigation, Support denial, and PostgreSQL reconciliation.
-  - `tests/backend/licensing/acceptance/p07-operations.md` — this repeatable acceptance record.
+  - `tests/backend/licensing/acceptance/operations-acceptance.md` — this repeatable acceptance record.
   - No product code, API contract, migration, dependency, or production configuration changes.
 - **Verification toolchain**: `.NET SDK 10.0.300` from `/usr/local/share/dotnet` (satisfies `global.json` `10.0.105`, `latestMinor`); `Bun 1.3.11` (`bun install --frozen-lockfile`); Node `v24.22.2`; Playwright Chromium from the lockfile; PostgreSQL `postgres:17-alpine` and `axllent/mailpit:v1.33` via Testcontainers and Docker Compose on Docker Engine `29.8.2` (OrbStack).
 - **Evidence provenance boundaries**:
