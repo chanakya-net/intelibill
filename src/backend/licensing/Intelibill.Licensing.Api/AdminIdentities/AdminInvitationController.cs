@@ -22,10 +22,8 @@ namespace Intelibill.Licensing.Api.AdminIdentities;
 public sealed partial class AdminInvitationController(IMessageBus bus, InvitationRequestGate gate, IAntiforgery antiforgery,
     IHostEnvironment environment, ILoggerFactory loggers) : ControllerBase
 {
-    // The categories the invitation events have always been written under, before the handlers became message handlers.
-    private readonly ILogger inviteLogger = loggers.CreateLogger("Intelibill.Licensing.Application.AdminIdentities.InviteAdminHandler");
-    private readonly ILogger acceptLogger =
-        loggers.CreateLogger("Intelibill.Licensing.Application.AdminIdentities.AcceptAdminInvitationHandler");
+    private readonly ILogger inviteLogger = loggers.CreateLogger(AdminIdentityLogCategories.Invite);
+    private readonly ILogger acceptLogger = loggers.CreateLogger(AdminIdentityLogCategories.Acceptance);
 
     private const string OwnerPath = "/api/admin/invitations";
     private const string AcceptancePath = "/api/admin/auth/invitation";
