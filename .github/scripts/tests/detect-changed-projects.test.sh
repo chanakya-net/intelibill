@@ -22,6 +22,7 @@ merchant_suite='{"name":"merchant","roots":"tests/backend/intelibill tests/backe
 licensing_suite='{"name":"licensing","roots":"tests/backend/licensing tests/backend/shared"}'
 licensing_only_suite='{"name":"licensing","roots":"tests/backend/licensing"}'
 shared_suite='{"name":"shared","roots":"tests/backend/shared"}'
+hsn_suite='{"name":"hsn-finder","roots":"tests/backend/hsn-finder-ai"}'
 api_image='{"name":"api","dockerfile":"src/backend/intelibill/Dockerfile","tag":"intelibill-api-pr"}'
 migrate_image='{"name":"migrate","dockerfile":"src/backend/intelibill/Dockerfile.migrate","tag":"intelibill-migrate-pr"}'
 licensing_api_image='{"name":"licensing-api","dockerfile":"src/backend/licensing/Dockerfile","tag":"intelibill-licensing-api-pr"}'
@@ -29,7 +30,8 @@ licensing_migrate_image='{"name":"licensing-migrate","dockerfile":"src/backend/l
 web_image='{"name":"web","dockerfile":"src/frontend/intelibill/Dockerfile","tag":"intelibill-web-pr"}'
 admin_image='{"name":"admin-web","dockerfile":"src/frontend/licensing/Dockerfile","tag":"intelibill-admin-web-pr"}'
 hsn_image='{"name":"hsn-finder","dockerfile":"src/backend/hsn-finder-ai/Dockerfile","tag":"intelibill-hsn-finder-pr"}'
-all_suites="[${merchant_suite},${licensing_only_suite}]"
+merchant_and_licensing_suites="[${merchant_suite},${licensing_only_suite}]"
+all_suites="[${merchant_suite},${licensing_only_suite},${hsn_suite}]"
 all_images="[${api_image},${migrate_image},${licensing_api_image},${licensing_migrate_image},${web_image},${admin_image},${hsn_image}]"
 
 # A merchant API change runs the merchant suite and nothing else.
@@ -83,16 +85,18 @@ expect 'Merchant web publication' release_images "$merchant_release" "$merchant_
 expect 'Licensing API publication' release_images "$licensing_release" "$licensing_change"
 expect 'Licensing web publication' release_images "$licensing_release" "$admin_web_change"
 
-# An HSN finder change validates its image only and republishes the merchant stack.
+# An HSN finder change runs its tests and validates its image.
 hsn_change=src/backend/hsn-finder-ai/Sankra.HsnFinder.Api/Program.cs
+hsn_test_change=tests/backend/hsn-finder-ai/HsnFinder.Api.Tests/HsnEndpointTests.cs
 expect 'HSN finder' images "[${hsn_image}]" "${hsn_change}"
-expect 'HSN finder' backend_suites '[]' "${hsn_change}"
+expect 'HSN finder' backend_suites "[${hsn_suite}]" "${hsn_change}"
 expect 'HSN finder' merchant_web false "${hsn_change}"
-expect 'HSN finder tests' images "[${hsn_image}]" tests/backend/hsn-finder-ai/HsnFinder.Api.Tests/HsnEndpointTests.cs
+expect 'HSN finder tests' backend_suites "[${hsn_suite}]" "${hsn_test_change}"
+expect 'HSN finder tests' images "[${hsn_image}]" "${hsn_test_change}"
 expect 'HSN finder publication' release_images "$merchant_release" "$hsn_change"
 
 # Shared code reaches every consumer.
-expect 'shared backend library' backend_suites "${all_suites}" \
+expect 'shared backend library' backend_suites "${merchant_and_licensing_suites}" \
   src/backend/shared/Intelibill.Shared.Web/SafeErrorFactory.cs
 expect 'shared backend library' merchant_web false \
   src/backend/shared/Intelibill.Shared.Web/SafeErrorFactory.cs
@@ -100,7 +104,7 @@ expect 'shared web package' merchant_web true src/frontend/shared/ui/src/index.t
 expect 'shared web package' admin_web true src/frontend/shared/ui/src/index.ts
 expect 'shared web package' backend_suites '[]' src/frontend/shared/ui/src/index.ts
 expect 'lockfile' images "[${web_image},${admin_image}]" bun.lock
-expect 'database scripts' backend_suites "${all_suites}" scripts/db/verify-tenant-policies.sql
+expect 'database scripts' backend_suites "${merchant_and_licensing_suites}" scripts/db/verify-tenant-policies.sql
 
 # The consumer regression suites run alone only when nothing else is selected.
 expect 'shared regressions' backend_suites "[${shared_suite}]" \
@@ -140,7 +144,10 @@ expect 'merchant API and web' backend_suites "[${merchant_suite}]" \
   "${merchant_change}" "${merchant_web_change}" README.md
 expect 'merchant API and web' images "[${api_image},${migrate_image},${web_image}]" \
   "${merchant_change}" "${merchant_web_change}" README.md
-expect 'both backends' backend_suites "${all_suites}" "${merchant_change}" "${licensing_change}"
+expect 'merchant and licensing backends' backend_suites "${merchant_and_licensing_suites}" \
+  "${merchant_change}" "${licensing_change}"
+expect 'merchant and HSN finder backends' backend_suites "[${merchant_suite},${hsn_suite}]" \
+  "${merchant_change}" "${hsn_change}"
 
 # --all ignores the changed paths.
 all_outputs="$("${script}" --all </dev/null)"

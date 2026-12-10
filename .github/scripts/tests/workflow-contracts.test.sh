@@ -66,6 +66,7 @@ end
   backend-main-ci.yml
   frontend-pr-ci.yml
   frontend-main-ci.yml
+  hsn-finder-ai-ci.yml
 ].each do |duplicate_workflow|
   assert(
     !File.exist?(File.join(workflow_dir, duplicate_workflow)),

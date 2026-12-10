@@ -176,9 +176,8 @@ jobs:
         with:
           global-json-file: global.json
 
-      # The root solution holds the merchant and licensing backends, the shared
-      # projects and their consumer regression suites, so every suite compiles
-      # against the same code the others do.
+      # Build the root solution so the merchant, licensing, HSN Finder and
+      # shared regression suites all compile against the same code.
       - name: Restore backends
         run: dotnet restore Intelibill.slnx
 
@@ -186,6 +185,7 @@ jobs:
       # deployed image does, instead of compiling them in every API host they
       # start. Written before the build so the one solution build compiles them in.
       - name: Generate Wolverine handlers
+        if: ${{ matrix.suite.name != 'hsn-finder' }}
         run: >-
           dotnet run --project src/backend/intelibill/Intelibill.Api --no-launch-profile
           --no-restore --configuration Release -- codegen write

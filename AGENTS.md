@@ -44,7 +44,7 @@ The repo-root `README.md` covers the overview, local setup and the Docker stack.
 
 ## CI Scope
 
-`.github/workflows/build.yml` builds and tests only the projects a change can affect. `.github/scripts/detect-changed-projects.sh` owns the path-to-project mapping, tested by `.github/scripts/tests/detect-changed-projects.test.sh`. When you add a project, a test root or a shared path, update both and `.github/scripts/tests/workflow-contracts.test.sh`. Barcode, HSN, infrastructure and the agent rule files (`.github/workflows/agent-rules.yml`) have their own path-filtered workflows.
+`.github/workflows/build.yml` builds and tests only the projects a change can affect. `.github/scripts/detect-changed-projects.sh` owns the path-to-project mapping, tested by `.github/scripts/tests/detect-changed-projects.test.sh`. When you add a project, a test root or a shared path, update both and `.github/scripts/tests/workflow-contracts.test.sh`. Barcode, infrastructure and the agent rule files (`.github/workflows/agent-rules.yml`) have their own path-filtered workflows.
 
 ## Backend Conventions (Merchant and Licensing)
 

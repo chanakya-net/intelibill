@@ -24,15 +24,13 @@
 #                       docker-compose.yml
 #   merchant web        src/frontend/intelibill
 #   HSN finder          src/backend/hsn-finder-ai, tests/backend/hsn-finder-ai
-#                       (image only: its tests run in hsn-finder-ai-ci.yml; it
-#                       is released with the merchant stack)
 #   admin web           src/frontend/licensing
 #   both web apps       src/frontend/shared, package.json, bun.lock
 #   everything          the workflow and its scripts, root MSBuild/SDK files,
 #                       the root solution, .dockerignore
 #
-# The consumer regression suites in tests/backend/shared run with any backend
-# suite. Documentation never selects anything.
+# The consumer regression suites in tests/backend/shared run with the merchant
+# or licensing suite. Documentation never selects anything.
 set -euo pipefail
 
 merchant_backend=false
@@ -127,6 +125,9 @@ if [ "${licensing_backend}" = true ]; then
 fi
 if [ -n "${shared_roots}" ] && [ "${shared_regressions}" = true ]; then
   suites+=('{"name":"shared","roots":"tests/backend/shared"}')
+fi
+if [ "${hsn_finder}" = true ]; then
+  suites+=('{"name":"hsn-finder","roots":"tests/backend/hsn-finder-ai"}')
 fi
 
 images=()
