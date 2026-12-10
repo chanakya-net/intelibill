@@ -1,5 +1,4 @@
 using ErrorOr;
-using Intelibill.Licensing.Application.Billing;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Web.PublicErrors;
 using Microsoft.AspNetCore.Authentication;

@@ -1,4 +1,3 @@
-using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Shared.Contracts.V1;
 

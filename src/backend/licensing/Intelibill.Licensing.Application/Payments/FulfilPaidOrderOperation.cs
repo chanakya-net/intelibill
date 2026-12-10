@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.BillingAccounts;
-using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Payments;
