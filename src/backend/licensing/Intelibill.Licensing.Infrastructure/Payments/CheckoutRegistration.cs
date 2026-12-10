@@ -80,6 +80,14 @@ internal static class CheckoutRegistration
         services.AddHttpClient(RazorpayGateway.ClientName).RemoveAllLoggers()
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(15));
+        services.AddPaymentStores();
+        services.AddPaymentWorkers();
+        services.AddPaymentProviderRouting();
+        services.AddPaymentFulfilment();
+    }
+
+    private static void AddPaymentStores(this IServiceCollection services)
+    {
         services.AddScoped<PaymentStore>();
         services.AddScoped<IPaymentConfirmationStore>(p => p.GetRequiredService<PaymentStore>());
         services.AddScoped<ReadPaymentConfirmationHandler>();
@@ -92,6 +100,10 @@ internal static class CheckoutRegistration
         services.AddScoped<IManualPaymentEvidence, ManualPaymentEvidenceProtector>();
         services.AddScoped<FluentValidation.IValidator<ConfirmManualPayment>, ConfirmManualPaymentValidator>();
         services.AddScoped(provider => ActivatorUtilities.CreateInstance<ConfirmManualPaymentHandler>(provider, CheckoutClock(provider)));
+    }
+
+    private static void AddPaymentWorkers(this IServiceCollection services)
+    {
         services.AddScoped<IGatewayInboxStore, GatewayInboxStore>();
         services.AddScoped<IGatewayInboxEvidence, GatewayInboxEvidenceProtector>();
         services.AddScoped(provider => ActivatorUtilities.CreateInstance<ReceiveGatewayWebhookHandler>(provider,
@@ -104,6 +116,10 @@ internal static class CheckoutRegistration
         services.AddHostedService<GatewayInboxWorker>();
         services.AddScoped(provider => ActivatorUtilities.CreateInstance<ProcessGatewayInboxHandler>(provider,
             provider.GetRequiredKeyedService<TimeProvider>(PendingPaymentAttemptWorker.ClockKey)));
+    }
+
+    private static void AddPaymentProviderRouting(this IServiceCollection services)
+    {
         services.AddScoped(provider => new DevelopmentPaymentGateway(
             provider.GetRequiredService<Data.LicensingDbContext>(), CheckoutClock(provider),
             provider.GetRequiredService<IOptions<DevelopmentWebhookOptions>>().Value));
@@ -120,6 +136,10 @@ internal static class CheckoutRegistration
                 provider.GetRequiredService<IHostEnvironment>())
                 ? provider.GetRequiredService<DevelopmentPaymentGateway>()
                 : throw new InvalidOperationException("The payment simulator is local-only."));
+    }
+
+    private static void AddPaymentFulfilment(this IServiceCollection services)
+    {
         services.AddScoped(provider => new CheckoutPaymentStatusReader(provider.GetRequiredService<ICheckoutOrderStore>(),
             provider.GetRequiredService<IPaymentStore>(),
             provider.GetRequiredService<Application.Status.IEntitlementSynchronizationReader>(),
@@ -136,12 +156,14 @@ internal static class CheckoutRegistration
             provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey)));
         services.AddScoped(provider => new ReconcilePaymentHandler(provider.GetRequiredService<IPaymentStore>(),
             provider.GetRequiredService<IPaymentGatewayResolver>(), provider.GetRequiredService<FulfilPaidOrderHandler>(),
-            provider.GetRequiredService<IPendingPaymentAttemptStore>(), provider.GetRequiredService<IPaymentReviewStore>(), CheckoutClock(provider),
+            provider.GetRequiredService<IPendingPaymentAttemptStore>(), provider.GetRequiredService<IPaymentReviewStore>(),
+            CheckoutClock(provider),
             provider.GetRequiredKeyedService<TimeProvider>(PendingPaymentAttemptWorker.ClockKey)));
         services.AddScoped(provider => ActivatorUtilities.CreateInstance<StartCheckoutPaymentHandler>(provider, CheckoutClock(provider)));
         services.AddScoped(provider => ActivatorUtilities.CreateInstance<VerifyCheckoutPaymentHandler>(provider, CheckoutClock(provider)));
         services.AddScoped<ReadCheckoutPaymentHandler>();
-        services.AddScoped(provider => ActivatorUtilities.CreateInstance<SimulateCheckoutCaptureHandler>(provider, CheckoutClock(provider)));
+        services.AddScoped(provider => ActivatorUtilities.CreateInstance<SimulateCheckoutCaptureHandler>(provider,
+            CheckoutClock(provider)));
     }
 
     private static TimeProvider CheckoutClock(IServiceProvider provider) =>
