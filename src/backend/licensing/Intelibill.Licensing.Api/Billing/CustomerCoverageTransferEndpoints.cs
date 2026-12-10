@@ -30,7 +30,7 @@ internal static class CustomerCoverageTransferEndpoints
         RequestCoverageTransferHandler handler, CancellationToken ct)
     {
         var proof = ReadProof(context, account, CoverageTransfersV1.Preview, "POST", CoverageTransfersV1.PreviewPath(account, term));
-        if (proof is null || await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<PreviewCoverageTransferV1>(
+        if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<PreviewCoverageTransferV1>(
                 context.Request, proof, CoverageTransfersV1.MaxRequestBytes, ct) is not { } query)
             return Invalid(context);
         return Respond(context, await handler.PreviewAsync(proof, account, term, query, ct));
@@ -40,7 +40,7 @@ internal static class CustomerCoverageTransferEndpoints
         RequestCoverageTransferHandler handler, CancellationToken ct)
     {
         var proof = ReadProof(context, account, CoverageTransfersV1.Request, "POST", CoverageTransfersV1.RequestPath(account, term));
-        if (proof is null || await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<RequestCoverageTransferV1>(
+        if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<RequestCoverageTransferV1>(
                 context.Request, proof, CoverageTransfersV1.MaxRequestBytes, ct) is not { } command)
             return Invalid(context);
         return Respond(context, await handler.RequestAsync(proof, account, term, command, ct));
@@ -72,7 +72,7 @@ internal static class CustomerCoverageTransferEndpoints
             return Results.NotFound();
         var proof = ReadProof(context, account, CoverageTransfersV1.Consent, "POST",
             CoverageTransfersV1.ConsentPath(account, transfer, bound, kind));
-        if (proof is null || await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<CoverageTransferDecisionV1>(
+        if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<CoverageTransferDecisionV1>(
                 context.Request, proof, CoverageTransfersV1.MaxRequestBytes, ct) is not { } command)
             return Invalid(context);
         return Respond(context, await handler.DecideAsync(proof, account, transfer, bound, kind, command, ct));

@@ -23,7 +23,7 @@ internal static class ShopAffiliationDeliveryEndpoint
             authorization.Count != 1 || !AuthenticationHeaderValue.TryParse(authorization[0], out var credential) ||
             !credential.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase) ||
             credential.Parameter is not { } token || verifier.VerifyDelivery(token) is not { } proof ||
-            await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<ShopAffiliationDecisionV1>(request, proof.Digest,
+            await SignedJsonBody.ReadAsync<ShopAffiliationDecisionV1>(request, proof.Digest,
                 ShopAffiliationDeliveryV1.MaximumBodyBytes, ct) is not { } decision || !IsValid(decision))
             return CustomerBillingEndpoints.Problem(context, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
 

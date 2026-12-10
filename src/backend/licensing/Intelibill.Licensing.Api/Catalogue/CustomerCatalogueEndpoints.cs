@@ -24,7 +24,7 @@ internal static class CustomerCatalogueEndpoints
     {
         var proof = context.Features.Get<VerifiedBillingDelegation>();
         if (proof is null || proof.AccountId != account || !HasEmptyBody(context) ||
-            !CustomerBillingEndpoints.MatchesBinding(context.Request, proof,
+            !MerchantDelegationRequest.MatchesBinding(context.Request, proof,
             BillingChangeStampsV1.Action(account), HttpMethods.Get, BillingChangeStampsV1.Path(account))) return Invalid(context);
         context.Response.Headers.CacheControl = "no-store";
         var result = await reader.ReadAsync(proof, ct);
@@ -56,7 +56,7 @@ internal static class CustomerCatalogueEndpoints
         var request = context.Request;
         var delegation = context.Features.Get<VerifiedBillingDelegation>();
         return delegation is { AccountId: null } &&
-            CustomerBillingEndpoints.MatchesBinding(request, delegation, PublishedCatalogueV1.Read, HttpMethods.Get, path) &&
+            MerchantDelegationRequest.MatchesBinding(request, delegation, PublishedCatalogueV1.Read, HttpMethods.Get, path) &&
             HasEmptyBody(context) &&
             delegation.BodySha256 == MerchantBillingDelegationV1.EmptyBodySha256 ? delegation : null;
     }

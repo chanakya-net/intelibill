@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
-using Intelibill.Licensing.Api.Status;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Shared.Contracts.V1;
@@ -27,7 +26,7 @@ internal static class CustomerCheckoutEndpoints
         CancellationToken ct)
     {
         var proof = PostProof(context, account, CheckoutOrdersV1.Create, CheckoutOrdersV1.Path(account));
-        if (proof is null || await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<CreateCheckoutQuoteV1>(
+        if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<CreateCheckoutQuoteV1>(
                 context.Request, proof, CheckoutOrdersV1.MaxCreateBytes, ct) is not { } request)
             return Invalid(context);
 
@@ -40,7 +39,7 @@ internal static class CustomerCheckoutEndpoints
         AcceptCheckoutOrderHandler handler, CancellationToken ct)
     {
         var proof = PostProof(context, account, CheckoutOrdersV1.Accept, CheckoutOrdersV1.AcceptPath(account, order));
-        if (proof is null || await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<AcceptCheckoutQuoteV1>(
+        if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<AcceptCheckoutQuoteV1>(
                 context.Request, proof, CheckoutOrdersV1.MaxAcceptBytes, ct) is not { } request)
             return Invalid(context);
 
@@ -68,11 +67,11 @@ internal static class CustomerCheckoutEndpoints
             ? Respond(context, await handler.PageAsync(proof, account, order, after, ct)) : Invalid(context);
 
     private static VerifiedBillingDelegation? ReadProof(HttpContext context, Guid account, string action, string path) =>
-        CustomerSubscriptionStatusEndpoints.ReadProof(context, account, action, path);
+        MerchantDelegationRequest.ReadProof(context, account, action, path);
 
     private static VerifiedBillingDelegation? PostProof(HttpContext context, Guid account, string action, string path) =>
         context.Features.Get<VerifiedBillingDelegation>() is { } proof && proof.AccountId == account &&
-        CustomerBillingEndpoints.MatchesBinding(context.Request, proof, action, HttpMethods.Post, path) ? proof : null;
+        MerchantDelegationRequest.MatchesBinding(context.Request, proof, action, HttpMethods.Post, path) ? proof : null;
 
     private static IResult Invalid(HttpContext context) =>
         CustomerBillingEndpoints.Problem(context, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);

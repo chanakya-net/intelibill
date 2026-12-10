@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
-using Intelibill.Licensing.Api.Status;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Shared.Contracts.V1;
@@ -25,9 +24,9 @@ internal static class CustomerCapacityChangeQuoteEndpoints
         CreateCapacityChangeQuoteHandler handler, CancellationToken ct)
     {
         var proof = context.Features.Get<VerifiedBillingDelegation>();
-        if (proof is null || proof.AccountId != account || !CustomerBillingEndpoints.MatchesBinding(context.Request, proof,
+        if (proof is null || proof.AccountId != account || !MerchantDelegationRequest.MatchesBinding(context.Request, proof,
                 CapacityChangeQuotesV1.Create, HttpMethods.Post, CapacityChangeQuotesV1.Path(account, term)) ||
-            await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<CreateCapacityChangeQuoteV1>(
+            await MerchantDelegationRequest.ReadBoundBodyAsync<CreateCapacityChangeQuoteV1>(
                 context.Request, proof, CapacityChangeQuotesV1.MaxCreateBytes, ct) is not { } request)
             return Invalid(context);
         var result = await handler.HandleAsync(proof, account, term, request, ct);
@@ -38,9 +37,9 @@ internal static class CustomerCapacityChangeQuoteEndpoints
         ConvertCapacityQuoteHandler handler, CancellationToken ct)
     {
         var proof = context.Features.Get<VerifiedBillingDelegation>();
-        if (proof is null || proof.AccountId != account || !CustomerBillingEndpoints.MatchesBinding(context.Request,
+        if (proof is null || proof.AccountId != account || !MerchantDelegationRequest.MatchesBinding(context.Request,
                 proof, CheckoutOrdersV1.Create, HttpMethods.Post, CapacityChangeQuotesV1.OrderPath(account, term, quote)) ||
-            await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<ConvertCapacityQuoteV1>(
+            await MerchantDelegationRequest.ReadBoundBodyAsync<ConvertCapacityQuoteV1>(
                 context.Request, proof, CapacityChangeQuotesV1.MaxCreateBytes, ct) is not { } request)
             return Invalid(context);
         return Respond(context, await handler.HandleAsync(proof, account, term, quote, request, ct));
@@ -48,7 +47,7 @@ internal static class CustomerCapacityChangeQuoteEndpoints
 
     private static async Task<IResult> ShopsAsync(HttpContext context, Guid account, Guid term, Guid quote,
         ReadCapacityChangeShopsHandler handler, CancellationToken ct, Guid? after = null) =>
-        CustomerSubscriptionStatusEndpoints.ReadProof(context, account, CapacityChangeQuotesV1.Shops,
+        MerchantDelegationRequest.ReadProof(context, account, CapacityChangeQuotesV1.Shops,
             CapacityChangeQuotesV1.ShopsPath(account, term, quote, after)) is { } proof
             ? Respond(context, await handler.HandleAsync(proof, account, term, quote, after, ct)) : Invalid(context);
 

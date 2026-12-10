@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
-using Intelibill.Licensing.Api.Status;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Shared.Contracts.V1;
@@ -26,7 +25,7 @@ internal static class CustomerSubscriptionCancellationEndpoints
     private static async Task<IResult> ReadAsync(HttpContext context, Guid account, Guid term, Guid? after,
         ScheduleCancellationHandler handler, CancellationToken ct)
     {
-        var proof = CustomerSubscriptionStatusEndpoints.ReadProof(context, account, SubscriptionCancellationsV1.Read,
+        var proof = MerchantDelegationRequest.ReadProof(context, account, SubscriptionCancellationsV1.Read,
             SubscriptionCancellationsV1.DetailPath(account, term, after));
         return proof is null ? Invalid(context) : Respond(context, await handler.ReadAsync(proof, account, term, after, ct));
     }
@@ -35,9 +34,9 @@ internal static class CustomerSubscriptionCancellationEndpoints
         ScheduleCancellationHandler handler, CancellationToken ct)
     {
         var proof = context.Features.Get<VerifiedBillingDelegation>();
-        if (proof is null || proof.AccountId != account || !CustomerBillingEndpoints.MatchesBinding(context.Request,
+        if (proof is null || proof.AccountId != account || !MerchantDelegationRequest.MatchesBinding(context.Request,
                 proof, SubscriptionCancellationsV1.Schedule, HttpMethods.Post, SubscriptionCancellationsV1.Path(account, term))
-            || await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<ScheduleSubscriptionCancellationV1>(
+            || await MerchantDelegationRequest.ReadBoundBodyAsync<ScheduleSubscriptionCancellationV1>(
                 context.Request, proof, SubscriptionCancellationsV1.MaximumBodyBytes, ct) is not { } request)
             return Invalid(context);
 
@@ -47,7 +46,7 @@ internal static class CustomerSubscriptionCancellationEndpoints
     private static async Task<IResult> RecoverAsync(HttpContext context, Guid account, Guid term, Guid operation,
         ScheduleCancellationHandler handler, CancellationToken ct)
     {
-        var proof = CustomerSubscriptionStatusEndpoints.ReadProof(context, account, SubscriptionCancellationsV1.Recover,
+        var proof = MerchantDelegationRequest.ReadProof(context, account, SubscriptionCancellationsV1.Recover,
             SubscriptionCancellationsV1.OperationPath(account, term, operation));
         return proof is null ? Invalid(context) : Respond(context, await handler.RecoverAsync(proof, account, term, operation, ct));
     }
@@ -56,9 +55,9 @@ internal static class CustomerSubscriptionCancellationEndpoints
         WithdrawCancellationHandler handler, CancellationToken ct)
     {
         var proof = context.Features.Get<VerifiedBillingDelegation>();
-        if (proof is null || proof.AccountId != account || !CustomerBillingEndpoints.MatchesBinding(context.Request,
+        if (proof is null || proof.AccountId != account || !MerchantDelegationRequest.MatchesBinding(context.Request,
                 proof, SubscriptionCancellationsV1.Withdraw, HttpMethods.Post, SubscriptionCancellationsV1.WithdrawalPath(account, term))
-            || await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<WithdrawSubscriptionCancellationV1>(
+            || await MerchantDelegationRequest.ReadBoundBodyAsync<WithdrawSubscriptionCancellationV1>(
                 context.Request, proof, SubscriptionCancellationsV1.MaximumBodyBytes, ct) is not { } request)
             return Invalid(context);
 
@@ -68,7 +67,7 @@ internal static class CustomerSubscriptionCancellationEndpoints
     private static async Task<IResult> RecoverWithdrawalAsync(HttpContext context, Guid account, Guid term, Guid operation,
         WithdrawCancellationHandler handler, CancellationToken ct)
     {
-        var proof = CustomerSubscriptionStatusEndpoints.ReadProof(context, account, SubscriptionCancellationsV1.WithdrawRecover,
+        var proof = MerchantDelegationRequest.ReadProof(context, account, SubscriptionCancellationsV1.WithdrawRecover,
             SubscriptionCancellationsV1.WithdrawalOperationPath(account, term, operation));
         return proof is null ? Invalid(context) : Respond(context, await handler.RecoverAsync(proof, account, term, operation, ct));
     }

@@ -41,7 +41,7 @@ internal static class BillingInvitationEndpoints
         BillingInvitationHandlers handler, CancellationToken ct)
     {
         var assertion = Bind(context, Issue, HttpMethods.Post, AccountInvitations(accountId), accountId);
-        if (assertion is null || await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<IssueBillingInvitationV1>(
+        if (assertion is null || await MerchantDelegationRequest.ReadBoundBodyAsync<IssueBillingInvitationV1>(
             context.Request, assertion, MaximumRequestBytes, ct) is not { } body)
             return Invalid(context);
 
@@ -57,7 +57,7 @@ internal static class BillingInvitationEndpoints
         BillingInvitationHandlers handler, CancellationToken ct)
     {
         var assertion = Bind(context, Accept, HttpMethods.Post, Invitation(invitationId, "accept"));
-        if (assertion is null || await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<AcceptBillingInvitationV1>(
+        if (assertion is null || await MerchantDelegationRequest.ReadBoundBodyAsync<AcceptBillingInvitationV1>(
             context.Request, assertion, MaximumRequestBytes, ct) is not { } body)
             return Invalid(context);
 
@@ -66,7 +66,7 @@ internal static class BillingInvitationEndpoints
 
     private static VerifiedBillingDelegation? Bind(HttpContext context, string action, string method, string path,
         Guid? accountId = null) => context.Features.Get<VerifiedBillingDelegation>() is { } assertion &&
-        assertion.AccountId == accountId && CustomerBillingEndpoints.MatchesBinding(context.Request, assertion, action, method, path)
+        assertion.AccountId == accountId && MerchantDelegationRequest.MatchesBinding(context.Request, assertion, action, method, path)
             ? assertion : null;
 
     private static VerifiedBillingDelegation? BindEmpty(HttpContext context, string action, string method, string path,

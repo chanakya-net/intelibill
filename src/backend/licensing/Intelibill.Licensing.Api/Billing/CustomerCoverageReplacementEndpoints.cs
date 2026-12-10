@@ -27,7 +27,7 @@ internal static class CustomerCoverageReplacementEndpoints
         ScheduleCoverageReplacementHandler handler, CancellationToken ct)
     {
         var proof = ReadProof(context, account, CoverageReplacementsV1.Schedule, "POST", CoverageReplacementsV1.Path(account, term));
-        if (proof is null || await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<ScheduleCoverageReplacementV1>(
+        if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<ScheduleCoverageReplacementV1>(
                 context.Request, proof, 1024, ct) is not { } command) return Invalid(context);
         return Respond(context, await handler.ScheduleAsync(proof, account, term, command, ct));
     }

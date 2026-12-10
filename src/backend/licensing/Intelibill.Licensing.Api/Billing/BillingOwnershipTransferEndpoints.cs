@@ -24,7 +24,7 @@ internal static class BillingOwnershipTransferEndpoints
         CancellationToken ct)
     {
         var proof = Bind(context, accountId, BillingOwnershipTransfersV1.Issue, "POST", BillingOwnershipTransfersV1.IssuePath(accountId));
-        if (proof is null || await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<IssueBillingOwnershipTransferV1>(
+        if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<IssueBillingOwnershipTransferV1>(
                 context.Request, proof, 4096, ct) is not { } request)
             return Invalid(context);
         return Respond(context, await handler.IssueAsync(proof, accountId, request, ct), StatusCodes.Status202Accepted);
@@ -44,7 +44,7 @@ internal static class BillingOwnershipTransferEndpoints
         CancellationToken ct)
     {
         var proof = Bind(context, null, BillingOwnershipTransfersV1.Accept, "POST", BillingOwnershipTransfersV1.AcceptPath(transfer));
-        if (proof is null || await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<AcceptBillingOwnershipTransferV1>(
+        if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<AcceptBillingOwnershipTransferV1>(
                 context.Request, proof, 1024, ct) is not { } request)
             return Invalid(context);
         return Respond(context, await handler.AcceptAsync(proof, transfer, request, ct));
@@ -66,7 +66,7 @@ internal static class BillingOwnershipTransferEndpoints
     {
         var request = context.Request;
         var proof = context.Features.Get<VerifiedBillingDelegation>();
-        if (proof is null || proof.AccountId != account || !CustomerBillingEndpoints.MatchesBinding(request, proof, action, method, path))
+        if (proof is null || proof.AccountId != account || !MerchantDelegationRequest.MatchesBinding(request, proof, action, method, path))
             return null;
         return method == "POST" || (proof.BodySha256 == MerchantBillingDelegationV1.EmptyBodySha256 &&
             context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody != true && request.ContentLength is null or 0 &&

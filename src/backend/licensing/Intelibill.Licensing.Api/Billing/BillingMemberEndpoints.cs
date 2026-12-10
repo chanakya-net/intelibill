@@ -20,9 +20,9 @@ internal static class BillingMemberEndpoints
     {
         var assertion = context.Features.Get<VerifiedBillingDelegation>();
         if (assertion is null || assertion.AccountId != accountId ||
-            !CustomerBillingEndpoints.MatchesBinding(context.Request, assertion, BillingInvitationsV1.EditMemberName,
+            !MerchantDelegationRequest.MatchesBinding(context.Request, assertion, BillingInvitationsV1.EditMemberName,
                 HttpMethods.Post, BillingInvitationsV1.MemberName(accountId)) ||
-            await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<EditBillingMemberNameV1>(context.Request, assertion,
+            await MerchantDelegationRequest.ReadBoundBodyAsync<EditBillingMemberNameV1>(context.Request, assertion,
                 BillingInvitationsV1.MaximumRequestBytes, ct) is not { } body)
             return CustomerBillingEndpoints.Problem(context, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
 
@@ -35,9 +35,9 @@ internal static class BillingMemberEndpoints
     {
         var assertion = context.Features.Get<VerifiedBillingDelegation>();
         if (assertion is null || assertion.AccountId != accountId ||
-            !CustomerBillingEndpoints.MatchesBinding(context.Request, assertion, BillingInvitationsV1.LookupMember,
+            !MerchantDelegationRequest.MatchesBinding(context.Request, assertion, BillingInvitationsV1.LookupMember,
                 HttpMethods.Post, BillingInvitationsV1.MemberLookup(accountId)) ||
-            await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<LookupBillingMemberV1>(context.Request, assertion,
+            await MerchantDelegationRequest.ReadBoundBodyAsync<LookupBillingMemberV1>(context.Request, assertion,
                 BillingInvitationsV1.MaximumRequestBytes, ct) is not { } body)
             return CustomerBillingEndpoints.Problem(context, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
 
@@ -51,9 +51,9 @@ internal static class BillingMemberEndpoints
         var assertion = context.Features.Get<VerifiedBillingDelegation>();
         var path = BillingInvitationsV1.MemberRemoval(accountId, memberId);
         if (assertion is null || assertion.AccountId != accountId ||
-            !CustomerBillingEndpoints.MatchesBinding(context.Request, assertion, BillingInvitationsV1.RemoveMember,
+            !MerchantDelegationRequest.MatchesBinding(context.Request, assertion, BillingInvitationsV1.RemoveMember,
                 HttpMethods.Post, path) ||
-            await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<RemoveBillingManagerV1>(context.Request, assertion,
+            await MerchantDelegationRequest.ReadBoundBodyAsync<RemoveBillingManagerV1>(context.Request, assertion,
                 BillingInvitationsV1.MaximumRemovalBodyBytes, ct) is not { } body)
             return CustomerBillingEndpoints.Problem(context, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
 

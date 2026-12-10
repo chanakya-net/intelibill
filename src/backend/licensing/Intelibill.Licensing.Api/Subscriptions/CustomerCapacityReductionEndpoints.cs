@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
-using Intelibill.Licensing.Api.Status;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Changes;
 using Intelibill.Shared.Contracts.V1;
@@ -31,9 +30,9 @@ internal static class CustomerCapacityReductionEndpoints
         ScheduleCapacityReductionHandler handler, CancellationToken ct)
     {
         var proof = context.Features.Get<VerifiedBillingDelegation>();
-        if (proof is null || proof.AccountId != account || !CustomerBillingEndpoints.MatchesBinding(context.Request, proof,
+        if (proof is null || proof.AccountId != account || !MerchantDelegationRequest.MatchesBinding(context.Request, proof,
                 CapacityReductionsV1.Preview, HttpMethods.Post, CapacityReductionsV1.PreviewsPath(account, term)) ||
-            await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<CreateCapacityReductionPreviewV1>(
+            await MerchantDelegationRequest.ReadBoundBodyAsync<CreateCapacityReductionPreviewV1>(
                 context.Request, proof, CapacityReductionsV1.MaxPreviewCreateBytes, ct) is not { } request)
             return Invalid(context);
         var result = await handler.PreviewAsync(proof, account, term, request, ct);
@@ -42,7 +41,7 @@ internal static class CustomerCapacityReductionEndpoints
 
     private static async Task<IResult> PreviewShopsAsync(HttpContext context, Guid account, Guid term, Guid preview,
         ScheduleCapacityReductionHandler handler, CancellationToken ct, Guid? after = null) =>
-        CustomerSubscriptionStatusEndpoints.ReadProof(context, account, CapacityReductionsV1.PreviewShops,
+        MerchantDelegationRequest.ReadProof(context, account, CapacityReductionsV1.PreviewShops,
             CapacityReductionsV1.PreviewShopsPath(account, term, preview, after)) is { } proof
             ? Respond(context, await handler.PreviewShopsAsync(proof, account, term, preview, after, ct)) : Invalid(context);
 
@@ -50,9 +49,9 @@ internal static class CustomerCapacityReductionEndpoints
         ScheduleCapacityReductionHandler handler, CancellationToken ct)
     {
         var proof = context.Features.Get<VerifiedBillingDelegation>();
-        if (proof is null || proof.AccountId != account || !CustomerBillingEndpoints.MatchesBinding(context.Request, proof,
+        if (proof is null || proof.AccountId != account || !MerchantDelegationRequest.MatchesBinding(context.Request, proof,
                 CapacityReductionsV1.Schedule, HttpMethods.Post, CapacityReductionsV1.BasePath(account, term)) ||
-            await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<ScheduleCapacityReductionV1>(
+            await MerchantDelegationRequest.ReadBoundBodyAsync<ScheduleCapacityReductionV1>(
                 context.Request, proof, CapacityReductionsV1.MaxScheduleBytes, ct) is not { } request)
             return Invalid(context);
         var result = await handler.ScheduleAsync(proof, account, term, request, ct);
@@ -64,19 +63,19 @@ internal static class CustomerCapacityReductionEndpoints
 
     private static async Task<IResult> ReadAsync(HttpContext context, Guid account, Guid term,
         ScheduleCapacityReductionHandler handler, CancellationToken ct) =>
-        CustomerSubscriptionStatusEndpoints.ReadProof(context, account, CapacityReductionsV1.Read,
+        MerchantDelegationRequest.ReadProof(context, account, CapacityReductionsV1.Read,
             CapacityReductionsV1.BasePath(account, term)) is { } proof
             ? Respond(context, await handler.ReadAsync(proof, account, term, ct)) : Invalid(context);
 
     private static async Task<IResult> RecoverAsync(HttpContext context, Guid account, Guid term, Guid key,
         ScheduleCapacityReductionHandler handler, CancellationToken ct) =>
-        CustomerSubscriptionStatusEndpoints.ReadProof(context, account, CapacityReductionsV1.Recover,
+        MerchantDelegationRequest.ReadProof(context, account, CapacityReductionsV1.Recover,
             CapacityReductionsV1.RecoverPath(account, term, key)) is { } proof
             ? Respond(context, await handler.RecoverAsync(proof, account, term, key, ct)) : Invalid(context);
 
     private static async Task<IResult> ShopsAsync(HttpContext context, Guid account, Guid term, Guid schedule,
         ScheduleCapacityReductionHandler handler, CancellationToken ct, Guid? after = null) =>
-        CustomerSubscriptionStatusEndpoints.ReadProof(context, account, CapacityReductionsV1.Shops,
+        MerchantDelegationRequest.ReadProof(context, account, CapacityReductionsV1.Shops,
             CapacityReductionsV1.ShopsPath(account, term, schedule, after)) is { } proof
             ? Respond(context, await handler.ShopsAsync(proof, account, term, schedule, after, ct)) : Invalid(context);
 
@@ -84,9 +83,9 @@ internal static class CustomerCapacityReductionEndpoints
         ScheduleCapacityReductionHandler handler, CancellationToken ct)
     {
         var proof = context.Features.Get<VerifiedBillingDelegation>();
-        if (proof is null || proof.AccountId != account || !CustomerBillingEndpoints.MatchesBinding(context.Request, proof,
+        if (proof is null || proof.AccountId != account || !MerchantDelegationRequest.MatchesBinding(context.Request, proof,
                 CheckoutOrdersV1.Create, HttpMethods.Post, CapacityReductionsV1.OrderPath(account, term, schedule)) ||
-            await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<CreateReductionOrderV1>(
+            await MerchantDelegationRequest.ReadBoundBodyAsync<CreateReductionOrderV1>(
                 context.Request, proof, CapacityReductionsV1.MaxOrderBytes, ct) is not { } request)
             return Invalid(context);
         return Respond(context, await handler.CreateOrderAsync(proof, account, term, schedule, request, ct));
@@ -96,9 +95,9 @@ internal static class CustomerCapacityReductionEndpoints
         ScheduleCapacityReductionHandler handler, CancellationToken ct)
     {
         var proof = context.Features.Get<VerifiedBillingDelegation>();
-        if (proof is null || proof.AccountId != account || !CustomerBillingEndpoints.MatchesBinding(context.Request, proof,
+        if (proof is null || proof.AccountId != account || !MerchantDelegationRequest.MatchesBinding(context.Request, proof,
                 CapacityReductionsV1.Resolve, HttpMethods.Post, CapacityReductionsV1.ResolvePath(account, term, schedule)) ||
-            await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<ResolveCapacityReductionV1>(
+            await MerchantDelegationRequest.ReadBoundBodyAsync<ResolveCapacityReductionV1>(
                 context.Request, proof, CapacityReductionsV1.MaxResolveBytes, ct) is not { } request)
             return Invalid(context);
         return Respond(context, await handler.ResolveAsync(proof, account, term, schedule, request, ct));

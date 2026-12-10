@@ -1,7 +1,6 @@
 using System.Net.Http.Headers;
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
-using Intelibill.Licensing.Api.Status;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Trials;
 using Intelibill.Licensing.Infrastructure.Billing;
@@ -22,7 +21,7 @@ internal static class ShopTrialEndpoints
 
     private static async Task<IResult> PreviewAsync(HttpContext context, Guid shop, StartTrialHandler handler, CancellationToken ct)
     {
-        var proof = CustomerSubscriptionStatusEndpoints.ReadProof(context, null, ShopTrialsV1.PreviewAction, ShopTrialsV1.PreviewPath(shop));
+        var proof = MerchantDelegationRequest.ReadProof(context, null, ShopTrialsV1.PreviewAction, ShopTrialsV1.PreviewPath(shop));
         return proof is null || shop == Guid.Empty ? Invalid(context) : Respond(context, await handler.PreviewAsync(proof, shop, ct));
     }
 
@@ -37,7 +36,7 @@ internal static class ShopTrialEndpoints
             authorization.Count != 1 || !AuthenticationHeaderValue.TryParse(authorization[0], out var credential) ||
             !credential.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase) ||
             credential.Parameter is not { } token || verifier.VerifyTrialDelivery(token) is not { } proof ||
-            await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<ShopTrialConsentV1>(request, proof.Digest,
+            await SignedJsonBody.ReadAsync<ShopTrialConsentV1>(request, proof.Digest,
                 ShopTrialsV1.MaximumBodyBytes, ct) is not { } consent || !Valid(consent))
             return Invalid(context);
 

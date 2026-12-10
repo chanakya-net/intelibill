@@ -100,24 +100,11 @@ internal static class CustomerBillingEndpoints
 
     private static bool MatchesRequest(HttpRequest request, Guid accountId, VerifiedBillingDelegation delegation) =>
         accountId == delegation.AccountId &&
-        MatchesBinding(request, delegation, MerchantBillingDelegationV1.ReadAccount, HttpMethods.Get,
+        MerchantDelegationRequest.MatchesBinding(request, delegation, MerchantBillingDelegationV1.ReadAccount, HttpMethods.Get,
             MerchantBillingDelegationV1.AccountAccessPath(accountId)) &&
         request.HttpContext.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody != true &&
         request.ContentLength is null or 0 && !request.Headers.ContainsKey("Transfer-Encoding") &&
         delegation.BodySha256 == MerchantBillingDelegationV1.EmptyBodySha256;
-
-    /// <summary>The request is exactly the action, method and path the assertion names, with its request ID.</summary>
-    internal static bool MatchesBinding(HttpRequest request, VerifiedBillingDelegation delegation, string action,
-        string method, string path)
-    {
-        var requestIds = request.Headers[MerchantBillingDelegationV1.RequestIdHeader];
-        var rawTarget = request.HttpContext.Features.Get<IHttpRequestFeature>()?.RawTarget;
-        return requestIds.Count == 1 && Guid.TryParseExact(requestIds[0], "D", out var requestId) &&
-            requestId == delegation.RequestId && delegation.Action == action &&
-            delegation.Method == method && request.Method == method &&
-            delegation.Path == path && request.Path.Value == path && !request.PathBase.HasValue && !request.QueryString.HasValue &&
-            (string.IsNullOrEmpty(rawTarget) || rawTarget == path);
-    }
 
     internal static IResult Problem(HttpContext context, int status, Error error) =>
         Results.Json(new PublicError(status, error.Code, error.Description, SafeTraceId.Resolve(context)),

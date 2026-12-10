@@ -21,7 +21,7 @@ internal static class CustomerCoverageSlotEndpoints
     private static async Task<IResult> RequestAsync(HttpContext context, Guid account, Guid term, AssignUnusedCoverageSlotHandler handler, CancellationToken ct)
     {
         var proof = ReadProof(context, account, CoverageSlotsV1.Request, "POST", CoverageSlotsV1.Path(account, term));
-        if (proof is null || await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<AssignUnusedCoverageSlotV1>(
+        if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<AssignUnusedCoverageSlotV1>(
                 context.Request, proof, 1024, ct) is not { } command) return Invalid(context);
         return Respond(context, await handler.RequestAsync(proof, account, term, command, ct));
     }

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
-using Intelibill.Licensing.Api.Status;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Shared.Contracts.V1;
@@ -101,7 +100,7 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
 
     private async Task<IResult> ReadShopAsync(Guid shop, Guid? after)
     {
-        var proof = CustomerSubscriptionStatusEndpoints.ReadProof(
+        var proof = MerchantDelegationRequest.ReadProof(
             HttpContext, null, LicenseNoticesV1.ShopRead, LicenseNoticesV1.ShopNoticesPath(shop, after));
         return proof is null
             ? Invalid()
@@ -111,7 +110,7 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
 
     private async Task<IResult> ReadAccountAsync(Guid account, Guid? after)
     {
-        var proof = CustomerSubscriptionStatusEndpoints.ReadProof(
+        var proof = MerchantDelegationRequest.ReadProof(
             HttpContext, account, LicenseNoticesV1.AccountRead, LicenseNoticesV1.AccountNoticesPath(account, after));
         return proof is null
             ? Invalid()
@@ -121,7 +120,7 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
 
     private async Task<IResult> ListContactsAsync(Guid account, Guid? after)
     {
-        var proof = CustomerSubscriptionStatusEndpoints.ReadProof(
+        var proof = MerchantDelegationRequest.ReadProof(
             HttpContext, account, LicenseNoticesV1.ContactList, LicenseNoticesV1.AccountContactsPath(account, after));
         return proof is null
             ? Invalid()
@@ -135,7 +134,7 @@ public sealed class CustomerLicenseNoticeController(IMessageBus bus) : Controlle
         var proof = HttpContext.Features.Get<VerifiedBillingDelegation>();
         if (proof is null
             || proof.AccountId != account
-            || !CustomerBillingEndpoints.MatchesBinding(Request, proof, action, HttpMethods.Post, path))
+            || !MerchantDelegationRequest.MatchesBinding(Request, proof, action, HttpMethods.Post, path))
         {
             return null;
         }

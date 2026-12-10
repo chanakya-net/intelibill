@@ -23,9 +23,9 @@ public sealed class CustomerBillingLookupController(IMessageBus bus) : Controlle
         var ct = HttpContext.RequestAborted;
         Response.Headers.CacheControl = "no-store";
         var proof = HttpContext.Features.Get<VerifiedBillingDelegation>();
-        if (proof?.AccountId != account || !CustomerBillingEndpoints.MatchesBinding(Request, proof,
+        if (proof?.AccountId != account || !MerchantDelegationRequest.MatchesBinding(Request, proof,
             BillingLookupsV1.History, HttpMethods.Post, BillingLookupsV1.Path(account)) ||
-            await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<MerchantOrderLookupV1>(
+            await MerchantDelegationRequest.ReadBoundBodyAsync<MerchantOrderLookupV1>(
                 Request, proof, BillingLookupsV1.MaxRequestBytes, ct) is not { } body)
             return CustomerBillingEndpoints.Problem(HttpContext, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
         var page = await bus.InvokeAsync<ErrorOr<BillingLookupPageV1>>(new ReadMerchantOrderLookupQuery(proof, body), ct);

@@ -4,7 +4,6 @@ using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http.Features;
 
 namespace Intelibill.Licensing.Api.Status;
 
@@ -29,27 +28,16 @@ internal static class CustomerSubscriptionStatusEndpoints
     private static async Task<IResult> ReadShopAsync(HttpContext context, Guid shop, ReadSubscriptionStatusHandler handler,
         CancellationToken ct)
     {
-        var proof = ReadProof(context, null, SubscriptionStatusV1.ShopRead, SubscriptionStatusV1.ShopPath(shop));
+        var proof = MerchantDelegationRequest.ReadProof(context, null, SubscriptionStatusV1.ShopRead, SubscriptionStatusV1.ShopPath(shop));
         return proof is null ? Invalid(context) : Respond(context, await handler.ReadShopAsync(proof, shop, ct));
     }
 
     private static async Task<IResult> ReadAccountAsync(HttpContext context, Guid account, Guid? after,
         ReadSubscriptionStatusHandler handler, CancellationToken ct)
     {
-        var proof = ReadProof(context, account, SubscriptionStatusV1.AccountRead, SubscriptionStatusV1.AccountPath(account, after));
+        var proof = MerchantDelegationRequest.ReadProof(context, account, SubscriptionStatusV1.AccountRead,
+            SubscriptionStatusV1.AccountPath(account, after));
         return proof is null ? Invalid(context) : Respond(context, await handler.ReadAccountAsync(proof, account, after, ct));
-    }
-
-    internal static VerifiedBillingDelegation? ReadProof(HttpContext context, Guid? account, string action, string path)
-    {
-        var proof = context.Features.Get<VerifiedBillingDelegation>();
-        var request = context.Request;
-        return proof is not null && proof.AccountId == account
-            && CustomerBillingEndpoints.MatchesBinding(request, proof, action, HttpMethods.Get, path)
-            && proof.BodySha256 == MerchantBillingDelegationV1.EmptyBodySha256
-            && context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody != true
-            && request.ContentLength is null or 0 && !request.Headers.ContainsKey("Transfer-Encoding")
-            ? proof : null;
     }
 
     private static IResult Invalid(HttpContext context) =>

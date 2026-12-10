@@ -30,7 +30,7 @@ internal static class CustomerCoverageReplacementExceptionEndpoints
     {
         var proof = ReadProof(context, account, CoverageReplacementExceptionsV1.Request, "POST",
             CoverageReplacementExceptionsV1.Path(account, term));
-        if (proof is null || await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<RequestCoverageReplacementExceptionV1>(
+        if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<RequestCoverageReplacementExceptionV1>(
                 context.Request, proof, CoverageReplacementExceptionsV1.MaxRequestBytes, ct) is not { } command)
             return Invalid(context);
         return Respond(context, await handler.RequestAsync(proof, account, term, command, ct));

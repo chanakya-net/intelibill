@@ -26,7 +26,7 @@ internal static class ShopAffiliationEndpoints
     private static async Task<IResult> RequestAsync(HttpContext context, Guid account, ShopAffiliationHandlers handlers, CancellationToken ct)
     {
         var proof = ReadProof(context, account, ShopAffiliationsV1.Request, "POST", ShopAffiliationsV1.AccountPath(account));
-        if (proof is null || await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<RequestShopAffiliationV1>(
+        if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<RequestShopAffiliationV1>(
                 context.Request, proof, 1024, ct) is not { } request)
             return Invalid(context);
 
@@ -44,7 +44,7 @@ internal static class ShopAffiliationEndpoints
     {
         var proof = context.Features.Get<VerifiedBillingDelegation>();
         var request = context.Request;
-        if (proof is null || proof.AccountId != account || !CustomerBillingEndpoints.MatchesBinding(request, proof, action, method, path))
+        if (proof is null || proof.AccountId != account || !MerchantDelegationRequest.MatchesBinding(request, proof, action, method, path))
             return null;
 
         return method != "GET" || (proof.BodySha256 == MerchantBillingDelegationV1.EmptyBodySha256 &&

@@ -1,6 +1,5 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
-using Intelibill.Licensing.Api.Status;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Refunds;
 using Intelibill.Shared.Contracts.V1;
@@ -24,9 +23,9 @@ internal static class CustomerRefundRequestEndpoints
         CreateRefundRequestHandler handler, CancellationToken ct)
     {
         var proof = context.Features.Get<VerifiedBillingDelegation>();
-        if (proof is null || proof.AccountId != account || !CustomerBillingEndpoints.MatchesBinding(context.Request, proof,
+        if (proof is null || proof.AccountId != account || !MerchantDelegationRequest.MatchesBinding(context.Request, proof,
                 RefundRequestsV1.Create, HttpMethods.Post, RefundRequestsV1.Path(account)) ||
-            await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<CreateRefundRequestV1>(
+            await MerchantDelegationRequest.ReadBoundBodyAsync<CreateRefundRequestV1>(
                 context.Request, proof, RefundRequestsV1.MaxCreateBytes, ct) is not { } request)
             return Invalid(context);
         return Respond(context, await handler.HandleAsync(proof, account, request, ct));
@@ -34,7 +33,7 @@ internal static class CustomerRefundRequestEndpoints
 
     private static async Task<IResult> ListAsync(HttpContext context, Guid account,
         ReadRefundRequestsHandler handler, CancellationToken ct, Guid? after = null) =>
-        CustomerSubscriptionStatusEndpoints.ReadProof(context, account, RefundRequestsV1.List,
+        MerchantDelegationRequest.ReadProof(context, account, RefundRequestsV1.List,
             RefundRequestsV1.ListPath(account, after)) is { } proof
             ? Respond(context, await handler.ListAsync(proof, account, after, ct)) : Invalid(context);
 

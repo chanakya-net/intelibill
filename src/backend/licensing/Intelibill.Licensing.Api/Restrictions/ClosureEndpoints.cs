@@ -18,9 +18,9 @@ internal static partial class ClosureEndpoints
     private static async Task<IResult> CloseAsync(HttpContext context, Guid shop, CloseShopHandler handler, CancellationToken ct)
     {
         var proof = context.Features.Get<VerifiedBillingDelegation>();
-        if (proof is null || proof.AccountId is not null || !CustomerBillingEndpoints.MatchesBinding(context.Request, proof,
+        if (proof is null || proof.AccountId is not null || !MerchantDelegationRequest.MatchesBinding(context.Request, proof,
                 ShopClosuresV1.ShopAction, HttpMethods.Post, ShopClosuresV1.ShopPath(shop)) ||
-            await CustomerBillingAccountEndpoints.ReadBoundBodyAsync<ShopClosureRequestV1>(
+            await MerchantDelegationRequest.ReadBoundBodyAsync<ShopClosureRequestV1>(
                 context.Request, proof, ShopClosuresV1.BodyLimit, ct) is not { } input)
             return Invalid(context);
         return Respond(context, await handler.CloseAsync(proof, shop, input, ct));

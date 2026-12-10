@@ -1,5 +1,4 @@
 using Intelibill.Licensing.Api.Billing;
-using Intelibill.Licensing.Api.Status;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Shared.Contracts.V1;
@@ -43,7 +42,7 @@ internal static partial class ClosureEndpoints
 
     private static async Task<IResult> ReadAccountAsync(HttpContext context, Guid account, CloseShopHandler handler, CancellationToken ct)
     {
-        var proof = CustomerSubscriptionStatusEndpoints.ReadProof(context, account, ShopClosuresV1.AccountRead,
+        var proof = MerchantDelegationRequest.ReadProof(context, account, ShopClosuresV1.AccountRead,
             ShopClosuresV1.AccountPath(account));
         return proof is null ? Invalid(context) : Respond(context, await handler.ReadAccountStateAsync(proof, account, ct));
     }
@@ -66,7 +65,7 @@ internal static partial class ClosureEndpoints
     private static async Task<IResult> ReadOwnerAsync(HttpContext context, Guid shop, Guid account, Guid affiliation,
         CloseShopHandler handler, CancellationToken ct)
     {
-        var proof = CustomerSubscriptionStatusEndpoints.ReadProof(context, null, ShopClosuresV1.OwnerProposal,
+        var proof = MerchantDelegationRequest.ReadProof(context, null, ShopClosuresV1.OwnerProposal,
             ShopClosuresV1.OwnerPath(shop, account, affiliation));
         return proof is null ? Invalid(context) : Respond(context, await handler.ReadOwnerProposalAsync(proof, account, shop, affiliation, ct));
     }
@@ -80,8 +79,8 @@ internal static partial class ClosureEndpoints
 
     private static VerifiedBillingDelegation? PostedProof(HttpContext context, Guid? account, string action, string path) =>
         context.Features.Get<VerifiedBillingDelegation>() is { } proof && proof.AccountId == account &&
-        CustomerBillingEndpoints.MatchesBinding(context.Request, proof, action, HttpMethods.Post, path) ? proof : null;
+        MerchantDelegationRequest.MatchesBinding(context.Request, proof, action, HttpMethods.Post, path) ? proof : null;
 
     private static Task<T?> ReadBodyAsync<T>(HttpContext context, VerifiedBillingDelegation proof, CancellationToken ct)
-        where T : class => CustomerBillingAccountEndpoints.ReadBoundBodyAsync<T>(context.Request, proof, ShopClosuresV1.BodyLimit, ct);
+        where T : class => MerchantDelegationRequest.ReadBoundBodyAsync<T>(context.Request, proof, ShopClosuresV1.BodyLimit, ct);
 }
