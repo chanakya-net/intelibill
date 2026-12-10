@@ -1,11 +1,13 @@
 using System.Text.Json;
+using ErrorOr;
+using Intelibill.Licensing.Application.Registrations;
 using Intelibill.Licensing.Infrastructure.Entitlements;
-using Intelibill.Licensing.Infrastructure.Registrations;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Web.Http;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Npgsql;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Entitlements;
 
@@ -15,8 +17,7 @@ namespace Intelibill.Licensing.Api.Entitlements;
 /// </summary>
 [AllowAnonymous]
 [Route(ShopRegistrationV1.Path)]
-public sealed class ShopRegistrationController(LicensingEntitlementTransport transport, ShopRegistrationInbox inbox)
-    : ControllerBase
+public sealed class ShopRegistrationController(LicensingEntitlementTransport transport, IMessageBus bus) : ControllerBase
 {
     private const int BodyLimit = 8192;
 
@@ -31,8 +32,10 @@ public sealed class ShopRegistrationController(LicensingEntitlementTransport tra
             var shop = JsonSerializer.Deserialize<ShopRegistrationV1>(request.Body, EntitlementSnapshotsV1.Json);
             if (shop?.IsValid() != true)
                 return Results.BadRequest();
-            var receipt = await inbox.ReceiveAsync(shop, proof.Digest, HttpContext.RequestAborted);
-            return receipt is null ? Results.Conflict() : Results.Json(receipt);
+            var receipt = await bus.InvokeAsync<ErrorOr<ShopRegistrationReceiptV1>>(
+                new ReceiveShopRegistrationCommand(shop, proof.Digest),
+                HttpContext.RequestAborted);
+            return receipt.IsError ? Results.Conflict() : Results.Json(receipt.Value);
         }
         catch (JsonException)
         {

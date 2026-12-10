@@ -10,6 +10,7 @@ using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Entitlements;
 using Intelibill.Licensing.Application.Grants;
 using Intelibill.Licensing.Application.Notifications;
+using Intelibill.Licensing.Application.Registrations;
 using Intelibill.Licensing.Application.Reporting;
 using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Licensing.Application.Status;
@@ -195,6 +196,8 @@ internal static class LicensingMessaging
         typeof(AcknowledgeEntitlementSnapshotCommandHandler),
         typeof(ReconcileEntitlementSnapshotCommandHandler),
         typeof(RecordDeviceObservationCommandHandler),
+        typeof(ReceiveShopRegistrationCommandHandler),
+        typeof(ReadRegisteredShopsQueryHandler),
     ];
 
     /// <summary>

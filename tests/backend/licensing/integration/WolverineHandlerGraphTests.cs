@@ -134,6 +134,8 @@ public sealed partial class WolverineHandlerGraphTests
         "Intelibill.Licensing.Application.Notifications.ReadShopLicenseNoticesQueryHandler",
         "Intelibill.Licensing.Application.Notifications.RevokeBillingContactByHolderCommandHandler",
         "Intelibill.Licensing.Application.Notifications.RevokeBillingContactByOwnerCommandHandler",
+        "Intelibill.Licensing.Application.Registrations.ReadRegisteredShopsQueryHandler",
+        "Intelibill.Licensing.Application.Registrations.ReceiveShopRegistrationCommandHandler",
         "Intelibill.Licensing.Application.Reporting.ReadAccessAttentionQueryHandler",
         "Intelibill.Licensing.Application.Reporting.ReadAccessOverviewQueryHandler",
         "Intelibill.Licensing.Application.Reporting.ReadAccountTimelineQueryHandler",
