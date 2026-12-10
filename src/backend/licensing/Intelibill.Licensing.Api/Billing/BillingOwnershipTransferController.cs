@@ -3,6 +3,7 @@ using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 using static Intelibill.Shared.Contracts.V1.BillingOwnershipTransfersV1;
 
 namespace Intelibill.Licensing.Api.Billing;
@@ -14,7 +15,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// </summary>
 [Route(MerchantBillingDelegationV1.InternalPrefix)]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class BillingOwnershipTransferController(TransferBillingOwnershipHandler handler) : ControllerBase
+public sealed class BillingOwnershipTransferController(IMessageBus bus) : ControllerBase
 {
     private const int IssueBodyBytes = 4096;
     private const int AcceptBodyBytes = 1024;
@@ -28,7 +29,8 @@ public sealed class BillingOwnershipTransferController(TransferBillingOwnershipH
                 Request, proof, IssueBodyBytes, ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Respond(await handler.IssueAsync(proof, accountId, request, ct), StatusCodes.Status202Accepted);
+        var command = new IssueBillingOwnershipTransferCommand(proof, accountId, request);
+        return Respond(await bus.InvokeAsync<ErrorOr<BillingOwnershipAcknowledgementV1>>(command, ct), StatusCodes.Status202Accepted);
     }
 
     [HttpGet("ownership-transfers")]
@@ -40,7 +42,8 @@ public sealed class BillingOwnershipTransferController(TransferBillingOwnershipH
     [HttpGet("ownership-transfers/{transfer:guid}")]
     public async Task<IResult> PreviewAsync([FromRoute] Guid transfer) =>
         MerchantDelegationRequest.BindEmpty(HttpContext, null, Preview, HttpMethods.Get, PreviewPath(transfer)) is { } proof
-            ? Respond(await handler.PreviewAsync(proof, transfer, HttpContext.RequestAborted))
+            ? Respond(await bus.InvokeAsync<ErrorOr<BillingOwnershipProposalV1>>(
+                new PreviewBillingOwnershipTransferQuery(proof, transfer), HttpContext.RequestAborted))
             : MerchantDelegationRequest.Invalid(HttpContext);
 
     [HttpPost("ownership-transfers/{transfer:guid}/accept")]
@@ -52,7 +55,8 @@ public sealed class BillingOwnershipTransferController(TransferBillingOwnershipH
                 Request, proof, AcceptBodyBytes, ct) is not { } request)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return Respond(await handler.AcceptAsync(proof, transfer, request, ct));
+        var command = new AcceptBillingOwnershipTransferCommand(proof, transfer, request);
+        return Respond(await bus.InvokeAsync<ErrorOr<BillingOwnershipOutcomeV1>>(command, ct));
     }
 
     [HttpGet("ownership-transfer-operations/{operation}/{key:guid}")]
@@ -65,17 +69,18 @@ public sealed class BillingOwnershipTransferController(TransferBillingOwnershipH
             return MerchantDelegationRequest.Invalid(HttpContext);
 
         return operation == "issue"
-            ? Respond(await handler.RecoverIssueAsync(proof, key, ct))
-            : Respond(await handler.RecoverAcceptAsync(proof, key, ct));
+            ? Respond(await bus.InvokeAsync<ErrorOr<BillingOwnershipAcknowledgementV1>>(
+                new RecoverBillingOwnershipIssueQuery(proof, key), ct))
+            : Respond(await bus.InvokeAsync<ErrorOr<BillingOwnershipOutcomeV1>>(
+                new RecoverBillingOwnershipAcceptanceQuery(proof, key), ct));
     }
 
     private async Task<IResult> ReadInboxPageAsync(Guid? after) =>
         MerchantDelegationRequest.BindEmpty(HttpContext, null, Inbox, HttpMethods.Get, InboxPath(after)) is { } proof
-            ? Respond(await handler.InboxAsync(proof, after, HttpContext.RequestAborted))
+            ? Respond(await bus.InvokeAsync<ErrorOr<BillingOwnershipInboxV1>>(
+                new ReadBillingOwnershipInboxQuery(proof, after), HttpContext.RequestAborted))
             : MerchantDelegationRequest.Invalid(HttpContext);
 
     private IResult Respond<T>(ErrorOr<T> result, int status = StatusCodes.Status200OK) =>
-        result.IsError
-            ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError)
-            : Results.Json(result.Value, statusCode: status);
+        MerchantDelegationRequest.Respond(HttpContext, result, status);
 }

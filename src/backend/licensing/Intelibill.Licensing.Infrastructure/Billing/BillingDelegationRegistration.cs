@@ -49,7 +49,6 @@ internal static class BillingDelegationRegistration
         services.AddScoped<IBillingInvitationStore, BillingInvitationStore>();
         services.AddScoped<BillingInvitationSecrets>();
         services.AddScoped<IBillingOwnershipTransferStore, BillingOwnershipTransferStore>();
-        services.AddScoped<TransferBillingOwnershipHandler>();
         services.AddScoped<IBillingMemberRemovalStore, BillingMemberRemovalStore>();
         services.TryAddScoped<IBillingAccountDelegationAuthority, BillingAccountMembershipAuthority>();
         services.AddSubscriptionStatus();
