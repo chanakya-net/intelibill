@@ -5,20 +5,16 @@ using Intelibill.Licensing.Domain.Policies;
 
 namespace Intelibill.Licensing.Application.Catalogue;
 
-/// <summary>Reads and saves the single open trial policy draft (fixed 14 days, explicit caps).</summary>
-public sealed class SaveTrialPolicyDraftHandler(ICatalogueDraftStore store, TimeProvider clock, ICataloguePublicationApproval approval)
+/// <summary>Saves the single open trial policy draft (fixed 14 days, explicit caps).</summary>
+public sealed class SaveTrialPolicyDraftCommandHandler(ICatalogueDraftStore store, ApplicationClock applicationClock,
+    ICataloguePublicationApproval approval)
 {
-    public Task<ErrorOr<TrialDraftEnvelope>> GetAsync(AdminSessionCaller caller, CancellationToken token) =>
-        store.InTransactionAsync<TrialDraftEnvelope>(async ct =>
-        {
-            if (await CatalogueAuthority.EnterAsync(store, caller, clock, ct) is { } denied) return denied;
-            var draft = await store.ReadTrialDraftAsync(ct);
-            return new TrialDraftEnvelope(draft is null ? null : CatalogueDraftViews.ToView(draft));
-        }, token);
+    private readonly TimeProvider clock = applicationClock.Time;
 
-    public Task<ErrorOr<TrialDraftSaved>> SaveAsync(AdminSessionCaller caller, TrialPolicyDraftRequest? request,
-        CancellationToken token) =>
-        store.InTransactionAsync<TrialDraftSaved>(async ct =>
+    public Task<ErrorOr<TrialDraftSaved>> Handle(SaveTrialPolicyDraftCommand command, CancellationToken token)
+    {
+        var (caller, request) = command;
+        return store.InTransactionAsync<TrialDraftSaved>(async ct =>
         {
             if (await CatalogueAuthority.EnterAsync(store, caller, clock, ct) is { } denied) return denied;
             if (request is not { ExpectedVersion: >= 0 and var expected }
@@ -55,4 +51,5 @@ public sealed class SaveTrialPolicyDraftHandler(ICatalogueDraftStore store, Time
             store.Add(CatalogueDraftChange.For(draft));
             return new TrialDraftSaved(new TrialDraftEnvelope(CatalogueDraftViews.ToView(draft)), expected == 0);
         }, token);
+    }
 }

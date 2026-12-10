@@ -5,23 +5,16 @@ using Intelibill.Licensing.Domain.Policies;
 
 namespace Intelibill.Licensing.Application.Catalogue;
 
-/// <summary>Lists and saves plan drafts. Every save is a full replacement guarded by the expected draft version and revision.</summary>
-public sealed class SavePlanDraftHandler(ICatalogueDraftStore store, TimeProvider clock, ICataloguePublicationApproval approval)
+/// <summary>Saves a plan draft. Every save is a full replacement guarded by the expected draft version and revision.</summary>
+public sealed class SavePlanDraftCommandHandler(ICatalogueDraftStore store, ApplicationClock applicationClock,
+    ICataloguePublicationApproval approval)
 {
-    private const int PageSize = 50;
+    private readonly TimeProvider clock = applicationClock.Time;
 
-    public Task<ErrorOr<PlanPage>> ListAsync(AdminSessionCaller caller, Guid? after, CancellationToken token) =>
-        store.InTransactionAsync<PlanPage>(async ct =>
-        {
-            if (await CatalogueAuthority.EnterAsync(store, caller, clock, ct) is { } denied) return denied;
-            var rows = await store.ListPlanDraftsAsync(after, PageSize + 1, ct);
-            var items = rows.Take(PageSize).Select(row => CatalogueDraftViews.ToItem(row.Plan, row.Draft)).ToArray();
-            return new PlanPage(items, rows.Count > PageSize ? items[^1].PlanId : null);
-        }, token);
-
-    public Task<ErrorOr<PlanDraftSaved>> SaveAsync(AdminSessionCaller caller, Guid planId, PlanDraftRequest? request,
-        CancellationToken token) =>
-        store.InTransactionAsync<PlanDraftSaved>(async ct =>
+    public Task<ErrorOr<PlanDraftSaved>> Handle(SavePlanDraftCommand command, CancellationToken token)
+    {
+        var (caller, planId, request) = command;
+        return store.InTransactionAsync<PlanDraftSaved>(async ct =>
         {
             if (await CatalogueAuthority.EnterAsync(store, caller, clock, ct) is { } denied) return denied;
             var parsed = Parse(planId, request);
@@ -46,6 +39,7 @@ public sealed class SavePlanDraftHandler(ICatalogueDraftStore store, TimeProvide
             store.Add(CatalogueDraftChange.For(draft));
             return new PlanDraftSaved(CatalogueDraftViews.ToItem(plan, draft), Created: false);
         }, token);
+    }
 
     private async Task<ErrorOr<PlanDraftSaved>> CreateSuccessorAsync(Plan plan, PlanKind kind, PlanDraftFacts facts,
         Guid sourceId, int? sourceExpectedVersion, AdminSessionCaller caller, CancellationToken token)

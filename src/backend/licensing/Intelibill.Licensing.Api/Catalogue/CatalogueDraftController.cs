@@ -1,8 +1,10 @@
+using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Catalogue;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Catalogue;
 
@@ -13,15 +15,15 @@ namespace Intelibill.Licensing.Api.Catalogue;
 /// </summary>
 [Route("api/admin")]
 [Authorize(Policy = ProviderSessions.CataloguePolicy)]
-public sealed class CatalogueDraftController(AdminSignInHttp http, SavePlanDraftHandler plans,
-    SaveTrialPolicyDraftHandler trials) : ControllerBase
+public sealed class CatalogueDraftController(IMessageBus bus, AdminSignInHttp http) : ControllerBase
 {
     [HttpGet("plans")]
     public async Task<IResult> ListPlansAsync([FromQuery] Guid? cursor)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        var result = await plans.ListAsync(caller, cursor, HttpContext.RequestAborted);
+        var query = new ListPlanDraftsQuery(caller, cursor);
+        var result = await bus.InvokeAsync<ErrorOr<PlanPage>>(query, HttpContext.RequestAborted);
         return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
@@ -31,7 +33,9 @@ public sealed class CatalogueDraftController(AdminSignInHttp http, SavePlanDraft
         if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await CatalogueDraftEndpoints.ReadAsync<PlanDraftRequest>(HttpContext);
         if (body.Refusal is not null) return body.Refusal;
-        var result = await plans.SaveAsync(body.Caller!, planId, body.Value, CancellationToken.None);
+        var command = new SavePlanDraftCommand(body.Caller!, planId, body.Value);
+        // Saves ran to completion behind Minimal API whatever the client did: they still ignore the request token.
+        var result = await bus.InvokeAsync<ErrorOr<PlanDraftSaved>>(command, CancellationToken.None);
         return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError)
             : Results.Json(result.Value.Item, statusCode: result.Value.Created ? 201 : 200);
     }
@@ -41,7 +45,8 @@ public sealed class CatalogueDraftController(AdminSignInHttp http, SavePlanDraft
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        var result = await trials.GetAsync(caller, HttpContext.RequestAborted);
+        var query = new ReadTrialPolicyDraftQuery(caller);
+        var result = await bus.InvokeAsync<ErrorOr<TrialDraftEnvelope>>(query, HttpContext.RequestAborted);
         return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
@@ -51,7 +56,8 @@ public sealed class CatalogueDraftController(AdminSignInHttp http, SavePlanDraft
         if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
         var body = await CatalogueDraftEndpoints.ReadAsync<TrialPolicyDraftRequest>(HttpContext);
         if (body.Refusal is not null) return body.Refusal;
-        var result = await trials.SaveAsync(body.Caller!, body.Value, CancellationToken.None);
+        var command = new SaveTrialPolicyDraftCommand(body.Caller!, body.Value);
+        var result = await bus.InvokeAsync<ErrorOr<TrialDraftSaved>>(command, CancellationToken.None);
         return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError)
             : Results.Json(result.Value.Body, statusCode: result.Value.Created ? 201 : 200);
     }
