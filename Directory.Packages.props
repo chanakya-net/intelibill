@@ -58,7 +58,6 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.Scripting" Version="5.12.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.12.0" />
     <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="6.66.1" />
-    <PackageVersion Include="WolverineFx.Http" Version="6.66.1" />
   </ItemGroup>
   <!-- ── Test projects ──────────────────────────────────────────────── -->
   <ItemGroup Label="Tests">

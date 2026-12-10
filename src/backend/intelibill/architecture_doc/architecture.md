@@ -33,7 +33,7 @@ positive charge after credit. Licensing owns the credit calculation and the deci
 | `Intelibill.Domain` | Entities, value objects, domain events, repository interfaces. No dependencies. |
 | `Intelibill.Application` | Wolverine handlers and validators by feature, the error catalogue, ports for infrastructure. |
 | `Intelibill.Infrastructure` | `ApplicationDbContext`, mappings, repositories, migrations, stores, workers, external clients. |
-| `Intelibill.Api` | Controllers, SignalR hubs, internal endpoints, filters, authentication, startup. |
+| `Intelibill.Api` | Controllers (signed licensing receivers in `Internal/`), SignalR hubs, filters, authentication, startup. |
 
 ## Surfaces
 
@@ -41,7 +41,7 @@ positive charge after credit. Licensing owns the credit calculation and the deci
 |---|---|---|
 | Merchant API | `/api/**` | JWT bearer carrying the session and active shop, checked against the live session on every request. Roles through the `OwnerOnly`, `OwnerOrManager` and `OwnerManagerOrStaff` policies. |
 | Realtime | `/hubs/**` | Same bearer token; the connection closes when the token expires. |
-| Licensing callbacks | `/internal/**` | `AllowAnonymous`; each verifies a signed service assertion from licensing before any work. |
+| Licensing callbacks | `/internal/**` | `AllowAnonymous` MVC controllers; each reads its bounded raw body and verifies a signed service assertion from licensing before any typed input. See [signed receivers](#signed-receivers). |
 | Probes | `/health/live`, `/health/ready` | Anonymous |
 
 ## Request pipeline
@@ -59,6 +59,28 @@ positive charge after credit. Licensing owns the credit calculation and the deci
 4. The handler returns `ErrorOr<T>`; writes go through repositories and the unit of work.
 5. Expected failures become problem responses; unhandled exceptions use the shared
    [safe error path](../../shared/architecture_doc/architecture.md#error-path).
+
+The host maps MVC controllers, SignalR hubs, health checks and, in Development, the OpenAPI document and Scalar; it
+maps no Wolverine HTTP endpoints.
+
+### Signed receivers
+
+The fourteen `/internal/**` routes licensing calls are controllers in `Intelibill.Api/Internal/`, one per resource.
+They do not dispatch through Wolverine: each action reads the raw body within its contract's limit
+(`PrivateIntegrationRequest`), verifies the signed service assertion (`MerchantEntitlementTransport.Verify`), and
+only then deserializes the typed input and calls its receiver, which owns the transaction and replay check. Answers
+are the same `IResult` writers the contract pins (`Results.Bytes` with a signed proof header, or a bare status), so
+MVC formatting, `[ApiController]` and `FileResult` are not used. The global filters must not treat licensing as a
+merchant user:
+
+- every receiver controller carries `[DisableRateLimit]`, so no caller's rate budget is charged;
+- every action is `AllowAnonymous` and classified once as `LicenceAction.InternalService`, which
+  `SuspensionAccessFilter` passes by;
+- no action is an `[AuditedRead]` and none returns a `FileResult`, so `AuditedReadFilter` records nothing;
+- no action binds a parameter, so MVC reads no form body before the raw-body read.
+
+`ProtectedHistoryAccessLicensingTests.SignedReceivers` checks the filters with a suspended owner's token, checks that
+no receiver action binds anything, and pins the closure validation's 409 problem.
 
 ## Rules for every workflow
 

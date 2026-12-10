@@ -31,7 +31,6 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using Wolverine;
-using Wolverine.Http;
 
 var builder = WebApplication.CreateBuilder(args);
 var configuration = builder.Configuration;
@@ -76,7 +75,6 @@ builder.Services.AddSingleton<BillingStreamSeats>();
 builder.Services.AddRealtimeAuthorization();
 builder.Services.AddSingleton<LicenceAuthorityNotifications>();
 builder.Services.AddHostedService(services => services.GetRequiredService<LicenceAuthorityNotifications>());
-builder.Services.AddWolverineHttp();
 
 // ── App options ───────────────────────────────────────────────────────────────
 builder.Services.AddOptions<AppOptions>()
@@ -223,8 +221,6 @@ app.UseAuthorization();
 app.UseMiddleware<JwtContextEnrichmentMiddleware>();
 app.UseSerilogRequestLogging(SerilogExtensions.RequestLoggingOptions);
 app.MapControllers();
-app.MapEntitlementReceiver();
-app.MapWolverineEndpoints();
 // CloseOnAuthenticationExpiration: without it a transport outlives the token that opened it,
 // because the handshake is the only time SignalR looks at authentication. The client reconnects
 // with whatever token it holds then, and that reconnect is admitted through the gate again.

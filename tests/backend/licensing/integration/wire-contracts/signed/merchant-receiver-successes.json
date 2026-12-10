@@ -1,0 +1,503 @@
+{
+  "/internal/licensing/v1/capacity-reductions/consume same body with a fresh proof": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/capacity-reductions/consume same body with an expired proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/capacity-reductions/consume same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/capacity-reductions/consume success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/capacity-reductions/consume",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1,\"eventId\":\"{guid1}\",\"phase\":\"ReductionConsume\",\"scheduleId\":\"{guid2}\",\"orderId\":\"{guid3}\",\"accountId\":\"{guid4}\",\"termId\":\"{guid5}\",\"routingShopId\":\"{guid6}\",\"generation\":1,\"pageCount\":1,\"totalSourceShops\":3,\"retainedShopCount\":1,\"sourceBindingDigest\":\"{sha256:other}\",\"retainedBindingDigest\":\"{sha256:other}\",\"sourceHash\":\"{sha256:other}\",\"priorCapacity\":3,\"priorMembers\":5,\"targetCapacity\":1,\"targetMembers\":3,\"priorStartsAt\":\"{instant}\",\"priorPaidThrough\":\"{instant}\",\"successorEndsAt\":\"{instant}\",\"expiresAt\":\"{instant}\",\"sourceRevision\":0,\"successorTermId\":\"{guid7}\",\"suspensionDisclosed\":false,\"reservationDigest\":\"{sha256:other}\"}"
+    }
+  },
+  "/internal/licensing/v1/capacity-reductions/manifest same body with a fresh proof": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/capacity-reductions/manifest same body with an expired proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/capacity-reductions/manifest same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/capacity-reductions/manifest success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/capacity-reductions/manifest",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1,\"eventId\":\"{guid1}\",\"scheduleId\":\"{guid2}\",\"orderId\":\"{guid3}\",\"accountId\":\"{guid4}\",\"termId\":\"{guid5}\",\"routingShopId\":\"{guid6}\",\"generation\":1,\"pageIndex\":0,\"pageCount\":1,\"totalSourceShops\":3,\"retainedShopCount\":1,\"sourceBindingDigest\":\"{sha256:other}\",\"retainedBindingDigest\":\"{sha256:other}\",\"expiresAt\":\"{instant}\",\"shops\":[{\"shopId\":\"{guid7}\",\"affiliationRequestId\":\"{guid8}\",\"retained\":false,\"expectedActiveMembers\":1,\"expectedSeatHash\":\"{sha256:other}\"},{\"shopId\":\"{guid9}\",\"affiliationRequestId\":\"{guid10}\",\"retained\":false,\"expectedActiveMembers\":1,\"expectedSeatHash\":\"{sha256:other}\"},{\"shopId\":\"{guid6}\",\"affiliationRequestId\":\"{guid11}\",\"retained\":true,\"expectedActiveMembers\":1,\"expectedSeatHash\":\"{sha256:other}\"}]}"
+    }
+  },
+  "/internal/licensing/v1/capacity-reductions/reserve same body with a fresh proof": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/capacity-reductions/reserve same body with an expired proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/capacity-reductions/reserve same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/capacity-reductions/reserve success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/capacity-reductions/reserve",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1,\"eventId\":\"{guid1}\",\"phase\":\"ReductionReserve\",\"scheduleId\":\"{guid2}\",\"orderId\":\"{guid3}\",\"accountId\":\"{guid4}\",\"termId\":\"{guid5}\",\"routingShopId\":\"{guid6}\",\"generation\":1,\"pageCount\":1,\"totalSourceShops\":3,\"retainedShopCount\":1,\"sourceBindingDigest\":\"{sha256:other}\",\"retainedBindingDigest\":\"{sha256:other}\",\"sourceHash\":\"{sha256:other}\",\"priorCapacity\":3,\"priorMembers\":5,\"targetCapacity\":1,\"targetMembers\":3,\"priorStartsAt\":\"{instant}\",\"priorPaidThrough\":\"{instant}\",\"successorEndsAt\":\"{instant}\",\"expiresAt\":\"{instant}\",\"sourceRevision\":0,\"successorTermId\":\"{guid7}\",\"suspensionDisclosed\":false,\"reservationDigest\":null}"
+    }
+  },
+  "/internal/licensing/v1/capacity-reservations/consume same body with a fresh proof": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/capacity-reservations/consume same body with an expired proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/capacity-reservations/consume same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/capacity-reservations/consume success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/capacity-reservations/consume",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1,\"eventId\":\"{guid1}\",\"phase\":\"CapacityConsume\",\"orderId\":\"{guid2}\",\"accountId\":\"{guid3}\",\"termId\":\"{guid4}\",\"routingShopId\":\"{guid5}\",\"bindingHash\":\"{sha256:other}\",\"shopCount\":2,\"sourceHash\":\"{sha256:other}\",\"priorCapacity\":3,\"priorMembers\":5,\"capacity\":4,\"members\":5,\"startsAt\":\"{instant}\",\"paidThrough\":\"{instant}\",\"expiresAt\":\"{instant}\",\"sourceRevision\":0,\"targetRevision\":1,\"reservationDigest\":\"{sha256:other}\"}"
+    }
+  },
+  "/internal/licensing/v1/capacity-reservations/reserve same body with a fresh proof": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/capacity-reservations/reserve same body with an expired proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/capacity-reservations/reserve same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/capacity-reservations/reserve success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/capacity-reservations/reserve",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1,\"eventId\":\"{guid1}\",\"phase\":\"CapacityReserve\",\"orderId\":\"{guid2}\",\"accountId\":\"{guid3}\",\"termId\":\"{guid4}\",\"routingShopId\":\"{guid5}\",\"bindingHash\":\"{sha256:other}\",\"shopCount\":2,\"sourceHash\":\"{sha256:other}\",\"priorCapacity\":3,\"priorMembers\":5,\"capacity\":4,\"members\":5,\"startsAt\":\"{instant}\",\"paidThrough\":\"{instant}\",\"expiresAt\":\"{instant}\",\"sourceRevision\":0,\"targetRevision\":1,\"reservationDigest\":null}"
+    }
+  },
+  "/internal/licensing/v1/coverage-replacement-exceptions/abort same body with a fresh proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/coverage-replacement-exceptions/abort same body with an expired proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/coverage-replacement-exceptions/abort same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/coverage-replacement-exceptions/abort success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/coverage-replacement-exceptions/abort",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1,\"eventId\":\"{guid1}\",\"phase\":\"CoverageExceptionAbort\",\"exceptionId\":\"{guid2}\",\"approvalId\":\"{guid3}\",\"generation\":1,\"accountId\":\"{guid4}\",\"termId\":\"{guid5}\",\"outgoingShopId\":\"{guid6}\",\"outgoingAffiliationId\":\"{guid7}\",\"incomingShopId\":\"{guid8}\",\"incomingAffiliationId\":\"{guid9}\",\"proposalRevision\":1,\"termsDigest\":\"{sha256:other}\",\"requestedEarlyStartAt\":\"{instant}\",\"paidCutoverAt\":\"{instant}\",\"normalRenewalAt\":\"{instant}\",\"overlapDisposition\":\"CourtesyBridge\",\"memberAllowance\":5,\"expectedOutgoingConsentEvent\":\"{guid10}\",\"expectedIncomingConsentEvent\":\"{guid11}\",\"expectedObservedPermitDeadline\":null,\"expiresAt\":\"{instant}\"}"
+    }
+  },
+  "/internal/licensing/v1/coverage-replacement-exceptions/consume same body with a fresh proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/coverage-replacement-exceptions/consume same body with an expired proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/coverage-replacement-exceptions/consume same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/coverage-replacement-exceptions/consume success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/coverage-replacement-exceptions/consume",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1,\"eventId\":\"{guid1}\",\"phase\":\"CoverageExceptionConsume\",\"exceptionId\":\"{guid2}\",\"approvalId\":\"{guid3}\",\"generation\":1,\"accountId\":\"{guid4}\",\"termId\":\"{guid5}\",\"outgoingShopId\":\"{guid6}\",\"outgoingAffiliationId\":\"{guid7}\",\"incomingShopId\":\"{guid8}\",\"incomingAffiliationId\":\"{guid9}\",\"proposalRevision\":1,\"termsDigest\":\"{sha256:other}\",\"requestedEarlyStartAt\":\"{instant}\",\"paidCutoverAt\":\"{instant}\",\"normalRenewalAt\":\"{instant}\",\"overlapDisposition\":\"CourtesyBridge\",\"memberAllowance\":5,\"expectedOutgoingConsentEvent\":\"{guid10}\",\"expectedIncomingConsentEvent\":\"{guid11}\",\"expectedObservedPermitDeadline\":\"{instant}\",\"expiresAt\":\"{instant}\",\"prepareDigest\":\"{sha256:other}\",\"expectedMerchantPermitDigest\":\"{sha256:other}\"}"
+    }
+  },
+  "/internal/licensing/v1/coverage-replacement-exceptions/prepare same body with a fresh proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/coverage-replacement-exceptions/prepare same body with an expired proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/coverage-replacement-exceptions/prepare same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/coverage-replacement-exceptions/prepare success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/coverage-replacement-exceptions/prepare",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1,\"eventId\":\"{guid1}\",\"phase\":\"CoverageExceptionPrepare\",\"exceptionId\":\"{guid2}\",\"approvalId\":\"{guid3}\",\"generation\":1,\"accountId\":\"{guid4}\",\"termId\":\"{guid5}\",\"outgoingShopId\":\"{guid6}\",\"outgoingAffiliationId\":\"{guid7}\",\"incomingShopId\":\"{guid8}\",\"incomingAffiliationId\":\"{guid9}\",\"proposalRevision\":1,\"termsDigest\":\"{sha256:other}\",\"requestedEarlyStartAt\":\"{instant}\",\"paidCutoverAt\":\"{instant}\",\"normalRenewalAt\":\"{instant}\",\"overlapDisposition\":\"CourtesyBridge\",\"memberAllowance\":5,\"expectedOutgoingConsentEvent\":\"{guid10}\",\"expectedIncomingConsentEvent\":\"{guid11}\",\"expectedObservedPermitDeadline\":\"{instant}\",\"expiresAt\":\"{instant}\"}"
+    }
+  },
+  "/internal/licensing/v1/coverage-transfers/apply same body with a fresh proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/coverage-transfers/apply same body with an expired proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/coverage-transfers/apply same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/coverage-transfers/apply success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/coverage-transfers/apply",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1,\"eventId\":\"{guid1}\",\"phase\":\"TransferPrepare\",\"transferId\":\"{guid2}\",\"sourceAccountId\":\"{guid3}\",\"destinationAccountId\":\"{guid4}\",\"shopId\":\"{guid5}\",\"affiliationId\":\"{guid6}\",\"termId\":\"{guid7}\",\"proposalRevision\":1,\"termsDigest\":\"{sha256:other}\",\"shopConsent\":\"{guid8}\",\"shopOwner\":\"{guid9}\",\"membershipId\":\"{guid10}\",\"authorityRevision\":0,\"treatment\":\"ReviewedAllocation\",\"cutoverAt\":\"{instant}\",\"paidThroughAt\":\"{instant}\",\"memberAllowance\":5,\"permitDigest\":\"{sha256:other}\",\"permitEvaluatedAt\":\"{instant}\",\"prepareDigest\":null}"
+    }
+  },
+  "/internal/licensing/v1/coverage-transfers/check-shop-authority same body with a fresh proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/coverage-transfers/check-shop-authority same body with an expired proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/coverage-transfers/check-shop-authority same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/coverage-transfers/check-shop-authority success": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "456",
+      "content-type": "application/json",
+      "x-intelibill-coverage-transfer-proof": "{signature}"
+    },
+    "body": "{\"schemaVersion\":1,\"challenge\":\"{guid1}\",\"transferId\":\"{guid2}\",\"shopId\":\"{guid3}\",\"consentEventId\":\"{guid4}\",\"current\":true,\"reason\":null,\"outstandingPermitCount\":1,\"maxPermitValidUntil\":\"{instant}\",\"evaluatedAt\":\"{instant}\",\"permitDigest\":\"{sha256:other}\"}",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/coverage-transfers/check-shop-authority",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1,\"challenge\":\"{guid1}\",\"transferId\":\"{guid2}\",\"accountId\":\"{guid3}\",\"destinationAccountId\":\"{guid4}\",\"shopId\":\"{guid5}\",\"affiliationRequestId\":\"{guid6}\",\"proposalRevision\":1,\"termsDigest\":\"{sha256:other}\",\"expectedConsentEventId\":\"{guid7}\",\"expectedActorId\":\"{guid8}\",\"expectedMembershipId\":\"{guid9}\",\"expectedAuthorityVersion\":0,\"deadline\":\"{instant}\"}"
+    }
+  },
+  "/internal/licensing/v1/entitlements same body with a fresh proof": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "477",
+      "content-type": "application/json"
+    },
+    "body": "{\"schemaVersion\":1,\"eventId\":\"{guid1}\",\"digest\":\"{sha256:request}\",\"accountId\":\"{guid2}\",\"shopId\":\"{guid3}\",\"affiliationRequestId\":\"{guid4}\",\"accountRevision\":1,\"shopRevision\":1,\"appliedAccountRevision\":1,\"appliedShopRevision\":1,\"outcome\":\"Applied\",\"disposition\":\"Applied\",\"appliedAt\":\"{instant}\"}"
+  },
+  "/internal/licensing/v1/entitlements same body with an expired proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/entitlements same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/entitlements success": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "477",
+      "content-type": "application/json"
+    },
+    "body": "{\"schemaVersion\":1,\"eventId\":\"{guid1}\",\"digest\":\"{sha256:request}\",\"accountId\":\"{guid2}\",\"shopId\":\"{guid3}\",\"affiliationRequestId\":\"{guid4}\",\"accountRevision\":1,\"shopRevision\":1,\"appliedAccountRevision\":1,\"appliedShopRevision\":1,\"outcome\":\"Applied\",\"disposition\":\"Applied\",\"appliedAt\":\"{instant}\"}",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/entitlements",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1,\"policyVersion\":\"entitlement-projection/1\",\"eventId\":\"{guid1}\",\"accountId\":\"{guid2}\",\"shopId\":\"{guid3}\",\"affiliationRequestId\":\"{guid4}\",\"account\":{\"revision\":1,\"upstreamVerifiedAt\":\"{instant}\",\"restriction\":\"Unrestricted\",\"releasedRevision\":null},\"shop\":{\"revision\":1,\"upstreamVerifiedAt\":\"{instant}\",\"state\":\"PendingActivation\",\"termId\":null,\"basis\":null,\"startsAt\":null,\"accessEndsAt\":null,\"nextBoundary\":null,\"shopCapacity\":null,\"memberAllowance\":null}}"
+    }
+  },
+  "/internal/merchant/v1/capacity-reductions/observe same body with a fresh proof": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "950",
+      "content-type": "application/json",
+      "x-closure-assertion": "{signature}"
+    },
+    "body": "{\"schemaVersion\":1,\"accountId\":\"{guid1}\",\"termId\":\"{guid2}\",\"challenge\":\"{guid3}\",\"pageIndex\":0,\"pageCount\":1,\"observedAt\":\"{instant}\",\"shops\":[{\"shopId\":\"{guid4}\",\"affiliationRequestId\":\"{guid5}\",\"activeMembers\":1,\"seatHash\":\"{sha256:other}\",\"affiliationMatched\":true},{\"shopId\":\"{guid6}\",\"affiliationRequestId\":\"{guid7}\",\"activeMembers\":1,\"seatHash\":\"{sha256:other}\",\"affiliationMatched\":true},{\"shopId\":\"{guid8}\",\"affiliationRequestId\":\"{guid9}\",\"activeMembers\":1,\"seatHash\":\"{sha256:other}\",\"affiliationMatched\":true}]}"
+  },
+  "/internal/merchant/v1/capacity-reductions/observe same body with an expired proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/merchant/v1/capacity-reductions/observe same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/merchant/v1/capacity-reductions/observe success": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "950",
+      "content-type": "application/json",
+      "x-closure-assertion": "{signature}"
+    },
+    "body": "{\"schemaVersion\":1,\"accountId\":\"{guid1}\",\"termId\":\"{guid2}\",\"challenge\":\"{guid3}\",\"pageIndex\":0,\"pageCount\":1,\"observedAt\":\"{instant}\",\"shops\":[{\"shopId\":\"{guid4}\",\"affiliationRequestId\":\"{guid5}\",\"activeMembers\":1,\"seatHash\":\"{sha256:other}\",\"affiliationMatched\":true},{\"shopId\":\"{guid6}\",\"affiliationRequestId\":\"{guid7}\",\"activeMembers\":1,\"seatHash\":\"{sha256:other}\",\"affiliationMatched\":true},{\"shopId\":\"{guid8}\",\"affiliationRequestId\":\"{guid9}\",\"activeMembers\":1,\"seatHash\":\"{sha256:other}\",\"affiliationMatched\":true}]}",
+    "request": {
+      "method": "POST",
+      "path": "/internal/merchant/v1/capacity-reductions/observe",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1,\"accountId\":\"{guid1}\",\"termId\":\"{guid2}\",\"challenge\":\"{guid3}\",\"pageIndex\":0,\"pageCount\":1,\"expiresAt\":\"{instant}\",\"shops\":[{\"shopId\":\"{guid4}\",\"affiliationRequestId\":\"{guid5}\"},{\"shopId\":\"{guid6}\",\"affiliationRequestId\":\"{guid7}\"},{\"shopId\":\"{guid8}\",\"affiliationRequestId\":\"{guid9}\"}]}"
+    }
+  },
+  "/internal/merchant/v1/closures/validate same body with a fresh proof": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "429",
+      "content-type": "application/json",
+      "x-closure-assertion": "{signature}"
+    },
+    "body": "{\"accountId\":\"{guid1}\",\"proposalId\":\"{guid2}\",\"challenge\":\"{guid3}\",\"scopeDigest\":\"{sha256:other}\",\"targets\":[{\"shopId\":\"{guid4}\",\"consentId\":\"{guid5}\",\"workDigest\":\"{sha256:other}\"}]}"
+  },
+  "/internal/merchant/v1/closures/validate same body with an expired proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/merchant/v1/closures/validate same request again": {
+    "status": 503,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/merchant/v1/closures/validate success": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "429",
+      "content-type": "application/json",
+      "x-closure-assertion": "{signature}"
+    },
+    "body": "{\"accountId\":\"{guid1}\",\"proposalId\":\"{guid2}\",\"challenge\":\"{guid3}\",\"scopeDigest\":\"{sha256:other}\",\"targets\":[{\"shopId\":\"{guid4}\",\"consentId\":\"{guid5}\",\"workDigest\":\"{sha256:other}\"}]}",
+    "request": {
+      "method": "POST",
+      "path": "/internal/merchant/v1/closures/validate",
+      "contentType": "application/json",
+      "body": "{\"accountId\":\"{guid1}\",\"proposalId\":\"{guid2}\",\"challenge\":\"{guid3}\",\"expiresAt\":\"{instant}\",\"scopeDigest\":\"{sha256:other}\",\"targets\":[{\"shopId\":\"{guid4}\",\"affiliationRequestId\":\"{guid5}\",\"closureVersion\":0,\"shopName\":\"Status Trading {name}\"}],\"requiredActor\":null,\"recovering\":false}"
+    }
+  },
+  "/internal/merchant/v1/licensing/notice-recipients same body with a fresh proof": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "536",
+      "content-type": "application/json",
+      "x-licensing-notice-recipients-proof": "{signature}"
+    },
+    "body": "{\"schemaVersion\":1,\"challenge\":\"{guid1}\",\"accountId\":\"{guid2}\",\"shopId\":null,\"affiliationRequestId\":null,\"affiliationMatches\":true,\"observedAt\":\"{instant}\",\"actors\":[{\"userId\":\"{guid3}\",\"isLoginEnabled\":true,\"isEmailVerified\":true,\"verifiedEmail\":\"{email}\",\"isPhoneVerified\":false,\"language\":\"en-IN\",\"shopRole\":null,\"authorityVersion\":null}],\"shopMembers\":[],\"nextShopMemberCursor\":null}"
+  },
+  "/internal/merchant/v1/licensing/notice-recipients same body with an expired proof": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/merchant/v1/licensing/notice-recipients same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/merchant/v1/licensing/notice-recipients success": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "536",
+      "content-type": "application/json",
+      "x-licensing-notice-recipients-proof": "{signature}"
+    },
+    "body": "{\"schemaVersion\":1,\"challenge\":\"{guid1}\",\"accountId\":\"{guid2}\",\"shopId\":null,\"affiliationRequestId\":null,\"affiliationMatches\":true,\"observedAt\":\"{instant}\",\"actors\":[{\"userId\":\"{guid3}\",\"isLoginEnabled\":true,\"isEmailVerified\":true,\"verifiedEmail\":\"{email}\",\"isPhoneVerified\":false,\"language\":\"en-IN\",\"shopRole\":null,\"authorityVersion\":null}],\"shopMembers\":[],\"nextShopMemberCursor\":null}",
+    "request": {
+      "method": "POST",
+      "path": "/internal/merchant/v1/licensing/notice-recipients",
+      "contentType": "application/json",
+      "body": "{\"schemaVersion\":1,\"challenge\":\"{guid1}\",\"deadline\":\"{instant}\",\"accountId\":\"{guid2}\",\"affiliationRequestId\":null,\"shopId\":null,\"actorIds\":[\"{guid3}\"],\"afterUserId\":null,\"pageSize\":50}"
+    }
+  }
+}
