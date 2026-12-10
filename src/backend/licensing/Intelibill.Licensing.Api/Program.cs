@@ -78,8 +78,8 @@ public sealed class Program
             options.Cookie.Path = BootstrapHttp.Path;
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         });
-        // In-process dispatch only. Handlers are listed explicitly until every route is converted.
-        builder.Services.AddLicensingMessaging(typeof(Program).Assembly, LicensingMessaging.Handlers);
+        // In-process dispatch only: controllers invoke the handlers Wolverine discovers in Licensing.Application.
+        builder.Services.AddLicensingMessaging(typeof(Program).Assembly, LicensingMessaging.HandlerAssembly);
 
         var app = builder.Build();
         // First, so every failure — probes included — answers the shared safe envelope.
