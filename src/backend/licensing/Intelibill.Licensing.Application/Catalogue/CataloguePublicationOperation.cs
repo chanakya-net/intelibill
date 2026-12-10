@@ -137,7 +137,7 @@ public sealed class CataloguePublicationOperation(
                 return CataloguePublicationErrors.Missing;
             }
 
-            return await ReadViewAsync(prepared, ct);
+            return await ReadViewAsync(store, prepared, ct);
         }, token);
 
     internal Task<Error?> AuthorizeAsync(AdminSessionCaller caller, CancellationToken token) =>
@@ -202,10 +202,11 @@ public sealed class CataloguePublicationOperation(
         if (existing.PlanId != candidate.PlanId || existing.VersionId != candidate.VersionId
             || existing.ExpectedVersion != candidate.ExpectedVersion || existing.TrialPolicyVersionId != candidate.TrialPolicyVersionId
             || existing.Reason != candidate.Reason) return CataloguePublicationErrors.Conflict;
-        return await ReadViewAsync(existing, token);
+        return await ReadViewAsync(store, existing, token);
     }
 
-    private async Task<CataloguePublicationView> ReadViewAsync(CataloguePreparation prepared, CancellationToken token)
+    internal static async Task<CataloguePublicationView> ReadViewAsync(ICataloguePublicationStore store,
+        CataloguePreparation prepared, CancellationToken token)
     {
         var publication = await store.ReadPublicationAsync(prepared.VersionId, token);
         return View(prepared, publication?.AdminId == prepared.AdminId && publication.OperationKey == prepared.OperationKey

@@ -2,8 +2,6 @@ using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Domain.Entities;
-using Intelibill.Licensing.Domain.Policies;
-using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Catalogue;
 
@@ -16,7 +14,7 @@ public sealed class PublishPlanVersionHandler(ICatalogueDraftStore drafts, ICata
         {
             var trial = await store.LockPublishedTrialAsync(ct);
             var (plan, draft) = await drafts.LockPlanAsync(planId, ct);
-            var result = Snapshot(preparation, plan, draft, trial);
+            var result = PlanPublicationSnapshots.Snapshot(approval, preparation, plan, draft, trial);
             return result.IsError ? result.Errors : result.Value.Json;
         }, token);
 
@@ -32,7 +30,7 @@ public sealed class PublishPlanVersionHandler(ICatalogueDraftStore drafts, ICata
         var (plan, draft) = await drafts.LockPlanAsync(planId, token);
         var previous = await store.LockPublishedPlanAsync(planId, token);
         if (await operation.AuthorizeAsync(caller, token) is { } expired) return expired;
-        var snapshot = Snapshot(prepared, plan, draft, trial);
+        var snapshot = PlanPublicationSnapshots.Snapshot(approval, prepared, plan, draft, trial);
         if (snapshot.IsError || snapshot.Value.Json != prepared.Snapshot) return CataloguePublicationErrors.Conflict;
         var now = clock.GetUtcNow();
         previous?.RetireFor(draft!, caller.AdminId, now);
@@ -49,36 +47,4 @@ public sealed class PublishPlanVersionHandler(ICatalogueDraftStore drafts, ICata
         }
         return now;
     }
-
-    private ErrorOr<(PublishedPlanTermsV1 Terms, string Json)> Snapshot(CataloguePreparation prepared, Plan? plan,
-        PlanVersion? draft, TrialPolicyVersion? trial)
-    {
-        if (plan is null || draft is null || draft.Id != prepared.VersionId || draft.Revision != prepared.ExpectedVersion)
-            return CataloguePublicationErrors.Conflict;
-        if (!approval.Allows(draft.Source) || approval.AccountingTreatmentReference is not { } accounting)
-            return CataloguePublicationErrors.Configuration;
-        if (CatalogueAuthority.ToError(CatalogueDraftRules.Check(plan.Kind, draft.Facts)) is { } invalid) return invalid;
-        if (CatalogueDraftRules.Missing(plan.Kind, draft.Facts).Length != 0) return CataloguePublicationErrors.Incomplete;
-        if (trial is null || trial.Id != prepared.TrialPolicyVersionId || trial.Source != draft.Source)
-            return CataloguePublicationErrors.TrialRequired;
-
-        var terms = ToTerms(plan, draft, trial);
-        var json = JsonSerializer.Serialize(new PlanPublicationSnapshot(terms, draft.NegotiationReason, accounting,
-            draft.SourceVersionId, draft.SourceExpectedVersion),
-            CataloguePublicationOperation.Json);
-        if (!approval.Approves(CataloguePublicationOperation.Hash(json), draft.Id, terms.TrialPolicy.TrialTermsVersion,
-                terms.CustomerTermsVersion, terms.RefundPolicyVersion))
-            return CataloguePublicationErrors.Configuration;
-        return (terms, json);
-    }
-
-    private static PublishedPlanTermsV1 ToTerms(Plan plan, PlanVersion draft, TrialPolicyVersion trial) =>
-        new(plan.Id, draft.Id, draft.VersionNumber, CatalogueDraftViews.KindName(plan.Kind), draft.Name,
-            draft.MonthlyPricePaise, draft.AnnualPricePaise, draft.IncludedShops!.Value, draft.MembersPerShop!.Value,
-            draft.ExtraShopsOffered!.Value, draft.ExtraShopMonthlyPricePaise, draft.ExtraShopAnnualPricePaise,
-            draft.CustomerTermsVersion!, draft.RefundPolicyVersion!, PublishTrialPolicyVersionHandler.ToSnapshot(trial),
-            draft.Source == CatalogueSource.DevelopmentFixture);
-
-    private sealed record PlanPublicationSnapshot(PublishedPlanTermsV1 Plan, string? NegotiationReason,
-        string AccountingTreatmentReference, Guid? SourceVersionId, int? SourceExpectedVersion);
 }

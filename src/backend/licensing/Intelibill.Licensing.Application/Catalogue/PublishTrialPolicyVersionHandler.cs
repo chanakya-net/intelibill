@@ -1,9 +1,6 @@
-using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Domain.Entities;
-using Intelibill.Licensing.Domain.Policies;
-using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Catalogue;
 
@@ -15,7 +12,7 @@ public sealed class PublishTrialPolicyVersionHandler(ICatalogueDraftStore drafts
         async (preparation, ct) =>
         {
             var draft = await drafts.LockTrialDraftAsync(ct);
-            return Snapshot(draft, preparation);
+            return TrialPolicyPublicationSnapshots.Snapshot(approval, draft, preparation);
         }, token);
 
     public Task<ErrorOr<CataloguePublicationView>> ConfirmAsync(AdminSessionCaller caller, Guid id,
@@ -28,7 +25,7 @@ public sealed class PublishTrialPolicyVersionHandler(ICatalogueDraftStore drafts
         var draft = await drafts.LockTrialDraftAsync(token);
         var previous = await store.LockPublishedTrialAsync(token);
         if (await operation.AuthorizeAsync(caller, token) is { } expired) return expired;
-        var snapshot = Snapshot(draft, prepared);
+        var snapshot = TrialPolicyPublicationSnapshots.Snapshot(approval, draft, prepared);
         if (snapshot.IsError || snapshot.Value != prepared.Snapshot) return CataloguePublicationErrors.Conflict;
         var now = clock.GetUtcNow();
         previous?.RetireFor(draft!, caller.AdminId, now);
@@ -36,21 +33,4 @@ public sealed class PublishTrialPolicyVersionHandler(ICatalogueDraftStore drafts
         drafts.Add(draft!.Publish(prepared, now));
         return now;
     }
-
-    private ErrorOr<string> Snapshot(TrialPolicyVersion? draft, CataloguePreparation prepared)
-    {
-        if (draft is null || draft.Id != prepared.VersionId || draft.Revision != prepared.ExpectedVersion)
-            return CataloguePublicationErrors.Conflict;
-        if (!approval.Allows(draft.Source)) return CataloguePublicationErrors.Configuration;
-        if (CatalogueAuthority.ToError(CatalogueDraftRules.Check(draft.Facts)) is { } invalid) return invalid;
-        if (CatalogueDraftRules.Missing(draft.Facts).Length != 0) return CataloguePublicationErrors.Incomplete;
-        var facts = ToSnapshot(draft);
-        var json = JsonSerializer.Serialize(facts, CataloguePublicationOperation.Json);
-        return approval.Approves(CataloguePublicationOperation.Hash(json), draft.Id, facts.TrialTermsVersion)
-            ? json : CataloguePublicationErrors.Configuration;
-    }
-
-    internal static PublishedTrialPolicyV1 ToSnapshot(TrialPolicyVersion draft) =>
-        new(draft.Id, draft.VersionNumber, draft.DurationDays, draft.ActiveMemberCap!.Value,
-            draft.MaxConcurrentTrialShops!.Value, draft.TrialTermsVersion!, draft.Source == CatalogueSource.DevelopmentFixture);
 }
