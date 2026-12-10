@@ -29,8 +29,8 @@ public sealed class ComplimentaryGrantController(IMessageBus bus, AdminSignInHtt
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
         var command = new PreviewComplimentaryGrantCommand(body.Caller!, account, body.Value);
-        // Previews and grants complete even if the client disconnects, so a confirmed change is never half-applied:
-        // they ignore the request token.
+        // Previews and grants ignore the request token, as these routes always did: a confirmed grant completes even if
+        // the client disconnects, and a preview confirms nothing.
         return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ComplimentaryGrantPreviewV1>>(command, CancellationToken.None));
     }
 
