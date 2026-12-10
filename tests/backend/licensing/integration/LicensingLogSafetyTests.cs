@@ -3,6 +3,9 @@ using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using Intelibill.Shared.Contracts.V1;
+using Intelibill.Shared.Security;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using OpenTelemetry;
@@ -66,6 +69,42 @@ public sealed class LicensingLogSafetyTests(LicensingPostgreSqlFixture database,
         Assert.Contains("db.system", spans, StringComparison.Ordinal);
         Assert.Contains("Wolverine", spans, StringComparison.Ordinal);
         await capture.AssertAbsentAsync(Sentinel, stored, forged, delegated, signed, provider);
+    }
+
+    [Fact]
+    public async Task Successful_signed_and_delegated_requests_keep_their_credentials_out_of_logs_and_spans()
+    {
+        await using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        using var transport = new EntitlementDeliveryTransport();
+        using var capture = new Capture();
+        var settings = fixture.LicensingSettings();
+        transport.AddSettings(settings, licensing: true);
+        await using var api = capture.Host(fixture.Runtime, settings, fixture.Clock);
+        using var client = api.CreateClient();
+        var shop = new ShopRegistrationV1(1, Guid.NewGuid(), Guid.NewGuid(), 1, Sentinel, Sentinel, "SHP-1234-5678");
+        var body = JsonSerializer.SerializeToUtf8Bytes(shop, EntitlementSnapshotsV1.Json);
+        var registration = await transport.SignedAsync(body, fixture.Clock, merchant: true,
+            path: ShopRegistrationV1.Path, purpose: SignedServiceAssertion.ShopRegistrations);
+        var serviceToken = registration.Headers.Authorization!.Parameter!;
+        var signed = await SendAsync(client, registration);
+        var assertion = BillingAccountsFixture.Sign(fixture, Guid.NewGuid(), BillingAccountsFixture.List, []);
+        var read = new HttpRequestMessage(HttpMethod.Get, BillingAccountsFixture.AccountsPath);
+        read.Headers.Add("Authorization", "Bearer " + assertion.Token);
+        read.Headers.Add(BillingDelegationFixture.RequestHeader, assertion.Request.ToString("D"));
+        var delegated = await SendAsync(client, read);
+
+        Assert.Equal(HttpStatusCode.OK, signed.Status);
+        Assert.Equal(HttpStatusCode.OK, delegated.Status);
+        foreach (var sent in new[] { signed, delegated })
+        {
+            var spans = await capture.SpansAsync(sent.TraceId);
+            Assert.Contains("db.system", spans, StringComparison.Ordinal);
+            Assert.Contains("Wolverine", spans, StringComparison.Ordinal);
+        }
+
+        await capture.AssertAbsentAsync(Sentinel, signed, delegated);
+        await capture.AssertAbsentAsync(serviceToken, signed, delegated);
+        await capture.AssertAbsentAsync(assertion.Token, signed, delegated);
     }
 
     [Fact]
@@ -161,9 +200,14 @@ public sealed class LicensingLogSafetyTests(LicensingPostgreSqlFixture database,
 
         internal ExportedSpans Exported { get; } = new();
 
-        internal LicensingApiFactory Host(NpgsqlConnectionStringBuilder runtime, Dictionary<string, string?> settings) =>
+        internal LicensingApiFactory Host(NpgsqlConnectionStringBuilder runtime, Dictionary<string, string?> settings,
+            TimeProvider? clock = null) =>
             // The suite turns the tracing SDK off for every host (TestHostModuleInitializer); this host traces.
-            new(runtime, settings: new Dictionary<string, string?>(settings) { ["OTEL_SDK_DISABLED"] = "false" }, configure: services =>
+            new(
+                runtime,
+                clock: clock,
+                settings: new Dictionary<string, string?>(settings) { ["OTEL_SDK_DISABLED"] = "false" },
+                configure: services =>
             {
                 ClaimsOnlyProviderSession.Use(services);
                 services.AddSingleton<ILogEventSink>(Logs);

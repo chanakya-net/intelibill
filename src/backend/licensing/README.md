@@ -38,6 +38,10 @@ In Development the API serves its OpenAPI document at `/openapi/v1.json` and a S
 document leaves out the routes other services call with a signed request (`/internal/...` and the payment webhook). No
 other environment maps either endpoint.
 
+`LicensingLogSafetyTests` exercises both refused calls and successful signed shop registrations and delegated account
+reads with tracing enabled and a restricted database role. It checks the actual assertion strings as well as payload
+canaries at log sinks, exported spans and in-process activity listeners.
+
 A change must pass the unit tests of every layer it touches and the integration tests for the area it touches. A change to shared database, entitlement or
 delegation code must pass the whole suite.
 
