@@ -23,7 +23,9 @@ dotnet test --solution src/backend/hsn-finder-ai/Sankra.HsnFinder.sln
 ```
 
 The API reference is at `/scalar/v1` (no key needed). Tests stub both the AI and GST registration providers.
-`.github/workflows/hsn-finder-ai-ci.yml` builds, tests and builds the image for every change to this service.
+The [Build workflow](../../../.github/workflows/build.yml) runs the HSN Finder backend suite when its source
+or tests change. It builds and scans the service image on pull requests and publishes it with the merchant
+stack on `main` after validation passes.
 
 ## GST registration lookup
 

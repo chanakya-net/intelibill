@@ -132,3 +132,7 @@ secrets cannot affect them.
 GST endpoint tests stub the provider HTTP transport and exercise both provider selections through the real route.
 They verify the shared key, stable registration fields, provider-specific data, refresh, status and retry-header
 mapping, invalid records, and independent HSN and GST rate limits.
+
+The main Build workflow compiles the API and test project through `Intelibill.slnx`. Changes to either project
+select the HSN Finder backend suite on pull requests and pushes to `main`. Its result goes through the same
+validation gate as the other backend suites before image publication.
