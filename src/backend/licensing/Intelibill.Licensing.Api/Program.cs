@@ -73,6 +73,7 @@ public sealed class Program
         builder.Services.AddProviderSessions(builder.Environment);
         builder.Services.AddCustomerBillingAuthentication();
         builder.Services.AddScoped<InvitationRequestGate>();
+        builder.Services.AddScoped<MfaEnrollmentGate>();
         builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, AdminAuditAccessDeniedHandler>();
         var protection = builder.Services.AddDataProtection().SetApplicationName("InteliBill.Licensing.Admin");
         if (builder.Configuration["AdminBootstrap:DataProtectionKeyDirectory"] is { Length: > 0 } keyDirectory)

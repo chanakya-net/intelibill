@@ -20,29 +20,29 @@ internal static class AdminMfaEndpoints
         group.MapPost("/verify", VerifyAsync);
     }
 
-    private static async Task<IResult> ContextAsync(HttpContext context, IBootstrapStore bootstrap, IAntiforgery antiforgery)
+    private static async Task<IResult> ContextAsync(HttpContext context, MfaEnrollmentGate gate, IAntiforgery antiforgery)
     {
-        var state = await bootstrap.ReadAsync(context.RequestAborted);
+        var adminOrigin = await gate.ReadAdminOriginAsync(context);
         var tokens = antiforgery.GetTokens(context);
         if (tokens.CookieToken is { } cookie)
             context.Response.Cookies.Append(BootstrapHttp.CsrfCookieName, cookie,
-                BootstrapHttp.Cookie(state.AdminOrigin!, BootstrapHttp.Path));
+                BootstrapHttp.Cookie(adminOrigin!, BootstrapHttp.Path));
         return Results.Ok(new { requestToken = tokens.RequestToken });
     }
 
-    private static async Task<IResult> StartAsync(HttpContext context, IBootstrapStore bootstrap,
-        IAntiforgery antiforgery, IBootstrapSecrets secrets, IAdminMfaEnrollment enrollment, IHostEnvironment environment)
+    private static async Task<IResult> StartAsync(HttpContext context, MfaEnrollmentGate gate, IBootstrapSecrets secrets,
+        IAdminMfaEnrollment enrollment)
     {
-        if (!await IsValidRequestAsync(context, bootstrap, antiforgery, environment)) return Rejected(context);
+        if (!await gate.IsValidRequestAsync(context)) return MfaEnrollmentGate.Rejected(context);
         var (admin, digest) = Enrollment(context, secrets);
         var result = await enrollment.StartAsync(admin, digest, context.RequestAborted);
         return result.IsError ? Problem(context, result.FirstError) : Results.Ok(result.Value);
     }
 
-    private static async Task<IResult> VerifyAsync(HttpContext context, IBootstrapStore bootstrap,
-        IAntiforgery antiforgery, IBootstrapSecrets secrets, IAdminMfaEnrollment enrollment, IHostEnvironment environment, TimeProvider clock)
+    private static async Task<IResult> VerifyAsync(HttpContext context, MfaEnrollmentGate gate, IBootstrapSecrets secrets,
+        IAdminMfaEnrollment enrollment, TimeProvider clock)
     {
-        if (!await IsValidRequestAsync(context, bootstrap, antiforgery, environment)) return Rejected(context);
+        if (!await gate.IsValidRequestAsync(context)) return MfaEnrollmentGate.Rejected(context);
         const int maxBytes = 1024;
         if (context.Request.ContentLength > maxBytes)
             return BootstrapHttp.Problem(context, 413, "Mfa.RequestTooLarge", "The verification request is too large.");
@@ -82,19 +82,6 @@ internal static class AdminMfaEndpoints
     private static (Guid AdminId, string Digest) Enrollment(HttpContext context, IBootstrapSecrets secrets) =>
         (Guid.Parse(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!),
             secrets.HashEnrollment(context.Request.Cookies[BootstrapHttp.CookieName]!));
-
-    private static async Task<bool> IsValidRequestAsync(
-        HttpContext context, IBootstrapStore bootstrap, IAntiforgery antiforgery, IHostEnvironment environment)
-    {
-        var origin = context.Request.Headers.Origin.ToString();
-        if (!BootstrapHttp.MatchesHost(context, origin, environment)) return false;
-        var state = await bootstrap.ReadAsync(context.RequestAborted);
-        return string.Equals(origin, state.AdminOrigin, StringComparison.Ordinal)
-            && await antiforgery.IsRequestValidAsync(context);
-    }
-
-    private static IResult Rejected(HttpContext context) =>
-        BootstrapHttp.Problem(context, 403, "Mfa.RequestRejected", "The verification request was refused.");
 
     private static IResult Problem(HttpContext context, Error error) =>
         BootstrapHttp.Problem(context, error.Type switch
