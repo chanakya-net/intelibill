@@ -52,7 +52,7 @@ public sealed class AdminSignInController(AdminSignInHttp http, AdminAccessToken
         var now = clock.GetUtcNow();
         var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(subject)));
         if (await budget.TakeAsync(digest, now, HttpContext.RequestAborted) is { } retryAt)
-            return BootstrapHttp.Throttled(HttpContext, retryAt, now, Errors.Admin.Throttled.Code);
+            return BootstrapHttp.Throttled(HttpContext, retryAt, now, Errors.Admin.Throttled);
 
         var command = new SignInAdminCommand(request?.Email, request?.Password, request?.Otp);
         var result = await bus.InvokeAsync<ErrorOr<AdminSessionGrant>>(command, HttpContext.RequestAborted);
@@ -97,7 +97,7 @@ public sealed class AdminSignInController(AdminSignInHttp http, AdminAccessToken
     private static IResult Problem(HttpContext context, Error error, DateTimeOffset now)
     {
         if (error.Metadata?.TryGetValue("retryAt", out var retryAt) == true && retryAt is DateTimeOffset instant)
-            return BootstrapHttp.Throttled(context, instant, now, Errors.Admin.Throttled.Code);
+            return BootstrapHttp.Throttled(context, instant, now, Errors.Admin.Throttled);
         return LicensingProblems.Problem(context, error.Type == ErrorType.Failure ? 503 : 401, error.Code, error.Description);
     }
 

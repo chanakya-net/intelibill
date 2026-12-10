@@ -59,7 +59,7 @@ public sealed partial class AdminRecoveryController(IMessageBus bus, AdminSignIn
         if (Oversized(HttpContext) is { } tooLarge) return tooLarge;
         var now = clock.GetUtcNow();
         if (await budget.TakeAsync(Digest("recovery-review:" + caller.AdminId), now, HttpContext.RequestAborted) is { } retryAt)
-            return BootstrapHttp.Throttled(HttpContext, retryAt, now, Errors.Admin.Throttled.Code);
+            return BootstrapHttp.Throttled(HttpContext, retryAt, now, Errors.Admin.Throttled);
 
         var request = await ReadAsync<ReviewRequest>(HttpContext);
         var review = new AdminRecoveryReview(request?.Email, request?.Reason, request?.Verification,
@@ -88,7 +88,7 @@ public sealed partial class AdminRecoveryController(IMessageBus bus, AdminSignIn
         var now = clock.GetUtcNow();
         var subject = "recovery:" + (BootstrapValidation.NormalizeEmail(request?.Email) ?? "");
         if (await budget.TakeAsync(Digest(subject), now, HttpContext.RequestAborted) is { } retryAt)
-            return BootstrapHttp.Throttled(HttpContext, retryAt, now, Errors.Admin.Throttled.Code);
+            return BootstrapHttp.Throttled(HttpContext, retryAt, now, Errors.Admin.Throttled);
 
         // Once accepted, the attempt completes even if the browser disconnects: a consumed proof is never lost.
         var result = await bus.InvokeAsync<ErrorOr<EnrollmentGrant>>(redeem(request), CancellationToken.None);

@@ -62,7 +62,7 @@ public sealed class AdminMfaEnrollmentController(MfaEnrollmentGate gate, IAntifo
         {
             var error = result.FirstError;
             if (error.NumericType == 429 && error.Metadata?["retryAt"] is DateTimeOffset retryAt)
-                return BootstrapHttp.Throttled(HttpContext, retryAt, clock.GetUtcNow(), error.Code);
+                return BootstrapHttp.Throttled(HttpContext, retryAt, clock.GetUtcNow(), error);
             return Problem(HttpContext, error);
         }
 

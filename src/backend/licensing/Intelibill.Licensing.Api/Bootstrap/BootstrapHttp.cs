@@ -1,3 +1,4 @@
+using ErrorOr;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Bootstrap;
 
@@ -37,10 +38,10 @@ internal static class BootstrapHttp
     internal static IResult EnrollmentResponse(DateTimeOffset expiry) =>
         Results.Ok(new { state = "enrollmentRequired", expiresAt = expiry });
 
-    internal static IResult Throttled(HttpContext context, DateTimeOffset retryAt, DateTimeOffset now, string code)
+    internal static IResult Throttled(HttpContext context, DateTimeOffset retryAt, DateTimeOffset now, Error error)
     {
         SetRetryAfter(context, retryAt, now);
-        return LicensingProblems.Problem(context, 429, code, "Too many attempts. Try again later.");
+        return LicensingProblems.Problem(context, 429, error);
     }
 
     internal static void SetRetryAfter(HttpContext context, DateTimeOffset retryAt, DateTimeOffset now) =>

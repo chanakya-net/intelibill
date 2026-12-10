@@ -240,7 +240,7 @@ confirmation.
   merchant's signed events and receipts have no description, because their receivers answer a bare status. The HTTP
   gates' refusals (request too large, throttled, refused origin or CSRF proof, sign-in unavailable, the console
   boundary's access refusal and its storage-unavailable answer) are catalogue members too; a gate writes a 413 or a
-  429 at that status (`LicensingProblems.Problem(context, 413, error)`, `BootstrapHttp.Throttled(..., error.Code)`),
+  429 at that status (`LicensingProblems.Problem(context, 413, error)`, `BootstrapHttp.Throttled(..., error)`),
   and the rest through the kind mapping.
 
 A plan switch freezes both package prices, the old paid interval and the unused credit in the accepted quote.

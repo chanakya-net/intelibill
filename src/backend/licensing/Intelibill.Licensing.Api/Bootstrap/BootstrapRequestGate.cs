@@ -26,7 +26,7 @@ public sealed class BootstrapRequestGate(IBootstrapStore store, IAntiforgery ant
         var retryAt = await budget.TakeAsync(isResume, now, context.RequestAborted);
         if (retryAt is null) return null;
 
-        return BootstrapHttp.Throttled(context, retryAt.Value, now, Errors.Bootstrap.Throttled.Code);
+        return BootstrapHttp.Throttled(context, retryAt.Value, now, Errors.Bootstrap.Throttled);
     }
 
     private static IResult Refused(HttpContext context) =>

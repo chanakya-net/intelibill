@@ -79,7 +79,7 @@ public sealed class CataloguePublicationController(IMessageBus bus, AdminSignInH
         if (!result.IsError) return Results.Ok(result.Value);
         var error = result.FirstError;
         if (error.NumericType == 429 && error.Metadata?["retryAt"] is DateTimeOffset retryAt)
-            return BootstrapHttp.Throttled(HttpContext, retryAt, clock.GetUtcNow(), error.Code);
+            return BootstrapHttp.Throttled(HttpContext, retryAt, clock.GetUtcNow(), error);
         return LicensingProblems.Problem(HttpContext, error);
     }
 }

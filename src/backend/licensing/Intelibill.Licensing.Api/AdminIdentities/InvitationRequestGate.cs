@@ -27,7 +27,7 @@ public sealed class InvitationRequestGate(IAdminInvitationStore store, IAntiforg
 
         var now = clock.GetUtcNow();
         var retryAt = await budget.TakeInvitationAsync(isAcceptance, now, context.RequestAborted);
-        return retryAt is null ? null : BootstrapHttp.Throttled(context, retryAt.Value, now, Errors.Admin.Throttled.Code);
+        return retryAt is null ? null : BootstrapHttp.Throttled(context, retryAt.Value, now, Errors.Admin.Throttled);
     }
 
     internal static IResult Refused(HttpContext context) =>
