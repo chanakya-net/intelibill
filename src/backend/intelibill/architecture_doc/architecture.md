@@ -60,7 +60,8 @@ positive charge after credit. Licensing owns the credit calculation and the deci
 5. Expected failures become problem responses; unhandled exceptions use the shared
    [safe error path](../../shared/architecture_doc/architecture.md#error-path).
 
-The host maps MVC controllers, SignalR hubs and health checks only; it maps no Wolverine HTTP endpoints.
+The host maps MVC controllers, SignalR hubs, health checks and, in Development, the OpenAPI document and Scalar; it
+maps no Wolverine HTTP endpoints.
 
 ### Signed receivers
 
@@ -75,9 +76,11 @@ merchant user:
 - every receiver controller carries `[DisableRateLimit]`, so no caller's rate budget is charged;
 - every action is `AllowAnonymous` and classified once as `LicenceAction.InternalService`, which
   `SuspensionAccessFilter` passes by;
-- no action is an `[AuditedRead]` and none returns a `FileResult`, so `AuditedReadFilter` records nothing.
+- no action is an `[AuditedRead]` and none returns a `FileResult`, so `AuditedReadFilter` records nothing;
+- no action binds a parameter, so MVC reads no form body before the raw-body read.
 
-`ProtectedHistoryAccessLicensingTests.SignedReceivers` checks all three with a suspended owner's token.
+`ProtectedHistoryAccessLicensingTests.SignedReceivers` checks the filters with a suspended owner's token, checks that
+no receiver action binds anything, and pins the closure validation's 409 problem.
 
 ## Rules for every workflow
 

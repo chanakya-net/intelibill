@@ -21,7 +21,9 @@ How code in the merchant API is written. Repository-wide rules are in [`AGENTS.m
 - The signed licensing receivers in `Intelibill.Api/Internal/` are the exception: their answers are status codes the
   licensing contract pins, so they map a receiver's result to bare `IResult` statuses themselves (`SignedWriteAnswers`
   for write commands). A new receiver copies one of them, keeps `[AllowAnonymous]`, `[DisableRateLimit]` and one
-  `[LicenceAction(LicenceAction.InternalService)]`, and verifies the raw body before reading any typed input.
+  `[LicenceAction(LicenceAction.InternalService)]`, and verifies the raw body before reading any typed input. Its
+  services come through the constructor and its actions take no parameters: any bound parameter makes MVC read a
+  form body before the action. A controller resolves only the receivers its actions use; split it otherwise.
 
 ## Persistence
 
