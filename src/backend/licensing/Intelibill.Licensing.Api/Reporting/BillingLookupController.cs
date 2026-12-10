@@ -1,7 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
-using Intelibill.Licensing.Api.Payments;
 using Intelibill.Licensing.Application.Reporting;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
@@ -24,13 +23,13 @@ public sealed class BillingLookupController(AdminSignInHttp http, IMessageBus bu
         Response.Headers.CacheControl = "no-store";
         if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused)
             return refused;
-        if (AdminManualPaymentEndpoints.Caller(HttpContext) is not { } caller)
-            return AdminManualPaymentEndpoints.SessionEnded(HttpContext);
+        if (ProviderConsoleRequests.Caller(HttpContext) is not { } caller)
+            return ProviderConsoleRequests.SessionEnded(HttpContext);
         var body = await CatalogueDraftEndpoints.ReadAsync<BillingDescriptorRequest>(HttpContext, 16384);
         if (body.Refusal is { } invalid)
             return invalid;
         var query = new ReadBillingDescriptorsQuery(caller, body.Value);
-        return AdminManualPaymentEndpoints.Respond(HttpContext,
+        return ProviderConsoleRequests.Respond(HttpContext,
             await bus.InvokeAsync<ErrorOr<BillingDescriptorPage>>(query, HttpContext.RequestAborted));
     }
 
@@ -48,13 +47,13 @@ public sealed class BillingLookupController(AdminSignInHttp http, IMessageBus bu
         Response.Headers.CacheControl = "no-store";
         if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused)
             return refused;
-        if (AdminManualPaymentEndpoints.Caller(HttpContext) is not { } caller)
-            return AdminManualPaymentEndpoints.SessionEnded(HttpContext);
+        if (ProviderConsoleRequests.Caller(HttpContext) is not { } caller)
+            return ProviderConsoleRequests.SessionEnded(HttpContext);
         var body = await CatalogueDraftEndpoints.ReadAsync<BillingLookupRequestV1>(HttpContext, BillingLookupsV1.MaxRequestBytes);
         if (body.Refusal is { } invalid)
             return invalid;
         var query = new ReadProviderBillingLookupQuery(caller, kind, account, body.Value);
-        return AdminManualPaymentEndpoints.Respond(HttpContext,
+        return ProviderConsoleRequests.Respond(HttpContext,
             await bus.InvokeAsync<ErrorOr<BillingLookupPageV1>>(query, HttpContext.RequestAborted));
     }
 }

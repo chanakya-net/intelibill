@@ -6,7 +6,7 @@ using Intelibill.Licensing.Application.Refunds;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
-using static Intelibill.Licensing.Api.Payments.AdminManualPaymentEndpoints;
+using static Intelibill.Licensing.Api.AdminIdentities.ProviderConsoleRequests;
 
 namespace Intelibill.Licensing.Api.Refunds;
 
