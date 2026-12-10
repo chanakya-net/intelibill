@@ -1,20 +1,22 @@
 using System.Net.Http.Headers;
+using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
 using Intelibill.Licensing.Application.Trials;
 using Intelibill.Licensing.Infrastructure.Billing;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Trials;
 
 /// <summary>
 /// The merchant's signed delivery of a shop trial consent. It is service-signed, not delegated, so it carries no
 /// authorization metadata: the bearer is verified here as a trial delivery assertion, which must name the exact path
-/// and the digest of the exact bounded body before the consent is read and applied.
+/// and the digest of the exact bounded body before the consent is read and dispatched.
 /// </summary>
 [Route(ShopTrialsV1.DeliveryPath)]
-public sealed class ShopTrialDeliveryController(ITrialDeliveryVerifier verifier, StartTrialHandler handler) : ControllerBase
+public sealed class ShopTrialDeliveryController(ITrialDeliveryVerifier verifier, IMessageBus bus) : ControllerBase
 {
     [HttpPost]
     public async Task<IResult> ReceiveAsync()
@@ -26,7 +28,7 @@ public sealed class ShopTrialDeliveryController(ITrialDeliveryVerifier verifier,
             || !Valid(consent))
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        var result = await handler.ApplyAsync(consent, proof, ct);
+        var result = await bus.InvokeAsync<ErrorOr<ShopTrialDeliveryResultV1>>(new ApplyShopTrialConsentCommand(consent, proof), ct);
         return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 

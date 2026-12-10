@@ -132,6 +132,8 @@ internal static class LicensingMessaging
         typeof(ReadBillingChangeStampsQueryHandler),
         typeof(ReadPublishedCatalogueQueryHandler),
         typeof(ReadPublishedPlanVersionQueryHandler),
+        typeof(PreviewShopTrialQueryHandler),
+        typeof(ApplyShopTrialConsentCommandHandler),
     ];
 
     /// <summary>

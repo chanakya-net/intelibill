@@ -1,35 +1,22 @@
 using ErrorOr;
-using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Trials;
 
-public sealed class StartTrialHandler(ITrialStore store, ITrialPolicyReader policies, IBillingDelegationAccess access,
-    TimeProvider clock)
+/// <summary>
+/// Applies a delivered trial consent once, in the delivery transaction: a replay answers its recorded result, a new
+/// consent is judged against the shop's affiliation, history, the current policy and the account trial cap.
+/// </summary>
+public sealed class ApplyShopTrialConsentCommandHandler(ITrialStore store, ITrialPolicyReader policies, TrialDeliveryClock clock)
 {
-    public Task<ErrorOr<ShopTrialPreviewV1>> PreviewAsync(VerifiedBillingDelegation proof, Guid shop, CancellationToken ct) =>
-        access.ExecuteAsync<ShopTrialPreviewV1>(proof, (_, token) => PreviewInScopeAsync(shop, proof.ReplayId, token), ct);
-
-    private async Task<ErrorOr<ShopTrialPreviewV1>> PreviewInScopeAsync(Guid shop, Guid replay, CancellationToken ct)
+    public Task<ErrorOr<ShopTrialDeliveryResultV1>> Handle(ApplyShopTrialConsentCommand message, CancellationToken ct)
     {
-        var affiliation = await store.UseShopAsync(shop, ct);
-        var policy = await policies.ReadAsync(replay, ct);
-        if (affiliation is { } bound)
-            await store.UseAccountAsync(bound.AccountId, ct);
-        var at = SubscriptionStatusProjection.EvaluationInstant(clock);
-        var interval = Interval(at);
-        var reason = TrialEligibilityPolicy.Check(affiliation, await store.HasHistoryAsync(shop, ct),
-            await store.HasPaidCoverageAsync(shop, ct), policy);
-        if (reason is null)
-            reason = await CapacityReasonAsync(affiliation!, policy!, interval, ct);
-        return new ShopTrialPreviewV1(shop, policy, reason is null, reason, at, interval.EndsAt);
-    }
-
-    public Task<ErrorOr<ShopTrialDeliveryResultV1>> ApplyAsync(ShopTrialConsentV1 consent, TrialDeliveryProof proof,
-        CancellationToken ct) => store.InDeliveryAsync(consent, proof, (affiliation, token) =>
+        var (consent, proof) = message;
+        return store.InDeliveryAsync(consent, proof, (affiliation, token) =>
             ApplyInScopeAsync(consent, proof, affiliation, token), ct);
+    }
 
     private async Task<ErrorOr<ShopTrialDeliveryResultV1>> ApplyInScopeAsync(ShopTrialConsentV1 consent,
         TrialDeliveryProof proof, TrialAffiliation? affiliation, CancellationToken ct)
@@ -42,15 +29,15 @@ public sealed class StartTrialHandler(ITrialStore store, ITrialPolicyReader poli
         }
 
         var policy = await policies.ReadAsync(null, ct);
-        var now = SubscriptionStatusProjection.EvaluationInstant(clock);
-        var interval = Interval(consent.AcceptedAt);
+        var now = SubscriptionStatusProjection.EvaluationInstant(clock.Time);
+        var interval = ShopTrialCapacity.Interval(consent.AcceptedAt);
         var reason = TrialEligibilityPolicy.Check(affiliation, await store.HasHistoryAsync(consent.ShopId, ct),
             await store.HasPaidCoverageAsync(consent.ShopId, ct), policy);
         if (reason is null)
         {
             reason = affiliation!.AppliedAt > consent.AcceptedAt ? "AffiliationRequired" :
                 TrialEligibilityPolicy.CheckConsent(consent, policy!, interval, now) ??
-                await CapacityReasonAsync(affiliation, policy!, interval, ct);
+                await ShopTrialCapacity.ReasonAsync(store, affiliation, policy!, interval, ct);
         }
 
         var result = new ShopTrialDeliveryResultV1(consent.EventId, reason is null ? "Applied" : "NeedsReview", reason);
@@ -58,13 +45,6 @@ public sealed class StartTrialHandler(ITrialStore store, ITrialPolicyReader poli
         await store.SaveAsync(consent, proof, result, affiliation, history, ct);
         return result;
     }
-
-    private async Task<string?> CapacityReasonAsync(TrialAffiliation affiliation, ShopTrialPolicyV1 policy,
-        TrialInterval interval, CancellationToken ct) =>
-        TrialEligibilityPolicy.HasCapacity(await store.ReadOverlapsAsync(affiliation.AccountId, interval, ct),
-            interval, policy.AccountTrialCap) ? null : "AccountCap";
-
-    private static TrialInterval Interval(DateTimeOffset start) => new(start, start.AddDays(ShopTrialsV1.DurationDays));
 
     private static TrialHistory History(ShopTrialConsentV1 consent, TrialAffiliation affiliation, ShopTrialPolicyV1 policy,
         TrialInterval interval, string digest, DateTimeOffset now) =>

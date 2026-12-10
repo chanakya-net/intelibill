@@ -1,8 +1,10 @@
+using ErrorOr;
 using Intelibill.Licensing.Api.Billing;
 using Intelibill.Licensing.Application.Trials;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Trials;
 
@@ -12,7 +14,7 @@ namespace Intelibill.Licensing.Api.Trials;
 /// </summary>
 [Route(MerchantBillingDelegationV1.InternalPrefix + "/shops/{shop:guid}/trial")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class ShopTrialController(StartTrialHandler handler) : ControllerBase
+public sealed class ShopTrialController(IMessageBus bus) : ControllerBase
 {
     [HttpGet]
     public async Task<IResult> PreviewAsync([FromRoute] Guid shop)
@@ -21,7 +23,7 @@ public sealed class ShopTrialController(StartTrialHandler handler) : ControllerB
         if (proof is null || shop == Guid.Empty)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        var result = await handler.PreviewAsync(proof, shop, HttpContext.RequestAborted);
+        var result = await bus.InvokeAsync<ErrorOr<ShopTrialPreviewV1>>(new PreviewShopTrialQuery(proof, shop), HttpContext.RequestAborted);
         return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 }

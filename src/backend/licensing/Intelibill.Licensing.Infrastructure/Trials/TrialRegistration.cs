@@ -1,4 +1,3 @@
-using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Trials;
 using Intelibill.Licensing.Infrastructure.Billing;
 using Intelibill.Shared.Contracts.V1;
@@ -19,8 +18,8 @@ internal static class TrialRegistration
         services.AddScoped<ITrialExtensionStore, TrialExtensionStore>();
         services.AddScoped<ITrialStore, TrialStore>();
         services.AddScoped<ITrialPolicyReader, TrialPolicyReader>();
-        services.AddScoped(provider => new StartTrialHandler(provider.GetRequiredService<ITrialStore>(),
-            provider.GetRequiredService<ITrialPolicyReader>(), provider.GetRequiredService<IBillingDelegationAccess>(),
-            provider.GetRequiredKeyedService<TimeProvider>(ShopTrialsV1.DeliverySection)));
+        // Wolverine builds dispatched handlers itself from their constructor; this is how they get the trial clock.
+        services.AddScoped(provider =>
+            new TrialDeliveryClock(provider.GetRequiredKeyedService<TimeProvider>(ShopTrialsV1.DeliverySection)));
     }
 }

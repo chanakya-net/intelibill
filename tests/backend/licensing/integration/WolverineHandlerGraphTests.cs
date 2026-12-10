@@ -114,7 +114,9 @@ public sealed partial class WolverineHandlerGraphTests
         "Intelibill.Licensing.Application.Status.ReadAccountStatusQueryHandler",
         "Intelibill.Licensing.Application.Status.ReadShopStatusQueryHandler",
         "Intelibill.Licensing.Application.Status.ReadSubscriptionCancellationQueryHandler",
+        "Intelibill.Licensing.Application.Trials.ApplyShopTrialConsentCommandHandler",
         "Intelibill.Licensing.Application.Trials.ExtendTrialCommandHandler",
+        "Intelibill.Licensing.Application.Trials.PreviewShopTrialQueryHandler",
         "Intelibill.Licensing.Application.Trials.PreviewTrialExtensionCommandHandler",
         "Intelibill.Licensing.Application.Trials.RecoverTrialExtensionQueryHandler",
     ];
