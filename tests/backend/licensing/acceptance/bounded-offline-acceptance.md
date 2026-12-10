@@ -32,7 +32,7 @@ dotnet build src/backend/licensing/Intelibill.Licensing.slnx
 (cd src/frontend/licensing && bun run build)
 ```
 
-Run the two integration wrappers (`scripts/dev/test-integration.sh --licensing ...` and `scripts/dev/test-integration.sh ...`) sequentially because both generate and delete `src/backend/intelibill/Intelibill.Api/Internal/Generated`.
+Run the two integration wrappers (`scripts/dev/test-integration.sh --licensing ...` and `scripts/dev/test-integration.sh ...`) sequentially because both generate and delete the APIs' generated handler folders (`src/backend/intelibill/Intelibill.Api/Internal/Generated` and `src/backend/licensing/Intelibill.Licensing.Api/Internal/Generated`).
 
 ## Behavior-First Control (Slice 1 Red Control vs Positive PostgreSQL Replay)
 

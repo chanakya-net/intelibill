@@ -31,7 +31,7 @@ dotnet build src/backend/intelibill/Intelibill.slnx -c Release
 (cd src/frontend/licensing && bun run build)
 ```
 
-Run every `scripts/dev/test-integration.sh` invocation **sequentially** (each one generates and deletes `src/backend/intelibill/Intelibill.Api/Internal/Generated`) with `INTEGRATION_TEST_PARALLELISM=12`.
+Run every `scripts/dev/test-integration.sh` invocation **sequentially** (each one generates and deletes the APIs' generated handler folders, `src/backend/intelibill/Intelibill.Api/Internal/Generated` and `src/backend/licensing/Intelibill.Licensing.Api/Internal/Generated`) with `INTEGRATION_TEST_PARALLELISM=12`.
 
 ## Behavior-First Control
 

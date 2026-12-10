@@ -34,13 +34,15 @@ Boundaries with the merchant API:
 | Project | References | Holds |
 | --- | --- | --- |
 | `Intelibill.Licensing.Domain` | none | Entities and pure policies (billing calendar, proration, grace, renewal, quotes, subscription access) |
-| `Intelibill.Licensing.Application` | Domain, `Shared.Contracts`, `Shared.Security` (the verified service assertion type) | Handlers (plain classes, and the Wolverine message handlers of converted routes), validators, store and gateway ports, error definitions (no central catalogue yet) |
+| `Intelibill.Licensing.Application` | Domain, `Shared.Contracts`, `Shared.Security` (the verified service assertion type) | Wolverine message handlers, the operations workers and handlers call (`*Operation`), validators, store and gateway ports, error definitions (no central catalogue yet) |
 | `Intelibill.Licensing.Infrastructure` | Domain, Application, `Shared.Web`, `Shared.Security` | `LicensingDbContext`, migrations, PostgreSQL stores, gateway adapters, entitlement transport, background workers |
-| `Intelibill.Licensing.Api` | Application, Infrastructure, `Shared.Web` | Minimal-API endpoints and the MVC controllers replacing them, authentication and policies, request gates, the `bootstrap-admin` command |
+| `Intelibill.Licensing.Api` | Application, Infrastructure, `Shared.Web` | MVC controllers, the SignalR hub maps (`Realtime/`), authentication and policies, request gates, the `bootstrap-admin` command |
 
 The API registers Wolverine through the shared `AddInteliBillWolverine` (in-process dispatch only: no transport,
-message store, retry policy or transactional middleware, and no database objects). `codegen write` is the only JasperFx
-command the host accepts, so a failed start still prints only the safe `Licensing host failed (<type>).` line.
+message store, retry policy or transactional middleware, and no database objects). The one failure rule it carries,
+FluentValidation's discard of a queued message that fails validation, never applies to `InvokeAsync`. `codegen`
+commands are the only JasperFx commands the host accepts, so a failed start still prints only the safe
+`Licensing host failed (<type>).` line.
 
 ## HTTP to Wolverine
 
@@ -48,9 +50,10 @@ Every business route is an MVC controller that dispatches through Wolverine:
 controller → `IMessageBus.InvokeAsync<ErrorOr<T>>(message, token)` → handler in Licensing.Application. A moved route
 answers exactly as its Minimal API endpoint did; the route inventory, bad-input and wire goldens under
 `tests/backend/licensing/integration/` prove it and are never re-recorded for a move. What `Program` still maps itself
-is framework plumbing: the health probes, the SignalR hubs (`BillingChangeHintsHub`, the registered shop hub of
-`MapShopRegistrations`, the finance hub of `MapFinanceUpdates`) and the no-store branch for every
-`/internal/licensing/v1/customer` answer (`UseCustomerBillingNoStore`).
+is framework plumbing: the health probes, the SignalR hubs (`BillingChangeHintsHub`, and in `Realtime/` the registered
+shop hub of `MapShopRegistrations` and the finance hub of `MapFinanceUpdates`) and the no-store branch for every
+`/internal/licensing/v1/customer` answer (`UseCustomerBillingNoStore`). `BusinessRouteDeclarationTests` fails when
+anything else is mapped outside a controller.
 
 - **Controllers** are sealed `ControllerBase` classes, never `[ApiController]`, with the route, policy and name of
   the endpoint they replace. An inline policy becomes a named one with the same scheme and requirements (the customer
@@ -58,9 +61,11 @@ is framework plumbing: the health probes, the SignalR hubs (`BillingChangeHintsH
   only the capability claim and sits beside `ProviderSubscriptionStatus`). Values bind explicitly (`[FromRoute]`,
   `[FromQuery]`, `[FromHeader]`); a JSON body binds `[FromBody]` on an action marked `[Consumes("application/json")]`,
   while a route that reads its own body (a bounded read, `ReadFromJsonAsync`, a delegation-bound body) keeps that read
-  and binds none. Request gates
-  (origin and CSRF, the audited capability gate, proof binding, body limits) stay in the action, in their order,
-  before the dispatch. Actions return `IResult` through the existing writers (`CatalogueDraftEndpoints.Problem`,
+  and binds none. Request gates (origin and CSRF, the audited capability gate, proof binding, body limits) stay in the
+  action, in their order, before the dispatch. The invitation management actions are the one exception: they dispatch
+  `AuthorizeInvitationManagementQuery` before `InvitationRequestGate`, the order the endpoint had, so a request the
+  gate refuses has already reached the bus. Moving the gate first would change which 403 wins and which audit reason
+  is recorded. Actions return `IResult` through the existing writers (`CatalogueDraftEndpoints.Problem`,
   `BootstrapHttp.Problem`, `CustomerBillingEndpoints.Failure`, `Results.Json`), so JSON responses keep the Minimal API
   options. Endpoint metadata the Minimal API route carried moves with it: `AuditDenial` (listed by
   `AuditDenialRoutesTests`) is an attribute on the action or controller. A route that only answers (the
@@ -83,16 +88,17 @@ is framework plumbing: the health probes, the SignalR hubs (`BillingChangeHintsH
   `ShopAffiliationDeliveryController`). The merchant's signed events and shop registrations
   (`EntitlementMerchantEventsController`, `ShopRegistrationController`) stay `[AllowAnonymous]`: each reads the bounded
   raw body through `PrivateIntegrationRequest` and verifies the service assertion for the exact path before decoding,
-  then dispatches the decoded body with the verified assertion (`VerifiedServiceAssertion`) and, for an event, the
-  exact signed bytes. Their bare 204, 400, 401, 409 and 503 answers, and the catches that turn a JSON error into 400
-  and a storage failure into 503, stay in the controller around the dispatch.
+  then dispatches: an event sends the decoded body, the exact signed bytes and the verified assertion
+  (`VerifiedServiceAssertion`); a registration sends the decoded shop and the verified digest. Their bare 204, 400,
+  401, 409 and 503 answers, and the catches that turn a JSON error into 400 and a storage failure into 503, stay in the
+  controller around the dispatch.
   The payment gateway webhook (`GatewayWebhookController`) is `[AllowAnonymous]` too: it reads the bounded raw body
   itself, before anything is dispatched, and its bare 204, 401, 404, 413 and 503 answers and the storage-failure catch
   stay in the controller. The billing contact proof page (`BillingContactVerificationController`) answers without a
   dispatch; its confirmation keeps the proof budget, the origin check and the bounded JSON read in the action, in that
   order, before it dispatches.
   Provider-admin actions read their caller through `ProviderSessions` and their own gates; the provider payment,
-  refund and billing document actions share `AdminManualPaymentEndpoints.Caller` (the pinned console session header),
+  refund and billing document actions share `ProviderConsoleRequests.Caller` (the pinned console session header),
   `SessionEnded` and `Respond` (the no-store answer).
 - **Route names** (an intended difference): an MVC route template has no leading `/`, so the `Route` the safe
   diagnostic writer logs and the request span's `http.route` read `api/admin/accounts/{account:guid}/status`, as
@@ -110,46 +116,51 @@ is framework plumbing: the health probes, the SignalR hubs (`BillingChangeHintsH
   Development, and under de-DE.
 - **Messages** are records in Licensing.Application. One that carries a caller, a proof or a payload overrides
   `ToString()` so that none of it is printed.
-- **Handlers** are public sealed classes with a `Handle(message, CancellationToken)` method, listed in
-  `LicensingMessaging.Handlers`; conventional discovery stays off. Licensing.Application references no Wolverine
+- **Handlers** are public sealed classes in Licensing.Application named `*Handler`, with a
+  `Handle(message, CancellationToken)` method. `LicensingMessaging` adds that assembly to Wolverine's conventional
+  discovery, and `WolverineHandlerGraphTests` pins the exact list of handled messages. A class that is not dispatched
+  never takes the `Handler` suffix or a `Handle` method: a workflow that workers and handlers call is an `*Operation`
+  with `RunAsync` (`FulfilPaidOrderOperation`, `ReconcilePaymentOperation`, `ProcessGatewayInboxOperation`,
+  `ApplyCapacityIncreaseOperation`, `PrepareBootstrapAdminOperation`). Licensing.Application references no Wolverine
   type. Wolverine builds a handler from its constructor in a DI scope of its own (never the request's) and ignores
   service keys: a handler never takes a service that has keyed registrations, such as `TimeProvider`, but a registered
   wrapper (`SubscriptionStatusClocks`, `ApplicationClock` for the unkeyed clock, `BillingLookupClock`,
-  `TrialDeliveryClock`, `CheckoutClock` for the checkout clock). It would resolve
-  a singleton once into the generated class, so a handler takes a scoped wrapper of one instead (`ReportingCursors`,
-  `InvoiceIssuanceTargets`, `AdminCredentialSecrets`, `AdminInvitationMail`), and it would construct a public class registered by type itself, so such a dependency is
-  registered by a factory (`AuditEvidenceFactory`, `CataloguePublicationOperation`, `CoverageTransferAuthority`,
-  `SubscriptionCancellationDetails`, `ClosureProposalViews`, `ClosureMerchantConsent`, the billing document
-  validators). An Infrastructure reader a handler needs sits behind an Application port registered from the scoped reader
-  (`IBillingChangeStampReader`, `IEntitlementMerchantEvents`, `IShopRegistrationInbox`, `IRegisteredShopLookup`).
+  `TrialDeliveryClock`, `CheckoutClock` for the checkout clock). It would resolve a singleton once into the generated
+  class, so a handler takes a scoped wrapper of one instead (`ReportingCursors`, `InvoiceIssuanceTargets`,
+  `AdminCredentialSecrets`, `AdminInvitationMail`), and it would construct a public class registered by type itself,
+  so such a dependency is registered by a factory (`AuditEvidenceFactory`, `CataloguePublicationOperation`,
+  `CoverageTransferAuthority`, `SubscriptionCancellationDetails`, `ClosureProposalViews`, `ClosureMerchantConsent`,
+  the billing document validators). An Infrastructure reader a handler needs sits behind an Application port
+  registered from the scoped reader (`IBillingChangeStampReader`, `IEntitlementMerchantEvents`,
+  `IShopRegistrationInbox`, `IRegisteredShopLookup`).
   A handler whose old call answered null turns it into a catalogue error the controller maps back to the same
   answer (`ShopRegistrationErrors.Conflict`, a bare 409).
 - **Splitting a handler class**: a plain handler with several operations becomes one handler per message. What the
-  operations shared moves, unchanged, to an internal static class first (`CoverageAdminAuthority`,
-  `SuspensionImpacts`, `LicenseNoticeProjections`, `AdminRecoveryProofs`, `BootstrapEnrollments`,
+  operations shared moves, unchanged, to an internal static class (`CoverageAdminAuthority`, `SuspensionImpacts`,
+  `LicenseNoticeProjections`, `AdminRecoveryProofs`, `AdminPasswordCheck`, `BootstrapEnrollments`,
   `InvitationAuthority`, `ShopTrialCapacity`, `ShopClosureDigests`, `BillingDocumentRules`), or, when it reads a
-  store, a clock or the merchant API, to a collaborator registered by a factory (`SubscriptionCancellationDetails`,
-  `ClosureProposalViews`, `ClosureMerchantConsent`, `PaymentReviewRecoveryPreviews`, `PaymentConfirmationReads`,
-  `ManualPaymentInputs`, `RefundApprovalReviews`), in its own behaviour-preserving commit. A store port declared in a handler class's file
-  moves to a file of its own (`ICoverageSlotAssignmentStore`, `ICoverageReplacementStore`, `ICoverageTransferStore`).
-  A handler that shared a transaction helper opens its own transaction in `Handle`, so the transaction stays in the
-  top-level method. Local
-  and parameter names that become anonymous-type member names in a digest or audit payload (the suspension and
-  reopening impacts) keep their names, or the digest changes. A message whose natural name is already a request
-  body record takes another verb (`ConfirmSuspensionCommand` beside the `SuspendAccessCommand` body) or a suffix
-  (`ConfirmManualPaymentCommand` beside the `ConfirmManualPayment` body). A plain class some caller outside HTTP still uses
-  keeps only that operation, and the dispatched handler calls it (`BillingContactConsentHandler`'s standalone proof,
-  behind `ConfirmBillingContactProofCommandHandler`).
+  store, a clock or the merchant API itself, to a collaborator registered by a factory
+  (`SubscriptionCancellationDetails`, `ClosureProposalViews`, `ClosureMerchantConsent`,
+  `PaymentReviewRecoveryPreviews`, `PaymentConfirmationReads`, `ManualPaymentInputs`, `RefundApprovalReviews`). A
+  static helper may take the store its handler already owns as an argument, as
+  `BillingDocumentRules.AcceptedOrderAsync` does; it never opens a transaction, takes a lock or saves. A store port
+  declared in a handler class's file moves to a file of its own (`ICoverageSlotAssignmentStore`,
+  `ICoverageReplacementStore`, `ICoverageTransferStore`). A handler that shared a transaction helper opens its own
+  transaction in `Handle`, so the transaction stays in the top-level method. Local and parameter names that become
+  anonymous-type member names in a digest or audit payload (the suspension and reopening impacts) keep their names, or
+  the digest changes. A message whose natural name is already a request body record takes another verb
+  (`ConfirmSuspensionCommand` beside the `SuspendAccessCommand` body) or a suffix (`ConfirmManualPaymentCommand`
+  beside the `ConfirmManualPayment` body). A class that only forwarded a request to a store is folded into its handler
+  (`ConfirmBillingContactProofCommandHandler` checks the standalone proof and calls the store itself).
   Events the route logged under the old handler class's category keep that category by name
-  (`ILoggerFactory.CreateLogger`): the recovery events under `AdminRecoveryHandler`, the invitation events under
-  `InviteAdminHandler` and `AcceptAdminInvitationHandler`, the payment webhook events under
-  `ReceiveGatewayWebhookHandler`.
-- **Shared endpoint helpers** (`CatalogueDraftEndpoints.Problem`, `AcceptAsync`, `ReadAsync`, `TooLarge`) stay where
-  they are until every caller has moved; the class no longer maps a route. `AdminManualPaymentEndpoints` keeps the
-  provider request steps above and `AdminPaymentConfirmationEndpoints` the confirmation download answer, which the
-  merchant-delegated document route shares. `CustomerBillingEndpoints` keeps the
-  delegation policy, `Failure` and `Problem`, and the no-store branch for every `/internal/licensing/v1/customer`
-  response.
+  (`ILoggerFactory.CreateLogger`): the recovery events under `AdminRecoveryHandler` and the invitation events under
+  `InviteAdminHandler` and `AcceptAdminInvitationHandler` (the names live in `AdminIdentityLogCategories`, pinned by
+  `AdminIdentityLogCategoryTests`), the payment webhook events under `ReceiveGatewayWebhookHandler`.
+- **Shared request helpers**: `CatalogueDraftEndpoints` keeps the provider answer helpers (`Problem`, `AcceptAsync`,
+  `ReadAsync`, `TooLarge`) and maps no route. `ProviderConsoleRequests` (in `AdminIdentities/`) keeps the provider
+  request steps above, and `AdminPaymentConfirmationEndpoints` the confirmation download answer, which the
+  merchant-delegated document route shares. `CustomerBillingEndpoints` keeps the delegation policy, `Failure` and
+  `Problem`, and the no-store branch for every `/internal/licensing/v1/customer` response.
 - **Cancellation**: the action passes the token the endpoint passed (`RequestAborted` or `CancellationToken.None`)
   and no timeout argument. A local `InvokeAsync` ignores that argument and applies no execution timeout.
   `WriteAfterDisconnectTests` drops the caller once a durable write has started: a checkout creation or a refund
