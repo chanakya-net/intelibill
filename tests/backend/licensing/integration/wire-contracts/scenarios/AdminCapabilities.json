@@ -1,0 +1,22 @@
+{
+  "changed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "{guid1}",
+      "email": "MERCHANT-RECORD-CANARY@EXAMPLE.TEST",
+      "version": "{number}",
+      "capabilities": [
+        "support",
+        "billing"
+      ],
+      "mfaEnrolled": true,
+      "disabled": false,
+      "isCurrent": false
+    },
+    "compactJson": true
+  }
+}

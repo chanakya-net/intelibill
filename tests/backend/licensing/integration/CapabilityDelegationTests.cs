@@ -42,6 +42,28 @@ public sealed partial class CapabilityDelegationTests(LicensingPostgreSqlFixture
         Assert.Equal(1L, await fixture.ScalarAsync("SELECT count(*) FROM provider_audit_events WHERE action=105"));
     }
 
+    /// <summary>
+    /// The change row and the session revocations it causes are one piece of evidence: the handler and the store that
+    /// stages the revocations must share the message scope's <c>AuditEvidenceFactory</c>.
+    /// </summary>
+    [Fact]
+    public async Task CapabilityChangeAndTheSessionsItEndsShareOneAuditCorrelation()
+    {
+        await using var fixture = await StartAsync();
+        using var owner = await fixture.SignInOwnerAsync();
+        var seed = await fixture.EnrollOperatorAsync(owner);
+        using var previous = await fixture.SignInOperatorAsync(seed);
+        var target = await FindAsync(owner, OperatorEmail);
+
+        using var saved = await UpdateAsync(owner, target, ["support", "billing"]);
+
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal(1L, await fixture.ScalarAsync("SELECT count(*) FROM provider_audit_events WHERE action=105"));
+        Assert.NotEqual(0L, await fixture.ScalarAsync("SELECT count(*) FROM provider_audit_events WHERE action=18 AND reason=36"));
+        Assert.Equal(1L, await fixture.ScalarAsync(
+            "SELECT count(DISTINCT correlation_id) FROM provider_audit_events WHERE action=105 OR (action=18 AND reason=36)"));
+    }
+
     [Fact]
     public async Task OwnerReductionAndRecoveryShareOneDatabaseFence()
     {
