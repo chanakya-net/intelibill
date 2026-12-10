@@ -101,7 +101,7 @@ public sealed class Program
 
         app.UseRouting();
         app.UseMiddleware<AdminRequestBoundary>();
-        app.MapCustomerBilling();
+        app.UseCustomerBillingNoStore();
         app.MapHub<BillingChangeHintsHub>(BillingChangeHintV1.Path).AllowAnonymous();
         app.MapShopRegistrations();
         app.UseAuthentication();

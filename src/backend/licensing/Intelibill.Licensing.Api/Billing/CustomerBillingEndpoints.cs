@@ -23,7 +23,8 @@ internal static class CustomerBillingEndpoints
         services.AddAuthorizationBuilder().AddPolicy(DelegationPolicy, Delegation);
     }
 
-    internal static void MapCustomerBilling(this WebApplication app)
+    /// <summary>Every answer under the merchant delegation prefix, refusals included, is no-store.</summary>
+    internal static void UseCustomerBillingNoStore(this WebApplication app)
     {
         app.UseWhen(context => context.Request.Path.StartsWithSegments(MerchantBillingDelegationV1.InternalPrefix),
             branch => branch.Use(async (context, next) =>
