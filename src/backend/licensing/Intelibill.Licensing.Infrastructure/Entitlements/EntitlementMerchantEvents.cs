@@ -50,7 +50,7 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
     public Task<ErrorOr<Success>> TransferReceiptAsync(TransferReceiptV1 r, byte[] body, VerifiedServiceAssertion proof,
         CancellationToken ct) =>
         !r.IsValid()
-            ? Task.FromResult<ErrorOr<Success>>(Error.Validation("Coverage.TransferReceiptInvalid"))
+            ? Task.FromResult<ErrorOr<Success>>(CoverageTransferErrors.ReceiptInvalid)
             : InEventAsync(r.SourceAccountId,r.EventId,CoverageTransferApprovalsV1.Receipt,body,proof,
                 token => applications.ReceiveAsync(r,token),ct,r.DestinationAccountId);
 
