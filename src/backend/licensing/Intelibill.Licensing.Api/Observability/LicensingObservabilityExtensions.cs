@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Intelibill.Shared.Web.Logging;
 using Intelibill.Shared.Web.Observability;
 using Microsoft.Extensions.Options;
@@ -47,16 +48,30 @@ public static class LicensingObservabilityExtensions
     }
 
     /// <summary>
-    /// Request tracing whose spans lose exception text before any exporter sees them. No
-    /// exporter is configured yet; one added later goes after <see cref="SafeSpanProcessor"/>.
+    /// Traces of requests, outbound HTTP calls, EF Core commands and Wolverine dispatch, as the merchant API traces them.
+    /// No span keeps a query string: a provider search or an identity call can put a person or a secret there.
+    /// <see cref="SafeSpanProcessor"/> then removes SQL text, bound values and exception text before any exporter sees a
+    /// span. No exporter is configured yet; one added later goes after <see cref="SafeSpanProcessor"/>.
     /// </summary>
     public static IServiceCollection AddLicensingTelemetry(this IServiceCollection services)
     {
         services.AddOpenTelemetry()
             .ConfigureResource(resource => resource.AddService(ServiceName))
             .WithTracing(tracing => tracing
-                .AddAspNetCoreInstrumentation()
+                .AddAspNetCoreInstrumentation(options => options.EnrichWithHttpRequest = DropQuery)
+                .AddHttpClientInstrumentation(options => options.EnrichWithHttpRequestMessage = DropQuery)
+                .AddEntityFrameworkCoreInstrumentation()
+                .AddSource("Wolverine")
                 .AddProcessor(new SafeSpanProcessor()));
         return services;
+    }
+
+    private static void DropQuery(Activity activity, HttpRequest request) => activity.SetTag("url.query", null);
+
+    /// <summary>The called address without its user information or query.</summary>
+    private static void DropQuery(Activity activity, HttpRequestMessage request)
+    {
+        if (request.RequestUri is { IsAbsoluteUri: true } address)
+            activity.SetTag("url.full", address.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped));
     }
 }
