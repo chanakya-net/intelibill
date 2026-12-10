@@ -1,19 +1,20 @@
 using JasperFx;
 using JasperFx.CodeGeneration;
 
-namespace Intelibill.Api.Extensions;
+namespace Intelibill.Shared.Web.Messaging;
 
-internal static class WolverineCodeGenerationExtensions
+public static class WolverineCodeGenerationExtensions
 {
-    public static IServiceCollection AddProductionWolverineCodeGeneration(
+    internal static IServiceCollection AddProductionWolverineCodeGeneration(
         this IServiceCollection services)
     {
         services.CritterStackDefaults(ConfigureForProduction);
         return services;
     }
 
-    internal static void ConfigureForProduction(JasperFxOptions options)
+    public static void ConfigureForProduction(JasperFxOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
         options.Production.GeneratedCodeMode = TypeLoadMode.Static;
         options.Production.AssertAllPreGeneratedTypesExist = true;
     }

@@ -15,7 +15,7 @@ Checkout quotes carry the frozen old price, unused credit and new full price whe
 |---|---|
 | `Intelibill.Shared.Contracts/V1/` | Versioned DTOs, paths, limits and validation shared by both services (`*V1` types). |
 | `Intelibill.Shared.Security/` | Password hashing, opaque tokens, signed service assertions, entitlement transport options. |
-| `Intelibill.Shared.Web/` | Safe errors and logging, span scrubbing, private integration requests, lock timeouts, the leased HTTP outbox. |
+| `Intelibill.Shared.Web/` | Safe errors and logging, span scrubbing, private integration requests, lock timeouts, the leased HTTP outbox, the shared Wolverine setup. |
 | `../../../tests/backend/shared/` | The two consumer regression test projects, plus helper source files linked into the merchant and licensing test projects. |
 
 ## Build

@@ -12,7 +12,7 @@ Intelibill.Shared.Contracts   (no project references, no packages)
 Intelibill.Shared.Security    (Contracts + BCrypt.Net-Next only)
 
 Intelibill.Shared.Web         (no project references; ASP.NET Core, EF Core, FluentValidation,
-                               Serilog, OpenTelemetry)
+                               Serilog, OpenTelemetry, Wolverine)
 ```
 
 - No shared project references a merchant or licensing project. `Shared.Web` references no
@@ -64,6 +64,7 @@ self-checks.
 | `Http/` | `PrivateIntegrationRequest` strictly reads internal service-to-service POSTs. |
 | `Persistence/` | PostgreSQL `lock_timeout` budgets (`DatabaseLockTimeouts`); classification of EF write failures (`PersistenceFailures`). |
 | `Delivery/` | `LeasedHttpOutbox` and its worker deliver entitlement messages between the services. |
+| `Messaging/` | `AddInteliBillWolverine` registers Wolverine the same way in both API hosts. |
 
 ### Error path
 
@@ -93,6 +94,17 @@ The consumer supplies a `LeasedHttpOutbox` over its own `DbContext` and an `ILea
 `LeasedHttpDeliveryPump.Register` adds the background worker and the named `HttpClient`. No database
 transaction spans the HTTP call: a message is claimed with a lease, sent, then finished. The outbox
 tables and SQL functions are owned by each consumer's migrations.
+
+### Messaging
+
+`AddInteliBillWolverine(applicationAssembly, configureHost)` holds the Wolverine settings both hosts share:
+manual extension discovery, `ServiceLocationPolicy.AllowedButWarn`, runtime compilation, FluentValidation
+middleware for explicitly registered validators, and, in Production, handlers loaded only from pre-generated code
+(`TypeLoadMode.Static`, startup fails if one is missing). It adds no transport, message store, retry policy or
+transactional middleware. `applicationAssembly` is the API assembly that `codegen write` compiles the generated
+handlers into; it is named, not inferred, because Wolverine otherwise takes it from the caller's stack and keeps
+the first answer for the whole process. Handler discovery and host middleware go in `configureHost`.
+`WolverineFx.RuntimeCompilation` is a compile-time reference here, so each API host references it itself.
 
 ## Consumer wiring
 

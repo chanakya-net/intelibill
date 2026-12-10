@@ -28,7 +28,6 @@
     <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" />
     <PackageReference Include="WolverineFx.RuntimeCompilation" />
     <PackageReference Include="WolverineFx.Http" />
-    <PackageReference Include="WolverineFx.FluentValidation" />
   </ItemGroup>
 
 </Project>

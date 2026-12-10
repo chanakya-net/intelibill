@@ -1,4 +1,4 @@
-using Intelibill.Api.Extensions;
+using Intelibill.Shared.Web.Messaging;
 using JasperFx;
 using JasperFx.CodeGeneration;
 

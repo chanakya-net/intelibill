@@ -23,15 +23,14 @@ using Scalar.AspNetCore;
 using Intelibill.Infrastructure.Options;
 using Intelibill.Infrastructure.Services.Auth;
 using Intelibill.Shared.Web;
+using Intelibill.Shared.Web.Messaging;
 using Intelibill.Shared.Web.Middleware;
 using JasperFx;
-using JasperFx.CodeGeneration.Model;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using Wolverine;
-using Wolverine.FluentValidation;
 using Wolverine.Http;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -78,7 +77,6 @@ builder.Services.AddRealtimeAuthorization();
 builder.Services.AddSingleton<LicenceAuthorityNotifications>();
 builder.Services.AddHostedService(services => services.GetRequiredService<LicenceAuthorityNotifications>());
 builder.Services.AddWolverineHttp();
-builder.Services.AddProductionWolverineCodeGeneration();
 
 // ── App options ───────────────────────────────────────────────────────────────
 builder.Services.AddOptions<AppOptions>()
@@ -179,20 +177,9 @@ builder.Services.AddAuthorization(options =>
 });
 
 // ── Wolverine ─────────────────────────────────────────────────────────────────
-// ExtensionDiscovery.ManualOnly: automatic discovery probes every file in the
-// output directory for [WolverineModule], including the Windows native binaries
-// that QuestPDF and SkiaSharp ship (runtimes/win-*/native/*.dll), and logs a
-// banner for each one it cannot load. Nothing here relies on a discovered
-// extension — FluentValidation and HTTP are both registered explicitly below and
-// in AddWolverineHttp — so the scan produced noise and startup delay and no
-// behaviour.
-builder.Services.AddWolverine(ExtensionDiscovery.ManualOnly, opts =>
+builder.Services.AddInteliBillWolverine(typeof(Program).Assembly, opts =>
 {
-    // Keep resolving internal validators and repositories from the request scope.
-    opts.ServiceLocationPolicy = ServiceLocationPolicy.AllowedButWarn;
-    opts.UseRuntimeCompilation();
     opts.Discovery.IncludeAssembly(typeof(Intelibill.Application.DependencyInjection).Assembly);
-    opts.UseFluentValidation(RegistrationBehavior.ExplicitRegistration);
     // ErrorOrResultMiddleware: IErrorOr-typed After() params are not resolvable in
     // WolverineFx 5.24.0 without a custom variable source — omitted until redesigned.
     opts.Policies.AddMiddleware<W3CInboundEnvelopeMiddleware>();
