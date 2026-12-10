@@ -16,8 +16,8 @@ public sealed class CreateBillingAccountHandlerTests
         var delegation = Delegation();
         var request = new CreateBillingAccountRequestV1(Guid.NewGuid(), "Fixture Traders");
 
-        var first = await sut.HandleAsync(delegation, request, CancellationToken.None);
-        var replay = await sut.HandleAsync(delegation, request, CancellationToken.None);
+        var first = await sut.Handle(new CreateBillingAccountCommand(delegation, request), CancellationToken.None);
+        var replay = await sut.Handle(new CreateBillingAccountCommand(delegation, request), CancellationToken.None);
 
         Assert.False(first.IsError);
         Assert.False(replay.IsError);
@@ -33,11 +33,12 @@ public sealed class CreateBillingAccountHandlerTests
         var sut = CreateSut();
         var delegation = Delegation();
         var key = Guid.NewGuid();
-        await sut.HandleAsync(delegation, new CreateBillingAccountRequestV1(key, "Fixture Traders"), CancellationToken.None);
+        await sut.Handle(
+            new CreateBillingAccountCommand(delegation, new CreateBillingAccountRequestV1(key, "Fixture Traders")),
+            CancellationToken.None);
 
-        var conflict = await sut.HandleAsync(
-            delegation,
-            new CreateBillingAccountRequestV1(key, "Another Name"),
+        var conflict = await sut.Handle(
+            new CreateBillingAccountCommand(delegation, new CreateBillingAccountRequestV1(key, "Another Name")),
             CancellationToken.None);
 
         Assert.True(conflict.IsError);
@@ -51,9 +52,8 @@ public sealed class CreateBillingAccountHandlerTests
     {
         var sut = CreateSut();
 
-        var result = await sut.HandleAsync(
-            Delegation(),
-            new CreateBillingAccountRequestV1(Guid.Empty, "Fixture Traders"),
+        var result = await sut.Handle(
+            new CreateBillingAccountCommand(Delegation(), new CreateBillingAccountRequestV1(Guid.Empty, "Fixture Traders")),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -61,7 +61,8 @@ public sealed class CreateBillingAccountHandlerTests
         Assert.Empty(store.Accounts);
     }
 
-    private CreateBillingAccountHandler CreateSut() => new(new PassThroughDelegation(), store, new FixedClock());
+    private CreateBillingAccountCommandHandler CreateSut() =>
+        new(new PassThroughDelegation(), store, new ApplicationClock(new FixedClock()));
 
     private static VerifiedBillingDelegation Delegation() => new(
         Guid.NewGuid(), null, MerchantBillingDelegationV1.CreateAccount, Guid.NewGuid(), Guid.NewGuid(), "fixture",

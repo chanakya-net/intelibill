@@ -8,11 +8,10 @@ namespace Intelibill.Licensing.Application.BillingAccounts;
 /// The verified actor's billing accounts: its own live membership index, then each account read under
 /// that account's context. Nothing else (shop, email, GSTIN or login) ever adds an account to the list.
 /// </summary>
-public sealed class ListBillingAccountsHandler(IBillingDelegationAccess access, IBillingAccountStore store)
+public sealed class ListBillingAccountsQueryHandler(IBillingDelegationAccess access, IBillingAccountStore store)
 {
-    public Task<ErrorOr<BillingAccountListV1>> HandleAsync(VerifiedBillingDelegation delegation, Guid? after,
-        CancellationToken cancellationToken) =>
-        access.ExecuteAsync(delegation, (scope, token) => ListAsync(scope, after, token), cancellationToken);
+    public Task<ErrorOr<BillingAccountListV1>> Handle(ListBillingAccountsQuery message, CancellationToken cancellationToken) =>
+        access.ExecuteAsync(message.Proof, (scope, token) => ListAsync(scope, message.After, token), cancellationToken);
 
     private async Task<ErrorOr<BillingAccountListV1>> ListAsync(IBillingDelegationScope scope, Guid? after,
         CancellationToken cancellationToken)
@@ -26,7 +25,7 @@ public sealed class ListBillingAccountsHandler(IBillingDelegationAccess access, 
             // A membership the actor can see must name an account it can read; anything else fails closed.
             if (await store.FindAsync(id, scope.ActorId, cancellationToken) is not { } account)
                 return BillingDelegationErrors.StorageUnavailable;
-            accounts.Add(CreateBillingAccountHandler.ToContract(account));
+            accounts.Add(CreateBillingAccountCommandHandler.ToContract(account));
         }
         return new BillingAccountListV1([.. accounts],
             ids.Count > MerchantBillingDelegationV1.MaximumListedAccounts ? accounts[^1].AccountId : null);

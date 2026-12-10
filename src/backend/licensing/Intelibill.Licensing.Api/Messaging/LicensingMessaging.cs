@@ -2,6 +2,7 @@ using System.Reflection;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Audit;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Licensing.Application.Bootstrap;
 using Intelibill.Licensing.Application.Catalogue;
 using Intelibill.Licensing.Application.Coverage;
@@ -108,6 +109,8 @@ internal static class LicensingMessaging
         typeof(ConsumeBootstrapProofCommandHandler),
         typeof(ResumeBootstrapEnrollmentCommandHandler),
         typeof(ReadBillingAccountAccessQueryHandler),
+        typeof(ListBillingAccountsQueryHandler),
+        typeof(CreateBillingAccountCommandHandler),
     ];
 
     /// <summary>

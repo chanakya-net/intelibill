@@ -11,12 +11,13 @@ public sealed record CreatedBillingAccount(BillingAccountV1 Account, bool Create
 /// Explicit creation of a billing account whose only owner is the verified actor. A retry with the same
 /// operation key and name answers the same account; the account identifier is the idempotency fence.
 /// </summary>
-public sealed class CreateBillingAccountHandler(
-    IBillingDelegationAccess access, IBillingAccountStore store, TimeProvider clock)
+public sealed class CreateBillingAccountCommandHandler(
+    IBillingDelegationAccess access, IBillingAccountStore store, ApplicationClock clock)
 {
-    public async Task<ErrorOr<CreatedBillingAccount>> HandleAsync(VerifiedBillingDelegation delegation,
-        CreateBillingAccountRequestV1 request, CancellationToken cancellationToken)
+    public async Task<ErrorOr<CreatedBillingAccount>> Handle(CreateBillingAccountCommand message,
+        CancellationToken cancellationToken)
     {
+        var (delegation, request) = message;
         if (request.OperationKey == Guid.Empty)
             return BillingAccountErrors.OperationKeyInvalid;
         if (BillingAccountRules.NormalizeName(request.Name) is not { } name)
@@ -33,7 +34,7 @@ public sealed class CreateBillingAccountHandler(
         var hash = BillingAccountRules.RequestHash(name);
         await scope.UseAccountAsync(accountId, cancellationToken);
         var (account, owner) = BillingAccount.Create(accountId, name, scope.ActorId, operationKey, hash,
-            BillingAccountRules.StorageInstant(clock.GetUtcNow()));
+            BillingAccountRules.StorageInstant(clock.Time.GetUtcNow()));
         var created = await store.TryCreateAsync(account, owner, cancellationToken);
 
         var existing = await store.FindAsync(accountId, scope.ActorId, cancellationToken);

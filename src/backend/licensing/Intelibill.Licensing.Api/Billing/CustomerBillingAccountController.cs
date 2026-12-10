@@ -1,7 +1,9 @@
+using ErrorOr;
 using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Billing;
 
@@ -11,9 +13,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath)]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerBillingAccountController(
-    ListBillingAccountsHandler listHandler,
-    CreateBillingAccountHandler createHandler) : ControllerBase
+public sealed class CustomerBillingAccountController(IMessageBus bus) : ControllerBase
 {
     [HttpGet]
     public Task<IResult> ListAsync([FromQuery] Guid? after) => ListPageAsync(after);
@@ -31,7 +31,7 @@ public sealed class CustomerBillingAccountController(
                 MerchantBillingDelegationV1.MaximumCreateBodyBytes, ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        var result = await createHandler.HandleAsync(proof, body, ct);
+        var result = await bus.InvokeAsync<ErrorOr<CreatedBillingAccount>>(new CreateBillingAccountCommand(proof, body), ct);
         if (result.IsError)
             return CustomerBillingEndpoints.Failure(HttpContext, result.FirstError);
         return Results.Json(result.Value.Account,
@@ -45,7 +45,8 @@ public sealed class CustomerBillingAccountController(
         if (proof is null)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        var result = await listHandler.HandleAsync(proof, after, HttpContext.RequestAborted);
+        var result = await bus.InvokeAsync<ErrorOr<BillingAccountListV1>>(
+            new ListBillingAccountsQuery(proof, after), HttpContext.RequestAborted);
         return result.IsError ? CustomerBillingEndpoints.Failure(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 }

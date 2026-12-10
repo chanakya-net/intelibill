@@ -53,9 +53,6 @@ internal static class BillingDelegationRegistration
         services.AddScoped<TransferBillingOwnershipHandler>();
         services.AddScoped<IBillingMemberRemovalStore, BillingMemberRemovalStore>();
         services.AddScoped<RemoveBillingManagerHandler>();
-        // Registered with their ports: the bootstrap CLI host validates its graph without billing.
-        services.AddScoped<CreateBillingAccountHandler>();
-        services.AddScoped<ListBillingAccountsHandler>();
         services.TryAddScoped<IBillingAccountDelegationAuthority, BillingAccountMembershipAuthority>();
         services.AddSubscriptionStatus();
         services.AddAccessReporting();
