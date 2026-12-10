@@ -12,8 +12,8 @@ namespace Intelibill.Licensing.Application.Payments;
 public sealed class VerifyCheckoutPaymentCommandHandler(
     IBillingDelegationAccess access,
     IPaymentStore store,
-    ReconcilePaymentHandler reconcile,
-    FulfilPaidOrderHandler fulfil,
+    ReconcilePaymentOperation reconcile,
+    FulfilPaidOrderOperation fulfil,
     CheckoutPaymentStatusReader status,
     CheckoutClock clock)
 {
@@ -48,7 +48,7 @@ public sealed class VerifyCheckoutPaymentCommandHandler(
         }
         else
         {
-            var outcome = await reconcile.HandleAsync(stored, ct, request.LauncherProof,
+            var outcome = await reconcile.RunAsync(stored, ct, request.LauncherProof,
                 request.LauncherOutcome is not null || request.LauncherProof is not null,
                 request.LauncherOutcome == "Success");
             if (outcome.IsError)

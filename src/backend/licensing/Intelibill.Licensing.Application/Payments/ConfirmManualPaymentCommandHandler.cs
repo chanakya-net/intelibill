@@ -9,8 +9,8 @@ namespace Intelibill.Licensing.Application.Payments;
 /// answers with the saved receipt; the receipt funds the order's term, capacity change or review case.
 /// </summary>
 public sealed class ConfirmManualPaymentCommandHandler(IManualPaymentStore store, IPaymentStore payments,
-    ManualPaymentInputs inputs, IManualPaymentEvidence evidence, FulfilPaidOrderHandler fulfilment, IPaymentReviewStore reviews,
-    IPaymentConfirmationStore confirmations, Changes.ApplyCapacityIncreaseHandler increases,
+    ManualPaymentInputs inputs, IManualPaymentEvidence evidence, FulfilPaidOrderOperation fulfilment, IPaymentReviewStore reviews,
+    IPaymentConfirmationStore confirmations, Changes.ApplyCapacityIncreaseOperation increases,
     Changes.IScheduledCapacityReductionStore reductions, CheckoutClock clock)
 {
     public Task<ErrorOr<ManualPaymentOutcome>> Handle(ConfirmManualPaymentCommand message, CancellationToken ct)

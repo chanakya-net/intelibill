@@ -1,9 +1,9 @@
 namespace Intelibill.Licensing.Application.Payments;
 
 /// <summary>Only capture notifications trigger independent verification. Other notifications are retained as evidence.</summary>
-public sealed class ProcessGatewayInboxHandler(IGatewayInboxStore inbox, ReconcilePaymentHandler reconcile, TimeProvider clock)
+public sealed class ProcessGatewayInboxOperation(IGatewayInboxStore inbox, ReconcilePaymentOperation reconcile, TimeProvider clock)
 {
-    public async Task<GatewayInboxResolution?> HandleAsync(GatewayInboxLease lease, CancellationToken ct)
+    public async Task<GatewayInboxResolution?> RunAsync(GatewayInboxLease lease, CancellationToken ct)
     {
         if (lease.Kind != GatewayEventKinds.PaymentCaptured || lease.OrderReference is null)
             return await FinishAsync(lease, GatewayInboxResolution.Processed(GatewayInboxOutcome.NoAction), ct);
@@ -12,7 +12,7 @@ public sealed class ProcessGatewayInboxHandler(IGatewayInboxStore inbox, Reconci
         if (lease.Candidates != 1 || lease.AccountId is null || lease.AttemptId is null)
             return await FinishAsync(lease, GatewayInboxResolution.Dead(GatewayInboxFailure.AmbiguousOrder), ct);
 
-        var reconciled = await reconcile.HandleInboxLeaseAsync(inbox, lease, lease.AccountId.Value, lease.AttemptId.Value, ct);
+        var reconciled = await reconcile.RunInboxLeaseAsync(inbox, lease, lease.AccountId.Value, lease.AttemptId.Value, ct);
         if (!reconciled.IsError)
             return reconciled.Value;
 

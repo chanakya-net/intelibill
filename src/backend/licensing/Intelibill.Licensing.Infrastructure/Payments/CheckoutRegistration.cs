@@ -52,7 +52,7 @@ internal static class CheckoutRegistration
     {
         services.AddScoped<Subscriptions.CapacityIncreaseStore>();
         services.AddScoped<Application.Changes.ICapacityIncreaseStore>(p => p.GetRequiredService<Subscriptions.CapacityIncreaseStore>());
-        services.AddScoped<Application.Changes.ApplyCapacityIncreaseHandler>();
+        services.AddScoped<Application.Changes.ApplyCapacityIncreaseOperation>();
         services.AddScoped<Application.Changes.IMerchantReductionObserver, Subscriptions.MerchantReductionObserver>();
         services.AddScoped<Subscriptions.ScheduledCapacityReductionStore>();
         services.AddScoped<Application.Changes.IScheduledCapacityReductionStore>(p => p.GetRequiredService<Subscriptions.ScheduledCapacityReductionStore>());
@@ -88,7 +88,7 @@ internal static class CheckoutRegistration
         // Registered by a factory so a dispatched handler locates it from the message's scope instead of Wolverine
         // constructing it itself.
         services.AddScoped(provider => new PaymentReviewRecoveryPreviews(provider.GetRequiredService<IPaymentReviewDecisionStore>(),
-            provider.GetRequiredService<ICheckoutOrderStore>(), provider.GetRequiredService<FulfilPaidOrderHandler>()));
+            provider.GetRequiredService<ICheckoutOrderStore>(), provider.GetRequiredService<FulfilPaidOrderOperation>()));
         services.AddScoped<IPaymentReviewStore>(provider => provider.GetRequiredService<PaymentStore>());
         services.AddScoped<IManualPaymentStore>(provider => provider.GetRequiredService<PaymentStore>());
         services.AddOptions<ManualReceivingAccountOptions>().BindConfiguration("ManualPayments");
@@ -112,7 +112,7 @@ internal static class CheckoutRegistration
         services.AddScoped<IRefundReconciliation, RefundAttemptDispatcher>();
         services.AddHostedService<RefundAttemptWorker>();
         services.AddHostedService<GatewayInboxWorker>();
-        services.AddScoped(provider => ActivatorUtilities.CreateInstance<ProcessGatewayInboxHandler>(provider,
+        services.AddScoped(provider => ActivatorUtilities.CreateInstance<ProcessGatewayInboxOperation>(provider,
             provider.GetRequiredKeyedService<TimeProvider>(PendingPaymentAttemptWorker.ClockKey)));
     }
 
@@ -146,14 +146,14 @@ internal static class CheckoutRegistration
             provider.GetRequiredService<Application.Restrictions.IClosureStore>(),
             provider.GetRequiredService<Application.Changes.ICapacityIncreaseStore>(),
             provider.GetRequiredService<Application.Changes.IScheduledCapacityReductionStore>()));
-        services.AddScoped(provider => new FulfilPaidOrderHandler(provider.GetRequiredService<IPaymentStore>(),
+        services.AddScoped(provider => new FulfilPaidOrderOperation(provider.GetRequiredService<IPaymentStore>(),
             provider.GetRequiredService<ICheckoutOrderStore>(), provider.GetRequiredService<IPaymentReviewStore>(),
             provider.GetRequiredService<IPaymentConfirmationStore>(),
-            provider.GetRequiredService<Application.Changes.ApplyCapacityIncreaseHandler>(),
+            provider.GetRequiredService<Application.Changes.ApplyCapacityIncreaseOperation>(),
             provider.GetRequiredService<Application.Changes.IScheduledCapacityReductionStore>(),
             provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey)));
-        services.AddScoped(provider => new ReconcilePaymentHandler(provider.GetRequiredService<IPaymentStore>(),
-            provider.GetRequiredService<IPaymentGatewayResolver>(), provider.GetRequiredService<FulfilPaidOrderHandler>(),
+        services.AddScoped(provider => new ReconcilePaymentOperation(provider.GetRequiredService<IPaymentStore>(),
+            provider.GetRequiredService<IPaymentGatewayResolver>(), provider.GetRequiredService<FulfilPaidOrderOperation>(),
             provider.GetRequiredService<IPendingPaymentAttemptStore>(), provider.GetRequiredService<IPaymentReviewStore>(),
             CheckoutClock(provider),
             provider.GetRequiredKeyedService<TimeProvider>(PendingPaymentAttemptWorker.ClockKey)));

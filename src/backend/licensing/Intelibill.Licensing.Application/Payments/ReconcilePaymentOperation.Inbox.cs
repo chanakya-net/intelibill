@@ -2,9 +2,9 @@ using ErrorOr;
 
 namespace Intelibill.Licensing.Application.Payments;
 
-public sealed partial class ReconcilePaymentHandler
+public sealed partial class ReconcilePaymentOperation
 {
-    internal async Task<ErrorOr<GatewayInboxResolution?>> HandleInboxLeaseAsync(IGatewayInboxStore inbox,
+    internal async Task<ErrorOr<GatewayInboxResolution?>> RunInboxLeaseAsync(IGatewayInboxStore inbox,
         GatewayInboxLease lease, Guid account, Guid id, CancellationToken ct)
     {
         var loaded = await store.InAttemptScopeAsync<(StoredPaymentAttempt Attempt, string? PaymentReference)>(account, id, false, async token =>

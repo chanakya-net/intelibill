@@ -110,8 +110,8 @@ public sealed partial class RazorpayCheckoutTestsProviderContract
         internal async Task<FulfilmentOutcome> FulfilAsync(PaymentObservation observation)
         {
             await using var scope = Services.CreateAsyncScope();
-            var result = await scope.ServiceProvider.GetRequiredService<FulfilPaidOrderHandler>()
-                .HandleAsync(Attempt, observation, CancellationToken.None);
+            var result = await scope.ServiceProvider.GetRequiredService<FulfilPaidOrderOperation>()
+                .RunAsync(Attempt, observation, CancellationToken.None);
             Assert.False(result.IsError, result.IsError ? result.FirstError.Code : null);
             return result.Value;
         }

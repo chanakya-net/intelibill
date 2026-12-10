@@ -2,7 +2,7 @@ using Intelibill.Licensing.Application.BillingAccounts;
 
 namespace Intelibill.Licensing.Application.Payments;
 
-public sealed partial class ReconcilePaymentHandler
+public sealed partial class ReconcilePaymentOperation
 {
     private async Task<bool> RecordReviewCapturesAsync(StoredPaymentAttempt attempt, RecoveryObservation observation,
         string? existing, Guid? inbox, CancellationToken ct)
