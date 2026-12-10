@@ -9,26 +9,14 @@ public sealed class InviteAdminHandler(
     IAdminInvitationStore store, IBootstrapSecrets secrets, IAdminInvitationMailer mailer, TimeProvider clock,
     AuditEvidenceFactory audit)
 {
-    /// <summary>
-    /// Confirms the actor's recent MFA and persisted platform-owner authority, and returns the
-    /// provider origin that invitation links and request checks are bound to.
-    /// </summary>
-    public async Task<ErrorOr<string>> AuthorizeAsync(ProviderActor actor, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(actor);
-        if (!actor.HasRecentMfa(clock.GetUtcNow()))
-            return InvitationErrors.RecentMfaRequired;
-
-        var origin = await store.FindOwnerOriginAsync(actor.AdminId, cancellationToken);
-        return origin is null
-            ? InvitationErrors.AccessDenied
-            : origin;
-    }
+    /// <inheritdoc cref="InvitationAuthority.AuthorizeAsync"/>
+    public Task<ErrorOr<string>> AuthorizeAsync(ProviderActor actor, CancellationToken cancellationToken) =>
+        InvitationAuthority.AuthorizeAsync(store, clock, actor, cancellationToken);
 
     public async Task<ErrorOr<IssuedInvitation>> InviteAsync(
         ProviderActor actor, string? email, CancellationToken cancellationToken)
     {
-        var authority = await AuthorizeAsync(actor, cancellationToken);
+        var authority = await InvitationAuthority.AuthorizeAsync(store, clock, actor, cancellationToken);
         if (authority.IsError) return authority.Errors;
 
         var normalized = BootstrapValidation.NormalizeEmail(email);
