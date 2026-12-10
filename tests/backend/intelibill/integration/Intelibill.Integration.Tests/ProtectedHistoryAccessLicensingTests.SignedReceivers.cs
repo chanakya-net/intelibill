@@ -1,10 +1,16 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using System.Text.Json;
+using ErrorOr;
 using Intelibill.Api.Filters.Audit;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
+using Intelibill.Infrastructure.Billing;
 using Intelibill.Infrastructure.Services.RateLimiting;
+using Intelibill.Shared.Contracts.V1;
+using Intelibill.Shared.Security;
+using Intelibill.Shared.Web.Delivery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -108,6 +114,44 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         }
     }
 
+    /// <summary>
+    /// Licensing reads a changed closure review by its 409 status, problem+json content type and code. The writer goes
+    /// around MVC's problem details service, which would send an empty body for a controller without [ApiController].
+    /// </summary>
+    [Fact]
+    public async Task Closure_validation_answers_a_changed_review_with_the_problem_licensing_reads()
+    {
+        using var key = RSA.Create(2048);
+        using var host = CreateHost(key, services =>
+        {
+            services.RemoveAll<IMerchantClosureValidationReceiver>();
+            services.AddScoped<IMerchantClosureValidationReceiver, ChangedClosureReview>();
+        });
+        await host.InitializeAsync();
+        using var client = CreateClient(host);
+        const string path = ShopClosuresV1.ValidationPath;
+        var request = new ClosureValidationV1(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), _clock.Now.AddMinutes(5),
+            new string('0', 64), [], null, false);
+        var body = JsonSerializer.SerializeToUtf8Bytes(request, EntitlementSnapshotsV1.Json);
+        var token = await SignedServiceAssertion.SignAsync(SignedServiceAssertion.LicensingDelivery, "protected-history-access-source",
+            path, body, _clock,
+            (input, _) => ValueTask.FromResult(key.SignData(input, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)), Ct);
+
+        using var response = await LeasedHttpDeliveryPump.PostAsync(client, client.BaseAddress!, path, body, token, Ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.False(response.Headers.Contains(ShopClosuresV1.ProofHeader));
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        using var problem = JsonDocument.Parse(text);
+        Assert.Equal(ShopClosuresV1.ReviewChangedCode, problem.RootElement.GetProperty("code").GetString());
+        Assert.Equal(
+            """{"type":"https:""" +
+            """//tools.ietf.org/html/rfc9110#section-15.5.10","title":"Conflict","status":409,"code":"Closure.ReviewChanged"}""",
+            text);
+    }
+
     private static async Task AssertRefusedByReceiverAsync(HttpClient client, string path)
     {
         // Three calls, so a receiver charged to the owner's budget would show a falling remainder.
@@ -150,5 +194,15 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         while (await reader.ReadAsync(Ct))
             rows.Add(reader.GetString(0));
         return rows;
+    }
+
+    private sealed class ChangedClosureReview : IMerchantClosureValidationReceiver
+    {
+        public Task<ErrorOr<ClosureValidatedV1>> ValidateAsync(
+            ClosureValidationV1 request,
+            VerifiedServiceAssertion proof,
+            CancellationToken ct) =>
+            Task.FromResult<ErrorOr<ClosureValidatedV1>>(
+                Error.Conflict(ShopClosuresV1.ReviewChangedCode, "The closure review changed."));
     }
 }
