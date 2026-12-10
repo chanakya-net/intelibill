@@ -4,7 +4,6 @@ using System.Text.Encodings.Web;
 using Intelibill.Licensing.Api.Http;
 using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Infrastructure.Billing;
-using Intelibill.Shared.Web.PublicErrors;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 
