@@ -80,17 +80,27 @@ public sealed class WolverineMessageLogSafetyTests : IAsyncLifetime
     [Fact]
     public async Task A_successful_handler_leaks_no_message_member_to_logs_or_spans()
     {
+        // Wolverine's start-up events prove its category reaches the sinks at Information.
+        Assert.Contains(_sink.Events, IsWolverineInformation);
+        var before = _sink.Events.Count();
         using var response = await _host.GetTestClient().PostAsync(new Uri("/probe/echo", UriKind.Relative), null);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal($"\"{WolverineProbes.Sentinel.Length}\"", await response.Content.ReadAsStringAsync());
         var traceId = await TraceOfAsync("probe/echo");
         Assert.DoesNotContain(WolverineProbes.Sentinel, _sink.Rendered(), StringComparison.Ordinal);
+        // The Wolverine category has no level override: a per-message Information event would reach every sink.
+        Assert.DoesNotContain(_sink.Events.Skip(before), IsWolverineInformation);
         Assert.DoesNotContain(WolverineProbes.Sentinel, await _exported.WaitForServerSpanAsync(traceId), StringComparison.Ordinal);
         var activities = _anySource.Where(activity => activity.TraceId == traceId).Select(activity => activity.Text).ToArray();
         Assert.True(activities.Length > 1, "The dispatch recorded no activity of its own under the request.");
         Assert.All(activities, activity => Assert.DoesNotContain(WolverineProbes.Sentinel, activity, StringComparison.Ordinal));
     }
+
+    private static bool IsWolverineInformation(LogEvent logEvent) =>
+        logEvent.Level >= LogEventLevel.Information
+        && logEvent.Properties.TryGetValue("SourceContext", out var source)
+        && source.ToString().StartsWith("\"Wolverine", StringComparison.Ordinal);
 
     /// <summary>The trace of the request whose server activity names the route (a success body holds no trace id).</summary>
     private async Task<string> TraceOfAsync(string route)
@@ -104,6 +114,8 @@ public sealed class WolverineMessageLogSafetyTests : IAsyncLifetime
     private sealed class CapturingSink : ILogEventSink
     {
         private readonly ConcurrentQueue<LogEvent> _events = new();
+
+        public IEnumerable<LogEvent> Events => _events;
 
         public void Emit(LogEvent logEvent) => _events.Enqueue(logEvent);
 
