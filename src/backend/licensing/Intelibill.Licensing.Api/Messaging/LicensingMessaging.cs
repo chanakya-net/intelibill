@@ -182,6 +182,7 @@ internal static class LicensingMessaging
         typeof(ConfirmAccountClosureCommandHandler),
         typeof(ReadOwnerClosureProposalQueryHandler),
         typeof(RecordOwnerClosureNoticeCommandHandler),
+        typeof(ApplyShopAffiliationDecisionCommandHandler),
     ];
 
     /// <summary>

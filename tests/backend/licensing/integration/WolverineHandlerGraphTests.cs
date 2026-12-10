@@ -79,6 +79,7 @@ public sealed partial class WolverineHandlerGraphTests
         "Intelibill.Licensing.Application.Changes.RecoverCapacityReductionQueryHandler",
         "Intelibill.Licensing.Application.Changes.ResolveCapacityReductionCommandHandler",
         "Intelibill.Licensing.Application.Changes.ScheduleCapacityReductionCommandHandler",
+        "Intelibill.Licensing.Application.Coverage.ApplyShopAffiliationDecisionCommandHandler",
         "Intelibill.Licensing.Application.Coverage.ApproveCoverageExceptionCommandHandler",
         "Intelibill.Licensing.Application.Coverage.ApproveCoverageTransferCommandHandler",
         "Intelibill.Licensing.Application.Coverage.AssignCoverageSlotCommandHandler",
