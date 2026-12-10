@@ -1,12 +1,11 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Intelibill.Shared.Contracts.V1;
+using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Trials;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Intelibill.Licensing.Infrastructure.Billing;
-
-public sealed record VerifiedAffiliationDelivery(Guid ReplayId, DateTimeOffset ExpiresAt, string Digest);
 
 public interface IShopAffiliationDeliveryVerifier
 {

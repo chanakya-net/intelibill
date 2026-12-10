@@ -34,7 +34,7 @@ Boundaries with the merchant API:
 | Project | References | Holds |
 | --- | --- | --- |
 | `Intelibill.Licensing.Domain` | none | Entities and pure policies (billing calendar, proration, grace, renewal, quotes, subscription access) |
-| `Intelibill.Licensing.Application` | Domain, `Shared.Contracts` | Handlers (plain classes, and the Wolverine message handlers of converted routes), validators, store and gateway ports, error definitions (no central catalogue yet) |
+| `Intelibill.Licensing.Application` | Domain, `Shared.Contracts`, `Shared.Security` (the verified service assertion type) | Handlers (plain classes, and the Wolverine message handlers of converted routes), validators, store and gateway ports, error definitions (no central catalogue yet) |
 | `Intelibill.Licensing.Infrastructure` | Domain, Application, `Shared.Web`, `Shared.Security` | `LicensingDbContext`, migrations, PostgreSQL stores, gateway adapters, entitlement transport, background workers |
 | `Intelibill.Licensing.Api` | Application, Infrastructure, `Shared.Web` | Minimal-API endpoints and the MVC controllers replacing them, authentication and policies, request gates, the `bootstrap-admin` command |
 
@@ -51,9 +51,11 @@ prove it and are never re-recorded for a move. Each route's registration lives i
 
 - **Controllers** are sealed `ControllerBase` classes, never `[ApiController]`, with the route, policy and name of
   the endpoint they replace. An inline policy becomes a named one with the same scheme and requirements (the customer
-  billing routes' `CustomerBillingDelegation`). Values bind explicitly (`[FromRoute]`, `[FromQuery]`, `[FromHeader]`);
-  a JSON body binds `[FromBody]` on an action marked `[Consumes("application/json")]`, while a route that reads its
-  own body (a bounded read, `ReadFromJsonAsync`, a delegation-bound body) keeps that read and binds none. Request gates
+  billing routes' `CustomerBillingDelegation`, the registered shop search's `ProviderShopRegistrationRead`, which holds
+  only the capability claim and sits beside `ProviderSubscriptionStatus`). Values bind explicitly (`[FromRoute]`,
+  `[FromQuery]`, `[FromHeader]`); a JSON body binds `[FromBody]` on an action marked `[Consumes("application/json")]`,
+  while a route that reads its own body (a bounded read, `ReadFromJsonAsync`, a delegation-bound body) keeps that read
+  and binds none. Request gates
   (origin and CSRF, the audited capability gate, proof binding, body limits) stay in the action, in their order,
   before the dispatch. Actions return `IResult` through the existing writers (`CatalogueDraftEndpoints.Problem`,
   `BootstrapHttp.Problem`, `CustomerBillingEndpoints.Failure`, `Results.Json`), so JSON responses keep the Minimal API
@@ -71,8 +73,15 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   none, for an actor-scoped call), action, method, path and request ID; `BindEmpty` and `ReadGetProof` add the
   empty-body digest and a request without a body; `ReadBoundBodyAsync` reads the bounded body the digest names;
   `Invalid` and `Respond` write the refusal and the answer. Service-signed deliveries (the shop trial consent, the shop
-  affiliation decision) verify their own bearer and read the digest-bound body through `SignedJsonBody`; a delivery
-  whose endpoint carried no authorization metadata keeps none on its controller (`ShopTrialDeliveryController`).
+  affiliation decision) verify their own bearer and read the digest-bound body through `SignedJsonBody`, and write
+  their 401 through `CustomerBillingEndpoints.Problem`, not the delegation adapter; a delivery whose endpoint carried
+  no authorization metadata keeps none on its controller (`ShopTrialDeliveryController`,
+  `ShopAffiliationDeliveryController`). The merchant's signed events and shop registrations
+  (`EntitlementMerchantEventsController`, `ShopRegistrationController`) stay `[AllowAnonymous]`: each reads the bounded
+  raw body through `PrivateIntegrationRequest` and verifies the service assertion for the exact path before decoding,
+  then dispatches the decoded body with the verified assertion (`VerifiedServiceAssertion`) and, for an event, the
+  exact signed bytes. Their bare 204, 400, 401, 409 and 503 answers, and the catches that turn a JSON error into 400
+  and a storage failure into 503, stay in the controller around the dispatch.
   Provider-admin actions read their caller through `ProviderSessions` and their own gates; the provider payment,
   refund and billing document actions share `AdminManualPaymentEndpoints.Caller` (the pinned console session header),
   `SessionEnded` and `Respond` (the no-store answer).
@@ -103,7 +112,9 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   registered by a factory (`AuditEvidenceFactory`, `CataloguePublicationOperation`, `CoverageTransferAuthority`,
   `SubscriptionCancellationDetails`, `ClosureProposalViews`, `ClosureMerchantConsent`, the billing document
   validators). An Infrastructure reader a handler needs sits behind an Application port registered from the scoped reader
-  (`IBillingChangeStampReader`).
+  (`IBillingChangeStampReader`, `IEntitlementMerchantEvents`, `IShopRegistrationInbox`, `IRegisteredShopLookup`).
+  A handler whose old call answered null turns it into a catalogue error the controller maps back to the same
+  answer (`ShopRegistrationErrors.Conflict`, a bare 409).
 - **Splitting a handler class**: a plain handler with several operations becomes one handler per message. What the
   operations shared moves, unchanged, to an internal static class first (`CoverageAdminAuthority`,
   `SuspensionImpacts`, `LicenseNoticeProjections`, `AdminRecoveryProofs`, `BootstrapEnrollments`,
@@ -145,7 +156,8 @@ prove it and are never re-recorded for a move. Each route's registration lives i
 The Api unit tests under `Messaging/` and the integration classes `WolverineHandlerGraphTests`,
 `RefusedRequestsNeverDispatchTests`, `AccountStatusFailuresRunOnceTests`, `ValidatedMessageTypesTests`,
 `TwoHostsGeneratedHandlersTests`, `LicensingStartupArgumentsTests`, `ConvertedRouteDiagnosticsTests` and
-`AuditDenialRoutesTests` pin this behaviour.
+`AuditDenialRoutesTests` pin this behaviour. `SignedReceiverSuccessTests` pins the success bytes of every signed call
+the merchant makes to licensing, and of the same request sent again.
 
 ## Surfaces
 

@@ -5,6 +5,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../shared/Intelibill.Shared.Contracts/Intelibill.Shared.Contracts.csproj" />
+    <ProjectReference Include="../../shared/Intelibill.Shared.Security/Intelibill.Shared.Security.csproj" />
     <ProjectReference Include="../Intelibill.Licensing.Domain/Intelibill.Licensing.Domain.csproj" />
   </ItemGroup>
 

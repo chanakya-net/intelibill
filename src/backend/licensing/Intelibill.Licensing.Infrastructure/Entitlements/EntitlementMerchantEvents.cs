@@ -1,6 +1,7 @@
 using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.Coverage;
+using Intelibill.Licensing.Application.Entitlements;
 using Intelibill.Licensing.Infrastructure.Billing;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
@@ -9,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Licensing.Infrastructure.Entitlements;
 
-public sealed class EntitlementMerchantEvents
+public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
 {
     private readonly LicensingDbContext db;
     private readonly TimeProvider clock;
