@@ -41,15 +41,7 @@ public sealed class BootstrapAdminHandler(IBootstrapStore store, IBootstrapSecre
             AuditReason.BootstrapConsumed, id,
             before: new(AuditTarget.Bootstrap, null, AuditState.Prepared, MilestoneAt: state.PreparedAt),
             after: new(AuditTarget.Bootstrap, null, AuditState.Consumed, MilestoneAt: now)));
-        return IssueEnrollment(id, now);
-    }
-
-    private EnrollmentGrant IssueEnrollment(Guid id, DateTimeOffset now)
-    {
-        var credential = secrets.CreateEnrollment();
-        var expiry = now.AddMinutes(15);
-        store.Add(new BootstrapEnrollmentCredential(Guid.NewGuid(), id, credential.Digest, now, expiry));
-        return new EnrollmentGrant(credential, expiry);
+        return BootstrapEnrollments.Issue(store, secrets, id, now);
     }
 
     public Task<ErrorOr<EnrollmentGrant>> ResumeAsync(
@@ -77,7 +69,7 @@ public sealed class BootstrapAdminHandler(IBootstrapStore store, IBootstrapSecre
             await store.RevokeEnrollmentAsync(ownerId, now, token);
             store.Add(audit.Create(BootstrapAuditAction.EnrollmentResumed, now, AuditActor.Enrollment,
                 AuditReason.EnrollmentResumed, ownerId));
-            return IssueEnrollment(ownerId, now);
+            return BootstrapEnrollments.Issue(store, secrets, ownerId, now);
         }, cancellationToken);
 }
 
