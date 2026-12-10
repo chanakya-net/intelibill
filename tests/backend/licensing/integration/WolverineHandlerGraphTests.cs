@@ -21,6 +21,8 @@ public sealed partial class WolverineHandlerGraphTests
         "Intelibill.Licensing.Application.AdminIdentities.ListAdminCapabilitiesQueryHandler",
         "Intelibill.Licensing.Application.AdminIdentities.UpdateAdminCapabilitiesCommandHandler",
         "Intelibill.Licensing.Application.Audit.ReadAdminAuditQueryHandler",
+        "Intelibill.Licensing.Application.Catalogue.RecoverPlanRetirementQueryHandler",
+        "Intelibill.Licensing.Application.Catalogue.RetirePlanVersionCommandHandler",
         "Intelibill.Licensing.Application.Coverage.ReadDevicePermitsQueryHandler",
         "Intelibill.Licensing.Application.Reporting.ReadAccessAttentionQueryHandler",
         "Intelibill.Licensing.Application.Reporting.ReadAccessOverviewQueryHandler",

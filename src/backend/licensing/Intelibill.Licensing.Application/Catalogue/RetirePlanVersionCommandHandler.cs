@@ -4,10 +4,13 @@ using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.Catalogue;
 
-public sealed class RetirePlanHandler(ICatalogueDraftStore drafts, ICataloguePublicationStore store, TimeProvider clock)
+public sealed class RetirePlanVersionCommandHandler(ICatalogueDraftStore drafts, ICataloguePublicationStore store,
+    ApplicationClock clock)
 {
-    public Task<ErrorOr<PlanRetirementView>> HandleAsync(AdminSessionCaller caller, Guid planId, Guid versionId,
-        RetirePlanVersion? request, CancellationToken token) => drafts.InTransactionAsync<PlanRetirementView>(async ct =>
+    public Task<ErrorOr<PlanRetirementView>> Handle(RetirePlanVersionCommand command, CancellationToken token)
+    {
+        var (caller, planId, versionId, request) = command;
+        return drafts.InTransactionAsync<PlanRetirementView>(async ct =>
         {
             if (await AuthorizeAsync(caller, ct) is { } denied) return denied;
             var reason = request?.Reason?.Trim();
@@ -30,7 +33,7 @@ public sealed class RetirePlanHandler(ICatalogueDraftStore drafts, ICataloguePub
             if (plan is null || published?.Id != versionId || published.Revision != request.ExpectedVersion)
                 return CatalogueRetirementErrors.Conflict;
 
-            var now = clock.GetUtcNow();
+            var now = clock.Time.GetUtcNow();
             var evidence = published.Retire(caller.AdminId, request.OperationKey, reason, now);
             drafts.Add(evidence);
             // Only a public plan has an offer, and a retired public plan never keeps it listed.
@@ -42,15 +45,8 @@ public sealed class RetirePlanHandler(ICatalogueDraftStore drafts, ICataloguePub
             }
             return PlanRetirementViews.View(evidence);
         }, token);
-
-    public Task<ErrorOr<PlanRetirementView>> RecoverAsync(AdminSessionCaller caller, Guid key, CancellationToken token) =>
-        drafts.InTransactionAsync<PlanRetirementView>(async ct =>
-        {
-            if (await AuthorizeAsync(caller, ct) is { } denied) return denied;
-            var previous = await store.ReadRetirementAsync(caller.AdminId, key, ct);
-            return previous is null ? CatalogueRetirementErrors.Missing : PlanRetirementViews.View(previous);
-        }, token);
+    }
 
     private Task<Error?> AuthorizeAsync(AdminSessionCaller caller, CancellationToken token) =>
-        CatalogueAuthority.EnterAsync(drafts, caller, clock, token, recentMfa: true);
+        CatalogueAuthority.EnterAsync(drafts, caller, clock.Time, token, recentMfa: true);
 }
