@@ -120,7 +120,6 @@ public sealed class Program
         app.MapAdminLicenseNotices();
         app.MapAdminCoverageReplacementExceptions();
         app.MapAdminCoverageTransfers();
-        app.MapReopenings();
         app.MapAdminManualPayments();
         app.MapAdminPaymentConfirmations();
         app.MapAdminRefundRequests();
