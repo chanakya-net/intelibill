@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Intelibill.Tests.Integration;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
@@ -19,7 +20,7 @@ internal static class WireContractFiles
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    internal static bool Updating => Environment.GetEnvironmentVariable(UpdateVariable) == "1";
+    internal static bool Updating => RouteInventoryRows.UpdateRequested(UpdateVariable);
 
     internal static string PathOf(string relative) => Path.Combine(ProjectPaths.Root, Folder, relative);
 

@@ -1,5 +1,6 @@
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Tests.Integration;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -35,6 +36,9 @@ public sealed class MerchantRouteInventoryTests(PostgreSqlTestFixture fixture)
         "POST /internal/merchant/v1/licensing/notice-recipients",
     ];
 
+    private static readonly SemaphoreSlim RowsGate = new(1, 1);
+    private static IReadOnlyList<RouteInventoryRows.Row>? s_rows;
+
     [Fact]
     public async Task Runtime_routes_match_the_checked_in_inventory()
     {
@@ -64,11 +68,26 @@ public sealed class MerchantRouteInventoryTests(PostgreSqlTestFixture fixture)
         Assert.Equal(SignedReceiverPaths.Order(StringComparer.Ordinal), actual);
     }
 
+    // One host serves every fact: the endpoint table does not change between them.
     private async Task<IReadOnlyList<RouteInventoryRows.Row>> ReadRowsAsync()
+    {
+        await RowsGate.WaitAsync();
+        try
+        {
+            return s_rows ??= await DescribeAsync();
+        }
+        finally
+        {
+            RowsGate.Release();
+        }
+    }
+
+    private async Task<IReadOnlyList<RouteInventoryRows.Row>> DescribeAsync()
     {
         using var factory = new ApiWebApplicationFactory(fixture);
         await factory.InitializeAsync();
-        return RouteInventoryRows.Describe(factory.Services.GetRequiredService<EndpointDataSource>(), Classification);
+        return await RouteInventoryRows.DescribeAsync(factory.Services.GetRequiredService<EndpointDataSource>(),
+            factory.Services.GetRequiredService<IAuthorizationPolicyProvider>(), Classification);
     }
 
     private static string Classification(RouteEndpoint endpoint)

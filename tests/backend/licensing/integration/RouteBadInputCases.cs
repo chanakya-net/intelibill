@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using Intelibill.Tests.Integration;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
 
@@ -28,21 +29,30 @@ internal static class RouteBadInputCases
 
     private static readonly string[] BodyMethods = ["POST", "PUT", "PATCH", "DELETE"];
 
-    internal static IEnumerable<(string Group, JsonObject Case)> Build(EndpointDataSource source) =>
-        source.Endpoints.OfType<RouteEndpoint>()
-            .Select(endpoint => (Endpoint: endpoint, Row: RouteInventoryRows.Describe(endpoint, "-")))
-            .Where(item => item.Row.Kind == "business")
-            .SelectMany(item => item.Row.Methods.Split(',')
-                .SelectMany(method => Build(item.Endpoint, item.Row, method).Select(c => (Group(item.Endpoint), c))));
+    internal static async Task<List<(string Group, JsonObject Case)>> BuildAsync(EndpointDataSource source,
+        IAuthorizationPolicyProvider policies)
+    {
+        var cases = new List<(string, JsonObject)>();
+        foreach (var endpoint in source.Endpoints.OfType<RouteEndpoint>())
+        {
+            var row = await RouteInventoryRows.DescribeAsync(endpoint, policies, "-");
+            if (row.Kind != "business")
+                continue;
+            foreach (var method in row.Methods.Split(','))
+                cases.AddRange(Build(endpoint, row, method).Select(item => (Group(endpoint), item)));
+        }
+
+        return cases;
+    }
 
     internal static string Caller(RouteInventoryRows.Row row)
     {
         if (row.Anonymous != "-" || row.Authorization == "-")
             return Anonymous;
-        if (row.Authorization.Contains("(default)", StringComparison.Ordinal))
+        if (LicensingRouteInventoryTests.IsDelegated(row))
             return MerchantDelegation;
         // Pending MFA enrollment has no reusable caller here, so those routes are exercised without one.
-        return row.Authorization.Contains("Provider", StringComparison.Ordinal) ? ProviderOwner : Anonymous;
+        return row.Authorization.Contains("ProviderSession", StringComparison.Ordinal) ? ProviderOwner : Anonymous;
     }
 
     private static IEnumerable<JsonObject> Build(RouteEndpoint endpoint, RouteInventoryRows.Row row, string method)

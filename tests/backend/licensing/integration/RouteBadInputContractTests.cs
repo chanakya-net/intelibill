@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -102,7 +103,9 @@ public sealed class RouteBadInputContractTests(LicensingPostgreSqlFixture databa
         foreach (var stale in WireContractFiles.List(Folder))
             File.Delete(WireContractFiles.PathOf(stale));
         await using var probe = await StartAsync();
-        var groups = RouteBadInputCases.Build(probe.Api.Services.GetRequiredService<EndpointDataSource>())
+        var built = await RouteBadInputCases.BuildAsync(probe.Api.Services.GetRequiredService<EndpointDataSource>(),
+            probe.Api.Services.GetRequiredService<IAuthorizationPolicyProvider>());
+        var groups = built
             .GroupBy(item => item.Group, StringComparer.Ordinal)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
             .Select(group => (group.Key, group.Select(item => item.Case)

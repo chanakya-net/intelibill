@@ -1,6 +1,6 @@
 using Intelibill.Tests.Integration;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.AspNetCore.Routing.Patterns;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -37,7 +37,9 @@ public sealed class LicensingRouteInventoryTests(LicensingPostgreSqlFixture data
     ];
 
     private const string DelegatedPrefix = "/internal/licensing/v1/customer/";
-    private const string DelegatedAuthorization = "policies=(default)";
+    internal const string DelegationScheme = "MerchantBillingDelegation";
+    private static readonly SemaphoreSlim RowsGate = new(1, 1);
+    private static IReadOnlyList<RouteInventoryRows.Row>? s_rows;
 
     [Fact]
     public async Task Runtime_routes_match_the_checked_in_inventory()
@@ -63,11 +65,11 @@ public sealed class LicensingRouteInventoryTests(LicensingPostgreSqlFixture data
         var rows = await ReadRowsAsync();
 
         var internalRows = rows.Where(row => row.Path.StartsWith("/internal/", StringComparison.Ordinal)).ToArray();
-        var signedService = internalRows.Where(row => row.Authorization != DelegatedAuthorization)
+        var signedService = internalRows.Where(row => !IsDelegated(row))
             .SelectMany(row => row.Methods.Split(',').Select(method => method + " " + row.Path))
             .Order(StringComparer.Ordinal).ToArray();
         Assert.Equal(SignedServicePaths.Order(StringComparer.Ordinal), signedService);
-        Assert.All(internalRows.Where(row => row.Authorization == DelegatedAuthorization),
+        Assert.All(internalRows.Where(IsDelegated),
             row => Assert.StartsWith(DelegatedPrefix, row.Path, StringComparison.Ordinal));
     }
 
@@ -81,20 +83,11 @@ public sealed class LicensingRouteInventoryTests(LicensingPostgreSqlFixture data
             .Select(row => row.ToString()));
     }
 
-    [Theory]
-    [InlineData("/api/admin/accounts/{account:guid}/status", "api/admin/accounts/{account:guid}/status")]
-    [InlineData("/api/payments/webhooks/{provider}", "api/payments/webhooks/{provider}")]
-    [InlineData("/x/{page:int}/{name?}", "x/{page:int}/{name?}")]
-    public void Minimal_and_attribute_route_templates_render_the_same_path(string minimal, string attribute) =>
-        Assert.Equal(
-            RouteInventoryRows.CanonicalPath(RoutePatternFactory.Parse(minimal)),
-            RouteInventoryRows.CanonicalPath(RoutePatternFactory.Parse(attribute)));
-
     [Fact]
     public void Inventory_comparison_detects_added_removed_and_changed_rows()
     {
         const string known = "business\tGET\t/a\t-\tanonymous\t-\t-\t-";
-        const string changed = "business\tGET\t/a\tpolicies=X\t-\t-\t-\t-";
+        const string changed = "business\tGET\t/a\tschemes=X;requirements=authenticated\t-\t-\t-\t-";
         const string added = "business\tPOST\t/b\t-\tanonymous\t-\t-\t-";
 
         Assert.Empty(RouteInventoryRows.Compare([known], [known]));
@@ -103,13 +96,40 @@ public sealed class LicensingRouteInventoryTests(LicensingPostgreSqlFixture data
         Assert.NotEmpty(RouteInventoryRows.Compare([known], [changed]));
     }
 
+    [Fact]
+    public void Duplicate_check_catches_verb_wildcards_and_renamed_parameters()
+    {
+        RouteInventoryRows.Row Row(string methods, string path) => new("business", methods, path, "-", "-", "-", "-", "-");
+
+        Assert.Single(RouteInventoryRows.Duplicates([Row("GET", "/a/{id:guid}"), Row("GET", "/a/{key}")]));
+        Assert.Single(RouteInventoryRows.Duplicates([Row("*", "/a/{id}"), Row("POST", "/a/{id}")]));
+        Assert.Empty(RouteInventoryRows.Duplicates([Row("GET", "/a/{id}"), Row("POST", "/a/{id}"), Row("GET", "/a/list")]));
+    }
+
+    internal static bool IsDelegated(RouteInventoryRows.Row row) =>
+        row.Authorization.StartsWith($"schemes={DelegationScheme};", StringComparison.Ordinal);
+
+    // One host serves every fact: the endpoint table does not change between them.
     internal async Task<IReadOnlyList<RouteInventoryRows.Row>> ReadRowsAsync()
+    {
+        await RowsGate.WaitAsync();
+        try
+        {
+            return s_rows ??= await DescribeAsync();
+        }
+        finally
+        {
+            RowsGate.Release();
+        }
+    }
+
+    private async Task<IReadOnlyList<RouteInventoryRows.Row>> DescribeAsync()
     {
         var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync();
         var settings = MfaEnrollmentTests.SignInMfaSettings();
         settings["AdminSessions:SigningKey"] = Convert.ToBase64String(new byte[32]);
         await using var api = new LicensingApiFactory(runtime, settings: settings);
-        using var client = api.CreateClient();
-        return RouteInventoryRows.Describe(api.Services.GetRequiredService<EndpointDataSource>(), _ => "-");
+        return await RouteInventoryRows.DescribeAsync(api.Services.GetRequiredService<EndpointDataSource>(),
+            api.Services.GetRequiredService<IAuthorizationPolicyProvider>(), _ => "-");
     }
 }
