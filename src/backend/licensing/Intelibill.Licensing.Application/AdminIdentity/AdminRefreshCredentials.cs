@@ -7,7 +7,10 @@ namespace Intelibill.Licensing.Application.AdminIdentities;
 /// A live session plus the one refresh credential the browser now holds for it. The raw credential
 /// exists only here and in the response cookie; storage keeps its digest.
 /// </summary>
-public sealed record AdminSessionGrant(AdminSession Session, string RefreshCredential, DateTimeOffset AccessIssuedAt);
+public sealed record AdminSessionGrant(AdminSession Session, string RefreshCredential, DateTimeOffset AccessIssuedAt)
+{
+    public override string ToString() => nameof(AdminSessionGrant);
+}
 
 public interface IAdminRefreshCredentials
 {

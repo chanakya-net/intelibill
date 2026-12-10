@@ -6,6 +6,8 @@ public sealed record ReviewReopeningCommand(string? Reason, bool OwnerConsentCon
     Guid OwnerConsentUserId, DateTimeOffset OwnerConsentAt, string? OwnerConsentEvidence,
     long ExpectedVersion, string? ImpactDigest, Guid OperationKey)
 {
+    public override string ToString() => nameof(ReviewReopeningCommand);
+
     internal bool IsValid() => ExpectedVersion > 0 && OperationKey != Guid.Empty &&
         EntitlementSnapshotsV1.IsDigest(ImpactDigest) && Text(Reason, 1000) && OwnerConsentConfirmed &&
         Text(OwnerConsentReference, 120) && Text(OwnerConsentEvidence, 2000);

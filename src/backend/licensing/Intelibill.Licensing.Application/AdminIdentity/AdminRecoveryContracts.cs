@@ -57,7 +57,10 @@ public enum RecoveryCodeUse
 public sealed record AdminRecoveryReview(string? Email, string? Reason, string? Verification,
     string? EvidenceReference, bool? Confirmed);
 
-public sealed record IssuedRecoveryReset(Guid RecoveryId, string ResetToken, DateTimeOffset ExpiresAt);
+public sealed record IssuedRecoveryReset(Guid RecoveryId, string ResetToken, DateTimeOffset ExpiresAt)
+{
+    public override string ToString() => nameof(IssuedRecoveryReset);
+}
 
 public static partial class AdminRecoveryRules
 {

@@ -5,7 +5,10 @@ using Intelibill.Shared.Contracts.V1;
 namespace Intelibill.Licensing.Application.Payments;
 
 public sealed record ReviewPaymentCommand(Guid OperationKey, long ExpectedVersion, string Action, string Reason, string Evidence,
-    string? SourceHash = null);
+    string? SourceHash = null)
+{
+    public override string ToString() => nameof(ReviewPaymentCommand);
+}
 
 public sealed record PaymentReviewDecision(Guid CaseId, Guid OperationKey, long Version, string Action, string Disposition,
     Guid AdminId, DateTimeOffset DecidedAt, DateTimeOffset MfaVerifiedAt, string Reason, string Evidence, Guid? TermId);

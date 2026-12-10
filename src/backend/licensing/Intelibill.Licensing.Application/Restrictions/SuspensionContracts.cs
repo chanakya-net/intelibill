@@ -11,7 +11,10 @@ public sealed record SuspensionSelection(string? Scope, Guid? ShopId)
 
 public sealed record SuspendAccessCommand(string? Scope, Guid? ShopId, string? Mode, DateTimeOffset? EffectiveAt,
     string? CustomerExplanation, string? InternalReason, string? ReviewReference, long? ExpectedVersion,
-    string? ImpactDigest, Guid OperationKey);
+    string? ImpactDigest, Guid OperationKey)
+{
+    public override string ToString() => nameof(SuspendAccessCommand);
+}
 
 public sealed record SuspensionShop(Guid ShopId, string ShopName, Guid AffiliationId, string? CoverageMode);
 public sealed record SuspensionImpact(Guid AccountId, string AccountName, SuspensionSelection Selection,
@@ -27,7 +30,10 @@ public sealed record SuspensionStatus(Guid Id, Guid AccountId, Guid? ShopId, lon
     DateTimeOffset EffectiveAt, string CustomerExplanation, DateTimeOffset RecordedAt, string Propagation,
     IReadOnlyList<SuspensionDelivery> Shops, SuspensionReleaseStatus? Release = null);
 
-public sealed record ReleaseSuspensionCommand(string? Reason, long? ExpectedVersion, string? ImpactDigest, Guid OperationKey);
+public sealed record ReleaseSuspensionCommand(string? Reason, long? ExpectedVersion, string? ImpactDigest, Guid OperationKey)
+{
+    public override string ToString() => nameof(ReleaseSuspensionCommand);
+}
 
 public sealed record ReleaseShopImpact(Guid ShopId, string ShopName, Guid AffiliationId, string State, Guid? TermId,
     string? Basis, DateTimeOffset? StartsAt, DateTimeOffset? PaidThrough, DateTimeOffset? GraceEndsAt,
