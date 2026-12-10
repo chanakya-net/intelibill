@@ -1,7 +1,9 @@
+using ErrorOr;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Billing;
 
@@ -12,7 +14,7 @@ namespace Intelibill.Licensing.Api.Billing;
 /// </summary>
 [Route(MerchantBillingDelegationV1.AccountsPath + "/{account:guid}")]
 [Authorize(Policy = CustomerBillingEndpoints.DelegationPolicy)]
-public sealed class CustomerCoverageSlotController(AssignUnusedCoverageSlotHandler handler) : ControllerBase
+public sealed class CustomerCoverageSlotController(IMessageBus bus) : ControllerBase
 {
     private const string Slots = "subscriptions/{term:guid}/slot-assignments";
     private const int RequestBodyBytes = 1024;
@@ -24,10 +26,11 @@ public sealed class CustomerCoverageSlotController(AssignUnusedCoverageSlotHandl
         var proof = MerchantDelegationRequest.Bind(HttpContext, account, CoverageSlotsV1.Request, HttpMethods.Post,
             CoverageSlotsV1.Path(account, term));
         if (proof is null || await MerchantDelegationRequest.ReadBoundBodyAsync<AssignUnusedCoverageSlotV1>(
-                Request, proof, RequestBodyBytes, ct) is not { } command)
+                Request, proof, RequestBodyBytes, ct) is not { } body)
             return MerchantDelegationRequest.Invalid(HttpContext);
 
-        return MerchantDelegationRequest.Respond(HttpContext, await handler.RequestAsync(proof, account, term, command, ct));
+        var command = new AssignCoverageSlotCommand(proof, account, term, body);
+        return MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageSlotAssignmentV1>>(command, ct));
     }
 
     /// <summary>The first page; a page number in the query binds as it did, and the proof then refuses the query.</summary>
@@ -46,8 +49,8 @@ public sealed class CustomerCoverageSlotController(AssignUnusedCoverageSlotHandl
             $"{CoverageSlotsV1.Path(account, term)}/operations/{key:D}");
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext,
-                await handler.RecoverAsync(proof, account, term, key, HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageSlotAssignmentV1>>(
+                new RecoverCoverageSlotAssignmentQuery(proof, account, term, key), HttpContext.RequestAborted));
     }
 
     [HttpGet("slot-assignments/{shop:guid}/{assignment:guid}/owner")]
@@ -57,8 +60,8 @@ public sealed class CustomerCoverageSlotController(AssignUnusedCoverageSlotHandl
             CoverageSlotsV1.OwnerPath(account, shop, assignment));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext,
-                await handler.OwnerAsync(proof, account, shop, assignment, HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageSlotAssignmentV1>>(
+                new ReadCoverageSlotForOwnerQuery(proof, account, shop, assignment), HttpContext.RequestAborted));
     }
 
     private async Task<IResult> ReadSlotsAsync(Guid account, Guid term, int page)
@@ -67,7 +70,7 @@ public sealed class CustomerCoverageSlotController(AssignUnusedCoverageSlotHandl
             CoverageSlotsV1.ReadPath(account, term, page));
         return proof is null
             ? MerchantDelegationRequest.Invalid(HttpContext)
-            : MerchantDelegationRequest.Respond(HttpContext,
-                await handler.ReadAsync(proof, account, term, page, HttpContext.RequestAborted));
+            : MerchantDelegationRequest.Respond(HttpContext, await bus.InvokeAsync<ErrorOr<CoverageSlotTermV1>>(
+                new ReadCoverageSlotsQuery(proof, account, term, page), HttpContext.RequestAborted));
     }
 }

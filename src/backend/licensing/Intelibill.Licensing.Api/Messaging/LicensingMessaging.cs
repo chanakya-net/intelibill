@@ -136,6 +136,10 @@ internal static class LicensingMessaging
         typeof(ApplyShopTrialConsentCommandHandler),
         typeof(ReadCustomerShopStatusQueryHandler),
         typeof(ReadCustomerAccountStatusQueryHandler),
+        typeof(AssignCoverageSlotCommandHandler),
+        typeof(ReadCoverageSlotsQueryHandler),
+        typeof(RecoverCoverageSlotAssignmentQueryHandler),
+        typeof(ReadCoverageSlotForOwnerQueryHandler),
     ];
 
     /// <summary>
