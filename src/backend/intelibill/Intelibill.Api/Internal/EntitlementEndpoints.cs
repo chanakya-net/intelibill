@@ -19,8 +19,6 @@ internal static class EntitlementEndpoints
             endpoints.MapPost(path, (HttpContext context, MerchantEntitlementTransport transport, ICapacityReservationReceiver receiver) =>
                 CapacityAsync(context, transport, receiver, phase, path)).AllowAnonymous()
                 .WithMetadata(new LicenceActionAttribute(LicenceAction.InternalService));
-        endpoints.MapPost(ReductionTransportV1.ObservePath, ObserveReductionAsync).AllowAnonymous()
-            .WithMetadata(new LicenceActionAttribute(LicenceAction.InternalService));
         endpoints.MapPost(ReductionTransportV1.ManifestPath, ReductionManifestAsync).AllowAnonymous()
             .WithMetadata(new LicenceActionAttribute(LicenceAction.InternalService));
         foreach (var (phase, path) in new[] { (ReductionTransportV1.ReserveKind, ReductionTransportV1.ReservePath),
@@ -38,8 +36,6 @@ internal static class EntitlementEndpoints
         endpoints.MapPost(CoverageTransferApprovalsV1.CommandPath, TransferAsync).AllowAnonymous()
             .WithMetadata(new LicenceActionAttribute(LicenceAction.InternalService));
         endpoints.MapPost(EntitlementSnapshotsV1.SnapshotPath, ApplyAsync).AllowAnonymous()
-            .WithMetadata(new LicenceActionAttribute(LicenceAction.InternalService));
-        endpoints.MapPost(ShopClosuresV1.ValidationPath, ValidateClosureAsync).AllowAnonymous()
             .WithMetadata(new LicenceActionAttribute(LicenceAction.InternalService));
     }
 
@@ -59,33 +55,6 @@ internal static class EntitlementEndpoints
                 ErrorType.Conflict when result.FirstError.Code != LicenceErrors.BusyCode => Results.Conflict(),
                 _ => Results.StatusCode(503),
             };
-        }
-        catch (JsonException) { return Results.BadRequest(); }
-        catch (NpgsqlException) { return Results.StatusCode(503); }
-    }
-
-    private static async Task<IResult> ObserveReductionAsync(HttpContext context, MerchantEntitlementTransport transport,
-        IReductionReservationReceiver receiver)
-    {
-        var path = ReductionTransportV1.ObservePath;
-        var ct = context.RequestAborted;
-        if (await PrivateIntegrationRequest.ReadAsync(context, path, ReductionTransportV1.BodyLimit) is not { } request ||
-            transport.Verify(request.Token, request.Body, path) is not { } proof)
-            return Results.Unauthorized();
-        try
-        {
-            var input = JsonSerializer.Deserialize<ReductionObservationRequestV1>(request.Body, EntitlementSnapshotsV1.Json);
-            if (input?.IsValid() != true) return Results.BadRequest();
-            var result = await receiver.ObserveAsync(input, proof, ct);
-            if (result.IsError)
-                return result.FirstError.Type == ErrorType.Unauthorized ? Results.Unauthorized() : Results.StatusCode(503);
-            var bytes = JsonSerializer.SerializeToUtf8Bytes(result.Value, EntitlementSnapshotsV1.Json);
-            if (bytes.Length > ReductionTransportV1.BodyLimit ||
-                await transport.SignReductionObservationAsync(bytes, ct) is not { } signature)
-                return Results.StatusCode(503);
-            context.Response.Headers.CacheControl = "no-store";
-            context.Response.Headers[ReductionTransportV1.ProofHeader] = signature;
-            return Results.Bytes(bytes, "application/json");
         }
         catch (JsonException) { return Results.BadRequest(); }
         catch (NpgsqlException) { return Results.StatusCode(503); }
@@ -164,37 +133,6 @@ internal static class EntitlementEndpoints
             ErrorType.Conflict when result.FirstError.Code != LicenceErrors.BusyCode => Results.Conflict(),
             _ => Results.StatusCode(503),
         };
-
-    private static async Task<IResult> ValidateClosureAsync(HttpContext context, MerchantEntitlementTransport transport,
-        IMerchantClosureValidationReceiver consents)
-    {
-        var path = ShopClosuresV1.ValidationPath;
-        var ct = context.RequestAborted;
-        if (await PrivateIntegrationRequest.ReadAsync(context, path, ShopClosuresV1.BodyLimit) is not { } request ||
-            transport.Verify(request.Token, request.Body, path) is not { } proof)
-            return Results.Unauthorized();
-        try
-        {
-            var input = JsonSerializer.Deserialize<ClosureValidationV1>(request.Body, EntitlementSnapshotsV1.Json);
-            if (input is null) return Results.BadRequest();
-            var validated = await consents.ValidateAsync(input, proof, ct);
-            if (validated.IsError)
-                return validated.FirstError.Code == ShopClosuresV1.ReviewChangedCode
-                    ? Results.Problem(statusCode: 409, extensions: new Dictionary<string, object?>
-                        { ["code"] = ShopClosuresV1.ReviewChangedCode })
-                    : Results.StatusCode(503);
-            var bytes = JsonSerializer.SerializeToUtf8Bytes(validated.Value, EntitlementSnapshotsV1.Json);
-            var signature = await transport.SignClosureValidationAsync(bytes, ct);
-            if (signature is null) return Results.StatusCode(503);
-            context.Response.Headers.CacheControl = "no-store";
-            context.Response.Headers[ShopClosuresV1.ProofHeader] = signature;
-            return Results.Bytes(bytes, "application/json");
-        }
-        catch (JsonException)
-        {
-            return Results.BadRequest();
-        }
-    }
 
     private static async Task<IResult> ApplyAsync(HttpContext context, MerchantEntitlementTransport transport,
         EntitlementProjectionStore projection, LicenceAuthorityNotifications notifications)
