@@ -8,7 +8,11 @@ using Microsoft.AspNetCore.WebUtilities;
 
 namespace Intelibill.Licensing.Api.AdminIdentities;
 
-internal sealed class AdminSignInHttp(IAdminInvitationStore provider, IHostEnvironment environment,
+/// <summary>
+/// The provider console's origin, CSRF and cookie rules. Public only so a controller can take it in its constructor;
+/// every member stays internal.
+/// </summary>
+public sealed class AdminSignInHttp(IAdminInvitationStore provider, IHostEnvironment environment,
     IDataProtectionProvider protection)
 {
     internal const string CsrfHeader = "X-Admin-CSRF";
