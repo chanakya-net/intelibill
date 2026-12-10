@@ -4,7 +4,6 @@ using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Licensing.Application.Status;
-using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Reporting;
@@ -50,7 +49,7 @@ public sealed class BillingLookupQuery(ISubscriptionStatusStore store, IBillingD
             var membership = await accounts.FindAsync(account, proof.ActorId, token);
             if (membership is null) return CheckoutOrderErrors.Missing;
             var scope = new BillingLookupScope("orders", "history", account, proof.ActorId, input.SessionId, false, (int)membership.Role);
-            return await PageAsync(scope, input.Request, token);
+            return await BillingLookupPages.ReadAsync(reader, cursors, clock, scope, input.Request, token);
         }, ct);
 
     public Task<ErrorOr<BillingLookupPageV1>> ProviderAsync(AdminSessionCaller caller, string kind, Guid? account,
@@ -61,11 +60,11 @@ public sealed class BillingLookupQuery(ISubscriptionStatusStore store, IBillingD
             return grant.Errors;
         if (request is null)
             return ReportingErrors.InvalidPage;
-        var allowed = Required(request.Purpose);
+        var allowed = BillingLookupPages.Required(request.Purpose);
         if ((allowed & grant.Value.Capabilities) == 0)
             return ReportingErrors.Denied;
         var scope = new BillingLookupScope(kind, request.Purpose!, account, caller.AdminId, caller.SessionId, true, (int)grant.Value.Capabilities);
-        var page = await PageAsync(scope, request, token);
+        var page = await BillingLookupPages.ReadAsync(reader, cursors, clock, scope, request, token);
         return sessionClock.GetUtcNow() < grant.Value.Deadline ? page : AdminRefreshErrors.SessionEnded;
     }, ct);
 
@@ -77,7 +76,7 @@ public sealed class BillingLookupQuery(ISubscriptionStatusStore store, IBillingD
             return grant.Errors;
         if (request is null)
             return ReportingErrors.InvalidPage;
-        if ((Required(request.Purpose) & grant.Value.Capabilities) == 0)
+        if ((BillingLookupPages.Required(request.Purpose) & grant.Value.Capabilities) == 0)
             return ReportingErrors.Denied;
         if (request.Targets is not { Length: <= 100 } targets ||
             targets.Any(row => row is null || row.AccountId == Guid.Empty || row.OrderId == Guid.Empty))
@@ -85,42 +84,6 @@ public sealed class BillingLookupQuery(ISubscriptionStatusStore store, IBillingD
         var items = await reader.DescriptorsAsync(caller, request, clock.Time.GetUtcNow(), token);
         return sessionClock.GetUtcNow() < grant.Value.Deadline ? new BillingDescriptorPage(items) : AdminRefreshErrors.SessionEnded;
     }, ct);
-
-    private async Task<ErrorOr<BillingLookupPageV1>> PageAsync(BillingLookupScope scope, BillingLookupRequestV1 request,
-        CancellationToken ct)
-    {
-        if (!request.IsValid())
-            return scope.Provider ? ReportingErrors.InvalidPage : CheckoutOrderErrors.Invalid;
-        request = request with { Query = request.Query?.Trim() ?? "", Purpose = scope.Purpose };
-        var kind = "billing-lookup-" + scope.Kind;
-        var account = scope.Account ?? Guid.Empty;
-        var fingerprint = CheckoutOrdersV1.Digest(scope, request with { After = null });
-        var decoded = ReportingCursor.Decode(cursors, request.After, kind, account, null);
-        if (decoded.IsError || decoded.Value is { } prior && prior.Fingerprint != fingerprint)
-            return scope.Provider ? ReportingErrors.InvalidPage : CheckoutOrderErrors.Invalid;
-        var at = clock.Time.GetUtcNow();
-        var rows = await reader.PageAsync(scope, request, decoded.Value, at, ct);
-        var items = rows.Take(BillingLookupsV1.PageSize).ToArray();
-        var last = items.LastOrDefault();
-        var next = rows.Count > items.Length && last is not null
-            ? new ReportingCursor(1, kind, account, null, [], fingerprint, last.Id, LastAt: last.CreatedAt, LastKey: last.Name)
-                .Encode(cursors)
-            : null;
-        return new BillingLookupPageV1(scope.Account, items, next);
-    }
-
-    private static AdminCapability Required(string? purpose) => purpose switch
-    {
-        "manual-payment" or "documents" or "refund" or "finance-attention" or "money-report" => AdminCapability.Billing,
-        "trial-extension" or "complimentary-grant" or "reopening" or "coverage-review" or "service-restoration"
-            => AdminCapability.LicensingManager,
-        "suspension" => AdminCapability.SecurityAdministrator | AdminCapability.Support,
-        "account-status" => AdminCapability.Billing | AdminCapability.Support | AdminCapability.LicensingManager,
-        "device-permits" => AdminCapability.SecurityAdministrator | AdminCapability.Support | AdminCapability.LicensingManager,
-        "timeline" or "access-attention" => AdminCapability.Billing | AdminCapability.Support |
-            AdminCapability.LicensingManager | AdminCapability.SecurityAdministrator,
-        _ => AdminCapability.None,
-    };
 }
 
 public sealed record BillingLookupClock(TimeProvider Time);
