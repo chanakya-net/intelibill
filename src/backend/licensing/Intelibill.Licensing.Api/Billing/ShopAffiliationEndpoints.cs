@@ -1,9 +1,7 @@
-using ErrorOr;
-using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http.Features;
+using static Intelibill.Licensing.Api.Billing.MerchantDelegationRequest;
 
 namespace Intelibill.Licensing.Api.Billing;
 
@@ -39,22 +37,4 @@ internal static class ShopAffiliationEndpoints
         var proof = ReadProof(context, null, ShopAffiliationsV1.OwnerRead, "GET", ShopAffiliationsV1.OwnerPath(account, shop, request));
         return proof is null ? Invalid(context) : Respond(context, await handlers.ReadForOwnerAsync(proof, account, shop, request, ct));
     }
-
-    internal static VerifiedBillingDelegation? ReadProof(HttpContext context, Guid? account, string action, string method, string path)
-    {
-        var proof = context.Features.Get<VerifiedBillingDelegation>();
-        var request = context.Request;
-        if (proof is null || proof.AccountId != account || !MerchantDelegationRequest.MatchesBinding(request, proof, action, method, path))
-            return null;
-
-        return method != "GET" || (proof.BodySha256 == MerchantBillingDelegationV1.EmptyBodySha256 &&
-            context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody != true && request.ContentLength is null or 0 &&
-            !request.Headers.ContainsKey("Transfer-Encoding")) ? proof : null;
-    }
-
-    internal static IResult Invalid(HttpContext context) =>
-        CustomerBillingEndpoints.Problem(context, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
-
-    internal static IResult Respond<T>(HttpContext context, ErrorOr<T> result, int status = StatusCodes.Status200OK) =>
-        result.IsError ? CustomerBillingEndpoints.Failure(context, result.FirstError) : Results.Json(result.Value, statusCode: status);
 }

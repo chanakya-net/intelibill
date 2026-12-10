@@ -1,3 +1,4 @@
+using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Http.Features;
@@ -48,6 +49,13 @@ internal static class MerchantDelegationRequest
     internal static VerifiedBillingDelegation? ReadProof(HttpContext context, Guid? account, string action, string path) =>
         BindEmpty(context, account, action, HttpMethods.Get, path);
 
+    /// <summary><see cref="BindEmpty"/> for a GET, <see cref="Bind"/> for any other method, which reads its body next.</summary>
+    internal static VerifiedBillingDelegation? ReadProof(HttpContext context, Guid? account, string action, string method,
+        string path) =>
+        method == HttpMethods.Get
+            ? BindEmpty(context, account, action, method, path)
+            : Bind(context, account, action, method, path);
+
     /// <summary>The request has no body and announces none.</summary>
     internal static bool HasNoBody(HttpContext context) =>
         context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody != true
@@ -57,6 +65,12 @@ internal static class MerchantDelegationRequest
     /// <summary>The answer to a request its verified assertion does not describe.</summary>
     internal static IResult Invalid(HttpContext context) =>
         CustomerBillingEndpoints.Problem(context, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);
+
+    /// <summary>A handler's answer: its value as JSON with <paramref name="status"/>, or its first error.</summary>
+    internal static IResult Respond<T>(HttpContext context, ErrorOr<T> result, int status = StatusCodes.Status200OK) =>
+        result.IsError
+            ? CustomerBillingEndpoints.Failure(context, result.FirstError)
+            : Results.Json(result.Value, statusCode: status);
 
     /// <summary>The bounded JSON body whose exact bytes the delegation's digest names, or null.</summary>
     internal static async Task<T?> ReadBoundBodyAsync<T>(HttpRequest request,

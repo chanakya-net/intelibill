@@ -1,7 +1,7 @@
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
-using static Intelibill.Licensing.Api.Billing.ShopAffiliationEndpoints;
+using static Intelibill.Licensing.Api.Billing.MerchantDelegationRequest;
 
 namespace Intelibill.Licensing.Api.Billing;
 
