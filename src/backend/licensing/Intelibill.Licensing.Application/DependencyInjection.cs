@@ -16,7 +16,7 @@ public static class DependencyInjection
         // scope, shared with the stores) instead of Wolverine constructing a second instance itself.
         services.AddScoped(_ => new AuditEvidenceFactory());
         services.AddScoped(provider => new AdminCredentialSecrets(provider.GetRequiredService<IBootstrapSecrets>()));
-        services.AddScoped<PrepareBootstrapAdminHandler>();
+        services.AddScoped<PrepareBootstrapAdminOperation>();
         services.AddScoped(provider => new AdminInvitationMail(provider.GetRequiredService<IAdminInvitationMailer>()));
         return services;
     }

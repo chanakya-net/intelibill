@@ -49,7 +49,7 @@ public sealed partial class AdminInvitationTests(LicensingPostgreSqlFixture data
         await using (var preparer = new LicensingApiFactory(migrator, clock: clock))
         await using (var scope = preparer.Services.CreateAsyncScope())
         {
-            var proof = await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminHandler>()
+            var proof = await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminOperation>()
                 .PrepareAsync("fixture.owner@example.test", "AdminInvitation-fixture-attestation", Origin, false, CancellationToken.None);
             var owner = await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync<ErrorOr<EnrollmentGrant>>(
                 new ConsumeBootstrapProofCommand(proof.Value.Value, NewPassword(), Origin), CancellationToken.None);

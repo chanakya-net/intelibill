@@ -80,7 +80,7 @@ public sealed partial class ProviderIdentityContractTests(LicensingPostgreSqlFix
     private static async Task<string> PrepareAsync(LicensingApiFactory api)
     {
         await using var scope = api.Services.CreateAsyncScope();
-        var proof = await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminHandler>()
+        var proof = await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminOperation>()
             .PrepareAsync(OwnerEmail, "ProviderIdentity-fixture", SessionRefreshCookieBrowser.Origin, false, CancellationToken.None);
         Assert.False(proof.IsError);
         return proof.Value.Value;

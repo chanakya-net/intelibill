@@ -97,7 +97,7 @@ public sealed partial class OwnerBootstrapTests
             { Username = LicensingPostgreSqlFixture.MigratorRole };
         await using var preparer = new LicensingApiFactory(settings, clock: clock ?? new TestClock());
         await using var scope = preparer.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminHandler>()
+        return await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminOperation>()
             .PrepareAsync(Email, "OwnerBootstrap-fixture-attestation", Origin, false, CancellationToken.None);
     }
 
