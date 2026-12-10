@@ -1,9 +1,11 @@
+using ErrorOr;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Restrictions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Restrictions;
 
@@ -14,7 +16,7 @@ namespace Intelibill.Licensing.Api.Restrictions;
 /// </summary>
 [Route("api/admin/accounts/{account:guid}/closures/{closure:guid}/shops/{shop:guid}/reopening")]
 [Authorize(Policy = ProviderSessions.DevicePolicy)]
-public sealed class ReopeningController(AdminSignInHttp http, ReviewReopeningHandler handler) : ControllerBase
+public sealed class ReopeningController(IMessageBus bus, AdminSignInHttp http) : ControllerBase
 {
     private const int MaxRequestBytes = 16 * 1024;
 
@@ -26,7 +28,8 @@ public sealed class ReopeningController(AdminSignInHttp http, ReviewReopeningHan
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!))
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        var result = await handler.PreviewAsync(body.Caller!, account, closure, shop, HttpContext.RequestAborted);
+        var command = new PreviewReopeningCommand(body.Caller!, account, closure, shop);
+        var result = await bus.InvokeAsync<ErrorOr<ReopeningImpact>>(command, HttpContext.RequestAborted);
         if (result.IsError) return CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError);
         Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value);
@@ -40,7 +43,9 @@ public sealed class ReopeningController(AdminSignInHttp http, ReviewReopeningHan
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!))
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        var result = await handler.ReviewAsync(body.Caller!, account, closure, shop, body.Value, CancellationToken.None);
+        var command = new ConfirmReopeningCommand(body.Caller!, account, closure, shop, body.Value);
+        // The review ran to completion behind Minimal API whatever the client did: it still ignores the request token.
+        var result = await bus.InvokeAsync<ErrorOr<ReopeningOutcome>>(command, CancellationToken.None);
         if (result.IsError) return CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError);
         Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value.Decision, statusCode: result.Value.Created ? 201 : 200);

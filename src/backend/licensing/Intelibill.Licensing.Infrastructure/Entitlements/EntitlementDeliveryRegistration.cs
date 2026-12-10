@@ -1,7 +1,6 @@
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Licensing.Infrastructure.Restrictions;
-using Intelibill.Licensing.Infrastructure.Status;
 using Intelibill.Licensing.Application.Entitlements;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -22,11 +21,6 @@ internal static class EntitlementDeliveryRegistration
         services.AddScoped<IClosureStore, ClosureStore>();
         services.AddScoped<IMerchantClosureValidation, MerchantClosureValidation>();
         services.AddScoped<CloseShopHandler>();
-        services.AddScoped(provider => new ReviewReopeningHandler(provider.GetRequiredService<IClosureStore>(),
-            provider.GetRequiredService<ISuspensionStore>(), provider.GetRequiredService<ISubscriptionAccessFactsReader>(),
-            provider.GetRequiredService<ISubscriptionStatusStore>(),
-            provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
-            provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<IMerchantClosureValidation>()));
         services.AddScoped<IEntitlementPublisher>(provider => provider.GetRequiredService<EntitlementPublisher>());
         services.AddSingleton(provider => new LicensingVaultSigningKeys(provider.GetRequiredService<TimeProvider>()));
         services.AddScoped<LicensingEntitlementTransport>();

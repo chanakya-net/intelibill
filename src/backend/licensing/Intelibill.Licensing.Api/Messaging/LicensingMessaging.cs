@@ -68,6 +68,8 @@ internal static class LicensingMessaging
         typeof(ReadSuspensionQueryHandler),
         typeof(PreviewSuspensionReleaseCommandHandler),
         typeof(ConfirmSuspensionReleaseCommandHandler),
+        typeof(PreviewReopeningCommandHandler),
+        typeof(ConfirmReopeningCommandHandler),
         typeof(RecoverPlanRetirementQueryHandler),
     ];
 
