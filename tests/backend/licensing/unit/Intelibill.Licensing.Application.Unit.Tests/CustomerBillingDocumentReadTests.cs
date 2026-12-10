@@ -5,10 +5,10 @@ using Intelibill.Shared.Contracts.V1;
 namespace Intelibill.Licensing.Application.Unit.Tests;
 
 /// <summary>
-/// The document read handler against fake ports, so refusals are proven without PostgreSQL. Database-backed reads
-/// stay in the licensing integration tests.
+/// The customer billing document list and content read handlers against fake ports, so refusals are proven without
+/// PostgreSQL. Database-backed reads stay in the licensing integration tests.
 /// </summary>
-public sealed class ReadBillingDocumentHandlerTests
+public sealed class CustomerBillingDocumentReadTests
 {
     private static readonly DateTimeOffset Instant = new(2027, 3, 10, 18, 29, 59, TimeSpan.Zero);
 
