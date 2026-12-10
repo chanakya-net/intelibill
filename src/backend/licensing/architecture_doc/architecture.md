@@ -52,16 +52,23 @@ prove it and are never re-recorded for a move. Each route's registration lives i
 - **Controllers** are sealed `ControllerBase` classes, never `[ApiController]`, with the route, policy and name of
   the endpoint they replace. Values bind explicitly (`[FromRoute]`, `[FromQuery]`, `[FromHeader]`); a JSON body binds
   `[FromBody]` on an action marked `[Consumes("application/json")]`. Actions return `IResult` through the existing
-  writers (`CatalogueDraftEndpoints.Problem`, `Results.Json`), so JSON keeps the Minimal API options.
-  `LicensingControllerConventionsTests` enforces this.
+  writers (`CatalogueDraftEndpoints.Problem`, `Results.Json`), so JSON responses keep the Minimal API options. Endpoint
+  metadata the Minimal API route carried moves with it: `AuditDenial` (listed by `AuditDenialRoutesTests`) becomes
+  metadata on the action. `LicensingControllerConventionsTests` enforces the controller shape.
+- **Route names** (an intended difference): an MVC route template has no leading `/`, so the `Route` the safe
+  diagnostic writer logs and the request span's `http.route` read `api/admin/accounts/{account:guid}/status`, as
+  merchant controller routes already do. No dashboard reads them (the licensing exporter is off).
+  `ConvertedRouteDiagnosticsTests` pins the form.
 - **Bad input** (decided with the first route): controllers answer as Minimal API did, not as MVC does.
   `AddLicensingControllers` binds route, query and header values with Minimal API's parsing (invariant culture,
   case-sensitive enums, a repeated or empty value fails, an absent optional value takes its default), reads no form
   values and runs no MVC model validation. `MinimalApiBindingParityFilter` runs after authentication and
   authorization and before the action: a binding failure answers an empty 400, or 415 for a body media type no
   formatter reads. Where Minimal API throws instead (`RouteHandlerOptions.ThrowOnBadRequest`, on in Development), the
-  filter throws the same `BadHttpRequestException` for the safe error middleware. `MinimalApiBindingParityTests` sends
-  the same requests to an endpoint and an action in one host, in Testing and in Development.
+  filter throws the same `BadHttpRequestException` for the safe error middleware. A JSON body reads as deep as a
+  Minimal API body (64 levels, against MVC's 32), and an error anywhere in it answers 400.
+  `MinimalApiBindingParityTests` sends the same requests to an endpoint and an action in one host, in Testing and in
+  Development, and under de-DE.
 - **Messages** are records in Licensing.Application. One that carries a caller, a proof or a payload overrides
   `ToString()` so that none of it is printed.
 - **Handlers** are public sealed classes with a `Handle(message, CancellationToken)` method, listed in
@@ -74,12 +81,18 @@ prove it and are never re-recorded for a move. Each route's registration lives i
 - **Failures**: a handler runs once. Its exception reaches `AdminRequestBoundary` and `ExceptionHandlingMiddleware`
   unchanged. `LicensingMessaging` turns off Wolverine's own failure log and exception span events, which would print
   the message and the exception text.
+- **Telemetry**: a dispatch starts Wolverine's own activity under the request span, tagged with the message and handler
+  type names, and records Wolverine's meters. Licensing's tracer subscribes only to ASP.NET Core, so neither is exported
+  today; adding Wolverine's source later needs no change to messages.
 - **Generated code**: Production, and the Testing profile, load the handler classes `codegen write` compiled into the
   API and refuse to start without one. Test hosts compile at run time unless the integration script generated them.
+  A generated class takes only the scope factory and locates every dependency from the message scope; it constructs
+  nothing but the handler (`WolverineHandlerGraphTests`).
 
 The Api unit tests under `Messaging/` and the integration classes `WolverineHandlerGraphTests`,
 `RefusedRequestsNeverDispatchTests`, `AccountStatusFailuresRunOnceTests`, `ValidatedMessageTypesTests`,
-`TwoHostsGeneratedHandlersTests` and `LicensingStartupArgumentsTests` pin this behaviour.
+`TwoHostsGeneratedHandlersTests`, `LicensingStartupArgumentsTests`, `ConvertedRouteDiagnosticsTests` and
+`AuditDenialRoutesTests` pin this behaviour.
 
 ## Surfaces
 
