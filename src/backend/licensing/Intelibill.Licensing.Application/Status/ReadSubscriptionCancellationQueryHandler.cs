@@ -9,7 +9,7 @@ namespace Intelibill.Licensing.Application.Status;
 /// lock in the read's provider transaction; the detail is the merchant cancellation's saved-only view.
 /// </summary>
 public sealed class ReadSubscriptionCancellationQueryHandler(ISubscriptionStatusStore store, SubscriptionStatusClocks clocks,
-    ScheduleCancellationHandler cancellation)
+    SubscriptionCancellationDetails cancellation)
 {
     public Task<ErrorOr<SubscriptionCancellationDetailV1>> Handle(ReadSubscriptionCancellationQuery query, CancellationToken ct)
     {

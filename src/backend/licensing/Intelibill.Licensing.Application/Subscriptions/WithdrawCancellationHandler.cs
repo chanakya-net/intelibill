@@ -20,9 +20,6 @@ namespace Intelibill.Licensing.Application.Subscriptions;
 public sealed class WithdrawCancellationHandler(IBillingDelegationAccess access, IScheduledSubscriptionChangeStore store,
     IEntitlementPublisher publisher, TimeProvider clock)
 {
-    public static Error Effective => Error.Conflict("Billing.CancellationEffective",
-        "The cancellation has already taken effect and can no longer be withdrawn.");
-
     public Task<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>> WithdrawAsync(VerifiedBillingDelegation proof,
         Guid account, Guid term, WithdrawSubscriptionCancellationV1 request, CancellationToken ct) =>
         access.ExecuteAsync<SubscriptionCancellationWithdrawalOutcomeV1>(proof, (_, token) =>
@@ -34,13 +31,13 @@ public sealed class WithdrawCancellationHandler(IBillingDelegationAccess access,
         {
             var receipt = await store.FindReceiptAsync(account, key, token);
             return receipt is { Kind: CancellationReceipt.WithdrawKind } && receipt.ActorId == proof.ActorId
-                && receipt.TermId == term ? receipt.Withdrawn(account, key) : ScheduleCancellationHandler.Missing;
+                && receipt.TermId == term ? receipt.Withdrawn(account, key) : SubscriptionCancellationErrors.Missing;
         }, ct);
 
     private async Task<ErrorOr<SubscriptionCancellationWithdrawalOutcomeV1>> AcceptAsync(VerifiedBillingDelegation proof,
         Guid account, Guid term, WithdrawSubscriptionCancellationV1 request, CancellationToken ct)
     {
-        if (!request.IsValid()) return ScheduleCancellationHandler.Invalid;
+        if (!request.IsValid()) return SubscriptionCancellationErrors.Invalid;
         var digest = Hash(request);
         var receipt = await store.FindReceiptAsync(account, request.OperationKey, ct);
         if (receipt is not null)
@@ -49,20 +46,20 @@ public sealed class WithdrawCancellationHandler(IBillingDelegationAccess access,
                 ? receipt.Withdrawn(account, request.OperationKey) : BillingAccountErrors.PayloadMismatch;
 
         var row = await store.ReadTermAsync(account, term, ct);
-        if (row is null) return ScheduleCancellationHandler.Missing;
+        if (row is null) return SubscriptionCancellationErrors.Missing;
         var at = SubscriptionStatusProjection.EvaluationInstant(clock);
         if (row.RenewedAtEnd || Scheduled(row) is not { } saved || saved.Version != request.CurrentVersion
             || saved.ChangeId != request.ChangeId || saved.EffectiveAt != request.AcceptedEffectiveAt)
-            return ScheduleCancellationHandler.Conflict;
-        if (at >= saved.EffectiveAt) return Effective;
+            return SubscriptionCancellationErrors.Conflict;
+        if (at >= saved.EffectiveAt) return SubscriptionCancellationErrors.Effective;
         if (!SubscriptionCancellationEvidence.FitsPaidBoundary(row, await store.HasSuccessorAsync(account, term, ct),
                 saved.EffectiveAt, at, saved.ShopCount))
-            return ScheduleCancellationHandler.Conflict;
+            return SubscriptionCancellationErrors.Conflict;
 
         var withdrawal = new CancellationWithdrawal(account, term, Guid.NewGuid(), saved.Version + 1, saved,
             request.OperationKey, digest, Hash(new { saved.ChangeId, saved.Version, saved.EffectiveAt, saved.ShopHash }), at);
         if (!await store.AppendWithdrawalAsync(proof, withdrawal, ct))
-            return ScheduleCancellationHandler.Conflict;
+            return SubscriptionCancellationErrors.Conflict;
         foreach (var shop in await store.ReadAssignedShopsAsync(account, term, ct))
             await publisher.PublishAsync(account, shop.ShopId, ct);
         return new SubscriptionCancellationWithdrawalOutcomeV1(1, account, term, request.OperationKey, saved.ChangeId,

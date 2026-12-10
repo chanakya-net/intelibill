@@ -23,9 +23,12 @@ internal static class SubscriptionStatusRegistration
         services.AddScoped<SubscriptionAccessFactsReader>();
         services.AddScoped<ISubscriptionAccessFactsReader>(provider => provider.GetRequiredService<SubscriptionAccessFactsReader>());
         services.AddScoped<IScheduledSubscriptionChangeStore, ScheduledSubscriptionChangeStore>();
+        services.AddScoped(provider => new SubscriptionCancellationDetails(
+            provider.GetRequiredService<IScheduledSubscriptionChangeStore>(), provider.GetRequiredKeyedService<TimeProvider>(ClockKey)));
         services.AddScoped(provider => new ScheduleCancellationHandler(
             provider.GetRequiredService<IBillingDelegationAccess>(), provider.GetRequiredService<IScheduledSubscriptionChangeStore>(),
-            provider.GetRequiredService<IEntitlementPublisher>(), provider.GetRequiredKeyedService<TimeProvider>(ClockKey)));
+            provider.GetRequiredService<IEntitlementPublisher>(), provider.GetRequiredKeyedService<TimeProvider>(ClockKey),
+            provider.GetRequiredService<SubscriptionCancellationDetails>()));
         services.AddScoped(provider => new WithdrawCancellationHandler(
             provider.GetRequiredService<IBillingDelegationAccess>(), provider.GetRequiredService<IScheduledSubscriptionChangeStore>(),
             provider.GetRequiredService<IEntitlementPublisher>(), provider.GetRequiredKeyedService<TimeProvider>(ClockKey)));
