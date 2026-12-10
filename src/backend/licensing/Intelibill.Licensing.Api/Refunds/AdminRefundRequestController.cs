@@ -1,0 +1,90 @@
+using Intelibill.Licensing.Api.AdminIdentities;
+using Intelibill.Licensing.Api.Catalogue;
+using Intelibill.Licensing.Api.Mvc;
+using Intelibill.Licensing.Application.Refunds;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using static Intelibill.Licensing.Api.Payments.AdminManualPaymentEndpoints;
+
+namespace Intelibill.Licensing.Api.Refunds;
+
+/// <summary>
+/// Per-account provider view of customer refund requests: read-only intake (RefundRequest) and the Billing approval of one
+/// request with its reserved amount and explicit access treatment (RefundApproval). Every answer is no-store.
+/// </summary>
+[Route("api/admin/accounts/{account:guid}/refund-requests")]
+[Authorize(Policy = ProviderSessions.PaymentPolicy)]
+public sealed class AdminRefundRequestController(ReadRefundRequestsHandler requests, ApproveRefundHandler approvals,
+    AdminSignInHttp http) : ControllerBase
+{
+    private sealed record RefundControl(string? Outcome);
+
+    [HttpGet]
+    public async Task<IResult> IntakeAsync([FromRoute] Guid account, [FromQuery] Guid? after, [FromQuery] Guid? request) =>
+        Caller(HttpContext) is { } caller
+            ? Respond(HttpContext, await requests.IntakeAsync(caller, account, after, HttpContext.RequestAborted, request))
+            : SessionEnded(HttpContext);
+
+    [HttpPost("{request:guid}/reconcile")]
+    public Task<IResult> ReconcileAsync([FromRoute] Guid account, [FromRoute] Guid request) =>
+        RecheckAsync(account, request, outcome => outcome is null);
+
+    [LocalOnly]
+    [HttpPost("{request:guid}/simulator")]
+    public Task<IResult> SimulateAsync([FromRoute] Guid account, [FromRoute] Guid request) =>
+        RecheckAsync(account, request,
+            outcome => outcome is "Timeout" or "Delayed" or "Processed" or "Pending" or "Failed" or "Mismatch");
+
+    [HttpPost("{request:guid}/approval-preview")]
+    public async Task<IResult> PreviewAsync([FromRoute] Guid account, [FromRoute] Guid request)
+    {
+        HttpContext.Response.Headers.CacheControl = "no-store";
+        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (Caller(HttpContext) is not { } caller)
+            return SessionEnded(HttpContext);
+        var body = await CatalogueDraftEndpoints.ReadAsync<PreviewRefundApproval>(HttpContext, RefundApprovalRules.MaxCommandBytes);
+        if (body.Refusal is not null) return body.Refusal;
+        var result = await approvals.PreviewAsync(caller, account, request, body.Value, HttpContext.RequestAborted);
+        if (result.IsError && result.FirstError.Metadata?.GetValueOrDefault("remainingAmountPaise") is long remaining)
+            return Results.Problem(statusCode: 409, title: result.FirstError.Description,
+                extensions: new Dictionary<string, object?> { ["code"] = result.FirstError.Code,
+                    ["traceId"] = HttpContext.TraceIdentifier, ["remainingAmountPaise"] = remaining });
+        return Respond(HttpContext, result);
+    }
+
+    // The write is never cancelled by a dropped connection: a committed approval stays recoverable by its key.
+    [HttpPost("{request:guid}/approvals")]
+    public async Task<IResult> ApproveAsync([FromRoute] Guid account, [FromRoute] Guid request)
+    {
+        HttpContext.Response.Headers.CacheControl = "no-store";
+        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (Caller(HttpContext) is not { } caller)
+            return SessionEnded(HttpContext);
+        var body = await CatalogueDraftEndpoints.ReadAsync<ApproveRefund>(HttpContext, RefundApprovalRules.MaxCommandBytes);
+        if (body.Refusal is not null) return body.Refusal;
+        var result = await approvals.ApproveAsync(caller, account, request, body.Value, CancellationToken.None);
+        if (result.IsError) return CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError);
+        return Respond<RefundApprovalReceipt>(HttpContext, result.Value.Receipt,
+            result.Value.Created ? StatusCodes.Status201Created : StatusCodes.Status200OK);
+    }
+
+    [HttpGet("{request:guid}/approvals/operations/{operationKey:guid}")]
+    public async Task<IResult> RecoverAsync([FromRoute] Guid account, [FromRoute] Guid request, [FromRoute] Guid operationKey) =>
+        Caller(HttpContext) is { } caller
+            ? Respond(HttpContext, await approvals.RecoverAsync(caller, account, request, operationKey, HttpContext.RequestAborted))
+            : SessionEnded(HttpContext);
+
+    // The reconcile and simulator routes differ only in the outcome their body may name.
+    private async Task<IResult> RecheckAsync(Guid account, Guid request, Func<string?, bool> allowed)
+    {
+        HttpContext.Response.Headers.CacheControl = "no-store";
+        if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
+        if (Caller(HttpContext) is not { } caller) return SessionEnded(HttpContext);
+        var body = await CatalogueDraftEndpoints.ReadAsync<RefundControl>(HttpContext, 512);
+        if (body.Refusal is not null) return body.Refusal;
+        var outcome = body.Value?.Outcome;
+        if (!allowed(outcome))
+            return Results.BadRequest();
+        return Respond(HttpContext, await requests.RecheckAsync(caller, account, request, outcome, HttpContext.RequestAborted));
+    }
+}
