@@ -93,17 +93,22 @@ prove it and are never re-recorded for a move. Each route's registration lives i
   type. Wolverine builds a handler from its constructor in a DI scope of its own (never the request's) and ignores
   service keys: a handler never takes a service that has keyed registrations, such as `TimeProvider`, but a registered
   wrapper (`SubscriptionStatusClocks`, `ApplicationClock` for the unkeyed clock, `BillingLookupClock`,
-  `TrialDeliveryClock`). It would resolve
+  `TrialDeliveryClock`, `CheckoutClock` for the checkout clock). It would resolve
   a singleton once into the generated class, so a handler takes a scoped wrapper of one instead (`ReportingCursors`,
   `InvoiceIssuanceTargets`, `AdminCredentialSecrets`, `AdminInvitationMail`), and it would construct a public class registered by type itself, so such a dependency is
-  registered by a factory (`AuditEvidenceFactory`, `CataloguePublicationOperation`, `CoverageTransferAuthority`).
+  registered by a factory (`AuditEvidenceFactory`, `CataloguePublicationOperation`, `CoverageTransferAuthority`,
+  `SubscriptionCancellationDetails`, `ClosureProposalViews`, `ClosureMerchantConsent`).
   An Infrastructure reader a handler needs sits behind an Application port registered from the scoped reader
   (`IBillingChangeStampReader`).
 - **Splitting a handler class**: a plain handler with several operations becomes one handler per message. What the
   operations shared moves, unchanged, to an internal static class first (`CoverageAdminAuthority`,
   `SuspensionImpacts`, `LicenseNoticeProjections`, `AdminRecoveryProofs`, `BootstrapEnrollments`,
-  `InvitationAuthority`, `ShopTrialCapacity`), in its own behaviour-preserving commit. A handler that shared a
-  transaction helper opens its own transaction in `Handle`, so the transaction stays in the top-level method. Local
+  `InvitationAuthority`, `ShopTrialCapacity`, `ShopClosureDigests`), or, when it reads a store, a clock or the
+  merchant API, to a collaborator registered by a factory (`SubscriptionCancellationDetails`, `ClosureProposalViews`,
+  `ClosureMerchantConsent`), in its own behaviour-preserving commit. A store port declared in a handler class's file
+  moves to a file of its own (`ICoverageSlotAssignmentStore`, `ICoverageReplacementStore`, `ICoverageTransferStore`).
+  A handler that shared a transaction helper opens its own transaction in `Handle`, so the transaction stays in the
+  top-level method. Local
   and parameter names that become anonymous-type member names in a digest or audit payload (the suspension and
   reopening impacts) keep their names, or the digest changes. A message whose natural name is already a request
   body record takes another verb (`ConfirmSuspensionCommand` beside the `SuspendAccessCommand` body). A plain class
