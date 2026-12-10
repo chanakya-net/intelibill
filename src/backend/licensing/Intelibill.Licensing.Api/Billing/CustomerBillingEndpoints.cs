@@ -46,7 +46,6 @@ internal static class CustomerBillingEndpoints
         app.MapCustomerCheckout(Delegation);
         app.MapCustomerPayments(Delegation);
         app.MapCustomerBillingDocuments(Delegation);
-        app.MapCustomerCapacityChangeQuotes(Delegation);
         app.MapCustomerCapacityReductions(Delegation);
         app.MapCustomerRefundRequests(Delegation);
     }
