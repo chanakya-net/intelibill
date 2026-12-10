@@ -39,7 +39,7 @@ public sealed class LicensingHostRegistrationTests
         var isService = api.Services.GetRequiredService<IServiceProviderIsService>();
         Assert.NotNull(registered);
         var merchant = registered
-            .SelectMany(descriptor => new[] { descriptor.ServiceType, Implementation(descriptor) })
+            .SelectMany(descriptor => new[] { descriptor.ServiceType, Implementation(descriptor), FactoryOwner(descriptor) })
             .OfType<Type>()
             .Where(type => MerchantAssemblies.Contains(type.Assembly.GetName().Name, StringComparer.Ordinal))
             .Select(type => type.FullName);
@@ -47,6 +47,14 @@ public sealed class LicensingHostRegistrationTests
         Assert.Empty(merchant);
         Assert.All(MerchantConcerns, concern => Assert.False(isService.IsService(concern), concern.FullName));
     }
+
+    /// <summary>
+    /// The type that declares a factory registration's delegate. A factory's return type says only what it is registered
+    /// as, so a merchant implementation built by a merchant registration helper is found by where its factory lives.
+    /// </summary>
+    private static Type? FactoryOwner(ServiceDescriptor descriptor) => descriptor.IsKeyedService
+        ? descriptor.KeyedImplementationFactory?.Method.DeclaringType
+        : descriptor.ImplementationFactory?.Method.DeclaringType;
 
     private static Type? Implementation(ServiceDescriptor descriptor) => descriptor.IsKeyedService
         ? descriptor.KeyedImplementationType ?? descriptor.KeyedImplementationInstance?.GetType()

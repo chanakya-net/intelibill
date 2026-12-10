@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using ErrorOr;
 using Intelibill.Licensing.Application.Common.Errors;
 
@@ -9,7 +10,7 @@ namespace Intelibill.Licensing.Application.Unit.Tests;
 /// already answered with more than one message before the catalogue existed. Each message is on the wire, so changing
 /// one is a behaviour change: they are listed here, with every member that carries them, until such a change is made.
 /// </summary>
-public sealed class LicensingErrorCatalogueTests
+public sealed partial class LicensingErrorCatalogueTests
 {
     private static readonly Dictionary<string, (string[] Members, string Reason)> SeveralMessages = new()
     {
@@ -104,6 +105,25 @@ public sealed class LicensingErrorCatalogueTests
         Assert.Empty(repeated);
     }
 
+    /// <summary>
+    /// An error is defined only in <c>Common/Errors/</c>: a <c>Error.Kind(...)</c> call anywhere else in the licensing
+    /// sources would bypass one code, one kind and one message.
+    /// </summary>
+    [Fact]
+    public void No_error_is_defined_outside_the_catalogue()
+    {
+        var sources = Path.Combine(RepositoryRoot(), "src/backend/licensing");
+        var catalogue = Path.Combine(sources, "Intelibill.Licensing.Application", "Common", "Errors") + Path.DirectorySeparatorChar;
+
+        var literals = Directory.EnumerateFiles(sources, "*.cs", SearchOption.AllDirectories)
+            .Where(file => !file.StartsWith(catalogue, StringComparison.Ordinal) && !IsBuildOutput(file))
+            .SelectMany(file => File.ReadLines(file).Select((line, index) => (file, line, number: index + 1)))
+            .Where(entry => ErrorDefinition().IsMatch(entry.line))
+            .Select(entry => $"{Path.GetRelativePath(sources, entry.file)}:{entry.number}");
+
+        Assert.Empty(literals);
+    }
+
     [Fact]
     public void The_catalogue_is_read_in_full()
     {
@@ -117,22 +137,44 @@ public sealed class LicensingErrorCatalogueTests
     }
 
     /// <summary>
-    /// Every catalogue member, internal ones included: properties, fields, and methods called with default arguments
-    /// (their metadata varies, never their code, kind or message).
+    /// Every catalogue member, internal ones included, in every group at any depth: properties, fields, and methods called
+    /// with default arguments (their metadata varies, never their code, kind or message). A group nested inside another
+    /// gets a dotted path, which no code names, so the path fact reports it.
     /// </summary>
-    private static IEnumerable<(string Path, Error Error)> Members()
+    private static IEnumerable<(string Path, Error Error)> Members() =>
+        typeof(Errors).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic).SelectMany(group => Members(group, group.Name));
+
+    private static IEnumerable<(string Path, Error Error)> Members(Type group, string path)
     {
         const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        foreach (var group in typeof(Errors).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
+        foreach (var property in group.GetProperties(flags).Where(property => property.PropertyType == typeof(Error)))
+            yield return ($"{path}.{property.Name}", (Error)property.GetValue(null)!);
+        foreach (var field in group.GetFields(flags).Where(field => field.FieldType == typeof(Error)))
+            yield return ($"{path}.{field.Name}", (Error)field.GetValue(null)!);
+        foreach (var method in group.GetMethods(flags).Where(method => method.ReturnType == typeof(Error) && !method.IsSpecialName))
+            yield return ($"{path}.{method.Name}", (Error)method.Invoke(null, Defaults(method))!);
+        foreach (var nested in group.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
         {
-            foreach (var property in group.GetProperties(flags).Where(property => property.PropertyType == typeof(Error)))
-                yield return ($"{group.Name}.{property.Name}", (Error)property.GetValue(null)!);
-            foreach (var field in group.GetFields(flags).Where(field => field.FieldType == typeof(Error)))
-                yield return ($"{group.Name}.{field.Name}", (Error)field.GetValue(null)!);
-            foreach (var method in group.GetMethods(flags).Where(method => method.ReturnType == typeof(Error) && !method.IsSpecialName))
-                yield return ($"{group.Name}.{method.Name}", (Error)method.Invoke(null, Defaults(method))!);
+            foreach (var member in Members(nested, $"{path}.{nested.Name}"))
+                yield return member;
         }
     }
+
+    private static bool IsBuildOutput(string file) =>
+        file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+        || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
+
+    private static string RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "global.json")))
+            directory = directory.Parent;
+        Assert.NotNull(directory);
+        return directory.FullName;
+    }
+
+    [GeneratedRegex(@"\bError\.(Validation|Conflict|NotFound|Unauthorized|Forbidden|Failure|Unexpected|Custom)\s*\(")]
+    private static partial Regex ErrorDefinition();
 
     private static object?[] Defaults(MethodInfo method) =>
         [.. method.GetParameters().Select(parameter => parameter.ParameterType.IsValueType
