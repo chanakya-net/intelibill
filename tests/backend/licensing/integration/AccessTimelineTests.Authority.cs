@@ -27,7 +27,9 @@ public sealed partial class AccessTimelineTests
         foreach (var path in InvalidPages(account))
         {
             using var denied = await platform.SendAsync(HttpMethod.Get, path);
-            Assert.Equal((HttpStatusCode.Forbidden, "Reporting.AccessDenied"), (denied.StatusCode, await CatalogueAdminFixture.CodeAsync(denied)));
+            Assert.Equal(
+                (HttpStatusCode.Forbidden, "Reporting.AccessDenied"),
+                (denied.StatusCode, await CatalogueAdminFixture.CodeAsync(denied)));
         }
 
         using var support = await SignInRoleAsync(fixture, platform, "support", "access-timeline-cursor-support@example.test");

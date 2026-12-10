@@ -35,7 +35,11 @@ public sealed partial class AdminInvitationTests(LicensingPostgreSqlFixture data
     private const string Capability = "admin.invitations.manage";
     private static readonly Regex Link = new(@"https://localhost/auth/invitation#token=(i1_[A-Za-z0-9_-]{86})(?![A-Za-z0-9_-])");
 
-    private sealed record Provider(NpgsqlConnectionStringBuilder Runtime, Guid OwnerId, string Session, OwnerBootstrapTests.TestClock Clock);
+    private sealed record Provider(
+        NpgsqlConnectionStringBuilder Runtime,
+        Guid OwnerId,
+        string Session,
+        OwnerBootstrapTests.TestClock Clock);
 
     private static string NewPassword() => "Fixture-" + Guid.NewGuid().ToString("N");
 

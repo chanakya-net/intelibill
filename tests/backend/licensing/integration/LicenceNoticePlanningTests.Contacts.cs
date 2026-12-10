@@ -219,7 +219,9 @@ public sealed partial class LicenceNoticePlanningTests
         await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
 
         var (contact2, _) = await ApproveContactRawAsync(
-            package.Payer.Client, package.Account, new ApproveBillingContactRequestV1(Guid.NewGuid(), null, "  " + demoted.Email.ToUpperInvariant() + "  ", "en-IN"));
+            package.Payer.Client,
+            package.Account,
+            new ApproveBillingContactRequestV1(Guid.NewGuid(), null, "  " + demoted.Email.ToUpperInvariant() + "  ", "en-IN"));
         var proof2 = await mailpit.ReadProofAsync(paid.Hosts.Licensing.Services, demoted.Email, contact2.ContactId);
         await using (var scope = paid.Hosts.Licensing.Services.CreateAsyncScope())
         {
@@ -233,11 +235,14 @@ public sealed partial class LicenceNoticePlanningTests
 
         await LicensingPostgreSqlFixture.ExecuteAsync(
             paid.Hosts.LicensingOwner,
-            $"UPDATE billing_account_members SET status = {(int)BillingAccountMemberStatus.Removed}, revision = revision + 1 WHERE id = '{demotedMemberId:D}'");
+            $"UPDATE billing_account_members SET status = {(int)BillingAccountMemberStatus.Removed}, revision = revision + 1 "
+            + $"WHERE id = '{demotedMemberId:D}'");
         await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
         Assert.Equal(5L, await CountEmailJobsForDestinationAsync(paid.Hosts.LicensingOwner, package.Account, termId, demoted.Email));
         await AssertLogicalNoticesAsync(paid, package.Account, termId, demoted);
-        Assert.Equal(HttpStatusCode.Forbidden, (await demoted.Client.GetAsync($"/api/billing/accounts/{package.Account:D}/notices")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await demoted.Client.GetAsync($"/api/billing/accounts/{package.Account:D}/notices")).StatusCode);
 
         paid.At(Utc("2028-02-22T04:30:00Z"));
         await DeliverDueAsync(paid);

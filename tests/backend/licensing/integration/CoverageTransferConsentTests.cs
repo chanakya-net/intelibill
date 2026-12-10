@@ -128,7 +128,9 @@ public sealed partial class CoverageTransferConsentTests(LicensingPostgreSqlFixt
         acknowledgedHistoricalBillsStay = true,
     };
 
-    /// <summary>Source account with a paid three-shop term (North trading with one real permit) and an unrelated destination account.</summary>
+    /// <summary>
+    /// Source account with a paid three-shop term (North trading with one real permit) and an unrelated destination account.
+    /// </summary>
     internal static async Task<Scenario> StartAsync(LicensingPostgreSqlFixture db, RSA key, bool browser = false,
         bool sameOwner = false, IReadOnlyDictionary<string, string?>? licensingSettings = null, bool observeDelegation = false)
     {
