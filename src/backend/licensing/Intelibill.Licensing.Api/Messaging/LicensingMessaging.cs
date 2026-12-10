@@ -5,6 +5,7 @@ using Intelibill.Licensing.Application.Catalogue;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Grants;
 using Intelibill.Licensing.Application.Reporting;
+using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Application.Trials;
 using Intelibill.Shared.Web.Messaging;
@@ -61,6 +62,12 @@ internal static class LicensingMessaging
         typeof(PreviewTrialExtensionCommandHandler),
         typeof(ExtendTrialCommandHandler),
         typeof(RecoverTrialExtensionQueryHandler),
+        typeof(PreviewSuspensionCommandHandler),
+        typeof(ConfirmSuspensionCommandHandler),
+        typeof(ListSuspensionsQueryHandler),
+        typeof(ReadSuspensionQueryHandler),
+        typeof(PreviewSuspensionReleaseCommandHandler),
+        typeof(ConfirmSuspensionReleaseCommandHandler),
         typeof(RecoverPlanRetirementQueryHandler),
     ];
 

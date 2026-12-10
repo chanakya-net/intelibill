@@ -5,6 +5,7 @@ using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Restrictions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Restrictions;
 
@@ -15,8 +16,7 @@ namespace Intelibill.Licensing.Api.Restrictions;
 /// </summary>
 [Route("api/admin/accounts/{account:guid}/restrictions")]
 [Authorize(Policy = ProviderSessions.DevicePolicy)]
-public sealed class SuspensionController(AdminSignInHttp http, SuspendAccessHandler access,
-    ReleaseSuspensionHandler release) : ControllerBase
+public sealed class SuspensionController(IMessageBus bus, AdminSignInHttp http) : ControllerBase
 {
     private const int MaxRequestBytes = 16 * 1024;
 
@@ -27,7 +27,8 @@ public sealed class SuspensionController(AdminSignInHttp http, SuspendAccessHand
         var body = await CatalogueDraftEndpoints.ReadAsync<SuspensionSelection>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
-        return Respond(HttpContext, await access.PreviewAsync(body.Caller!, account, body.Value, HttpContext.RequestAborted));
+        var command = new PreviewSuspensionCommand(body.Caller!, account, body.Value);
+        return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<SuspensionImpact>>(command, HttpContext.RequestAborted));
     }
 
     [HttpPost]
@@ -37,7 +38,10 @@ public sealed class SuspensionController(AdminSignInHttp http, SuspendAccessHand
         var body = await CatalogueDraftEndpoints.ReadAsync<SuspendAccessCommand>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
-        var result = await access.SuspendAsync(body.Caller!, account, body.Value, CancellationToken.None);
+        var command = new ConfirmSuspensionCommand(body.Caller!, account, body.Value);
+        // Suspensions and releases ran to completion behind Minimal API whatever the client did: they still ignore the
+        // request token.
+        var result = await bus.InvokeAsync<ErrorOr<SuspensionOutcome>>(command, CancellationToken.None);
         return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError)
             : Respond<SuspensionStatus>(HttpContext, result.Value.Status, result.Value.Created ? 201 : 200);
     }
@@ -49,7 +53,8 @@ public sealed class SuspensionController(AdminSignInHttp http, SuspendAccessHand
         var body = await CatalogueDraftEndpoints.ReadAsync<ReleasePreviewRequest>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
-        return Respond(HttpContext, await release.PreviewAsync(body.Caller!, account, id, HttpContext.RequestAborted));
+        var command = new PreviewSuspensionReleaseCommand(body.Caller!, account, id);
+        return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<ReleaseImpact>>(command, HttpContext.RequestAborted));
     }
 
     [HttpPost("{id:guid}/release")]
@@ -59,7 +64,8 @@ public sealed class SuspensionController(AdminSignInHttp http, SuspendAccessHand
         var body = await CatalogueDraftEndpoints.ReadAsync<ReleaseSuspensionCommand>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return InvalidSession(HttpContext);
-        var result = await release.ReleaseAsync(body.Caller!, account, id, body.Value, CancellationToken.None);
+        var command = new ConfirmSuspensionReleaseCommand(body.Caller!, account, id, body.Value);
+        var result = await bus.InvokeAsync<ErrorOr<SuspensionOutcome>>(command, CancellationToken.None);
         return result.IsError ? CatalogueDraftEndpoints.Problem(HttpContext, result.FirstError)
             : Respond<SuspensionStatus>(HttpContext, result.Value.Status, result.Value.Created ? 201 : 200);
     }
@@ -67,13 +73,15 @@ public sealed class SuspensionController(AdminSignInHttp http, SuspendAccessHand
     [HttpGet]
     public async Task<IResult> ListAsync([FromRoute] Guid account) =>
         ProviderSessions.ReadCaller(User) is { } caller && MatchesSession(HttpContext, caller)
-            ? Respond(HttpContext, await access.ListAsync(caller, account, HttpContext.RequestAborted))
+            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<SuspensionStatus[]>>(
+                new ListSuspensionsQuery(caller, account), HttpContext.RequestAborted))
             : InvalidSession(HttpContext);
 
     [HttpGet("{id:guid}")]
     public async Task<IResult> ReadAsync([FromRoute] Guid account, [FromRoute] Guid id) =>
         ProviderSessions.ReadCaller(User) is { } caller && MatchesSession(HttpContext, caller)
-            ? Respond(HttpContext, await access.ReadAsync(caller, account, id, HttpContext.RequestAborted))
+            ? Respond(HttpContext, await bus.InvokeAsync<ErrorOr<SuspensionStatus>>(
+                new ReadSuspensionQuery(caller, account, id), HttpContext.RequestAborted))
             : InvalidSession(HttpContext);
 
     private sealed record ReleasePreviewRequest;
