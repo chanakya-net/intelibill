@@ -20,14 +20,14 @@ namespace Intelibill.Api.Internal;
 /// </summary>
 [AllowAnonymous]
 [DisableRateLimit]
-public sealed class EntitlementSnapshotReceiverController : ControllerBase
+public sealed class EntitlementSnapshotReceiverController(
+    MerchantEntitlementTransport transport,
+    EntitlementProjectionStore projection,
+    LicenceAuthorityNotifications notifications) : ControllerBase
 {
     [HttpPost(EntitlementSnapshotsV1.SnapshotPath)]
     [LicenceAction(LicenceAction.InternalService)]
-    public async Task<IResult> ApplyAsync(
-        [FromServices] MerchantEntitlementTransport transport,
-        [FromServices] EntitlementProjectionStore projection,
-        [FromServices] LicenceAuthorityNotifications notifications)
+    public async Task<IResult> ApplyAsync()
     {
         const string path = EntitlementSnapshotsV1.SnapshotPath;
         if (await PrivateIntegrationRequest.ReadAsync(HttpContext, path, EntitlementSnapshotsV1.BodyLimit) is not { } request

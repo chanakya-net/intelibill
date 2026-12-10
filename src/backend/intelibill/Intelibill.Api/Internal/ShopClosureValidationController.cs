@@ -16,13 +16,13 @@ namespace Intelibill.Api.Internal;
 /// </summary>
 [AllowAnonymous]
 [DisableRateLimit]
-public sealed class ShopClosureValidationController : ControllerBase
+public sealed class ShopClosureValidationController(
+    MerchantEntitlementTransport transport,
+    IMerchantClosureValidationReceiver consents) : ControllerBase
 {
     [HttpPost(ShopClosuresV1.ValidationPath)]
     [LicenceAction(LicenceAction.InternalService)]
-    public async Task<IResult> ValidateAsync(
-        [FromServices] MerchantEntitlementTransport transport,
-        [FromServices] IMerchantClosureValidationReceiver consents)
+    public async Task<IResult> ValidateAsync()
     {
         var path = ShopClosuresV1.ValidationPath;
         var ct = HttpContext.RequestAborted;
@@ -40,6 +40,9 @@ public sealed class ShopClosureValidationController : ControllerBase
             var validated = await consents.ValidateAsync(input, proof, ct);
             if (validated.IsError)
             {
+                // Licensing reads this 409 by status, problem+json and code. Should IProblemDetailsService ever be
+                // registered, MVC's writer would claim this controller and send an empty body, so keep it unregistered
+                // or write this answer without it.
                 return validated.FirstError.Code == ShopClosuresV1.ReviewChangedCode
                     ? Results.Problem(statusCode: 409, extensions: new Dictionary<string, object?>
                         { ["code"] = ShopClosuresV1.ReviewChangedCode })

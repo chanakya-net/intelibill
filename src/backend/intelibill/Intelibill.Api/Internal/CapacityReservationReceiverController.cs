@@ -18,27 +18,21 @@ namespace Intelibill.Api.Internal;
 /// </summary>
 [AllowAnonymous]
 [DisableRateLimit]
-public sealed class CapacityReservationReceiverController : ControllerBase
+public sealed class CapacityReservationReceiverController(
+    MerchantEntitlementTransport transport,
+    ICapacityReservationReceiver receiver) : ControllerBase
 {
     [HttpPost(CapacityReservationV1.ReservePath)]
     [LicenceAction(LicenceAction.InternalService)]
-    public Task<IResult> ReserveAsync(
-        [FromServices] MerchantEntitlementTransport transport,
-        [FromServices] ICapacityReservationReceiver receiver) =>
-        ReceiveAsync(transport, receiver, CapacityReservationV1.Reserve, CapacityReservationV1.ReservePath);
+    public Task<IResult> ReserveAsync() =>
+        ReceiveAsync(CapacityReservationV1.Reserve, CapacityReservationV1.ReservePath);
 
     [HttpPost(CapacityReservationV1.ConsumePath)]
     [LicenceAction(LicenceAction.InternalService)]
-    public Task<IResult> ConsumeAsync(
-        [FromServices] MerchantEntitlementTransport transport,
-        [FromServices] ICapacityReservationReceiver receiver) =>
-        ReceiveAsync(transport, receiver, CapacityReservationV1.Consume, CapacityReservationV1.ConsumePath);
+    public Task<IResult> ConsumeAsync() =>
+        ReceiveAsync(CapacityReservationV1.Consume, CapacityReservationV1.ConsumePath);
 
-    private async Task<IResult> ReceiveAsync(
-        MerchantEntitlementTransport transport,
-        ICapacityReservationReceiver receiver,
-        string phase,
-        string path)
+    private async Task<IResult> ReceiveAsync(string phase, string path)
     {
         if (await PrivateIntegrationRequest.ReadAsync(HttpContext, path, EntitlementSnapshotsV1.BodyLimit) is not { } request
             || transport.Verify(request.Token, request.Body, path) is not { } proof)

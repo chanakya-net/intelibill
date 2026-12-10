@@ -18,13 +18,13 @@ namespace Intelibill.Api.Internal;
 /// </summary>
 [AllowAnonymous]
 [DisableRateLimit]
-public sealed class LicenceNoticeRecipientsController : ControllerBase
+public sealed class LicenceNoticeRecipientsController(
+    MerchantEntitlementTransport transport,
+    INoticeRecipientAuthorityReceiver receiver) : ControllerBase
 {
     [HttpPost(LicenseNoticesV1.RecipientAuthorityPath)]
     [LicenceAction(LicenceAction.InternalService)]
-    public async Task<IResult> InspectAsync(
-        [FromServices] MerchantEntitlementTransport transport,
-        [FromServices] INoticeRecipientAuthorityReceiver receiver)
+    public async Task<IResult> InspectAsync()
     {
         const string path = LicenseNoticesV1.RecipientAuthorityPath;
         var ct = HttpContext.RequestAborted;

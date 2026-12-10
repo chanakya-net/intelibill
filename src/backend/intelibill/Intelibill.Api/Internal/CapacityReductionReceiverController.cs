@@ -17,14 +17,14 @@ namespace Intelibill.Api.Internal;
 /// </summary>
 [AllowAnonymous]
 [DisableRateLimit]
-public sealed class CapacityReductionReceiverController : ControllerBase
+public sealed class CapacityReductionReceiverController(
+    MerchantEntitlementTransport transport,
+    IReductionReservationReceiver receiver) : ControllerBase
 {
     /// <summary>Licensing's signed question about the shops a reduction would keep; the observation is signed back.</summary>
     [HttpPost(ReductionTransportV1.ObservePath)]
     [LicenceAction(LicenceAction.InternalService)]
-    public async Task<IResult> ObserveAsync(
-        [FromServices] MerchantEntitlementTransport transport,
-        [FromServices] IReductionReservationReceiver receiver)
+    public async Task<IResult> ObserveAsync()
     {
         var path = ReductionTransportV1.ObservePath;
         var ct = HttpContext.RequestAborted;
@@ -65,9 +65,7 @@ public sealed class CapacityReductionReceiverController : ControllerBase
 
     [HttpPost(ReductionTransportV1.ManifestPath)]
     [LicenceAction(LicenceAction.InternalService)]
-    public async Task<IResult> ReceiveManifestAsync(
-        [FromServices] MerchantEntitlementTransport transport,
-        [FromServices] IReductionReservationReceiver receiver)
+    public async Task<IResult> ReceiveManifestAsync()
     {
         var path = ReductionTransportV1.ManifestPath;
         if (await PrivateIntegrationRequest.ReadAsync(HttpContext, path, ReductionTransportV1.BodyLimit) is not { } request
@@ -96,23 +94,15 @@ public sealed class CapacityReductionReceiverController : ControllerBase
 
     [HttpPost(ReductionTransportV1.ReservePath)]
     [LicenceAction(LicenceAction.InternalService)]
-    public Task<IResult> ReserveAsync(
-        [FromServices] MerchantEntitlementTransport transport,
-        [FromServices] IReductionReservationReceiver receiver) =>
-        ReceiveReservationAsync(transport, receiver, ReductionTransportV1.ReserveKind, ReductionTransportV1.ReservePath);
+    public Task<IResult> ReserveAsync() =>
+        ReceiveReservationAsync(ReductionTransportV1.ReserveKind, ReductionTransportV1.ReservePath);
 
     [HttpPost(ReductionTransportV1.ConsumePath)]
     [LicenceAction(LicenceAction.InternalService)]
-    public Task<IResult> ConsumeAsync(
-        [FromServices] MerchantEntitlementTransport transport,
-        [FromServices] IReductionReservationReceiver receiver) =>
-        ReceiveReservationAsync(transport, receiver, ReductionTransportV1.ConsumeKind, ReductionTransportV1.ConsumePath);
+    public Task<IResult> ConsumeAsync() =>
+        ReceiveReservationAsync(ReductionTransportV1.ConsumeKind, ReductionTransportV1.ConsumePath);
 
-    private async Task<IResult> ReceiveReservationAsync(
-        MerchantEntitlementTransport transport,
-        IReductionReservationReceiver receiver,
-        string phase,
-        string path)
+    private async Task<IResult> ReceiveReservationAsync(string phase, string path)
     {
         if (await PrivateIntegrationRequest.ReadAsync(HttpContext, path, ReductionTransportV1.BodyLimit) is not { } request
             || transport.Verify(request.Token, request.Body, path) is not { } proof)

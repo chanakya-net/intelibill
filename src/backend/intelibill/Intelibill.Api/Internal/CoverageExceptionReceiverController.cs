@@ -16,34 +16,26 @@ namespace Intelibill.Api.Internal;
 /// </summary>
 [AllowAnonymous]
 [DisableRateLimit]
-public sealed class CoverageExceptionReceiverController : ControllerBase
+public sealed class CoverageExceptionReceiverController(
+    MerchantEntitlementTransport transport,
+    ICoverageExceptionReceiver receiver) : ControllerBase
 {
     [HttpPost(CoverageReplacementExceptionsV1.PreparePath)]
     [LicenceAction(LicenceAction.InternalService)]
-    public Task<IResult> PrepareAsync(
-        [FromServices] MerchantEntitlementTransport transport,
-        [FromServices] ICoverageExceptionReceiver receiver) =>
-        ReceiveAsync(transport, receiver, CoverageReplacementExceptionsV1.PrepareKind, CoverageReplacementExceptionsV1.PreparePath);
+    public Task<IResult> PrepareAsync() =>
+        ReceiveAsync(CoverageReplacementExceptionsV1.PrepareKind, CoverageReplacementExceptionsV1.PreparePath);
 
     [HttpPost(CoverageReplacementExceptionsV1.ConsumePath)]
     [LicenceAction(LicenceAction.InternalService)]
-    public Task<IResult> ConsumeAsync(
-        [FromServices] MerchantEntitlementTransport transport,
-        [FromServices] ICoverageExceptionReceiver receiver) =>
-        ReceiveAsync(transport, receiver, CoverageReplacementExceptionsV1.ConsumeKind, CoverageReplacementExceptionsV1.ConsumePath);
+    public Task<IResult> ConsumeAsync() =>
+        ReceiveAsync(CoverageReplacementExceptionsV1.ConsumeKind, CoverageReplacementExceptionsV1.ConsumePath);
 
     [HttpPost(CoverageReplacementExceptionsV1.AbortPath)]
     [LicenceAction(LicenceAction.InternalService)]
-    public Task<IResult> AbortAsync(
-        [FromServices] MerchantEntitlementTransport transport,
-        [FromServices] ICoverageExceptionReceiver receiver) =>
-        ReceiveAsync(transport, receiver, CoverageReplacementExceptionsV1.AbortKind, CoverageReplacementExceptionsV1.AbortPath);
+    public Task<IResult> AbortAsync() =>
+        ReceiveAsync(CoverageReplacementExceptionsV1.AbortKind, CoverageReplacementExceptionsV1.AbortPath);
 
-    private async Task<IResult> ReceiveAsync(
-        MerchantEntitlementTransport transport,
-        ICoverageExceptionReceiver receiver,
-        string phase,
-        string path)
+    private async Task<IResult> ReceiveAsync(string phase, string path)
     {
         if (await PrivateIntegrationRequest.ReadAsync(HttpContext, path, EntitlementSnapshotsV1.BodyLimit) is not { } request
             || transport.Verify(request.Token, request.Body, path) is not { } proof)
