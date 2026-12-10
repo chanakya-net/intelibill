@@ -1,0 +1,48 @@
+using System.Reflection;
+using Intelibill.Shared.Web.Messaging;
+using JasperFx;
+using JasperFx.CodeGeneration;
+using Wolverine.Configuration;
+using Wolverine.Runtime.Handlers;
+
+namespace Intelibill.Licensing.Api.Messaging;
+
+/// <summary>
+/// Licensing's in-process Wolverine dispatch: controllers call <c>IMessageBus.InvokeAsync</c> and a handler in
+/// Licensing.Application answers. Nothing else is added to the shared setup but what keeps a dispatched request
+/// logged and traced as it was before dispatch.
+/// </summary>
+internal static class LicensingMessaging
+{
+    /// <summary>
+    /// The handlers controllers dispatch to. Conventional discovery stays off until every route is converted, so a
+    /// class named <c>*Handler</c> becomes a Wolverine handler only by being listed here.
+    /// </summary>
+    internal static readonly Type[] Handlers = [];
+
+    internal static IServiceCollection AddLicensingMessaging(
+        this IServiceCollection services,
+        Assembly hostAssembly,
+        IReadOnlyCollection<Type> handlers) =>
+        services.AddInteliBillWolverine(hostAssembly, opts =>
+        {
+            opts.Discovery.DisableConventionalDiscovery();
+            foreach (var handler in handlers)
+                opts.Discovery.IncludeType(handler);
+            // A failed handler's exception reaches ExceptionHandlingMiddleware, which logs it through the redactor as
+            // it did for a Minimal API endpoint. Wolverine's own failure log would add the message's ToString() (a
+            // caller, a signed proof, a payload) and the exception's text.
+            opts.Policies.Add(new HandlerFailuresNotLogged());
+            // Exception messages can carry request data; the span keeps the error status and exception type only.
+            opts.Tracking.RecordExceptionsOnSpans = false;
+        });
+
+    private sealed class HandlerFailuresNotLogged : IHandlerPolicy
+    {
+        public void Apply(IReadOnlyList<HandlerChain> chains, GenerationRules rules, IServiceContainer container)
+        {
+            foreach (var chain in chains)
+                chain.FailureLogLevel = LogLevel.None;
+        }
+    }
+}

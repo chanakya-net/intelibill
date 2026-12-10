@@ -14,6 +14,7 @@ using Intelibill.Licensing.Api.Grants;
 using Intelibill.Licensing.Api.Notifications;
 using Intelibill.Licensing.Api.Observability;
 using Intelibill.Licensing.Api.Status;
+using Intelibill.Licensing.Api.Messaging;
 using Intelibill.Licensing.Api.Mvc;
 using Intelibill.Licensing.Api.Realtime;
 using Intelibill.Licensing.Api.Reporting;
@@ -22,7 +23,6 @@ using Intelibill.Licensing.Infrastructure;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Web;
-using Intelibill.Shared.Web.Messaging;
 using Intelibill.Shared.Web.Middleware;
 using JasperFx;
 using Microsoft.AspNetCore.DataProtection;
@@ -90,7 +90,7 @@ public sealed class Program
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         });
         // In-process dispatch only. Handlers are listed explicitly until every route is converted.
-        builder.Services.AddInteliBillWolverine(typeof(Program).Assembly, opts => opts.Discovery.DisableConventionalDiscovery());
+        builder.Services.AddLicensingMessaging(typeof(Program).Assembly, LicensingMessaging.Handlers);
 
         var app = builder.Build();
         // First, so every failure — probes included — answers the shared safe envelope.

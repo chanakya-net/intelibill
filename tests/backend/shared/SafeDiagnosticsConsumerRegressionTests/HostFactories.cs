@@ -1,4 +1,6 @@
 using System.Globalization;
+using JasperFx;
+using JasperFx.CodeGeneration;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -147,6 +149,18 @@ internal sealed class LicensingHost(NpgsqlConnectionStringBuilder runtime, bool 
             var settings = HostProbes.Settings("LicensingDatabase", runtime, maskPii);
             settings["Observability:Logging:MinimumLevel"] = minimumLevel;
             configuration.AddInMemoryCollection(settings);
+        });
+        builder.ConfigureTestServices(services =>
+        {
+            // Testing runs Wolverine's Production profile, which loads the handler classes `codegen write` compiled
+            // into the API. Unless this run generated them, compile at run time.
+            if (Environment.GetEnvironmentVariable("INTEGRATION_TEST_PREGENERATED_HANDLERS") == "1")
+                return;
+            services.CritterStackDefaults(options =>
+            {
+                options.Production.GeneratedCodeMode = TypeLoadMode.Dynamic;
+                options.Production.AssertAllPreGeneratedTypesExist = false;
+            });
         });
         HostProbes.Install(builder, Sink, Spans);
     }
