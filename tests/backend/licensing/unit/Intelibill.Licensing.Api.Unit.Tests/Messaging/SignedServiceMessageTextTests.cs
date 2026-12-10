@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Text;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Coverage;
@@ -54,21 +53,10 @@ public sealed class SignedServiceMessageTextTests
             new RegisteredShopRequest(Secret, Secret)),
     };
 
+    public static TheoryData<string> Cases => new(Messages.Keys);
+
     [Theory]
-    [InlineData(nameof(RecordCoverageTransferReceiptCommand))]
-    [InlineData(nameof(RecordCoverageTransferConsentCommand))]
-    [InlineData(nameof(RecordCoverageExceptionConsentCommand))]
-    [InlineData(nameof(RecordCoverageExceptionReceiptCommand))]
-    [InlineData(nameof(RecordReplacementConsentCommand))]
-    [InlineData(nameof(RecordCoverageSlotConsentCommand))]
-    [InlineData(nameof(RecordCapacityReceiptCommand))]
-    [InlineData(nameof(RecordReductionReceiptCommand))]
-    [InlineData(nameof(AcknowledgeEntitlementSnapshotCommand))]
-    [InlineData(nameof(ReconcileEntitlementSnapshotCommand))]
-    [InlineData(nameof(RecordDeviceObservationCommand))]
-    [InlineData(nameof(ReceiveShopRegistrationCommand))]
-    [InlineData(nameof(ApplyShopAffiliationDecisionCommand))]
-    [InlineData(nameof(ReadRegisteredShopsQuery))]
+    [MemberData(nameof(Cases))]
     public void A_message_holding_a_secret_prints_only_its_type_name(string name)
     {
         var message = Messages[name]();
@@ -80,17 +68,5 @@ public sealed class SignedServiceMessageTextTests
         Assert.DoesNotContain(Secret, text, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Every_listed_message_has_a_case()
-    {
-        var cases = typeof(SignedServiceMessageTextTests).GetMethod(nameof(A_message_holding_a_secret_prints_only_its_type_name))!
-            .GetCustomAttributes(typeof(InlineDataAttribute), inherit: false)
-            .Cast<InlineDataAttribute>()
-            .Select(data => (string)data.Data[0]!);
-
-        Assert.Equal(Messages.Keys.Order(StringComparer.Ordinal), cases.Order(StringComparer.Ordinal));
-    }
-
-    // A decoded event is built without running its constructor: the proof's and body's canary is what each case must not print.
-    private static T Body<T>() where T : class => (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
+    private static T Body<T>() where T : class => CanaryBodies.Create<T>(Secret);
 }
