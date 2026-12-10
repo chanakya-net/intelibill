@@ -14,10 +14,12 @@ public sealed class IdentityMessageTextTests
     private static readonly Dictionary<string, Func<object>> Messages = new(StringComparer.Ordinal)
     {
         [nameof(SignInAdminCommand)] = () => new SignInAdminCommand(Secret, Secret, Secret),
+        [nameof(RefreshAdminSessionCommand)] = () => new RefreshAdminSessionCommand(Secret),
     };
 
     [Theory]
     [InlineData(nameof(SignInAdminCommand))]
+    [InlineData(nameof(RefreshAdminSessionCommand))]
     public void A_message_holding_a_secret_prints_only_its_type_name(string name)
     {
         var message = Messages[name]();

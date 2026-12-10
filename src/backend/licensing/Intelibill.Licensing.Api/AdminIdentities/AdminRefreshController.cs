@@ -1,8 +1,10 @@
+using ErrorOr;
 using Intelibill.Licensing.Api.Bootstrap;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.AdminIdentities;
 
@@ -12,8 +14,7 @@ namespace Intelibill.Licensing.Api.AdminIdentities;
 /// </summary>
 [Route("api/admin/auth/refresh")]
 [AllowAnonymous]
-public sealed class AdminRefreshController(AdminSignInHttp http, AdminAccessTokens tokens,
-    IAdminRefreshCredentials credentials) : ControllerBase
+public sealed class AdminRefreshController(AdminSignInHttp http, AdminAccessTokens tokens, IMessageBus bus) : ControllerBase
 {
     [HttpPost]
     public async Task<IResult> RefreshAsync()
@@ -23,7 +24,8 @@ public sealed class AdminRefreshController(AdminSignInHttp http, AdminAccessToke
             return BootstrapHttp.Problem(HttpContext, 503, "Admin.SignInUnavailable", "Provider sign-in is unavailable.");
         if (!http.AcceptsMutation(HttpContext, origin)) return InvitationRequestGate.Refused(HttpContext);
 
-        var result = await credentials.RotateAsync(AdminSignInHttp.ReadRefresh(HttpContext, origin), HttpContext.RequestAborted);
+        var command = new RefreshAdminSessionCommand(AdminSignInHttp.ReadRefresh(HttpContext, origin));
+        var result = await bus.InvokeAsync<ErrorOr<AdminSessionGrant>>(command, HttpContext.RequestAborted);
         if (result.IsError)
         {
             AdminSignInHttp.ClearSession(HttpContext, origin);
