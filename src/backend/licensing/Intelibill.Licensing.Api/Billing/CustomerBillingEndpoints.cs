@@ -3,7 +3,6 @@ using Intelibill.Licensing.Api.Documents;
 using Intelibill.Licensing.Api.Restrictions;
 using Intelibill.Licensing.Api.Payments;
 using Intelibill.Licensing.Api.Refunds;
-using Intelibill.Licensing.Api.Subscriptions;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Web.PublicErrors;
@@ -40,7 +39,6 @@ internal static class CustomerBillingEndpoints
                 }, context.Response);
                 await next(context);
             }));
-        app.MapCustomerSubscriptionCancellation(Delegation);
         app.MapCustomerClosures(Delegation);
         app.MapAffiliationDelivery();
         app.MapCustomerCheckout(Delegation);
