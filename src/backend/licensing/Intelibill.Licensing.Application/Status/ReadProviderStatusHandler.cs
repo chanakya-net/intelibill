@@ -15,21 +15,6 @@ public sealed partial class ReadProviderStatusHandler(ISubscriptionStatusStore s
     TimeProvider statusClock, TimeProvider sessionClock, IEntitlementSynchronizationReader synchronization,
     ScheduleCancellationHandler cancellation, IClosureStore closures)
 {
-    public Task<ErrorOr<AccountSubscriptionStatusV1>> ReadAccountAsync(AdminSessionCaller caller, Guid account, Guid? after,
-        CancellationToken ct) => store.InProviderTransactionAsync<AccountSubscriptionStatusV1>(async token =>
-    {
-        if (account == Guid.Empty || after == Guid.Empty) return SubscriptionStatusErrors.ShopNotCovered;
-        var grant = await ProviderStatusAuthority.LockAndAuthorizeAsync(store, sessionClock, caller, token);
-        if (grant.IsError) return grant.Errors;
-        await store.UseAccountAsync(account, token);
-        var rows = await reader.ReadAccountAsync(account, after, SubscriptionStatusV1.PageSize + 1, token);
-        var sync = await synchronization.ReadPageAsync(account, rows, token);
-        var enforced = sync.Values.Any(item => item.EnforcementActivatedAt is not null)
-            || await synchronization.HasEnforcedShopAsync(account, token);
-        return SubscriptionStatusProjection.Account(account, SubscriptionStatusProjection.EvaluationInstant(statusClock),
-            rows, grant.Value, sync, enforced);
-    }, ct);
-
     public Task<ErrorOr<ShopSubscriptionStatusV1>> ReadShopAsync(AdminSessionCaller caller, Guid account, Guid shop,
         CancellationToken ct) => store.InProviderTransactionAsync<ShopSubscriptionStatusV1>(async token =>
     {

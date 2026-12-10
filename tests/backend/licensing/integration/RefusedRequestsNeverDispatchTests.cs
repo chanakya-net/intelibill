@@ -40,6 +40,20 @@ public sealed class RefusedRequestsNeverDispatchTests
     }
 
     [Fact]
+    public async Task A_request_that_passes_every_check_is_dispatched_once()
+    {
+        var bus = RecordingBus.Create();
+        await using var api = DispatchHosts.Licensing(services => services.AddScoped(_ => bus));
+        using var client = AuditHistoryTests.RawClient(api);
+
+        using var request = DispatchHosts.ReadStatus(ClaimsOnlyProviderSession.UnknownSession);
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(["InvokeAsync"], RecordingBus.Calls(bus));
+    }
+
+    [Fact]
     public async Task A_request_outside_the_console_gate_is_answered_without_dispatch()
     {
         var bus = RecordingBus.Create();

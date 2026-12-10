@@ -11,7 +11,7 @@ namespace Intelibill.Licensing.Integration.Tests;
 public sealed class WolverineHandlerGraphTests
 {
     /// <summary>Every handler licensing controllers dispatch to, by full name.</summary>
-    private static readonly string[] Expected = [];
+    private static readonly string[] Expected = ["Intelibill.Licensing.Application.Status.ReadAccountStatusQueryHandler"];
 
     [Fact]
     public async Task The_registered_handlers_are_exactly_the_listed_ones()
@@ -25,6 +25,30 @@ public sealed class WolverineHandlerGraphTests
             .Order(StringComparer.Ordinal);
 
         Assert.Equal(Expected, handlers);
+    }
+
+    /// <summary>
+    /// Wolverine builds a handler from its constructor and ignores service keys: it resolved an unkeyed
+    /// <see cref="TimeProvider"/> to a keyed billing clock. A handler takes such a service through a registered wrapper.
+    /// </summary>
+    [Fact]
+    public async Task No_handler_takes_a_service_that_has_keyed_registrations()
+    {
+        HashSet<Type> keyed = [];
+        await using var api = DispatchHosts.Licensing(services => keyed = services
+            .Where(service => service.IsKeyedService)
+            .Select(service => service.ServiceType)
+            .ToHashSet());
+
+        var parameters = DispatchHosts.Chains(api.Services)
+            .SelectMany(chain => chain.Handlers)
+            .SelectMany(handler => handler.HandlerType.GetConstructors()
+                .SelectMany(constructor => constructor.GetParameters())
+                .Concat(handler.Method.GetParameters()));
+
+        Assert.Empty(parameters
+            .Where(parameter => keyed.Contains(parameter.ParameterType))
+            .Select(parameter => $"{parameter.Member.DeclaringType!.Name}({parameter.Name})"));
     }
 
     [Fact]

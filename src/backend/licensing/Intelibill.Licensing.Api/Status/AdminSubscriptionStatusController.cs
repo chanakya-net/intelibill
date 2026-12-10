@@ -3,8 +3,10 @@ using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Status;
+using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Status;
 
@@ -14,14 +16,16 @@ namespace Intelibill.Licensing.Api.Status;
 /// </summary>
 [Route("api/admin/accounts/{account:guid}")]
 [Authorize(Policy = ProviderSessions.StatusPolicy)]
-public sealed class AdminSubscriptionStatusController(ReadProviderStatusHandler handler) : ControllerBase
+public sealed class AdminSubscriptionStatusController(IMessageBus bus) : ControllerBase
 {
     [HttpGet("status")]
     public async Task<IResult> ReadAccountAsync([FromRoute] Guid account, [FromQuery] Guid? after)
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller)
             return CatalogueDraftEndpoints.Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(await handler.ReadAccountAsync(caller, account, after, HttpContext.RequestAborted));
+        var query = new ReadAccountStatusQuery(caller, account, after);
+        // No timeout argument: a local InvokeAsync applies none, so the request token alone can end the read.
+        return Respond(await bus.InvokeAsync<ErrorOr<AccountSubscriptionStatusV1>>(query, HttpContext.RequestAborted));
     }
 
     private IResult Respond<T>(ErrorOr<T> result)

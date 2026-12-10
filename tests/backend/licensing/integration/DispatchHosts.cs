@@ -25,6 +25,15 @@ internal static class DispatchHosts
             configure?.Invoke(services);
         }, settings: settings);
 
+    /// <summary>What a licensing API process needs to build its host: an environment and the unreachable database.</summary>
+    internal static Dictionary<string, string> ProcessEnvironment(string environment)
+    {
+        var settings = LicensingApiFactory.DatabaseSettings("LicensingDatabase", Unreachable())
+            .ToDictionary(setting => setting.Key.Replace(":", "__", StringComparison.Ordinal), setting => setting.Value!);
+        settings["DOTNET_ENVIRONMENT"] = environment;
+        return settings;
+    }
+
     internal static HttpRequestMessage ReadStatus(string session, string path = "")
     {
         var request = new HttpRequestMessage(HttpMethod.Get, new Uri(

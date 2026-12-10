@@ -32,10 +32,7 @@ public sealed class LicensingStartupArgumentsTests
     public async Task A_development_start_with_urls_serves_requests()
     {
         var origin = $"http://127.0.0.1:{FreePort().ToString(CultureInfo.InvariantCulture)}";
-        var environment = LicensingApiFactory.DatabaseSettings("LicensingDatabase", DispatchHosts.Unreachable())
-            .ToDictionary(setting => setting.Key.Replace(":", "__", StringComparison.Ordinal), setting => setting.Value!);
-        environment["DOTNET_ENVIRONMENT"] = "Development";
-        await using var api = LicensingApiProcess.Start(["--urls", origin], environment);
+        await using var api = LicensingApiProcess.Start(["--urls", origin], DispatchHosts.ProcessEnvironment("Development"));
         using var client = new HttpClient { BaseAddress = new Uri(origin) };
 
         var live = await WaitForLiveAsync(api, client);

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using ErrorOr;
+using Intelibill.Licensing.Application.Status;
 using Intelibill.Tests.Integration;
 using JasperFx;
 using JasperFx.CodeGeneration;
@@ -64,6 +65,20 @@ public sealed class TwoHostsGeneratedHandlersTests(LicensingPostgreSqlFixture da
         var refusal = Assert.Single(logs.Events, entry => entry.StartsWith("Hosting failed to start", StringComparison.Ordinal));
         Assert.Contains(typeof(MissingPreBuiltTypesException).FullName!, refusal, StringComparison.Ordinal);
         Assert.DoesNotContain(nameof(UngeneratedProbeHandler), string.Concat(logs.Events), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Production_without_the_generated_handlers_exits_with_only_the_safe_line()
+    {
+        Assert.SkipWhen(PregeneratedHandlers.Enabled, "This build of the API holds the generated handler classes.");
+        var environment = DispatchHosts.ProcessEnvironment("Production");
+        environment["ASPNETCORE_URLS"] = "http://127.0.0.1:0";
+
+        var outcome = await LicensingApiProcess.RunAsync([], environment);
+
+        Assert.Equal(1, outcome.ExitCode);
+        Assert.Equal("Licensing host failed (MissingPreBuiltTypesException).\n", outcome.Errors.ReplaceLineEndings("\n"));
+        Assert.DoesNotContain(nameof(ReadAccountStatusQueryHandler), outcome.Output, StringComparison.Ordinal);
     }
 
     private static void AssertGeneratedInto(Assembly api, IServiceProvider services)
