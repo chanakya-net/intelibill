@@ -548,5 +548,28 @@ dev_commands = commands(deploy_jobs.fetch("dev"))
 assert(dev_commands.include?("needs.prepare_dev.outputs.images"), "Deploy the verified immutable digests")
 assert(dev_commands.include?("deploy-dev-release.sh"), "Use the tested Dev deploy helper")
 
+# Tests, fixtures and scripts are named for the behaviour they check, never for a phase or slice code such as P04.
+phase_path = /(?<![A-Za-z0-9])[Pp]\d{2,4}(?![A-Za-z0-9])/
+phase_identifier = /(?<![A-Za-z0-9])[Pp]\d{2,4}(?![A-Za-z0-9])|(?<=[a-z0-9])P\d{2,4}(?=[A-Z_]|\z)/
+declaration = /
+  ^\s*(?:\[[^\]]*\]\s*)*(?:public|internal|private|protected)\b[^=;{]*?\b
+  (?:(?:class|record|struct|interface|enum)\s+(\w+)|(\w+)\s*(?:<[^>(]*>)?\s*\()
+/x
+tracked = Dir.chdir(root) { `git ls-files -z -- tests scripts .github/scripts`.split("\0") }
+assert(!tracked.empty?, "Naming check found no tracked test or script files")
+coded_paths = tracked.select { |path| path.match?(phase_path) }
+assert(coded_paths.empty?, "Name these for what they check, not a phase code: #{coded_paths.join(', ')}")
+test_sources = tracked.select { |path| path.start_with?("tests/") && path.end_with?(".cs") }
+coded_identifiers = []
+test_sources.each do |path|
+  File.foreach(File.join(root, path), encoding: "UTF-8").with_index(1) do |line, number|
+    line = line.scrub
+    name = line[declaration, 1] || line[declaration, 2]
+    coded_identifiers << "#{path}:#{number} #{name}" if name && name.match?(phase_identifier)
+  end
+end
+assert(coded_identifiers.empty?,
+       "Name tests for the behaviour they check, not a phase code: #{coded_identifiers.join(', ')}")
+
 puts "Workflow contracts passed."
 RUBY
