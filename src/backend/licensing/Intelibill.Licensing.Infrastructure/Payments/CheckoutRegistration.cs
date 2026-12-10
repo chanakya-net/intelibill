@@ -33,10 +33,15 @@ internal static class CheckoutRegistration
         services.AddRefundRequests();
         services.AddScoped<IBillingDocumentStore, BillingDocumentStore>();
         services.AddScoped<ReadBillingDocumentHandler>();
-        services.AddScoped<BillingDocumentMetadataValidator>();
-        services.AddScoped<UploadBillingDocumentValidator>();
-        services.AddScoped<SupersedeBillingDocumentMetadataValidator>();
-        services.AddScoped<SupersedeBillingDocumentValidator>();
+        // Registered by factories so a dispatched handler locates them from the message's scope instead of Wolverine
+        // constructing them itself.
+        services.AddScoped(_ => new BillingDocumentMetadataValidator());
+        services.AddScoped(provider => new UploadBillingDocumentValidator(
+            provider.GetRequiredService<BillingDocumentMetadataValidator>()));
+        services.AddScoped(provider => new SupersedeBillingDocumentMetadataValidator(
+            provider.GetRequiredService<BillingDocumentMetadataValidator>()));
+        services.AddScoped(provider => new SupersedeBillingDocumentValidator(
+            provider.GetRequiredService<SupersedeBillingDocumentMetadataValidator>()));
         services.AddScoped(provider => ActivatorUtilities.CreateInstance<UploadBillingDocumentHandler>(provider, CheckoutClock(provider)));
         services.AddScoped(provider => ActivatorUtilities.CreateInstance<SupersedeBillingDocumentHandler>(provider, CheckoutClock(provider)));
     }
