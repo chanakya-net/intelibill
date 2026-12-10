@@ -118,21 +118,23 @@ anything else is mapped outside a controller.
   `ToString()` so that none of it is printed.
 - **Handlers** are public sealed classes in Licensing.Application named `*Handler`, with a
   `Handle(message, CancellationToken)` method. `LicensingMessaging` adds that assembly to Wolverine's conventional
-  discovery, and `WolverineHandlerGraphTests` pins the exact list of handled messages. A class that is not dispatched
-  never takes the `Handler` suffix or a `Handle` method: a workflow that workers and handlers call is an `*Operation`
-  with `RunAsync` (`FulfilPaidOrderOperation`, `ReconcilePaymentOperation`, `ProcessGatewayInboxOperation`,
-  `ApplyCapacityIncreaseOperation`, `PrepareBootstrapAdminOperation`). Licensing.Application references no Wolverine
-  type. Wolverine builds a handler from its constructor in a DI scope of its own (never the request's) and ignores
-  service keys: a handler never takes a service that has keyed registrations, such as `TimeProvider`, but a registered
-  wrapper (`SubscriptionStatusClocks`, `ApplicationClock` for the unkeyed clock, `BillingLookupClock`,
-  `TrialDeliveryClock`, `CheckoutClock` for the checkout clock). It would resolve a singleton once into the generated
-  class, so a handler takes a scoped wrapper of one instead (`ReportingCursors`, `InvoiceIssuanceTargets`,
-  `AdminCredentialSecrets`, `AdminInvitationMail`), and it would construct a public class registered by type itself,
-  so such a dependency is registered by a factory (`AuditEvidenceFactory`, `CataloguePublicationOperation`,
-  `CoverageTransferAuthority`, `SubscriptionCancellationDetails`, `ClosureProposalViews`, `ClosureMerchantConsent`,
-  the billing document validators). An Infrastructure reader a handler needs sits behind an Application port
-  registered from the scoped reader (`IBillingChangeStampReader`, `IEntitlementMerchantEvents`,
-  `IShopRegistrationInbox`, `IRegisteredShopLookup`).
+  discovery, and `WolverineHandlerGraphTests` pins the exact list of handled messages. A workflow that is not
+  dispatched is an `*Operation`, and its entry points never take the name `Handle`: `FulfilPaidOrderOperation`,
+  `ReconcilePaymentOperation` and `ProcessGatewayInboxOperation` run through `RunAsync`,
+  `ApplyCapacityIncreaseOperation` and `PrepareBootstrapAdminOperation` (called by the `bootstrap-admin` command)
+  through `PrepareAsync`, and `CataloguePublicationOperation` through `PrepareAsync` and `ConfirmAsync`.
+  Licensing.Application references no Wolverine type. Wolverine builds a handler from its constructor in a DI scope of
+  its own (never the request's) and ignores service keys: a handler never takes a service that has keyed
+  registrations, such as `TimeProvider`, but a registered wrapper (`SubscriptionStatusClocks`, `ApplicationClock` for
+  the unkeyed clock, `BillingLookupClock`, `TrialDeliveryClock`, `CheckoutClock` for the checkout clock). It would
+  resolve a singleton once into the generated class, so a handler takes a scoped wrapper of one instead
+  (`ReportingCursors`, `InvoiceIssuanceTargets`, `AdminCredentialSecrets`, `AdminInvitationMail`), and it would
+  construct a public class registered by type itself, so such a dependency is registered by a factory
+  (`AuditEvidenceFactory`, `CataloguePublicationOperation`, `CoverageTransferAuthority`,
+  `SubscriptionCancellationDetails`, `ClosureProposalViews`, `ClosureMerchantConsent`, the billing document
+  validators). An Infrastructure reader a handler needs sits behind an Application port registered from the scoped
+  reader (`IBillingChangeStampReader`, `IEntitlementMerchantEvents`, `IShopRegistrationInbox`,
+  `IRegisteredShopLookup`).
   A handler whose old call answered null turns it into a catalogue error the controller maps back to the same
   answer (`ShopRegistrationErrors.Conflict`, a bare 409).
 - **Splitting a handler class**: a plain handler with several operations becomes one handler per message. What the
