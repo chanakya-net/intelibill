@@ -48,7 +48,7 @@ The repo-root `README.md` covers the overview, local setup and the Docker stack.
 
 ## Backend Conventions (Merchant and Licensing)
 
-- Layers: `Domain ← Application ← Infrastructure ← Api`, each registered through its own `DependencyInjection.cs`. Domain holds entities, value objects and domain interfaces; Application holds handlers (Wolverine in the merchant API, plain classes called from endpoints in licensing) and FluentValidation validators; Infrastructure holds EF Core contexts, repositories and `IEntityTypeConfiguration<T>` mappings; Api holds controllers, endpoints and middleware.
+- Layers: `Domain ← Application ← Infrastructure ← Api`, each registered through its own `DependencyInjection.cs`. Domain holds entities, value objects and domain interfaces; Application holds Wolverine handlers (dispatched from MVC controllers in both APIs) and FluentValidation validators; Infrastructure holds EF Core contexts, repositories and `IEntityTypeConfiguration<T>` mappings; Api holds controllers, endpoints and middleware.
 - ErrorOr results for expected failures; FluentValidation for requests.
 - Writes go through repository abstractions and `IUnitOfWork`. Map entities with `IEntityTypeConfiguration<T>`, never data annotations.
 - The API never applies migrations at startup. Each database starts from one `Baseline` migration: never edit it; add new migrations after it.

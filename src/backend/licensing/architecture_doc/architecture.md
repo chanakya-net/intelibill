@@ -48,8 +48,8 @@ commands are the only JasperFx commands the host accepts, so a failed start stil
 
 Every business route is an MVC controller that dispatches through Wolverine:
 controller → `IMessageBus.InvokeAsync<ErrorOr<T>>(message, token)` → handler in Licensing.Application. A moved route
-answers exactly as its Minimal API endpoint did; the route inventory, bad-input and wire goldens under
-`tests/backend/licensing/integration/` prove it and are never re-recorded for a move. What `Program` still maps itself
+answers with the status, headers and bytes the route contract pins; the route inventory, bad-input and wire goldens
+under `tests/backend/licensing/integration/` hold them and are never re-recorded to make a change pass. What `Program` maps itself
 is framework plumbing: the health probes, the SignalR hubs (`BillingChangeHintsHub`, and in `Realtime/` the registered
 shop hub of `MapShopRegistrations` and the finance hub of `MapFinanceUpdates`) and the no-store branch for every
 `/internal/licensing/v1/customer` answer (`UseCustomerBillingNoStore`). `BusinessRouteDeclarationTests` fails when
@@ -59,18 +59,18 @@ invitation token, recovery proof, gateway signature, billing-contact proof, merc
 `LicensingRouteAuthorizationTests` holds the reason for each protocol. `LicensingHostRegistrationTests` fails if the
 host registers the merchant's shop suspension, tenant rate limits or audit storage.
 
-- **Controllers** are sealed `ControllerBase` classes, never `[ApiController]`, with the route, policy and name of
-  the endpoint they replace. An inline policy becomes a named one with the same scheme and requirements (the customer
+- **Controllers** are sealed `ControllerBase` classes, never `[ApiController]`, with the route, policy and name the
+  route contract pins. A policy is named, never inline (the customer
   billing routes' `CustomerBillingDelegation`, the registered shop search's `ProviderShopRegistrationRead`, which holds
   only the capability claim and sits beside `ProviderSubscriptionStatus`). Values bind explicitly (`[FromRoute]`,
   `[FromQuery]`, `[FromHeader]`); a JSON body binds `[FromBody]` on an action marked `[Consumes("application/json")]`,
   while a route that reads its own body (a bounded read, `ReadFromJsonAsync`, a delegation-bound body) keeps that read
   and binds none. Request gates (origin and CSRF, the audited capability gate, proof binding, body limits) stay in the
   action, in their order, before the dispatch. The invitation management actions are the one exception: they dispatch
-  `AuthorizeInvitationManagementQuery` before `InvitationRequestGate`, the order the endpoint had, so a request the
+  `AuthorizeInvitationManagementQuery` before `InvitationRequestGate`, the order the route contract pins, so a request the
   gate refuses has already reached the bus. Moving the gate first would change which 403 wins and which audit reason
   is recorded. Actions return `IResult` through the existing writers (`LicensingProblems`, `Results.Json`), so JSON
-  responses keep the Minimal API options. Endpoint metadata the Minimal API route carried moves with it: `AuditDenial` (listed by
+  responses use the Minimal API serializer options. `AuditDenial` (listed by
   `AuditDenialRoutesTests`) is an attribute on the action or controller. A route that only answers (the
   `/api/admin/access` business probe, the provider session and pending enrollment views, the sign-in, enrollment and
   invitation acceptance request tokens) is an action that dispatches nothing. A controller takes no store: a gate
@@ -107,7 +107,7 @@ host registers the merchant's shop suspension, tenant rate limits or audit stora
   diagnostic writer logs and the request span's `http.route` read `api/admin/accounts/{account:guid}/status`, as
   merchant controller routes already do. No dashboard reads them (the licensing exporter is off).
   `ConvertedRouteDiagnosticsTests` pins the form.
-- **Bad input** (decided with the first route): controllers answer as Minimal API did, not as MVC does.
+- **Bad input**: controllers answer as Minimal API does, not as MVC does.
   `AddLicensingControllers` binds route, query and header values with Minimal API's parsing (invariant culture,
   case-sensitive enums, a repeated or empty value fails, an absent optional value takes its default), reads no form
   values and runs no MVC model validation. `MinimalApiBindingParityFilter` runs after authentication and
@@ -117,6 +117,10 @@ host registers the merchant's shop suspension, tenant rate limits or audit stora
   Minimal API body (64 levels, against MVC's 32), and an error anywhere in it answers 400.
   `MinimalApiBindingParityTests` sends the same requests to an endpoint and an action in one host, in Testing and in
   Development, and under de-DE.
+- **Validation**: a message's FluentValidation validator, if registered, runs before its handler and so before any
+  authority check. No dispatched message has one (`ValidatedMessageTypesTests`): handlers validate their input after
+  authority, so an unauthorized caller with an invalid body gets the refusal it always got. A message that gains a
+  registered validator must keep that order.
 - **Messages** are records in Licensing.Application. One that carries a caller, a proof or a payload overrides
   `ToString()` so that none of it is printed.
 - **Handlers** are public sealed classes in Licensing.Application named `*Handler`, with a
@@ -187,7 +191,10 @@ host registers the merchant's shop suspension, tenant rate limits or audit stora
   A generated class takes only the scope factory and locates every dependency from the message scope; it constructs
   nothing but the handler (`WolverineHandlerGraphTests`).
 
-The Api unit tests under `Messaging/` and the integration classes `WolverineHandlerGraphTests`,
+Tests: `tests/backend/licensing/unit/` holds three projects, `Intelibill.Licensing.Domain.Unit.Tests` (policies),
+`Intelibill.Licensing.Application.Unit.Tests` (handlers on in-memory stores, the error catalogue) and
+`Intelibill.Licensing.Api.Unit.Tests` (`Messaging/`, `Mvc/`, `Http/`, `Observability/`: dispatch, controller shape,
+binding parity, problem mapping, telemetry redaction). The Api unit tests under `Messaging/` and the integration classes `WolverineHandlerGraphTests`,
 `RefusedRequestsNeverDispatchTests`, `AccountStatusFailuresRunOnceTests`, `ValidatedMessageTypesTests`,
 `TwoHostsGeneratedHandlersTests`, `LicensingStartupArgumentsTests`, `ConvertedRouteDiagnosticsTests` and
 `AuditDenialRoutesTests` pin this behaviour. `SignedReceiverSuccessTests` pins the success bytes of every signed call

@@ -16,6 +16,9 @@ Run from the repository root.
 ```bash
 dotnet build src/backend/licensing/Intelibill.Licensing.slnx
 dotnet run --project src/backend/licensing/Intelibill.Licensing.Api
+dotnet test --project tests/backend/licensing/unit/Intelibill.Licensing.Domain.Unit.Tests/Intelibill.Licensing.Domain.Unit.Tests.csproj
+dotnet test --project tests/backend/licensing/unit/Intelibill.Licensing.Application.Unit.Tests/Intelibill.Licensing.Application.Unit.Tests.csproj
+dotnet test --project tests/backend/licensing/unit/Intelibill.Licensing.Api.Unit.Tests/Intelibill.Licensing.Api.Unit.Tests.csproj
 scripts/dev/test-integration.sh --licensing                              # Docker required
 scripts/dev/test-integration.sh --licensing -- --filter-class '*OwnerBootstrapTests'
 ```
@@ -35,7 +38,7 @@ In Development the API serves its OpenAPI document at `/openapi/v1.json` and a S
 document leaves out the routes other services call with a signed request (`/internal/...` and the payment webhook). No
 other environment maps either endpoint.
 
-A change must pass the integration tests for the area it touches. A change to shared database, entitlement or
+A change must pass the unit tests of every layer it touches and the integration tests for the area it touches. A change to shared database, entitlement or
 delegation code must pass the whole suite.
 
 An active paid plan switch quotes the selected monthly or annual price less the unused value of the old term.
