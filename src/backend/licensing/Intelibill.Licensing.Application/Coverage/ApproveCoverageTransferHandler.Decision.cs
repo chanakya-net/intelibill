@@ -43,7 +43,7 @@ public sealed partial class ApproveCoverageTransferHandler
             return CoverageTransferErrors.Changed;
         return await InScopeAsync<StoredTransferApproval>(caller, source, true, async token =>
         {
-            var auth = await manager.AuthorizeAsync(caller, true, token);
+            var auth = await CoverageAdminAuthority.AuthorizeAsync(transactions, sessionClock, caller, true, token);
             if (auth.Error is { } denied) return denied;
             var decision = await store.DecideAsync(caller, p, observation, request, hash, auth.MfaVerifiedAt!.Value, token);
             if (sessionClock.GetUtcNow() >= deadline) return CoverageTransferErrors.Changed;

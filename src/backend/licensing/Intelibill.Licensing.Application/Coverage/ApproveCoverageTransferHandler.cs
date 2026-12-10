@@ -27,7 +27,7 @@ public interface ICoverageTransferApprovalStore
 }
 
 public sealed partial class ApproveCoverageTransferHandler(ICoverageTransferApprovalStore store,
-    ICoverageReplacementExceptionStore transactions, ApproveCoverageReplacementHandler manager, CoverageTransferAuthority authority, TimeProvider sessionClock)
+    ICoverageReplacementExceptionStore transactions, CoverageTransferAuthority authority, TimeProvider sessionClock)
 {
     public Task<ErrorOr<TransferSummary[]>> ListAsync(AdminSessionCaller caller, Guid source, CancellationToken ct) =>
         InScopeAsync<TransferSummary[]>(caller, source, false, async token => await store.ListAdminAsync(source, token), ct);
@@ -39,10 +39,14 @@ public sealed partial class ApproveCoverageTransferHandler(ICoverageTransferAppr
         Func<CancellationToken, Task<ErrorOr<T>>> work, CancellationToken ct) =>
         transactions.InAdminTransactionAsync<T>(async token =>
         {
-            if ((await manager.AuthorizeAsync(caller, recentMfa, token)).Error is { } denied) return denied;
+            if ((await CoverageAdminAuthority.AuthorizeAsync(transactions, sessionClock, caller, recentMfa, token)).Error
+                is { } denied)
+                return denied;
             await transactions.EnterAdminAsync(caller.AdminId, caller.SessionId, source, token);
             var result = await work(token);
-            if ((await manager.AuthorizeAsync(caller, recentMfa, token)).Error is { } ended) return ended;
+            if ((await CoverageAdminAuthority.AuthorizeAsync(transactions, sessionClock, caller, recentMfa, token)).Error
+                is { } ended)
+                return ended;
             return result;
         }, ct);
 }
