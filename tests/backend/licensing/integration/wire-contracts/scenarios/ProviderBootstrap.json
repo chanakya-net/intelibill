@@ -1,0 +1,227 @@
+{
+  "consume": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "set-cookie": "Intelibill.Admin.BootstrapEnrollment={value}; max-age=900; path=/api/admin; secure; samesite=strict; httponly"
+    },
+    "body": {
+      "state": "enrollmentRequired",
+      "expiresAt": "2026-11-14T12:15:00+00:00"
+    },
+    "compactJson": false
+  },
+  "consume invalid proof": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Bootstrap.InvalidSetup",
+      "title": "Check the setup proof and password requirements.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "consume replayed": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 409,
+      "code": "Bootstrap.Unavailable",
+      "title": "Initial setup is unavailable.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/409"
+    },
+    "compactJson": true
+  },
+  "consume too large": {
+    "status": 413,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 413,
+      "code": "Bootstrap.RequestTooLarge",
+      "title": "The setup request is too large.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/413"
+    },
+    "compactJson": true
+  },
+  "context available": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "set-cookie": "Intelibill.Admin.BootstrapCsrf={value}; path=/api/admin/auth/bootstrap; secure; samesite=strict; httponly"
+    },
+    "body": {
+      "available": true,
+      "canResume": false,
+      "requestToken": "{secret}"
+    },
+    "compactJson": true
+  },
+  "context resumable": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "available": false,
+      "canResume": true,
+      "requestToken": "{secret}"
+    },
+    "compactJson": true
+  },
+  "enrollment": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "state": "enrollmentRequired",
+      "expiresAt": "2026-11-14T12:15:00+00:00"
+    },
+    "compactJson": false
+  },
+  "mfa context": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "requestToken": "{secret}"
+    },
+    "compactJson": true
+  },
+  "mfa start": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "setupSecret": "{secret}",
+      "otpauthUri": "{secret}"
+    },
+    "compactJson": false
+  },
+  "mfa verify": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "set-cookie": "Intelibill.Admin.BootstrapEnrollment=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/api/admin; secure; samesite=strict; httponly"
+    },
+    "body": {
+      "state": "enrollmentComplete",
+      "recoveryCodes": [
+        "{secret}",
+        "{secret}",
+        "{secret}",
+        "{secret}",
+        "{secret}",
+        "{secret}",
+        "{secret}",
+        "{secret}",
+        "{secret}",
+        "{secret}"
+      ]
+    },
+    "compactJson": true
+  },
+  "mfa verify refused": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Mfa.InvalidProof",
+      "title": "Enter a current authenticator code.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "mfa verify too large": {
+    "status": 413,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 413,
+      "code": "Mfa.RequestTooLarge",
+      "title": "The verification request is too large.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/413"
+    },
+    "compactJson": true
+  },
+  "resume": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "set-cookie": "Intelibill.Admin.BootstrapEnrollment={value}; max-age=900; path=/api/admin; secure; samesite=strict; httponly"
+    },
+    "body": {
+      "state": "enrollmentRequired",
+      "expiresAt": "2026-11-14T12:15:00+00:00"
+    },
+    "compactJson": false
+  },
+  "resume refused": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Bootstrap.ResumeRefused",
+      "title": "Enrollment could not be resumed.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "resume throttled": {
+    "status": 429,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json",
+      "retry-after": "900"
+    },
+    "body": {
+      "status": 429,
+      "code": "Bootstrap.Throttled",
+      "title": "Too many attempts. Try again later.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/429"
+    },
+    "compactJson": true
+  }
+}

@@ -1,0 +1,289 @@
+{
+  "refresh": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "set-cookie": [
+        "__Host-InteliBill.Admin.Access={value}; max-age=900; path=/; secure; samesite=strict; httponly",
+        "__Host-InteliBill.Admin.Refresh={value}; max-age=43140; path=/; secure; samesite=strict; httponly"
+      ]
+    },
+    "body": {
+      "accessExpiresAt": "2026-11-14T12:17:00+00:00"
+    },
+    "compactJson": false
+  },
+  "refresh after reuse": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json",
+      "set-cookie": [
+        "__Host-InteliBill.Admin.Access=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly",
+        "__Host-InteliBill.Admin.Refresh=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly"
+      ]
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.SessionEnded",
+      "title": "The provider session has ended.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "refresh reused": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json",
+      "set-cookie": [
+        "__Host-InteliBill.Admin.Access=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly",
+        "__Host-InteliBill.Admin.Refresh=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly"
+      ]
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.SessionEnded",
+      "title": "The provider session has ended.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "revoke other session": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "revoke own session": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store",
+      "set-cookie": [
+        "__Host-InteliBill.Admin.Access=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly",
+        "__Host-InteliBill.Admin.Refresh=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly"
+      ]
+    },
+    "body": null
+  },
+  "revoke unknown session": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "Admin.SessionNotFound",
+      "title": "The device session was not found.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true
+  },
+  "session": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "capabilities": [
+        "platform-owner",
+        "admin.access.manage",
+        "admin.invitations.manage",
+        "admin.audit.identity.read",
+        "admin.recovery.review"
+      ],
+      "adminId": "{guid1}",
+      "sessionId": "{guid2}",
+      "accessExpiresAt": "2026-11-14T12:16:00.0000000+00:00"
+    },
+    "compactJson": false
+  },
+  "sessions": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [
+        {
+          "id": "{guid1}",
+          "isCurrent": false,
+          "createdAt": "2026-11-14T12:01:30+00:00",
+          "lastSeenAt": "2026-11-14T12:01:30+00:00",
+          "absoluteExpiresAt": "2026-11-15T00:01:30+00:00"
+        },
+        {
+          "id": "{guid2}",
+          "isCurrent": true,
+          "createdAt": "2026-11-14T12:01:00+00:00",
+          "lastSeenAt": "2026-11-14T12:01:30+00:00",
+          "absoluteExpiresAt": "2026-11-15T00:01:00+00:00"
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "sign-in": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "set-cookie": [
+        "__Host-InteliBill.Admin.Access={value}; max-age=900; path=/; secure; samesite=strict; httponly",
+        "__Host-InteliBill.Admin.Refresh={value}; max-age=43200; path=/; secure; samesite=strict; httponly"
+      ]
+    },
+    "body": {
+      "accessExpiresAt": "2026-11-14T12:16:00+00:00"
+    },
+    "compactJson": false
+  },
+  "sign-in context": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "set-cookie": "__Host-InteliBill.Admin.Csrf={value}; path=/; secure; samesite=strict; httponly"
+    },
+    "body": {
+      "requestToken": "{secret}"
+    },
+    "compactJson": true
+  },
+  "sign-in refused": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.InvalidSignIn",
+      "title": "The sign-in details could not be verified.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "sign-in throttled": {
+    "status": 429,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json",
+      "retry-after": "900"
+    },
+    "body": {
+      "status": 429,
+      "code": "Admin.Throttled",
+      "title": "Too many attempts. Try again later.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/429"
+    },
+    "compactJson": true
+  },
+  "sign-in too large": {
+    "status": 413,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 413,
+      "code": "Admin.RequestTooLarge",
+      "title": "The request is too large.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/413"
+    },
+    "compactJson": true
+  },
+  "sign-out": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store",
+      "set-cookie": [
+        "__Host-InteliBill.Admin.Access=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly",
+        "__Host-InteliBill.Admin.Refresh=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly"
+      ]
+    },
+    "body": null
+  },
+  "unconfigured refresh": {
+    "status": 503,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 503,
+      "code": "Admin.SignInUnavailable",
+      "title": "Provider sign-in is unavailable.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/503"
+    },
+    "compactJson": true
+  },
+  "unconfigured sign-in": {
+    "status": 503,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 503,
+      "code": "Admin.SignInUnavailable",
+      "title": "Provider sign-in is unavailable.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/503"
+    },
+    "compactJson": true
+  },
+  "unconfigured sign-in context": {
+    "status": 503,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 503,
+      "code": "Admin.SignInUnavailable",
+      "title": "Provider sign-in is unavailable.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/503"
+    },
+    "compactJson": true
+  },
+  "unconfigured sign-out": {
+    "status": 503,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 503,
+      "code": "Admin.SignInUnavailable",
+      "title": "Provider sign-in is unavailable.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/503"
+    },
+    "compactJson": true
+  }
+}
