@@ -1,4 +1,5 @@
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Bootstrap;
 
 namespace Intelibill.Licensing.Api.Unit.Tests.Messaging;
 
@@ -20,6 +21,8 @@ public sealed class IdentityMessageTextTests
         [nameof(RedeemRecoveryCodeCommand)] = () => new RedeemRecoveryCodeCommand(Secret, Secret, Secret, Secret),
         [nameof(RedeemRecoveryResetCommand)] = () => new RedeemRecoveryResetCommand(Secret, Secret, Secret),
         [nameof(ContinueRecoveryEnrollmentCommand)] = () => new ContinueRecoveryEnrollmentCommand(Secret, Secret, Secret),
+        [nameof(ConsumeBootstrapProofCommand)] = () => new ConsumeBootstrapProofCommand(Secret, Secret, Secret),
+        [nameof(ResumeBootstrapEnrollmentCommand)] = () => new ResumeBootstrapEnrollmentCommand(Secret, Secret, Secret),
         [nameof(ReviewRecoveryResetCommand)] = () =>
             new ReviewRecoveryResetCommand(Caller, new AdminRecoveryReview(Secret, Secret, Secret, Secret, Confirmed: true)),
     };
@@ -32,6 +35,8 @@ public sealed class IdentityMessageTextTests
     [InlineData(nameof(RedeemRecoveryResetCommand))]
     [InlineData(nameof(ContinueRecoveryEnrollmentCommand))]
     [InlineData(nameof(ReviewRecoveryResetCommand))]
+    [InlineData(nameof(ConsumeBootstrapProofCommand))]
+    [InlineData(nameof(ResumeBootstrapEnrollmentCommand))]
     public void A_message_holding_a_secret_prints_only_its_type_name(string name)
     {
         var message = Messages[name]();

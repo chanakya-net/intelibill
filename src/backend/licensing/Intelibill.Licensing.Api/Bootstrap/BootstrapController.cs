@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Bootstrap;
 
@@ -14,8 +15,8 @@ namespace Intelibill.Licensing.Api.Bootstrap;
 /// setup origin, request token and setup budget before any proof is read; and the pending enrollment's own view.
 /// </summary>
 [Route("api/admin/auth/bootstrap")]
-public sealed class BootstrapController(BootstrapContextReader reader, BootstrapAdminHandler handler, BootstrapRequestGate gate,
-    IAntiforgery antiforgery, IHostEnvironment environment) : ControllerBase
+public sealed class BootstrapController(IMessageBus bus, BootstrapRequestGate gate, IAntiforgery antiforgery,
+    IHostEnvironment environment) : ControllerBase
 {
     private const int MaxRequestBytes = 4096;
 
@@ -23,8 +24,8 @@ public sealed class BootstrapController(BootstrapContextReader reader, Bootstrap
     [AllowAnonymous]
     public async Task<IResult> ReadContextAsync()
     {
-        var view = await reader.ReadAsync(Request.Host.Value, BootstrapHttp.AllowsLoopbackHttp(environment),
-            HttpContext.RequestAborted);
+        var query = new ReadBootstrapContextQuery(Request.Host.Value, BootstrapHttp.AllowsLoopbackHttp(environment));
+        var view = await bus.InvokeAsync<BootstrapContextView>(query, HttpContext.RequestAborted);
         if (!view.HostMatches)
             return Results.Ok(new { available = false, canResume = false });
 
@@ -41,7 +42,8 @@ public sealed class BootstrapController(BootstrapContextReader reader, Bootstrap
         CompleteAsync(isResume: false, async origin =>
         {
             var request = await ReadAsync<ProofRequest>(HttpContext);
-            return await handler.BootstrapAsync(request?.ProofToken, request?.Password, origin, HttpContext.RequestAborted);
+            var command = new ConsumeBootstrapProofCommand(request?.ProofToken, request?.Password, origin);
+            return await bus.InvokeAsync<ErrorOr<EnrollmentGrant>>(command, HttpContext.RequestAborted);
         });
 
     [HttpPost("enrollment/resume")]
@@ -50,7 +52,8 @@ public sealed class BootstrapController(BootstrapContextReader reader, Bootstrap
         CompleteAsync(isResume: true, async origin =>
         {
             var request = await ReadAsync<ResumeRequest>(HttpContext);
-            return await handler.ResumeAsync(request?.Email, request?.Password, origin, HttpContext.RequestAborted);
+            var command = new ResumeBootstrapEnrollmentCommand(request?.Email, request?.Password, origin);
+            return await bus.InvokeAsync<ErrorOr<EnrollmentGrant>>(command, HttpContext.RequestAborted);
         });
 
     [HttpGet("enrollment")]

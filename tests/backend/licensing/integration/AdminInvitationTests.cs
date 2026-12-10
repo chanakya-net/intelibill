@@ -6,12 +6,14 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ErrorOr;
 using Intelibill.Licensing.Application.Bootstrap;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Serilog.Core;
 using Serilog.Events;
+using Wolverine;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
@@ -49,8 +51,8 @@ public sealed partial class AdminInvitationTests(LicensingPostgreSqlFixture data
         {
             var proof = await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminHandler>()
                 .PrepareAsync("fixture.owner@example.test", "AdminInvitation-fixture-attestation", Origin, false, CancellationToken.None);
-            var owner = await scope.ServiceProvider.GetRequiredService<BootstrapAdminHandler>()
-                .BootstrapAsync(proof.Value.Value, NewPassword(), Origin, CancellationToken.None);
+            var owner = await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync<ErrorOr<EnrollmentGrant>>(
+                new ConsumeBootstrapProofCommand(proof.Value.Value, NewPassword(), Origin), CancellationToken.None);
             Assert.False(owner.IsError);
         }
 

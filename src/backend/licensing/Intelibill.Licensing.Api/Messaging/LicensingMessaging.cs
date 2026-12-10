@@ -1,6 +1,7 @@
 using System.Reflection;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Audit;
+using Intelibill.Licensing.Application.Bootstrap;
 using Intelibill.Licensing.Application.Catalogue;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Grants;
@@ -97,6 +98,9 @@ internal static class LicensingMessaging
         typeof(RedeemRecoveryResetCommandHandler),
         typeof(ContinueRecoveryEnrollmentCommandHandler),
         typeof(ReviewRecoveryResetCommandHandler),
+        typeof(ReadBootstrapContextQueryHandler),
+        typeof(ConsumeBootstrapProofCommandHandler),
+        typeof(ResumeBootstrapEnrollmentCommandHandler),
     ];
 
     /// <summary>
