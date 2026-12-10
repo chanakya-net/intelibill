@@ -5,35 +5,34 @@ using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.AdminIdentities;
 
-public sealed class InviteAdminHandler(
-    IAdminInvitationStore store, IBootstrapSecrets secrets, IAdminInvitationMailer mailer, TimeProvider clock,
-    AuditEvidenceFactory audit)
+/// <summary>
+/// A platform owner with recent MFA invites an administrator by email: the open invitation for that address is
+/// superseded, a one-use link is mailed, and an undelivered invitation is retired again.
+/// </summary>
+public sealed class InviteAdminCommandHandler(IAdminInvitationStore store, AdminCredentialSecrets secrets,
+    AdminInvitationMail mail, ApplicationClock clock, AuditEvidenceFactory audit)
 {
-    /// <inheritdoc cref="InvitationAuthority.AuthorizeAsync"/>
-    public Task<ErrorOr<string>> AuthorizeAsync(ProviderActor actor, CancellationToken cancellationToken) =>
-        InvitationAuthority.AuthorizeAsync(store, clock, actor, cancellationToken);
-
-    public async Task<ErrorOr<IssuedInvitation>> InviteAsync(
-        ProviderActor actor, string? email, CancellationToken cancellationToken)
+    public async Task<ErrorOr<IssuedInvitation>> Handle(InviteAdminCommand command, CancellationToken cancellationToken)
     {
-        var authority = await InvitationAuthority.AuthorizeAsync(store, clock, actor, cancellationToken);
+        var (actor, email) = command;
+        var authority = await InvitationAuthority.AuthorizeAsync(store, clock.Time, actor, cancellationToken);
         if (authority.IsError) return authority.Errors;
 
         var normalized = BootstrapValidation.NormalizeEmail(email);
         if (normalized is null)
             return InvitationErrors.InvalidEmail;
 
-        var secret = secrets.CreateInvitation();
+        var secret = secrets.Secrets.CreateInvitation();
         var issued = await store.InTransactionAsync(token => IssueAsync(actor, normalized, secret.Digest, token), cancellationToken);
         if (issued.IsError) return issued.Errors;
 
         var link = new Uri(authority.Value + "/auth/invitation#token=" + secret.Value);
         var invitation = issued.Value;
-        if (await mailer.TrySendAsync(new AdminInvitationMessage(email!, link, invitation.ExpiresAt), cancellationToken))
+        if (await mail.Mailer.TrySendAsync(new AdminInvitationMessage(email!, link, invitation.ExpiresAt), cancellationToken))
             return new IssuedInvitation(invitation.Id, invitation.ExpiresAt);
 
         // Nobody received the token, so retiring the row only removes an unusable invitation.
-        await store.RetireUndeliveredAsync(invitation.Id, actor.AdminId, clock.GetUtcNow(), CancellationToken.None);
+        await store.RetireUndeliveredAsync(invitation.Id, actor.AdminId, clock.Time.GetUtcNow(), CancellationToken.None);
         return InvitationErrors.DeliveryUnavailable;
     }
 
@@ -44,7 +43,7 @@ public sealed class InviteAdminHandler(
         var caller = actor.Session;
         var session = caller is null ? null : await store.LockInviterSessionAsync(caller, cancellationToken);
         await store.LockEmailAsync(email, cancellationToken);
-        var now = clock.GetUtcNow();
+        var now = clock.Time.GetUtcNow();
         if (owner is not { IsPlatformOwner: true, MfaEnrolledAt: not null, DeactivatedAt: null })
             return InvitationErrors.AccessDenied;
         if (caller is not null && (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)))

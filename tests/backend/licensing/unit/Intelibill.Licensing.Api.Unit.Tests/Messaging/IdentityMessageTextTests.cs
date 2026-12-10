@@ -12,6 +12,7 @@ public sealed class IdentityMessageTextTests
 {
     private const string Secret = "identity-secret-canary";
     private static readonly AdminSessionCaller Caller = new(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UnixEpoch);
+    private static readonly ProviderActor Actor = new(Guid.NewGuid(), DateTimeOffset.UnixEpoch, Caller);
 
     private static readonly Dictionary<string, Func<object>> Messages = new(StringComparer.Ordinal)
     {
@@ -25,6 +26,8 @@ public sealed class IdentityMessageTextTests
         [nameof(ResumeBootstrapEnrollmentCommand)] = () => new ResumeBootstrapEnrollmentCommand(Secret, Secret, Secret),
         [nameof(StartMfaEnrollmentCommand)] = () => new StartMfaEnrollmentCommand(Guid.NewGuid(), Secret),
         [nameof(CompleteMfaEnrollmentCommand)] = () => new CompleteMfaEnrollmentCommand(Guid.NewGuid(), Secret, Secret),
+        [nameof(InviteAdminCommand)] = () => new InviteAdminCommand(Actor, Secret),
+        [nameof(AcceptAdminInvitationCommand)] = () => new AcceptAdminInvitationCommand(Secret, Secret, Secret),
         [nameof(ReviewRecoveryResetCommand)] = () =>
             new ReviewRecoveryResetCommand(Caller, new AdminRecoveryReview(Secret, Secret, Secret, Secret, Confirmed: true)),
     };
@@ -41,6 +44,8 @@ public sealed class IdentityMessageTextTests
     [InlineData(nameof(ResumeBootstrapEnrollmentCommand))]
     [InlineData(nameof(StartMfaEnrollmentCommand))]
     [InlineData(nameof(CompleteMfaEnrollmentCommand))]
+    [InlineData(nameof(InviteAdminCommand))]
+    [InlineData(nameof(AcceptAdminInvitationCommand))]
     public void A_message_holding_a_secret_prints_only_its_type_name(string name)
     {
         var message = Messages[name]();

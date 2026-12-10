@@ -17,8 +17,7 @@ public static class DependencyInjection
         services.AddScoped(_ => new AuditEvidenceFactory());
         services.AddScoped(provider => new AdminCredentialSecrets(provider.GetRequiredService<IBootstrapSecrets>()));
         services.AddScoped<PrepareBootstrapAdminHandler>();
-        services.AddScoped<InviteAdminHandler>();
-        services.AddScoped<AcceptAdminInvitationHandler>();
+        services.AddScoped(provider => new AdminInvitationMail(provider.GetRequiredService<IAdminInvitationMailer>()));
         return services;
     }
 }

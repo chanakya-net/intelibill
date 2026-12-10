@@ -3,11 +3,13 @@ using ErrorOr;
 using Intelibill.Licensing.Api.Audit;
 using Intelibill.Licensing.Api.Bootstrap;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Bootstrap;
 using Intelibill.Licensing.Domain.Entities;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.AdminIdentities;
 
@@ -17,10 +19,14 @@ namespace Intelibill.Licensing.Api.AdminIdentities;
 /// invitation. Public signup does not exist.
 /// </summary>
 [Route("api/admin")]
-public sealed partial class AdminInvitationController(InviteAdminHandler inviting, AcceptAdminInvitationHandler accepting,
-    InvitationRequestGate gate, IAntiforgery antiforgery, IHostEnvironment environment,
-    ILogger<InviteAdminHandler> inviteLogger, ILogger<AcceptAdminInvitationHandler> acceptLogger) : ControllerBase
+public sealed partial class AdminInvitationController(IMessageBus bus, InvitationRequestGate gate, IAntiforgery antiforgery,
+    IHostEnvironment environment, ILoggerFactory loggers) : ControllerBase
 {
+    // The categories the invitation events have always been written under, before the handlers became message handlers.
+    private readonly ILogger inviteLogger = loggers.CreateLogger("Intelibill.Licensing.Application.AdminIdentities.InviteAdminHandler");
+    private readonly ILogger acceptLogger =
+        loggers.CreateLogger("Intelibill.Licensing.Application.AdminIdentities.AcceptAdminInvitationHandler");
+
     private const string OwnerPath = "/api/admin/invitations";
     private const string AcceptancePath = "/api/admin/auth/invitation";
     private const int MaxRequestBytes = 4096;
@@ -51,7 +57,8 @@ public sealed partial class AdminInvitationController(InviteAdminHandler invitin
         }
 
         var request = await ReadAsync<InviteRequest>(HttpContext);
-        var result = await inviting.InviteAsync(ProviderSessions.ToActor(User)!, request?.Email, HttpContext.RequestAborted);
+        var command = new InviteAdminCommand(ProviderSessions.ToActor(User)!, request?.Email);
+        var result = await bus.InvokeAsync<ErrorOr<IssuedInvitation>>(command, HttpContext.RequestAborted);
         if (result.IsError)
             return result.FirstError.Type == ErrorType.Forbidden
                 ? await RefuseAuthorityAsync(HttpContext, result.FirstError)
@@ -81,8 +88,8 @@ public sealed partial class AdminInvitationController(InviteAdminHandler invitin
         if (rejection is not null) return rejection;
 
         var request = await ReadAsync<AcceptRequest>(HttpContext);
-        var result = await accepting.AcceptAsync(request?.InvitationToken, request?.Email, request?.Password,
-            HttpContext.RequestAborted);
+        var command = new AcceptAdminInvitationCommand(request?.InvitationToken, request?.Email, request?.Password);
+        var result = await bus.InvokeAsync<ErrorOr<EnrollmentGrant>>(command, HttpContext.RequestAborted);
         if (result.IsError) return Problem(HttpContext, result.FirstError, acceptLogger);
         LogAccepted(acceptLogger);
         return BootstrapHttp.Enrollment(HttpContext, origin, result.Value);
@@ -103,7 +110,7 @@ public sealed partial class AdminInvitationController(InviteAdminHandler invitin
         var actor = ProviderSessions.ToActor(User);
         return actor is null
             ? InvitationErrors.AccessDenied
-            : await inviting.AuthorizeAsync(actor, HttpContext.RequestAborted);
+            : await bus.InvokeAsync<ErrorOr<string>>(new AuthorizeInvitationManagementQuery(actor), HttpContext.RequestAborted);
     }
 
     private async Task<IResult?> CheckAsync(string origin, bool isAcceptance)

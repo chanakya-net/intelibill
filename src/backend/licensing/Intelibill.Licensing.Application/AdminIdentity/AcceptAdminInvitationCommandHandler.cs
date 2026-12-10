@@ -9,29 +9,30 @@ namespace Intelibill.Licensing.Application.AdminIdentities;
 /// Turns one open invitation into a verified, MFA-pending administrator. The result is the same
 /// enrollment-only credential the first owner receives: no business session and no capability.
 /// </summary>
-public sealed class AcceptAdminInvitationHandler(IAdminInvitationStore store, IBootstrapSecrets secrets,
-    TimeProvider clock, AuditEvidenceFactory audit)
+public sealed class AcceptAdminInvitationCommandHandler(IAdminInvitationStore store, AdminCredentialSecrets secrets,
+    ApplicationClock clock, AuditEvidenceFactory audit)
 {
     private static readonly TimeSpan EnrollmentLifetime = TimeSpan.FromMinutes(15);
 
-    public async Task<ErrorOr<EnrollmentGrant>> AcceptAsync(
-        string? token, string? email, string? password, CancellationToken cancellationToken)
+    public async Task<ErrorOr<EnrollmentGrant>> Handle(AcceptAdminInvitationCommand command,
+        CancellationToken cancellationToken)
     {
+        var (token, email, password) = command;
         if (!BootstrapValidation.IsInvitationValid(token) || !BootstrapValidation.IsPasswordValid(password))
             return InvitationErrors.Invalid;
 
-        var digest = secrets.HashInvitation(token!);
+        var digest = secrets.Secrets.HashInvitation(token!);
         var invitedEmail = await store.FindInvitedEmailAsync(digest, cancellationToken);
         if (invitedEmail is null) return InvitationErrors.Invalid;
 
         // Hash before taking locks; the clock is read again under the lock.
-        var passwordHash = secrets.HashPassword(password!);
+        var passwordHash = secrets.Secrets.HashPassword(password!);
         var claimed = BootstrapValidation.NormalizeEmail(email);
         return await store.InTransactionAsync(async transaction =>
         {
             await store.LockEmailAsync(invitedEmail, transaction);
             var invitation = await store.LockInvitationAsync(digest, transaction);
-            var now = clock.GetUtcNow();
+            var now = clock.Time.GetUtcNow();
             if (invitation is null || !invitation.IsOpen(now)) return InvitationErrors.Unavailable;
             if (!string.Equals(claimed, invitation.Email, StringComparison.Ordinal))
             {
@@ -62,7 +63,7 @@ public sealed class AcceptAdminInvitationHandler(IAdminInvitationStore store, IB
         store.Add(new AdminIdentity(adminId, invitation.Email, passwordHash, "invitation:" + invitation.Id, now));
         invitation.Accept(adminId, now);
 
-        var credential = secrets.CreateEnrollment();
+        var credential = secrets.Secrets.CreateEnrollment();
         var expiry = now + EnrollmentLifetime;
         store.Add(new BootstrapEnrollmentCredential(Guid.NewGuid(), adminId, credential.Digest, now, expiry));
         await store.FlushAsync(token);
