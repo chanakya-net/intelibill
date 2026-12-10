@@ -9,13 +9,13 @@ namespace Intelibill.Licensing.Api.Status;
 /// <summary>
 /// Provider status reads through a real provider session only (never the local fixture scheme). The persisted
 /// Support/Billing/Licensing Manager grant is re-read under lock in the handler; responses are no-store.
+/// The account status read is served by <see cref="AdminSubscriptionStatusController"/>.
 /// </summary>
 internal static class AdminSubscriptionStatusEndpoints
 {
     internal static void MapAdminSubscriptionStatus(this WebApplication app)
     {
         var group = app.MapGroup("/api/admin/accounts/{account:guid}").RequireAuthorization(ProviderSessions.StatusPolicy);
-        group.MapGet("/status", ReadAccountAsync);
         group.MapGet("/closures", ReadClosuresAsync);
         group.MapGet("/device-permits", ReadDevicePermitsAsync);
         group.MapGet("/subscriptions/{term:guid}/cancellation", ReadCancellationAsync);
@@ -38,14 +38,6 @@ internal static class AdminSubscriptionStatusEndpoints
         if (ProviderSessions.ReadCaller(context.User) is not { } caller)
             return CatalogueDraftEndpoints.Problem(context, AdminRefreshErrors.SessionEnded);
         return Respond(context, await handler.ReadAsync(caller, account, shop, after, context.RequestAborted));
-    }
-
-    private static async Task<IResult> ReadAccountAsync(HttpContext context, Guid account, Guid? after,
-        ReadProviderStatusHandler handler)
-    {
-        if (ProviderSessions.ReadCaller(context.User) is not { } caller)
-            return CatalogueDraftEndpoints.Problem(context, AdminRefreshErrors.SessionEnded);
-        return Respond(context, await handler.ReadAccountAsync(caller, account, after, context.RequestAborted));
     }
 
     private static async Task<IResult> ReadCancellationAsync(HttpContext context, Guid account, Guid term, Guid? after,

@@ -22,6 +22,7 @@ public sealed class LicensingControllerConventionsTests
     [Fact]
     public void Controllers_are_sealed_and_answer_bad_input_themselves()
     {
+        Assert.NotEmpty(Controllers);
         Assert.All(Controllers, controller =>
         {
             Assert.True(controller.IsSealed, controller.Name);
