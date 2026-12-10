@@ -115,7 +115,6 @@ internal static class CheckoutRegistration
         services.AddScoped<PaymentProviderRoutingStore>();
         services.AddScoped<IPaymentProviderRoutingStore>(p => p.GetRequiredService<PaymentProviderRoutingStore>());
         services.AddScoped<IPaymentProviderSelection>(p => p.GetRequiredService<PaymentProviderRoutingStore>());
-        services.AddScoped<SelectPaymentProviderHandler>();
         services.AddScoped<IPaymentSimulator>(provider =>
             PaymentGatewayResolver.SimulatorEnabled(provider.GetRequiredService<IOptions<PaymentOptions>>().Value,
                 provider.GetRequiredService<IHostEnvironment>())

@@ -9,6 +9,7 @@ using Intelibill.Licensing.Application.Changes;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Grants;
 using Intelibill.Licensing.Application.Notifications;
+using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Application.Reporting;
 using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Licensing.Application.Status;
@@ -182,6 +183,10 @@ internal static class LicensingMessaging
         typeof(ConfirmAccountClosureCommandHandler),
         typeof(ReadOwnerClosureProposalQueryHandler),
         typeof(RecordOwnerClosureNoticeCommandHandler),
+        typeof(ReadPaymentProviderStatusQueryHandler),
+        typeof(SelectPaymentProviderCommandHandler),
+        typeof(RecoverPaymentProviderSelectionQueryHandler),
+        typeof(ReadPaymentRoutingQueryHandler),
     ];
 
     /// <summary>
