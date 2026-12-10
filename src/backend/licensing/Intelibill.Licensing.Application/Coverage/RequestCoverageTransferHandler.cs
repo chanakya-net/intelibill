@@ -20,6 +20,8 @@ public static class CoverageTransferErrors
         "Your billing ownership changed since this decision. Review the request and decide again.");
     public static Error PurposeDenied => Error.Forbidden("Coverage.TransferPurposeDenied",
         "Only the live owner named by this consent can decide it.");
+    public static Error AuthorityUnavailable => Error.Failure("Coverage.TransferAuthorityUnavailable",
+        "Shop authority could not be confirmed. Retry this decision.");
 }
 
 /// <summary>

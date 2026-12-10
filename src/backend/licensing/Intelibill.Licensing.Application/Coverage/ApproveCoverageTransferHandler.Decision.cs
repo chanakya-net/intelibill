@@ -38,7 +38,7 @@ public sealed partial class ApproveCoverageTransferHandler
             return CoverageTransferErrors.Changed;
         var check = await authority.CheckForReviewAsync(transfer, p.ProposalRevision, p.TermsDigest, ct);
         if (check.Outcome == CoverageTransferReviewOutcome.Unavailable)
-            return Error.Failure("Coverage.TransferAuthorityUnavailable", "Shop authority could not be confirmed. Retry this decision.");
+            return CoverageTransferErrors.AuthorityUnavailable;
         if (check.Observation is not { MerchantProof: not null, ProofDeadline: { } deadline } observation)
             return CoverageTransferErrors.Changed;
         return await InScopeAsync<StoredTransferApproval>(caller, source, true, async token =>
