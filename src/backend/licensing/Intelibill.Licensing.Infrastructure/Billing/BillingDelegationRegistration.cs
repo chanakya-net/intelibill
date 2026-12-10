@@ -33,10 +33,6 @@ internal static class BillingDelegationRegistration
         services.AddScoped<ScheduleCoverageReplacementHandler>();
         services.AddScoped<ICoverageReplacementExceptionStore, CoverageReplacementExceptionStore>();
         services.AddScoped<RequestCoverageReplacementExceptionHandler>();
-        services.AddScoped(provider => new ApproveCoverageReplacementHandler(
-            provider.GetRequiredService<ICoverageReplacementExceptionStore>(),
-            provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
-            provider.GetRequiredService<TimeProvider>()));
         services.AddScoped<CoverageTransferStore>();
         services.AddScoped<ICoverageTransferApprovalStore>(provider => provider.GetRequiredService<CoverageTransferStore>());
         services.AddScoped<ApproveCoverageTransferHandler>();

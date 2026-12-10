@@ -6,40 +6,22 @@ using Intelibill.Shared.Contracts.V1;
 namespace Intelibill.Licensing.Application.Coverage;
 
 /// <summary>
-/// Provider review, approval and same-operation recovery for early coverage-replacement exceptions.
+/// Provider approval of an early coverage-replacement exception.
 /// Live Licensing Manager identity/session and recent MFA are re-verified before any receipt lookup,
 /// after the billing-account lock wait and again before commit. An identical actor/account/key/digest
 /// returns the original receipt ahead of current-version checks; mismatched payload or another actor
 /// fails without disclosing the stored decision.
 /// </summary>
-public sealed class ApproveCoverageReplacementHandler(
-    ICoverageReplacementExceptionStore store, TimeProvider lifecycleClock, TimeProvider sessionClock)
+public sealed class ApproveCoverageExceptionCommandHandler(
+    ICoverageReplacementExceptionStore store, SubscriptionStatusClocks clocks)
 {
-    public Task<ErrorOr<AdminCoverageExceptionListV1>> ListAsync(AdminSessionCaller caller, Guid account,
-        CancellationToken ct) => store.InAdminTransactionAsync<AdminCoverageExceptionListV1>(async token =>
+    public Task<ErrorOr<CoverageExceptionApprovalOutcome>> Handle(ApproveCoverageExceptionCommand command,
+        CancellationToken ct)
     {
-        if (await CoverageAdminAuthority.AuthorizeAsync(store, sessionClock, caller, recentMfa: false, token) is { Error: { } denied })
-            return denied;
-        if (account == Guid.Empty) return CoverageReplacementExceptionErrors.Invalid;
-        await store.EnterAdminAsync(caller.AdminId, caller.SessionId, account, token);
-        return await store.ListAdminAsync(account, BusinessNow(), token);
-    }, ct);
-
-    public Task<ErrorOr<AdminCoverageExceptionPreviewV1>> PreviewAsync(AdminSessionCaller caller, Guid account,
-        Guid exceptionId, CancellationToken ct) => store.InAdminTransactionAsync<AdminCoverageExceptionPreviewV1>(async token =>
-    {
-        if (await CoverageAdminAuthority.AuthorizeAsync(store, sessionClock, caller, recentMfa: false, token) is { Error: { } denied })
-            return denied;
-        if (account == Guid.Empty || exceptionId == Guid.Empty) return CoverageReplacementExceptionErrors.Invalid;
-        await store.EnterAdminAsync(caller.AdminId, caller.SessionId, account, token);
-        return await store.PreviewAdminAsync(account, exceptionId, BusinessNow(), token);
-    }, ct);
-
-    public Task<ErrorOr<CoverageExceptionApprovalOutcome>> ApproveAsync(AdminSessionCaller caller, Guid account,
-        Guid exceptionId, ApproveCoverageReplacementRequestV1? request, CancellationToken ct) =>
-        store.InAdminTransactionAsync<CoverageExceptionApprovalOutcome>(async token =>
+        var (caller, account, exceptionId, request) = command;
+        return store.InAdminTransactionAsync<CoverageExceptionApprovalOutcome>(async token =>
         {
-            var initial = await CoverageAdminAuthority.AuthorizeAsync(store, sessionClock, caller, recentMfa: true, token);
+            var initial = await CoverageAdminAuthority.AuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token);
             if (initial.Error is { } denied) return denied;
             var reason = ValidateRequest(account, exceptionId, request);
             if (reason is null) return CoverageReplacementExceptionErrors.Invalid;
@@ -47,7 +29,7 @@ public sealed class ApproveCoverageReplacementHandler(
 
             await store.EnterAdminAsync(caller.AdminId, caller.SessionId, account, token);
             await store.LockAccountAsync(account, token);
-            var afterLock = await CoverageAdminAuthority.AuthorizeAsync(store, sessionClock, caller, recentMfa: true, token);
+            var afterLock = await CoverageAdminAuthority.AuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token);
             if (afterLock.Error is { } expired) return expired;
 
             var now = BusinessNow();
@@ -66,24 +48,11 @@ public sealed class ApproveCoverageReplacementHandler(
                 afterLock.MfaVerifiedAt!.Value, afterLock.AuthorizedAt!.Value, now, request, reason, digest, preview, token);
             if (saved.IsError) return saved.Errors;
 
-            var finalAuth = await CoverageAdminAuthority.AuthorizeAsync(store, sessionClock, caller, recentMfa: true, token);
+            var finalAuth = await CoverageAdminAuthority.AuthorizeAsync(store, clocks.Session, caller, recentMfa: true, token);
             if (finalAuth.Error is { } lost) return lost;
             return new CoverageExceptionApprovalOutcome(saved.Value, Created: true);
         }, ct);
-
-    public Task<ErrorOr<AdminCoverageExceptionApprovalV1>> RecoverAsync(AdminSessionCaller caller, Guid account,
-        Guid exceptionId, Guid operationKey, CancellationToken ct) =>
-        store.InAdminTransactionAsync<AdminCoverageExceptionApprovalV1>(async token =>
-        {
-            if (await CoverageAdminAuthority.AuthorizeAsync(store, sessionClock, caller, recentMfa: true, token) is { Error: { } denied })
-                return denied;
-            if (account == Guid.Empty || exceptionId == Guid.Empty || operationKey == Guid.Empty)
-                return CoverageReplacementExceptionErrors.NotFound;
-            await store.EnterAdminAsync(caller.AdminId, caller.SessionId, account, token);
-            var prior = await store.FindApprovalByKeyAsync(account, operationKey, BusinessNow(), token);
-            return prior is not null && prior.AdminId == caller.AdminId && prior.ExceptionId == exceptionId
-                ? prior.View : CoverageReplacementExceptionErrors.NotFound;
-        }, ct);
+    }
 
     private static string? ValidateRequest(Guid account, Guid exceptionId, ApproveCoverageReplacementRequestV1? r)
     {
@@ -120,5 +89,5 @@ public sealed class ApproveCoverageReplacementHandler(
             r.Confirmed,
         });
 
-    private DateTimeOffset BusinessNow() => SubscriptionStatusProjection.EvaluationInstant(lifecycleClock);
+    private DateTimeOffset BusinessNow() => SubscriptionStatusProjection.EvaluationInstant(clocks.Status);
 }

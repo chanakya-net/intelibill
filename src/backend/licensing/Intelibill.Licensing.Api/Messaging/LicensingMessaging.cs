@@ -70,6 +70,10 @@ internal static class LicensingMessaging
         typeof(ConfirmSuspensionReleaseCommandHandler),
         typeof(PreviewReopeningCommandHandler),
         typeof(ConfirmReopeningCommandHandler),
+        typeof(ListCoverageExceptionsQueryHandler),
+        typeof(PreviewCoverageExceptionCommandHandler),
+        typeof(ApproveCoverageExceptionCommandHandler),
+        typeof(RecoverCoverageExceptionApprovalQueryHandler),
         typeof(RecoverPlanRetirementQueryHandler),
     ];
 

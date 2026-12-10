@@ -5,6 +5,7 @@ using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Coverage;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.Coverage;
 
@@ -15,8 +16,7 @@ namespace Intelibill.Licensing.Api.Coverage;
 /// </summary>
 [Route("api/admin/accounts/{account:guid}/coverage-replacement-exceptions")]
 [Authorize(Policy = ProviderSessions.GrantPolicy)]
-public sealed class AdminCoverageReplacementExceptionController(AdminSignInHttp http,
-    ApproveCoverageReplacementHandler handler) : ControllerBase
+public sealed class AdminCoverageReplacementExceptionController(IMessageBus bus, AdminSignInHttp http) : ControllerBase
 {
     private const string SessionHeader = "X-Admin-Session";
     private const int MaxRequestBytes = 8 * 1024;
@@ -26,7 +26,8 @@ public sealed class AdminCoverageReplacementExceptionController(AdminSignInHttp 
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
             return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(HttpContext, await handler.ListAsync(caller, account, HttpContext.RequestAborted));
+        var query = new ListCoverageExceptionsQuery(caller, account);
+        return Respond(HttpContext, await bus.InvokeAsync<ErrorOr<AdminCoverageExceptionListV1>>(query, HttpContext.RequestAborted));
     }
 
     [HttpPost("{exceptionId:guid}/preview")]
@@ -35,7 +36,11 @@ public sealed class AdminCoverageReplacementExceptionController(AdminSignInHttp 
         if (await CatalogueDraftEndpoints.AcceptAsync(HttpContext, http) is { } refused) return refused;
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
             return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        return Respond(HttpContext, await handler.PreviewAsync(caller, account, exceptionId, CancellationToken.None));
+        var command = new PreviewCoverageExceptionCommand(caller, account, exceptionId);
+        // The preview and the approval ran to completion behind Minimal API whatever the client did: they still ignore
+        // the request token.
+        return Respond(HttpContext,
+            await bus.InvokeAsync<ErrorOr<AdminCoverageExceptionPreviewV1>>(command, CancellationToken.None));
     }
 
     [HttpPost("{exceptionId:guid}/approve")]
@@ -45,7 +50,8 @@ public sealed class AdminCoverageReplacementExceptionController(AdminSignInHttp 
         var body = await CatalogueDraftEndpoints.ReadAsync<ApproveCoverageReplacementRequestV1>(HttpContext, MaxRequestBytes);
         if (body.Refusal is not null) return body.Refusal;
         if (!MatchesSession(HttpContext, body.Caller!)) return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
-        var result = await handler.ApproveAsync(body.Caller!, account, exceptionId, body.Value, CancellationToken.None);
+        var command = new ApproveCoverageExceptionCommand(body.Caller!, account, exceptionId, body.Value);
+        var result = await bus.InvokeAsync<ErrorOr<CoverageExceptionApprovalOutcome>>(command, CancellationToken.None);
         if (result.IsError) return Problem(HttpContext, result.FirstError);
         Response.Headers.CacheControl = "no-store";
         return Results.Json(result.Value.Approval, statusCode: result.Value.Created ? 201 : 200);
@@ -57,8 +63,9 @@ public sealed class AdminCoverageReplacementExceptionController(AdminSignInHttp 
     {
         if (ProviderSessions.ReadCaller(User) is not { } caller || !MatchesSession(HttpContext, caller))
             return Problem(HttpContext, AdminRefreshErrors.SessionEnded);
+        var query = new RecoverCoverageExceptionApprovalQuery(caller, account, exceptionId, operationKey);
         return Respond(HttpContext,
-            await handler.RecoverAsync(caller, account, exceptionId, operationKey, HttpContext.RequestAborted));
+            await bus.InvokeAsync<ErrorOr<AdminCoverageExceptionApprovalV1>>(query, HttpContext.RequestAborted));
     }
 
     private static bool MatchesSession(HttpContext context, AdminSessionCaller caller) =>
