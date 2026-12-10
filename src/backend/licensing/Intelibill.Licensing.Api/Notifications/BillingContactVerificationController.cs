@@ -3,51 +3,58 @@ using Intelibill.Licensing.Api.Bootstrap;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Infrastructure.Notifications;
 using Intelibill.Shared.Contracts.V1;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Intelibill.Licensing.Api.Notifications;
 
-internal static class BillingContactVerificationEndpoints
+/// <summary>
+/// The standalone billing contact proof page and its confirmation. Anonymous: the emailed proof token is the
+/// credential. The page answers only on its configured origin; a confirmation is budgeted, must come from that origin
+/// and carries a small JSON body that this action reads itself.
+/// </summary>
+[AllowAnonymous]
+[Route("billing-contact/verify")]
+public sealed class BillingContactVerificationController(
+    BillingContactVerificationPage page,
+    BillingContactConsentHandler handler,
+    IContactProofBudget budget,
+    TimeProvider clock) : ControllerBase
 {
-    private const string Path = "/billing-contact/verify";
     private sealed record Submission(Guid AccountId, Guid ContactId, Guid OperationKey,
         string VerifiedEmail, string ProofToken, bool OptedIn, string? Locale);
 
-    internal static void MapBillingContactVerification(this WebApplication app)
+    [HttpGet]
+    public IResult Show([FromQuery] string? lang)
     {
-        app.MapGet(Path, Show).AllowAnonymous();
-        app.MapPost(Path, ConfirmAsync).AllowAnonymous();
-    }
-
-    private static IResult Show(HttpContext http, BillingContactVerificationPage page, string? lang)
-    {
-        ProtectResponse(http);
-        if (!page.Permits($"{http.Request.Scheme}://{http.Request.Host}"))
+        ProtectResponse();
+        if (!page.Permits($"{Request.Scheme}://{Request.Host}"))
             return Results.NotFound();
         var (html, nonce) = BillingContactVerificationPage.Render(lang);
-        http.Response.Headers.ContentSecurityPolicy =
+        Response.Headers.ContentSecurityPolicy =
             $"default-src 'none'; script-src 'nonce-{nonce}'; connect-src 'self'; base-uri 'none'; form-action 'none'; " +
             "frame-ancestors 'none'";
         return Results.Content(html, "text/html; charset=utf-8");
     }
 
-    private static async Task<IResult> ConfirmAsync(HttpContext http, BillingContactVerificationPage page,
-        BillingContactConsentHandler handler, IContactProofBudget budget, TimeProvider clock, CancellationToken ct)
+    [HttpPost]
+    public async Task<IResult> ConfirmAsync()
     {
-        ProtectResponse(http);
+        ProtectResponse();
+        var ct = HttpContext.RequestAborted;
         var now = clock.GetUtcNow();
         if (await budget.TakeAsync(now, ct) is { } retryAt)
         {
             // The page renders every refusal itself, so a throttled confirmation keeps the empty body.
-            BootstrapHttp.SetRetryAfter(http, retryAt, now);
+            BootstrapHttp.SetRetryAfter(HttpContext, retryAt, now);
             return Results.StatusCode(StatusCodes.Status429TooManyRequests);
         }
-        var request = http.Request;
-        if (!page.Permits($"{request.Scheme}://{request.Host}") || !page.Permits(request.Headers.Origin.ToString()))
+        if (!page.Permits($"{Request.Scheme}://{Request.Host}") || !page.Permits(Request.Headers.Origin.ToString()))
             return Results.StatusCode(StatusCodes.Status403Forbidden);
-        if (!request.HasJsonContentType() || request.ContentLength is > 2048)
+        if (!Request.HasJsonContentType() || Request.ContentLength is > 2048)
             return Results.BadRequest();
         var buffer = new byte[2049];
-        var count = await request.Body.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, ct);
+        var count = await Request.Body.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, ct);
         if (count == buffer.Length)
             return Results.BadRequest();
         Submission? input;
@@ -67,10 +74,10 @@ internal static class BillingContactVerificationEndpoints
         return result.IsError ? Results.BadRequest() : Results.NoContent();
     }
 
-    private static void ProtectResponse(HttpContext http)
+    private void ProtectResponse()
     {
-        http.Response.Headers.CacheControl = "no-store";
-        http.Response.Headers["Referrer-Policy"] = "no-referrer";
-        http.Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        Response.Headers.XContentTypeOptions = "nosniff";
     }
 }

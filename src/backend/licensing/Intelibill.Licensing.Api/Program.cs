@@ -100,7 +100,6 @@ public sealed class Program
         }).AllowAnonymous();
 
         app.UseRouting();
-        app.MapBillingContactVerification();
         app.UseMiddleware<AdminRequestBoundary>();
         app.MapCustomerBilling();
         app.MapHub<BillingChangeHintsHub>(BillingChangeHintV1.Path).AllowAnonymous();
