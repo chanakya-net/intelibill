@@ -1,6 +1,8 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Intelibill.Licensing.Api.Mvc;
 
@@ -13,7 +15,8 @@ internal static class LicensingControllers
     /// <c>[ApiController]</c>, values bound by <see cref="MinimalApiValueBinder"/>, binding failures answered by
     /// <see cref="MinimalApiBindingParityFilter"/> and no MVC model validation. Responses are <c>IResult</c>s, so
     /// JSON responses keep the Minimal API serializer options. MVC's own JSON options read <c>[FromBody]</c> only, and
-    /// read it as deep as a Minimal API body.
+    /// read it as deep as a Minimal API body. Actions marked <see cref="LocalOnlyAttribute"/> exist only in Development
+    /// and Testing.
     /// </summary>
     internal static IMvcBuilder AddLicensingControllers(this IServiceCollection services)
     {
@@ -34,6 +37,7 @@ internal static class LicensingControllers
         // A Minimal API body reads with the HTTP JSON options, whose unset depth means 64; MVC sets its own to 32.
         builder.AddJsonOptions(options => options.JsonSerializerOptions.MaxDepth = MinimalApiBodyDepth);
         services.Replace(ServiceDescriptor.Singleton<IObjectModelValidator, SkipModelValidation>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IConfigureOptions<MvcOptions>, LocalOnlyActions>());
         return builder;
     }
 }
