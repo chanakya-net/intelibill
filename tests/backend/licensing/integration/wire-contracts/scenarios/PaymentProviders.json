@@ -1,0 +1,292 @@
+{
+  "routing before an attempt": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "attemptId": null,
+      "original": null,
+      "currentSelection": {
+        "revision": 1,
+        "profileId": "a",
+        "pin": {
+          "providerId": "development-simulator",
+          "providerAccountId": "simulator-a",
+          "environment": "Development",
+          "configurationVersion": "a/1"
+        }
+      },
+      "recoveryAvailable": false,
+      "blocker": null
+    },
+    "compactJson": true
+  },
+  "routing with an attempt": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "attemptId": "{guid3}",
+      "original": {
+        "providerId": "development-simulator",
+        "providerAccountId": "simulator-a",
+        "environment": "Development",
+        "configurationVersion": "a/1"
+      },
+      "currentSelection": {
+        "revision": 1,
+        "profileId": "a",
+        "pin": {
+          "providerId": "development-simulator",
+          "providerAccountId": "simulator-a",
+          "environment": "Development",
+          "configurationVersion": "a/1"
+        }
+      },
+      "recoveryAvailable": true,
+      "blocker": null
+    },
+    "compactJson": true
+  },
+  "selected": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "operationKey": "{guid1}",
+      "adminId": "{guid2}",
+      "mfaVerifiedAt": "{instant}",
+      "selectedAt": "{instant}",
+      "revision": 1,
+      "profileId": "a",
+      "pin": {
+        "providerId": "development-simulator",
+        "providerAccountId": "simulator-a",
+        "environment": "Development",
+        "configurationVersion": "a/1"
+      }
+    },
+    "compactJson": false
+  },
+  "selection invalid": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "PaymentProvider.Invalid",
+      "title": "A configured profile, operation key, revision and reason are required.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "selection recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "operationKey": "{guid1}",
+      "adminId": "{guid2}",
+      "mfaVerifiedAt": "{instant}",
+      "selectedAt": "{instant}",
+      "revision": 1,
+      "profileId": "a",
+      "pin": {
+        "providerId": "development-simulator",
+        "providerAccountId": "simulator-a",
+        "environment": "Development",
+        "configurationVersion": "a/1"
+      }
+    },
+    "compactJson": false
+  },
+  "selection replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "operationKey": "{guid1}",
+      "adminId": "{guid2}",
+      "mfaVerifiedAt": "{instant}",
+      "selectedAt": "{instant}",
+      "revision": 1,
+      "profileId": "a",
+      "pin": {
+        "providerId": "development-simulator",
+        "providerAccountId": "simulator-a",
+        "environment": "Development",
+        "configurationVersion": "a/1"
+      }
+    },
+    "compactJson": false
+  },
+  "selection stale": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 409,
+      "code": "PaymentProvider.Changed",
+      "title": "Provider selection changed. Reload its revision.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/409"
+    },
+    "compactJson": true
+  },
+  "selection unknown operation": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "PaymentProvider.OperationMissing",
+      "title": "No selection was recorded for this operation.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true
+  },
+  "status after selection": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "selection": {
+        "revision": 1,
+        "profileId": "a",
+        "pin": {
+          "providerId": "development-simulator",
+          "providerAccountId": "simulator-a",
+          "environment": "Development",
+          "configurationVersion": "a/1"
+        }
+      },
+      "available": true,
+      "profiles": [
+        {
+          "id": "a",
+          "pin": {
+            "providerId": "development-simulator",
+            "providerAccountId": "simulator-a",
+            "environment": "Development",
+            "configurationVersion": "a/1"
+          },
+          "available": true,
+          "blocker": null
+        },
+        {
+          "id": "b",
+          "pin": {
+            "providerId": "development-simulator",
+            "providerAccountId": "simulator-b",
+            "environment": "Development",
+            "configurationVersion": "b/1"
+          },
+          "available": true,
+          "blocker": null
+        },
+        {
+          "id": "legacy-simulator",
+          "pin": {
+            "providerId": "development-simulator",
+            "providerAccountId": "local-simulator",
+            "environment": "Development",
+            "configurationVersion": "development-simulator/1"
+          },
+          "available": true,
+          "blocker": null
+        }
+      ]
+    },
+    "compactJson": true
+  },
+  "status before selection": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "selection": {
+        "revision": 0,
+        "profileId": "legacy-simulator",
+        "pin": {
+          "providerId": "development-simulator",
+          "providerAccountId": "local-simulator",
+          "environment": "Development",
+          "configurationVersion": "development-simulator/1"
+        }
+      },
+      "available": true,
+      "profiles": [
+        {
+          "id": "a",
+          "pin": {
+            "providerId": "development-simulator",
+            "providerAccountId": "simulator-a",
+            "environment": "Development",
+            "configurationVersion": "a/1"
+          },
+          "available": true,
+          "blocker": null
+        },
+        {
+          "id": "b",
+          "pin": {
+            "providerId": "development-simulator",
+            "providerAccountId": "simulator-b",
+            "environment": "Development",
+            "configurationVersion": "b/1"
+          },
+          "available": true,
+          "blocker": null
+        },
+        {
+          "id": "legacy-simulator",
+          "pin": {
+            "providerId": "development-simulator",
+            "providerAccountId": "local-simulator",
+            "environment": "Development",
+            "configurationVersion": "development-simulator/1"
+          },
+          "available": true,
+          "blocker": null
+        }
+      ]
+    },
+    "compactJson": true
+  }
+}

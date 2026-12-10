@@ -1,0 +1,446 @@
+{
+  "list after correction": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "order": {
+        "planName": "Local growth",
+        "period": "Month",
+        "amountPaise": 12000,
+        "currency": "INR",
+        "acceptedAt": "{instant}",
+        "revision": 1,
+        "snapshotHash": "{digest}"
+      },
+      "paymentConfirmations": 1,
+      "documents": [
+        {
+          "accountId": "{guid1}",
+          "orderId": "{guid2}",
+          "documentId": "{guid3}",
+          "versionId": "{guid4}",
+          "version": 2,
+          "supersedesVersionId": "{guid5}",
+          "kind": "AccountingInvoice",
+          "fileName": "fixture-invoice-v2.pdf",
+          "mediaType": "application/pdf",
+          "byteLength": 595,
+          "sha256": "{digest}",
+          "issuerName": "Fixture Accounting LLP",
+          "issuerReference": "FIXTURE-INV-114-CORR-1",
+          "issuedOn": "2027-03-10",
+          "operationKey": "{guid6}",
+          "uploadedBy": "{guid7}",
+          "mfaVerifiedAt": "{instant}",
+          "uploadedAt": "{instant}",
+          "supersessionReason": "Correct GSTIN and legal name on customer accounting invoice.",
+          "schemaVersion": 1
+        },
+        {
+          "accountId": "{guid1}",
+          "orderId": "{guid2}",
+          "documentId": "{guid3}",
+          "versionId": "{guid5}",
+          "version": 1,
+          "supersedesVersionId": null,
+          "kind": "AccountingInvoice",
+          "fileName": "fixture-invoice.pdf",
+          "mediaType": "application/pdf",
+          "byteLength": 590,
+          "sha256": "{digest}",
+          "issuerName": "Fixture Accounting",
+          "issuerReference": "FIXTURE-INV-114",
+          "issuedOn": "2027-03-10",
+          "operationKey": "{guid8}",
+          "uploadedBy": "{guid7}",
+          "mfaVerifiedAt": "{instant}",
+          "uploadedAt": "{instant}",
+          "supersessionReason": null,
+          "schemaVersion": 1
+        }
+      ],
+      "schemaVersion": 1
+    },
+    "compactJson": false
+  },
+  "list before upload": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "order": {
+        "planName": "Local growth",
+        "period": "Month",
+        "amountPaise": 12000,
+        "currency": "INR",
+        "acceptedAt": "{instant}",
+        "revision": 1,
+        "snapshotHash": "{digest}"
+      },
+      "paymentConfirmations": 1,
+      "documents": [],
+      "schemaVersion": 1
+    },
+    "compactJson": false
+  },
+  "list before version 1": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "BillingDocument.Invalid",
+      "title": "Check the invoice metadata and confirmation.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "list before version 2": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "order": {
+        "planName": "Local growth",
+        "period": "Month",
+        "amountPaise": 12000,
+        "currency": "INR",
+        "acceptedAt": "{instant}",
+        "revision": 1,
+        "snapshotHash": "{digest}"
+      },
+      "paymentConfirmations": 1,
+      "documents": [
+        {
+          "accountId": "{guid1}",
+          "orderId": "{guid2}",
+          "documentId": "{guid3}",
+          "versionId": "{guid4}",
+          "version": 1,
+          "supersedesVersionId": null,
+          "kind": "AccountingInvoice",
+          "fileName": "fixture-invoice.pdf",
+          "mediaType": "application/pdf",
+          "byteLength": 590,
+          "sha256": "{digest}",
+          "issuerName": "Fixture Accounting",
+          "issuerReference": "FIXTURE-INV-114",
+          "issuedOn": "2027-03-10",
+          "operationKey": "{guid5}",
+          "uploadedBy": "{guid6}",
+          "mfaVerifiedAt": "{instant}",
+          "uploadedAt": "{instant}",
+          "supersessionReason": null,
+          "schemaVersion": 1
+        }
+      ],
+      "schemaVersion": 1
+    },
+    "compactJson": false
+  },
+  "supersede preview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "order": {
+        "planName": "Local growth",
+        "period": "Month",
+        "amountPaise": 12000,
+        "currency": "INR",
+        "acceptedAt": "{instant}",
+        "revision": 1,
+        "snapshotHash": "{digest}"
+      },
+      "paymentConfirmations": 1,
+      "documentId": "{guid3}",
+      "supersedesVersionId": "{guid4}",
+      "supersedesVersion": 1,
+      "version": 2,
+      "metadata": {
+        "kind": "AccountingInvoice",
+        "fileName": "fixture-invoice-v2.pdf",
+        "mediaType": "application/pdf",
+        "byteLength": 595,
+        "sha256": "{digest}",
+        "issuerName": "Fixture Accounting LLP",
+        "issuerReference": "FIXTURE-INV-114-CORR-1",
+        "issuedOn": "2027-03-10"
+      },
+      "reason": "Correct GSTIN and legal name on customer accounting invoice.",
+      "previewDigest": "{digest}",
+      "schemaVersion": 1
+    },
+    "compactJson": false
+  },
+  "supersede replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "documentId": "{guid3}",
+      "versionId": "{guid4}",
+      "version": 2,
+      "supersedesVersionId": "{guid5}",
+      "kind": "AccountingInvoice",
+      "fileName": "fixture-invoice-v2.pdf",
+      "mediaType": "application/pdf",
+      "byteLength": 595,
+      "sha256": "{digest}",
+      "issuerName": "Fixture Accounting LLP",
+      "issuerReference": "FIXTURE-INV-114-CORR-1",
+      "issuedOn": "2027-03-10",
+      "operationKey": "{guid6}",
+      "uploadedBy": "{guid7}",
+      "mfaVerifiedAt": "{instant}",
+      "uploadedAt": "{instant}",
+      "supersessionReason": "Correct GSTIN and legal name on customer accounting invoice.",
+      "schemaVersion": 1
+    },
+    "compactJson": false
+  },
+  "supersede stale predecessor": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 409,
+      "code": "BillingDocument.PredecessorStale",
+      "title": "A newer accounting invoice version already exists. Review the current invoice before superseding.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/409"
+    },
+    "compactJson": true
+  },
+  "superseded": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "documentId": "{guid3}",
+      "versionId": "{guid4}",
+      "version": 2,
+      "supersedesVersionId": "{guid5}",
+      "kind": "AccountingInvoice",
+      "fileName": "fixture-invoice-v2.pdf",
+      "mediaType": "application/pdf",
+      "byteLength": 595,
+      "sha256": "{digest}",
+      "issuerName": "Fixture Accounting LLP",
+      "issuerReference": "FIXTURE-INV-114-CORR-1",
+      "issuedOn": "2027-03-10",
+      "operationKey": "{guid6}",
+      "uploadedBy": "{guid7}",
+      "mfaVerifiedAt": "{instant}",
+      "uploadedAt": "{instant}",
+      "supersessionReason": "Correct GSTIN and legal name on customer accounting invoice.",
+      "schemaVersion": 1
+    },
+    "compactJson": false
+  },
+  "upload not multipart": {
+    "status": 415,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 415,
+      "code": "BillingDocument.MediaTypeUnsupported",
+      "title": "Only PDF content is accepted.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/415"
+    },
+    "compactJson": true
+  },
+  "upload part not a pdf": {
+    "status": 415,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 415,
+      "code": "BillingDocument.MediaTypeUnsupported",
+      "title": "Only PDF content is accepted.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/415"
+    },
+    "compactJson": true
+  },
+  "upload preview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "order": {
+        "planName": "Local growth",
+        "period": "Month",
+        "amountPaise": 12000,
+        "currency": "INR",
+        "acceptedAt": "{instant}",
+        "revision": 1,
+        "snapshotHash": "{digest}"
+      },
+      "paymentConfirmations": 1,
+      "metadata": {
+        "kind": "AccountingInvoice",
+        "fileName": "fixture-invoice.pdf",
+        "mediaType": "application/pdf",
+        "byteLength": 590,
+        "sha256": "{digest}",
+        "issuerName": "Fixture Accounting",
+        "issuerReference": "FIXTURE-INV-114",
+        "issuedOn": "2027-03-10"
+      },
+      "previewDigest": "{digest}",
+      "schemaVersion": 1,
+      "version": 1
+    },
+    "compactJson": false
+  },
+  "upload recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "documentId": "{guid3}",
+      "versionId": "{guid4}",
+      "version": 1,
+      "supersedesVersionId": null,
+      "kind": "AccountingInvoice",
+      "fileName": "fixture-invoice.pdf",
+      "mediaType": "application/pdf",
+      "byteLength": 590,
+      "sha256": "{digest}",
+      "issuerName": "Fixture Accounting",
+      "issuerReference": "FIXTURE-INV-114",
+      "issuedOn": "2027-03-10",
+      "operationKey": "{guid5}",
+      "uploadedBy": "{guid6}",
+      "mfaVerifiedAt": "{instant}",
+      "uploadedAt": "{instant}",
+      "supersessionReason": null,
+      "schemaVersion": 1
+    },
+    "compactJson": false
+  },
+  "upload replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "documentId": "{guid3}",
+      "versionId": "{guid4}",
+      "version": 1,
+      "supersedesVersionId": null,
+      "kind": "AccountingInvoice",
+      "fileName": "fixture-invoice.pdf",
+      "mediaType": "application/pdf",
+      "byteLength": 590,
+      "sha256": "{digest}",
+      "issuerName": "Fixture Accounting",
+      "issuerReference": "FIXTURE-INV-114",
+      "issuedOn": "2027-03-10",
+      "operationKey": "{guid5}",
+      "uploadedBy": "{guid6}",
+      "mfaVerifiedAt": "{instant}",
+      "uploadedAt": "{instant}",
+      "supersessionReason": null,
+      "schemaVersion": 1
+    },
+    "compactJson": false
+  },
+  "upload unknown operation": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "BillingDocument.OperationNotFound",
+      "title": "The upload was not found.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true
+  },
+  "uploaded": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "documentId": "{guid3}",
+      "versionId": "{guid4}",
+      "version": 1,
+      "supersedesVersionId": null,
+      "kind": "AccountingInvoice",
+      "fileName": "fixture-invoice.pdf",
+      "mediaType": "application/pdf",
+      "byteLength": 590,
+      "sha256": "{digest}",
+      "issuerName": "Fixture Accounting",
+      "issuerReference": "FIXTURE-INV-114",
+      "issuedOn": "2027-03-10",
+      "operationKey": "{guid5}",
+      "uploadedBy": "{guid6}",
+      "mfaVerifiedAt": "{instant}",
+      "uploadedAt": "{instant}",
+      "supersessionReason": null,
+      "schemaVersion": 1
+    },
+    "compactJson": false
+  }
+}
