@@ -20,6 +20,13 @@ scripts/dev/test-integration.sh --licensing                              # Docke
 scripts/dev/test-integration.sh --licensing -- --filter-class '*OwnerBootstrapTests'
 ```
 
+The licensing suite starts the merchant API as well, so the integration script generates the Wolverine handlers of
+both APIs ahead of time (cached per API under `.cache/wolverine-codegen/`) and removes them afterwards.
+In the `Production` environment the API loads only pre-generated handlers and refuses to start if one is missing.
+The `Dockerfile` generates them. To publish outside Docker, first run
+`dotnet run --project src/backend/licensing/Intelibill.Licensing.Api --no-launch-profile -c Release -- codegen write`;
+the output (`Intelibill.Licensing.Api/Internal/Generated/`) is gitignored and never committed.
+
 A change must pass the integration tests for the area it touches. A change to shared database, entitlement or
 delegation code must pass the whole suite.
 

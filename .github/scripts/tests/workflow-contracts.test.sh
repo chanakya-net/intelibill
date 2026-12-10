@@ -303,6 +303,34 @@ assert(
   "a backend suite must test only its own test roots",
 )
 
+# Production loads only pre-generated Wolverine handlers, and the integration tests load them the same way. Both
+# API hosts are generated before the one solution build, so it compiles them in, and both images generate their own
+# before publishing.
+backend_steps = Array(backend_job["steps"]).select { |step| step.is_a?(Hash) }
+build_step_index = backend_steps.index { |step| step["name"] == "Build backends" }
+generate_step_index = backend_steps.index { |step| step["name"] == "Generate Wolverine handlers" }
+assert(
+  !generate_step_index.nil? && !build_step_index.nil? && generate_step_index < build_step_index,
+  "the backend job must generate Wolverine handlers before it builds the solution",
+)
+generate_command = backend_steps[generate_step_index].fetch("run").gsub(/\\\n\s*/, " ")
+{
+  "src/backend/intelibill/Intelibill.Api" => "src/backend/intelibill/Dockerfile",
+  "src/backend/licensing/Intelibill.Licensing.Api" => "src/backend/licensing/Dockerfile",
+}.each do |api_project, dockerfile|
+  assert(
+    generate_command.match?(%r{dotnet run --project #{Regexp.escape(api_project)} .*-- codegen write}),
+    "the backend job must generate the Wolverine handlers of #{api_project}",
+  )
+  image = File.read(File.join(root, dockerfile))
+  codegen = image.index("-- codegen write")
+  publish = image.index("dotnet publish")
+  assert(
+    !codegen.nil? && !publish.nil? && codegen < publish,
+    "#{dockerfile} must generate its Wolverine handlers before it publishes",
+  )
+end
+
 # The licensing unit-test projects sit under the licensing suite's root, so change detection already selects them
 # and the backend job already runs them; the solutions must list them so "Build backends" compiles them.
 %w[Domain Application Api].each do |layer|

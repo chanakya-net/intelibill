@@ -124,8 +124,8 @@ scripts/dev/test-integration.sh                                           # Dock
 scripts/dev/test-integration.sh -- --filter-class '*SalesPostingTests'
 ```
 
-The integration script generates the Wolverine handlers ahead of time (cached under `.cache/wolverine-codegen/`)
-and removes them afterwards.
+The integration script generates the Wolverine handlers ahead of time (cached per API under
+`.cache/wolverine-codegen/`) and removes them afterwards.
 
 In the `Production` environment the API loads only pre-generated handlers and refuses to start if one is missing.
 The `Dockerfile` generates them. To publish outside Docker, first run

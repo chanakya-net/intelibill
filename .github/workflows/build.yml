@@ -182,13 +182,17 @@ jobs:
         run: dotnet restore Intelibill.slnx
 
       # The integration tests load pre-built Wolverine handler classes, as the
-      # deployed image does, instead of compiling them in every API host they
+      # deployed images do, instead of compiling them in every API host they
       # start. Written before the build so the one solution build compiles them in.
+      # The licensing suite and the shared regression suites start both API hosts, so both are generated.
       - name: Generate Wolverine handlers
         if: ${{ matrix.suite.name != 'hsn-finder' }}
-        run: >-
-          dotnet run --project src/backend/intelibill/Intelibill.Api --no-launch-profile
-          --no-restore --configuration Release -- codegen write
+        run: |
+          set -euo pipefail
+          dotnet run --project src/backend/intelibill/Intelibill.Api \
+            --no-launch-profile --no-restore --configuration Release -- codegen write
+          dotnet run --project src/backend/licensing/Intelibill.Licensing.Api \
+            --no-launch-profile --no-restore --configuration Release -- codegen write
 
       - name: Build backends
         run: dotnet build Intelibill.slnx --configuration Release --no-restore

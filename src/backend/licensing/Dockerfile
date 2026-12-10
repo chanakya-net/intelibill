@@ -21,8 +21,11 @@ RUN dotnet restore "src/backend/licensing/Intelibill.Licensing.Api/Intelibill.Li
 COPY ["src/backend/licensing/", "src/backend/licensing/"]
 COPY ["src/backend/shared/", "src/backend/shared/"]
 
+# Production loads only pre-generated Wolverine handlers, so generate them before publishing, as the merchant
+# image does. The output is compiled into the published assembly and never committed.
 WORKDIR "/app/src/backend/licensing/Intelibill.Licensing.Api"
-RUN dotnet publish "Intelibill.Licensing.Api.csproj" --no-restore -c Release -o /app/publish /p:UseAppHost=false
+RUN dotnet run --no-launch-profile --no-restore -c Release -- codegen write \
+    && dotnet publish "Intelibill.Licensing.Api.csproj" --no-restore -c Release -o /app/publish /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0@sha256:ca396ece3f2a2e62c7a03f1d7d710b8bc7e8c9dea5597d091178d9f5bfca13f0 AS runtime
 WORKDIR /app

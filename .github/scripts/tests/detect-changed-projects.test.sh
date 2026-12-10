@@ -106,6 +106,11 @@ expect 'shared backend library' backend_suites "${merchant_and_licensing_suites}
   src/backend/shared/Intelibill.Shared.Web/SafeErrorFactory.cs
 expect 'shared backend library' merchant_web false \
   src/backend/shared/Intelibill.Shared.Web/SafeErrorFactory.cs
+# The shared Wolverine setup runs in both API hosts, so both suites run and both API images are built.
+shared_wolverine=src/backend/shared/Intelibill.Shared.Web/Messaging/WolverineHostExtensions.cs
+expect 'shared Wolverine setup' backend_suites "${merchant_and_licensing_suites}" "${shared_wolverine}"
+expect 'shared Wolverine setup' images \
+  "[${api_image},${migrate_image},${licensing_api_image},${licensing_migrate_image}]" "${shared_wolverine}"
 expect 'shared web package' merchant_web true src/frontend/shared/ui/src/index.ts
 expect 'shared web package' admin_web true src/frontend/shared/ui/src/index.ts
 expect 'shared web package' backend_suites '[]' src/frontend/shared/ui/src/index.ts
