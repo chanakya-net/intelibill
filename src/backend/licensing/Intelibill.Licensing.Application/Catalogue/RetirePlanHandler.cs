@@ -22,7 +22,7 @@ public sealed class RetirePlanHandler(ICatalogueDraftStore drafts, ICataloguePub
             if (previous is not null)
                 return previous.PlanId == planId && previous.VersionId == versionId
                     && previous.ExpectedVersion == request.ExpectedVersion && previous.Reason == reason
-                    ? View(previous) : CatalogueRetirementErrors.Conflict;
+                    ? PlanRetirementViews.View(previous) : CatalogueRetirementErrors.Conflict;
 
             var (plan, _) = await drafts.LockPlanAsync(planId, ct);
             var published = await store.LockPublishedPlanAsync(planId, ct);
@@ -40,7 +40,7 @@ public sealed class RetirePlanHandler(ICatalogueDraftStore drafts, ICataloguePub
                 drafts.Add(new WithdrawnCatalogueOffer(versionId));
                 await store.MarkPublicCatalogueChangedAsync(published.Source == CatalogueSource.DevelopmentFixture, ct);
             }
-            return View(evidence);
+            return PlanRetirementViews.View(evidence);
         }, token);
 
     public Task<ErrorOr<PlanRetirementView>> RecoverAsync(AdminSessionCaller caller, Guid key, CancellationToken token) =>
@@ -48,12 +48,9 @@ public sealed class RetirePlanHandler(ICatalogueDraftStore drafts, ICataloguePub
         {
             if (await AuthorizeAsync(caller, ct) is { } denied) return denied;
             var previous = await store.ReadRetirementAsync(caller.AdminId, key, ct);
-            return previous is null ? CatalogueRetirementErrors.Missing : View(previous);
+            return previous is null ? CatalogueRetirementErrors.Missing : PlanRetirementViews.View(previous);
         }, token);
 
     private Task<Error?> AuthorizeAsync(AdminSessionCaller caller, CancellationToken token) =>
         CatalogueAuthority.EnterAsync(drafts, caller, clock, token, recentMfa: true);
-
-    private static PlanRetirementView View(CatalogueRetirement row) =>
-        new(row.OperationKey, row.PlanId, row.VersionId, row.ExpectedVersion, row.Reason, row.RetiredAt);
 }
