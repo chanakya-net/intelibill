@@ -12,6 +12,6 @@ internal static class ShopRegistrationEndpoints
             options.Transports = HttpTransportType.WebSockets;
             options.CloseOnAuthenticationExpiration = true;
         }).RequireAuthorization(ProviderSessions.StatusPolicy)
-            .RequireAuthorization(policy => policy.RequireClaim(ProviderSessions.CapabilityClaim, "shop-registrations.read"));
+            .RequireAuthorization(ProviderSessions.ShopRegistrationReadPolicy);
     }
 }
