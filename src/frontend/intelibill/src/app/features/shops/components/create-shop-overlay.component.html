@@ -17,25 +17,22 @@
     <aside class="create-shop-rail">
       <nav
         class="create-shop-steps"
-        [class.create-shop-steps--with-gst]="firstShop"
         [attr.aria-label]="'shops.createFlow.stepsLabel' | transloco"
       >
-        @if (firstShop) {
-          <button
-            type="button"
-            class="create-step-item"
-            [class.create-step-item--active]="activeStep() === 0"
-            [attr.aria-current]="activeStep() === 0 ? 'step' : null"
-            data-testid="create-step-gst"
-            (click)="selectStep(0)"
-          >
-            <span class="create-step-badge" aria-hidden="true"><svg lucideFileText [size]="14" /></span>
-            <span class="create-step-copy">
-              <span class="create-step-title">{{ 'shops.createGst.step' | transloco }}</span>
-              <span class="create-step-hint">{{ 'shops.createGst.stepHint' | transloco }}</span>
-            </span>
-          </button>
-        }
+        <button
+          type="button"
+          class="create-step-item"
+          [class.create-step-item--active]="activeStep() === 0"
+          [attr.aria-current]="activeStep() === 0 ? 'step' : null"
+          data-testid="create-step-gst"
+          (click)="selectStep(0)"
+        >
+          <span class="create-step-badge" aria-hidden="true"><svg lucideFileText [size]="14" /></span>
+          <span class="create-step-copy">
+            <span class="create-step-title">{{ 'shops.createGst.step' | transloco }}</span>
+            <span class="create-step-hint">{{ 'shops.createGst.stepHint' | transloco }}</span>
+          </span>
+        </button>
         <button
           type="button"
           class="create-step-item"
@@ -120,10 +117,8 @@
     </aside>
 
     <div class="create-shop-main">
-      @if (activeStep() === 0) {
-        <app-create-shop-gst-start [initialGstin]="lookupStartGstin()" (completed)="startBasics($event)" />
-      } @else {
-        <div class="create-shop-content">
+      @if (hasTopBanner()) {
+        <div class="create-shop-banners">
           @if (licenceStatusKey(); as key) {
             <div class="create-shop-notice" role="status">
               <span>{{ key | transloco }}</span>
@@ -154,7 +149,17 @@
               </div>
             }
           }
+        </div>
+      }
 
+      @if (activeStep() === 0) {
+        <app-create-shop-gst-start
+          [initialGstin]="lookupStartGstin()"
+          [blocked]="!canCreate()"
+          (completed)="startBasics($event)"
+        />
+      } @else {
+        <div class="create-shop-content">
           <form
             id="create-shop-form"
             [formGroup]="shopForm"
@@ -315,14 +320,10 @@
 
         <footer class="create-shop-footer">
           @if (activeStep() === 1) {
-            @if (firstShop) {
-              <button ibButton variant="secondary" type="button" [disabled]="isSubmitting()" (click)="selectStep(0)">
-                <svg lucideArrowLeft [size]="15" />
-                <span>{{ 'shops.previousStep' | transloco }}</span>
-              </button>
-            } @else {
-              <span class="ib-field__hint">{{ 'shops.createFlow.afterCreationHint' | transloco }}</span>
-            }
+            <button ibButton variant="secondary" type="button" [disabled]="isSubmitting()" (click)="selectStep(0)">
+              <svg lucideArrowLeft [size]="15" />
+              <span>{{ 'shops.previousStep' | transloco }}</span>
+            </button>
             <button
               ibButton
               variant="primary"

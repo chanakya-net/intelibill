@@ -11,6 +11,7 @@ import { ShopService } from '../services/shop.service';
   template: `
     <app-gst-registration-start
       [initialGstin]="initialGstin()"
+      [blocked]="blocked()"
       [lookupRegistration]="lookupRegistration"
       (completed)="completed.emit($event)"
     />
@@ -21,6 +22,7 @@ export class CreateShopGstStartComponent {
   private readonly shopService = inject(ShopService);
 
   readonly initialGstin = input('');
+  readonly blocked = input(false);
   readonly completed = output<GstSetupChoice>();
   readonly lookupRegistration = (gstin: string) => this.shopService.lookupGstRegistration(gstin);
 }

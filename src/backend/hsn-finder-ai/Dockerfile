@@ -22,9 +22,12 @@ FROM mcr.microsoft.com/dotnet/aspnet:11.0@sha256:ca396ece3f2a2e62c7a03f1d7d710b8
 WORKDIR /app
 
 # curl serves the container health check. The service has no database, so no
-# PostgreSQL client library is needed.
+# PostgreSQL client library is needed. Upgrade glibc packages until the pinned
+# base digest includes CVE-2026-136270.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends curl \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --only-upgrade \
+        libc-bin libc-gconv-modules-extra libc6 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/publish .

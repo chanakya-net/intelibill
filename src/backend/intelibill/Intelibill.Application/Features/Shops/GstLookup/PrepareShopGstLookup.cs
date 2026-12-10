@@ -29,13 +29,20 @@ public sealed class PrepareShopGstLookupHandler(
         if (gstin is null || !Gstin.IsValid(gstin))
             return Errors.Shop.GstLookupInvalidGstin;
 
-        if (session.ActiveShopId is not null || await shops.HasMembershipHistoryAsync(session.UserId, ct))
+        if (session.ActiveShopId is { } sourceShopId)
+        {
+            if (await access.AuthorizeAdditionalShopAsync(session, sourceShopId, ct) is { } denied)
+                return denied;
+        }
+        else if (await shops.HasMembershipHistoryAsync(session.UserId, ct))
+        {
             return Errors.Shop.SelectExistingShop;
+        }
 
         var user = await users.GetByIdAsync(session.UserId, ct);
         if (user is null)
             return Errors.Shop.UserNotFound;
-        if (user.RequiresOperatorRecovery)
+        if (session.ActiveShopId is null && user.RequiresOperatorRecovery)
             return Errors.Shop.SelectExistingShop;
 
         return await preparation.LookupAsync(gstin, session, partyScope: null, ct);

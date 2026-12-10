@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { SHOP_ENDPOINTS } from '../../../src/app/core/auth/auth.constants';
 import { mockAuthenticatedShellRequests, mockLoginSuccess } from '../fixtures/auth.fixture';
+import { createShellScenario, installShellFixture } from '../fixtures/shell.fixture';
 import { mockExternalRequests } from '../support/audit-page';
 
 const gstin = '29ABCDE1234F1ZW';
@@ -154,4 +155,38 @@ test('goes directly to manual details for a shop without GST registration', asyn
   await dialog.getByTestId('create-continue-tax').click();
   await expect(dialog.locator('[data-regime="Unregistered"]')).toHaveAttribute('aria-checked', 'true');
   expect(lookupCalls).toBe(0);
+});
+
+test('uses the same GST start and lookup flow when adding another shop', async ({ page }) => {
+  const scenario = createShellScenario({ role: 'Owner' });
+  await installShellFixture(page, scenario);
+  await page.route(SHOP_ENDPOINTS.gstLookup, (route) => {
+    expect(route.request().postDataJSON()).toEqual({ gstin });
+    return route.fulfill({ json: registration });
+  });
+  await page.route(SHOP_ENDPOINTS.create, (route) =>
+    route.fulfill({ status: 422, json: { code: 'UiAudit.ShopCreationRefused' } }),
+  );
+
+  await page.goto('/shops/settings');
+  await page.getByRole('button', { name: 'Add Shop', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Does your shop have a GST number?' })).toBeVisible();
+  await expect(dialog.getByTestId('create-step-gst')).toBeVisible();
+
+  await openRegisteredLookup(dialog);
+  await dialog.locator('#create-shop-lookup-gstin').fill(gstin);
+  await dialog.getByTestId('create-gst-find').click();
+
+  await expect(dialog.getByTestId('create-gst-prefill')).toBeVisible();
+  await expect(dialog.locator('#shop-name')).toHaveValue(registration.tradeName);
+  await dialog.getByTestId('create-continue-tax').click();
+  await dialog.locator('#create-shop-einvoice-input').selectOption('BelowThreshold');
+
+  expect(await submitShop(page, dialog)).toMatchObject({
+    name: registration.tradeName,
+    gstNumber: gstin,
+    gstLookupId: lookupId,
+    taxProfile: { legalName: registration.legalName, stateCode: '29', taxRegime: 'Regular', eInvoiceStatus: 'BelowThreshold' },
+  });
 });

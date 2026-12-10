@@ -5,9 +5,9 @@ offline selling for shop owners and staff. It is a client-rendered Angular PWA (
 only to the [merchant API](../../backend/intelibill/README.md). Shared UI and API types come from
 [`@intelibill/ui` and `@intelibill/api`](../shared/README.md).
 
-When creating their first shop, an owner can look up a GSTIN to prefill its registration and address, or enter
-the details manually with or without GST. The owner reviews the prefilled fields and confirms e-invoicing
-applicability before creating the shop. A lookup indicator shows what the provider reported. If the GST
+When creating their first shop or adding a new shop, an owner can look up a GSTIN to prefill its registration and
+address, or enter the details manually with or without GST. The owner reviews the prefilled fields and confirms
+e-invoicing applicability before creating the shop. A lookup indicator shows what the provider reported. If the GST
 registration is pending, the form counts down until the owner can retry the lookup.
 
 The Suppliers directory searches GSTIN prefixes. Supplier add and edit collect GST registration details,

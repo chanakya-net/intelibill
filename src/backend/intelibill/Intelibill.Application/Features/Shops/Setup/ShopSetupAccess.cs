@@ -110,6 +110,33 @@ public sealed class ShopSetupAccess(
         return shop is null ? Errors.Shop.ShopNotFound : shop;
     }
 
+    internal async Task<Error?> AuthorizeAdditionalShopAsync(SessionClaims session, Guid sourceShopId, CancellationToken ct)
+    {
+        if (await shops.GetActiveRoleAsync(session.UserId, sourceShopId, ct) is null)
+            return Errors.Shop.MembershipNotFound;
+
+        await unitOfWork.BeginTransactionAsync(ct);
+        try
+        {
+            var lease = await EnterAsync(sourceShopId, LicenceAction.OperationalCapacity, ct);
+            if (lease.IsError)
+                return lease.FirstError;
+            if (!await IsLiveAsync(session, session.UserId, ct))
+                return Errors.Auth.SessionInvalidated;
+            var role = await shops.GetActiveRoleAsync(session.UserId, sourceShopId, ct);
+            if (role is null)
+                return Errors.Shop.MembershipNotFound;
+            var decision = lease.Value.CurrentDecision();
+            if (decision.Enforced && role != ShopRole.Owner)
+                return Errors.Shop.UserIsNotOwner;
+            return Denial(decision);
+        }
+        finally
+        {
+            await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+        }
+    }
+
     internal static Error? Denial(LicenceDecision decision, bool allowSetup = false, bool allowRecovery = false) =>
         !decision.Enforced || decision.Outcome == LicenceOutcome.Allowed ||
         (allowSetup && decision.Outcome == LicenceOutcome.RequiresOwnerSetup) ||

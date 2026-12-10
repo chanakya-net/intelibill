@@ -32,7 +32,15 @@
       @if (retryAfter(); as seconds) {
         <p class="ib-field__hint" role="timer">{{ 'shops.createGst.pending' | transloco: { seconds } }}</p>
       }
-      <button ibButton variant="ghost" type="button" class="gst-manual" data-testid="create-gst-manual" (click)="manual()">
+      <button
+        ibButton
+        variant="ghost"
+        type="button"
+        class="gst-manual"
+        data-testid="create-gst-manual"
+        [disabled]="blocked()"
+        (click)="manual()"
+      >
         <svg lucidePencil [size]="15" aria-hidden="true" />
         <span>{{ 'shops.createGst.manual' | transloco }}</span>
       </button>
@@ -56,13 +64,13 @@
     </footer>
   </form>
 } @else {
-  <form (submit)="onChoiceSubmit($event)">
+  <form (submit)="onChoiceSubmit($event)" [attr.inert]="blocked() && !canCancel() ? '' : null">
     <div class="gst-start-body">
       <header>
         <h3 [id]="titleId()" class="ib-panel__title">{{ copy().title | transloco }}</h3>
         <p class="ib-field__hint">{{ copy().hint | transloco }}</p>
       </header>
-      <fieldset class="gst-choices" [attr.aria-labelledby]="titleId()">
+      <fieldset class="gst-choices" [attr.aria-labelledby]="titleId()" [disabled]="blocked()">
         <label class="gst-option">
           <input data-testid="create-gst-registered" type="radio" name="gst-registration" value="registered" [formControl]="hasGstin" />
           <span class="gst-option-icon"><svg lucideFileText [size]="16" aria-hidden="true" /></span>
@@ -93,7 +101,7 @@
         type="submit"
         data-testid="create-gst-continue"
         class="ms-auto"
-        [disabled]="!hasGstin.value"
+        [disabled]="blocked() || !hasGstin.value"
       >
         <span>{{ 'shops.createGst.continue' | transloco }}</span>
         <svg lucideArrowRight [size]="15" aria-hidden="true" />

@@ -22,6 +22,7 @@ public sealed class GstLookupPreparation(IExternalShopGstLookup provider, IShopG
             session.UserId, session.SessionId, gstin, found.Provider, timeProvider.GetUtcNow(), found.ResponseJson)
         {
             PartyScope = partyScope,
+            SourceShopId = partyScope is null ? session.ActiveShopId : null,
             LegalName = found.Preview.LegalName,
         };
 

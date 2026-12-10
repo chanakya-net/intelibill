@@ -63,8 +63,13 @@ public sealed class CreateShopCommandHandler(
             if (command.GstLookupId is { } lookupId)
             {
                 var lookup = gstLookups.Find(lookupId, user.Id, command.SessionId);
-                if (!first || lookup is null || lookup.PartyScope is not null || lookup.Gstin != Gstin.Normalize(shop.GstNumber))
+                if (lookup is null
+                    || lookup.PartyScope is not null
+                    || lookup.SourceShopId != command.Session!.ActiveShopId
+                    || lookup.Gstin != Gstin.Normalize(shop.GstNumber))
+                {
                     return Errors.Shop.GstLookupExpired;
+                }
 
                 shop.RecordGstLookup(lookup.Gstin, lookup.Provider, lookup.RetrievedAt, lookup.ResponseJson);
             }

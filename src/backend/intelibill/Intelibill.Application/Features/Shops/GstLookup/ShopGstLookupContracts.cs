@@ -41,6 +41,7 @@ public sealed record ShopGstLookupDraft(
     string ResponseJson)
 {
     public PartyGstLookupScope? PartyScope { get; init; }
+    public Guid? SourceShopId { get; init; }
     public string? LegalName { get; init; }
 }
 
