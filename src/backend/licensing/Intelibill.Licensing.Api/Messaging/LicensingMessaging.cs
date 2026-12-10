@@ -98,6 +98,8 @@ internal static class LicensingMessaging
         typeof(RedeemRecoveryResetCommandHandler),
         typeof(ContinueRecoveryEnrollmentCommandHandler),
         typeof(ReviewRecoveryResetCommandHandler),
+        typeof(StartMfaEnrollmentCommandHandler),
+        typeof(CompleteMfaEnrollmentCommandHandler),
         typeof(ReadBootstrapContextQueryHandler),
         typeof(ConsumeBootstrapProofCommandHandler),
         typeof(ResumeBootstrapEnrollmentCommandHandler),

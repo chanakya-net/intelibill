@@ -18,6 +18,7 @@ public sealed partial class WolverineHandlerGraphTests
     /// <summary>Every handler licensing controllers dispatch to, by full name.</summary>
     private static readonly string[] Expected =
     [
+        "Intelibill.Licensing.Application.AdminIdentities.CompleteMfaEnrollmentCommandHandler",
         "Intelibill.Licensing.Application.AdminIdentities.ContinueRecoveryEnrollmentCommandHandler",
         "Intelibill.Licensing.Application.AdminIdentities.ListAdminCapabilitiesQueryHandler",
         "Intelibill.Licensing.Application.AdminIdentities.ListAdminDeviceSessionsQueryHandler",
@@ -28,6 +29,7 @@ public sealed partial class WolverineHandlerGraphTests
         "Intelibill.Licensing.Application.AdminIdentities.RevokeAdminDeviceSessionCommandHandler",
         "Intelibill.Licensing.Application.AdminIdentities.SignInAdminCommandHandler",
         "Intelibill.Licensing.Application.AdminIdentities.SignOutAdminCommandHandler",
+        "Intelibill.Licensing.Application.AdminIdentities.StartMfaEnrollmentCommandHandler",
         "Intelibill.Licensing.Application.AdminIdentities.UpdateAdminCapabilitiesCommandHandler",
         "Intelibill.Licensing.Application.Audit.ReadAdminAuditQueryHandler",
         "Intelibill.Licensing.Application.Bootstrap.ConsumeBootstrapProofCommandHandler",

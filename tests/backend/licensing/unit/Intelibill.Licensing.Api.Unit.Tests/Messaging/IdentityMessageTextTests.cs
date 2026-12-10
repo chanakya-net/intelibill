@@ -23,6 +23,8 @@ public sealed class IdentityMessageTextTests
         [nameof(ContinueRecoveryEnrollmentCommand)] = () => new ContinueRecoveryEnrollmentCommand(Secret, Secret, Secret),
         [nameof(ConsumeBootstrapProofCommand)] = () => new ConsumeBootstrapProofCommand(Secret, Secret, Secret),
         [nameof(ResumeBootstrapEnrollmentCommand)] = () => new ResumeBootstrapEnrollmentCommand(Secret, Secret, Secret),
+        [nameof(StartMfaEnrollmentCommand)] = () => new StartMfaEnrollmentCommand(Guid.NewGuid(), Secret),
+        [nameof(CompleteMfaEnrollmentCommand)] = () => new CompleteMfaEnrollmentCommand(Guid.NewGuid(), Secret, Secret),
         [nameof(ReviewRecoveryResetCommand)] = () =>
             new ReviewRecoveryResetCommand(Caller, new AdminRecoveryReview(Secret, Secret, Secret, Secret, Confirmed: true)),
     };
@@ -37,6 +39,8 @@ public sealed class IdentityMessageTextTests
     [InlineData(nameof(ReviewRecoveryResetCommand))]
     [InlineData(nameof(ConsumeBootstrapProofCommand))]
     [InlineData(nameof(ResumeBootstrapEnrollmentCommand))]
+    [InlineData(nameof(StartMfaEnrollmentCommand))]
+    [InlineData(nameof(CompleteMfaEnrollmentCommand))]
     public void A_message_holding_a_secret_prints_only_its_type_name(string name)
     {
         var message = Messages[name]();

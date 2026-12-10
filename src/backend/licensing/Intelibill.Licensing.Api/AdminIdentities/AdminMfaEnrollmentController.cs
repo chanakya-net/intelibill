@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
+using Wolverine;
 
 namespace Intelibill.Licensing.Api.AdminIdentities;
 
@@ -18,7 +19,7 @@ namespace Intelibill.Licensing.Api.AdminIdentities;
 [Route("api/admin/auth/bootstrap/enrollment/mfa")]
 [Authorize(Policy = BootstrapAuthorization.EnrollmentScheme)]
 public sealed class AdminMfaEnrollmentController(MfaEnrollmentGate gate, IAntiforgery antiforgery, IBootstrapSecrets secrets,
-    IAdminMfaEnrollment enrollment, TimeProvider clock) : ControllerBase
+    IMessageBus bus, TimeProvider clock) : ControllerBase
 {
     private const int MaxVerifyBytes = 1024;
 
@@ -37,7 +38,8 @@ public sealed class AdminMfaEnrollmentController(MfaEnrollmentGate gate, IAntifo
     {
         if (!await gate.IsValidRequestAsync(HttpContext)) return MfaEnrollmentGate.Rejected(HttpContext);
         var (admin, digest) = Enrollment();
-        var result = await enrollment.StartAsync(admin, digest, HttpContext.RequestAborted);
+        var command = new StartMfaEnrollmentCommand(admin, digest);
+        var result = await bus.InvokeAsync<ErrorOr<AdminMfaSetup>>(command, HttpContext.RequestAborted);
         return result.IsError ? Problem(HttpContext, result.FirstError) : Results.Ok(result.Value);
     }
 
@@ -52,7 +54,8 @@ public sealed class AdminMfaEnrollmentController(MfaEnrollmentGate gate, IAntifo
         var otp = await ReadOtpAsync(HttpContext);
         var (admin, digest) = Enrollment();
         // Once the body and request context are accepted, persist the attempt even if the browser disconnects.
-        var result = await enrollment.CompleteAsync(admin, digest, otp, CancellationToken.None);
+        var command = new CompleteMfaEnrollmentCommand(admin, digest, otp);
+        var result = await bus.InvokeAsync<ErrorOr<AdminMfaCompletion>>(command, CancellationToken.None);
         if (result.IsError)
         {
             var error = result.FirstError;
