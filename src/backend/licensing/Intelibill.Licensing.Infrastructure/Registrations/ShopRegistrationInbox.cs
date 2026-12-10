@@ -1,10 +1,11 @@
+using Intelibill.Licensing.Application.Registrations;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Licensing.Infrastructure.Registrations;
 
-public sealed class ShopRegistrationInbox(LicensingDbContext db)
+public sealed class ShopRegistrationInbox(LicensingDbContext db) : IShopRegistrationInbox
 {
     // Call only after the canonical request's signature and payload have been verified.
     public async Task<ShopRegistrationReceiptV1?> ReceiveAsync(ShopRegistrationV1 shop, string digest, CancellationToken ct)

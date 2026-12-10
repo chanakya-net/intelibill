@@ -3,6 +3,7 @@ using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Licensing.Infrastructure.Restrictions;
 using Intelibill.Licensing.Application.Entitlements;
+using Intelibill.Licensing.Application.Registrations;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
@@ -29,7 +30,9 @@ internal static class EntitlementDeliveryRegistration
         services.AddSingleton(provider => new LicensingVaultSigningKeys(provider.GetRequiredService<TimeProvider>()));
         services.AddScoped<LicensingEntitlementTransport>();
         services.AddScoped<Registrations.ShopRegistrationInbox>();
+        services.AddScoped<IShopRegistrationInbox>(provider => provider.GetRequiredService<Registrations.ShopRegistrationInbox>());
         services.AddScoped<Registrations.RegisteredShopLookup>();
+        services.AddScoped<IRegisteredShopLookup>(provider => provider.GetRequiredService<Registrations.RegisteredShopLookup>());
         services.AddScoped<IEntitlementSynchronizationReader, EntitlementSynchronizationReader>();
         services.AddScoped<IDevicePermitObservationReader, DevicePermitObservationReader>();
         services.AddScoped<Billing.CoverageSlotAssignmentStore>();
@@ -46,6 +49,7 @@ internal static class EntitlementDeliveryRegistration
             provider.GetRequiredService<ReplacementConsentAcknowledgements>(),
             provider.GetRequiredService<CoverageExceptionAcknowledgements>(),
             provider.GetRequiredService<Billing.CoverageTransferStore>(),provider.GetRequiredService<CoverageTransferAcknowledgements>()));
+        services.AddScoped<IEntitlementMerchantEvents>(provider => provider.GetRequiredService<EntitlementMerchantEvents>());
         services.AddScoped(provider => new LeasedHttpOutbox(provider.GetRequiredService<LicensingDbContext>()));
         services.AddScoped<ILeasedHttpDestination, LicensingEntitlementDelivery>();
         LeasedHttpDeliveryPump.Register(services);

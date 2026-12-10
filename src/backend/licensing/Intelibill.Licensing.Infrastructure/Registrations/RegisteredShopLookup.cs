@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Intelibill.Licensing.Infrastructure.Registrations;
 
 public sealed class RegisteredShopLookup(LicensingDbContext db, ISubscriptionStatusStore authority,
-    IReportingCursorProtector cursors, TimeProvider clock)
+    IReportingCursorProtector cursors, TimeProvider clock) : IRegisteredShopLookup
 {
     private const int PageSize = 25;
 
