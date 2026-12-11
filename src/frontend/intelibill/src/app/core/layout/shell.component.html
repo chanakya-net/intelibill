@@ -259,6 +259,7 @@
 
     @if (session() && activeShopId() && !isScopeTransitioning() && !hideShopData()) {
       <app-license-notice mode="shop"></app-license-notice>
+      <app-gst-returns-capability-notice></app-gst-returns-capability-notice>
     }
 
     <main class="shell-main" [attr.aria-busy]="isScopeTransitioning()">
@@ -271,7 +272,6 @@
           {{ 'billing.status.suspension.enforcedSecurity' | transloco }}
         </p>
       } @else {
-        <app-gst-returns-capability-notice></app-gst-returns-capability-notice>
         <router-outlet></router-outlet>
       }
     </main>
