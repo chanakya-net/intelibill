@@ -1,182 +1,49 @@
 # Maintainability Rules
 
-These rules apply to every change, by any agent or person. Numbers are limits, not targets. If a rule
-cannot be met, give the reason in the PR description; never exceed a limit silently. Keep this file under
-12,000 characters (`scripts/agents/check-agent-rules.sh`).
+These rules apply to every code change. Keep this file under 12,000 characters (`scripts/agents/check-agent-rules.sh`).
 
 ## 1. Shape of the code
 
-- **One statement per line.** Never `var x = F(); if (x.IsError) return x.Errors;`, and never two
-  declarations on one line.
-- **Lines of 140 characters or fewer.** When a call, constructor or declaration wraps, put one argument or
-  parameter per line. Break long conditions before `&&` / `||`, and method chains before each `.Method(`.
-- **Methods of 60 lines or fewer; never more than 100.** Split a longer one into named steps, named for what they
-  decide or do (`ValidateInput`), not how (`DoStep2`, `Helper`).
-- **Source files of 400 lines or fewer** (tests, generated code and ORM mapping configurations excepted).
-  Split by responsibility, not by line count.
-- **No nesting deeper than three levels** inside a method. Use early returns and extracted steps.
-- **Comments say why**: a constraint, a lock order, a reason not to reorder. Never restate the code.
-  Comments move with their code.
-- **No dead code**: no template leftovers, commented-out code, unused `using`/imports, unused parameters.
-- **No generated or cache files in git** (build output, tool caches, generated code, coverage). Add new ones
-  to `.gitignore` in the same change.
+- **One statement per line**, and keep lines readable (around 140 characters or fewer). When wrapping calls or declarations, put one argument or parameter per line; break long conditions before `&&` / `||` and method chains before `.Method(`.
+- Keep methods, classes and source files focused on a single responsibility, using early returns and named steps (`ValidateInput`, not `DoStep2` or `Helper`) instead of deep nesting. If a rule cannot be met cleanly without harming clarity, explain why in the PR description.
 
 ## 2. Dependencies and collaborators (backend)
 
-- **Ten injected dependencies or fewer per class; never more than twelve.** Past that, move a cohesive
-  piece of work, together with the dependencies only it needs, into a collaborator class.
-- A collaborator has **one responsibility**, takes at least two dependencies away from its consumer (or
-  one plus real logic), is `public sealed`, registered with the consumer's lifetime, and holds no state
-  between calls.
-- **No pass-through wrappers**: a method that only forwards to one other call is not a collaborator.
-- **No facade over locks.** Lock acquisitions stay in the top-level method of the operation, in lock
-  order, so the order can be read in one place. A method that takes a lock says so in its name
-  (`LockAccountAndReserveAsync`).
-- **Transactions, saves and their `try`/`catch`/`finally` stay in the top-level method.** A collaborator
-  never begins, commits, rolls back or saves.
-- Never use a name a framework discovers (`*Handler`, `*Consumer`, `Handle`, `Consume`) for a class or
-  method that is not meant to be discovered.
-- **Do not merge two classes because they look alike.** Compare them statement by statement first. Merge
-  only what is identical, or differs by at most two explicit parameters. Different write order, checks,
-  error codes or lock placement means different behaviour: leave them apart.
-- **No boolean-flag parameters that switch behaviour**, no speculative interfaces, no base classes
-  introduced only to share a few lines.
+- Extract a cohesive collaborator class (`public sealed`, stateless, registered with the consumer's lifetime) only when it owns a distinct sub-responsibility and removes dependencies from its consumer.
+- **No pass-through wrappers** or single-caller procedural wrapper chains.
+- **No facade over locks.** Lock acquisitions stay in the operation's top-level method, in lock order, so the full lock order reads in one place. Any helper that acquires a lock states it in its name (`LockAccountAndReserveAsync`).
+- **Transactions, saves and their `try`/`catch`/`finally` stay in the top-level method.** A collaborator never begins, commits, rolls back or saves.
+- Never use framework-discovered names (`*Handler`, `*Consumer`, `Handle`, `Consume`) on classes or methods not meant for framework discovery.
+- Leave look-alike classes separate whenever their write order, checks, error codes, rounding or lock placement differ. Avoid boolean-flag behaviour switches and speculative interfaces.
 
 ## 3. Errors
 
-- **Every error code is defined exactly once**, in its project's central error catalogue. Code
-  `Group.Name` lives at `Errors.Group.Name`.
-- **No inline error literals** (`Error.Validation("Code", "message")`) outside the catalogue. Reference
-  the catalogue member.
-- **One code, one kind, one message.** Before adding an error, search for the code. If it exists with
-  another message or kind, reuse it or choose a new code; never return the same code with different text.
-- **Check a result for failure before reading its value** (`IsError` before `.Value`), including results
-  of domain factories. Reading the value of a failed result throws.
-- Errors are results, not exceptions: no `throw` for an expected business refusal.
-- Each backend's catalogue is a partial `Errors` class in `Common/Errors/` of its Application layer, one
-  nested class per code group. Licensing's older codes with several messages are the one exception: listed
-  in `LicensingErrorCatalogueTests`, one member per message. Never add one.
+- **Every error code is defined once**, in its project's `Common/Errors/` partial `Errors` catalogue (`Errors.Group.Name` for code `Group.Name`). Never write inline `Error.Validation(...)` literals outside the catalogue, and never return an existing code with a different kind or message.
+- Licensing's legacy multi-message codes listed in `LicensingErrorCatalogueTests` are frozen exceptions; never add new ones.
 
 ## 4. Database
 
-- **No business logic in the database.** Business rules, state transitions, retry and lease policy,
-  authorisation decisions, locks and writes live in application code, return catalogue errors, and run in
-  the operation's transaction under its locks. Migrations may add tables, constraints (CHECK, UNIQUE, foreign
-  key, exclusion), indexes, row-level security policies and grants; prefer a constraint whenever one
-  can express the rule.
-- A **trigger** may only refuse UPDATE, DELETE or TRUNCATE of data that is already recorded and must not
-  change. It may not validate a new row against other rows or tables, enforce a state machine or decide
-  who may act, write to its own row or to another table, take locks, or read session settings, the clock
-  or the current user.
-- A **SQL function** may only read: a privileged entry point that checks its caller and then performs a
-  scoped read, or a helper that a row-level security policy calls. It may not insert, update, delete, lock
-  rows, or change settings beyond the read scope it switches on for its own call.
-- When a schema policy test lists the allowed triggers and functions, add only one that follows these
-  rules, and say why in the PR description. Existing ones that break the rules are not a pattern.
+- **No business logic in the database.** Business rules, state transitions, retry/lease policy, authorisation, locks and writes live in application code, return catalogue errors, and run in the operation's transaction under its locks. Prefer schema constraints (`CHECK`, `UNIQUE`, `FOREIGN KEY`, `EXCLUDE`), indexes, RLS policies and grants whenever a constraint expresses the rule.
+- A **trigger** may only refuse `UPDATE`, `DELETE` or `TRUNCATE` of immutable recorded data. It may not validate against other rows/tables, enforce a state machine, authorise callers, mutate rows, take locks, or read session settings, the clock or the current user.
+- A **SQL function** may only read: either a privileged entry point that checks its caller and runs a scoped read, or an RLS policy helper. It may not insert, update, delete, lock rows, or leave session settings altered.
+- `SqlLogicPolicyTests` allowlists permitted triggers and functions (`SchemaPolicy/`). Legacy entries that predate these rules are not a pattern for new ones.
 
-## 5. Layering
+## 5. Layering and concurrency
 
-- Dependencies point inward: `Domain ← Application ← Infrastructure ← Api`. **Inner layers never name an
-  ORM, database driver or other infrastructure type**, and their projects carry no reference to those
-  packages.
-- Recognise infrastructure failures (concurrency conflicts, write failures) through an abstraction the
-  inner layer owns, not by catching infrastructure exception types.
-- Keep catch clauses in their original order. When an exception filter combines tests, put the
-  abstraction's classification first: `when (unitOfWork.IsWriteFailure(ex) && …)`.
+- Recognise persistence failures through inner-layer abstractions, never by catching ORM/driver exceptions in inner layers. Keep `catch` clauses in their original order and put the abstraction check first in filters: `when (unitOfWork.IsWriteFailure(ex) && …)`.
+- **Read the clock once per operation** and pass the instant down (two reads can cross midnight).
+- **Decide once, under the lock.** Any unlocked pre-check is an optimization only; re-evaluate authoritatively after acquiring the lock.
 
-## 6. Concurrency
+## 6. Web (Angular)
 
-- **Read the clock once per operation** and pass the value down. Two reads can land on different days
-  around midnight.
-- **Decide once, under the lock.** Do not evaluate a condition before taking a lock and again after it,
-  unless the second evaluation is the one that is used and the first is only a cheap early refusal.
+- Feature code stays in its feature folder; shared app services/guards/interceptors live in `core/`; cross-app UI primitives live in `@intelibill/ui`. Features never import another feature's internals, and routes stay lazy-loaded (`loadComponent` / `loadChildren`).
+- Every component uses `ChangeDetectionStrategy.OnPush`, keeps templates free of method-call logic (derive via `computed()` or pure pipes), and tracks stable identities in `@for`.
+- Component-local UI state uses signals; shared/server state stays in the store or service layer. Use `effect()` only to sync outside Angular, never to write signals. Never leave bare `.subscribe(` calls in components (`toSignal`, `async` pipe, or `takeUntilDestroyed()`), and never call HTTP directly from components.
+- Require an inline one-line reason next to any `any`, `@ts-ignore`, `innerHTML`, `bypassSecurityTrust*`, or non-null `!`.
+- Use `@intelibill/ui` primitives and CSS tokens (no hard-coded colours, sizes or z-indexes), and pass every user-visible string through Transloco i18n across all shipped locales using parameters rather than string concatenation.
 
-## 7. Web (Angular)
+## 7. Tests and commits
 
-**Structure**
-
-- Standalone components only; no NgModules. A component imports only what its own template uses.
-- Feature code lives in its feature folder; cross-cutting services, guards and interceptors live in
-  `core/`; reusable UI primitives live in the shared UI package. A feature never imports another
-  feature's internals: move what both need to `core/` or the shared package.
-- Feature routes are lazy-loaded (`loadComponent` / `loadChildren`).
-- Split container and presentational components. A presentational component takes inputs, emits outputs,
-  and never touches the store, HTTP or the router.
-
-**Components**
-
-- Every new component uses `ChangeDetectionStrategy.OnPush`.
-- A component class is 300 lines or fewer. A template longer than about 40 lines goes in its own `.html`
-  file; styles in their own file.
-- New code uses `inject()`, `input()` / `output()` and the built-in control flow (`@if`, `@for`,
-  `@switch`). Every `@for` tracks a stable identity (`track item.id`), not `$index`, unless the list never
-  reorders.
-- Templates hold no logic: no method calls other than signal reads, no chained conditions or arithmetic.
-  Derive values with `computed()` or a pure pipe.
-
-**State and async**
-
-- Component-local UI state lives in signals. Shared or server state lives in the store; a component reads
-  it through selectors and changes it through actions or a facade, never by copying it into its own fields.
-- Derive with `computed()`. Use `effect()` only to reach outside Angular (storage, focus, a third-party
-  widget), never to set another signal.
-- No bare `.subscribe(` in components: use signals, the `async` pipe, `toSignal`, or
-  `takeUntilDestroyed()`.
-- HTTP calls live in services or store effects, through the shared API client, never in components.
-  Cross-cutting HTTP concerns (auth, loading, errors) are interceptors, not wrappers around each call.
-
-**Types, styling and text**
-
-- No `any`, `@ts-ignore`, `eslint-disable` or non-null `!` without a one-line reason next to it. Type
-  inputs, outputs and store state explicitly.
-- Use the shared UI primitives and design tokens before writing a new one. No hard-coded colours, sizes or
-  z-indexes; no style block copied from another component.
-- Every user-visible string goes through the i18n layer, in every supported locale. Build sentences with
-  translation parameters, never by concatenating translated fragments.
-- No `innerHTML` or `bypassSecurityTrust*` without a reviewed reason next to it.
-- Interactive elements are real buttons and links, every form control has a label, and every action works
-  from the keyboard.
-
-## 8. Tests
-
-- Build the system under test through one helper per test class (`CreateSut()`), so a constructor change
-  touches one place.
-- Name tests, fixtures and scripts for the behaviour they check, never for a ticket, phase or slice code.
-- A refactor never changes an assertion, an expectation, a test name or arranged data. If a test must
-  change for a refactor to pass, the refactor changed behaviour.
-- When a fake must behave like the real thing to reach a code path, share one helper for that behaviour
-  instead of configuring it in each test.
-
-## 9. Changes and commits
-
-- **A behaviour-preserving change and a behaviour change never share a commit.** Reformatting, moving
-  code and renaming go first, on their own.
-- In a refactor, preserve exactly: the order of awaits, locks, reads and writes; every early return
-  relative to side effects; transaction and `try`/`catch` scope; error codes and messages; the
-  cancellation token passed to each call; query evaluation timing; decimal arithmetic and rounding order.
-- **Leave the code you touch compliant.** When you change a method, class or component that breaks these
-  rules, bring what you touch into line in the same PR: a refactor commit first, then the behaviour
-  change. Clean up only the members you edit, plus anything a limit forces (a file pushed past 400 lines
-  gets split). Do not tidy code you only read or call.
-- If the clean-up would be larger than the change itself, or would touch locking, transactions or other
-  code that tests do not cover, make the change only and list the remaining issues in the PR description.
-- If you notice a bug while refactoring, report it; fix it in a separate change.
-- Verify before claiming done: build with warnings as errors, the unit tests of every layer touched, and
-  the integration tests for the area changed. A change to shared code (locking, transactions, dependency
-  registration, persistence) runs the full integration suite.
-
-## 10. Before you finish: checklist
-
-1. Any line over 140 characters, or two statements on one line?
-2. Any method over 60 lines, file over 400, nesting over three, or class with over 10 dependencies?
-3. Any new inline error literal, or an existing code returned with another message or kind?
-4. Any result value read without a failure check before it?
-5. Any infrastructure type named in an inner layer?
-6. Any new trigger or SQL function, or business logic put in SQL?
-7. Any lock, save or transaction moved out of an operation's top-level method?
-8. Web: any component without `OnPush` or over 300 lines, bare `.subscribe(`, logic in a template, HTTP
-   in a component, unexplained `any` or `!`, hard-coded style value, or untranslated string?
-9. Any unused `using`, dead code, template file, generated file, or test named for a ticket?
-10. Does code you changed still break a rule, with no note in the PR description?
-11. Did a refactor commit change behaviour or a test assertion?
-12. Build, unit tests and the right integration tests run, with the numbers stated?
+- Construct the system under test through a single helper per test class (`CreateSut()` / `setup()`), share realistic fake helpers instead of duplicating setup, and name tests/fixtures for behaviour rather than ticket, phase or slice codes.
+- Keep pure refactors separate from behaviour changes when practical. A behaviour-preserving refactor never alters test assertions, arranged data, lock/await/write order, transaction/`try` scope, cancellation tokens, query evaluation timing, or decimal rounding order.
+- Run the build and affected unit and integration tests before finishing; changes to shared locking, transactions, DI registration or persistence infrastructure require the relevant integration suite.

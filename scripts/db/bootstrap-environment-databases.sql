@@ -219,5 +219,6 @@ ORDER BY role_name;
 -- RuntimeRoleGuard repeats the role half of that check at startup in every
 -- environment, and refuses to serve traffic when it fails.
 --
--- See docs/security/tenant-policy-matrix.md.
+-- Classification authority:
+-- src/backend/intelibill/Intelibill.Infrastructure/Data/TenantPolicyManifest.cs.
 -- ---------------------------------------------------------------------------

@@ -8,7 +8,8 @@
 -- expired and quarantine flags. Missing includes optional dates; Mode Ignore does not
 -- hide readiness risks. The latest item reset (null settings) inherits the default.
 -- Items are ALL affected lots (API pages them); invalid old date pairs are additional
--- diagnostic facts, never repaired. Run inside a READ ONLY transaction if desired.
+-- diagnostic facts, never repaired. Empty output means shop_expiry_states is missing
+-- for the shop, not that the shop is ready. Run inside a READ ONLY transaction if desired.
 WITH input AS (
     SELECT :'shop_id'::uuid AS shop_id, :'business_date'::date AS business_date
 ), policy AS (

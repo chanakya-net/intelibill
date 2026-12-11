@@ -1,6 +1,6 @@
 # Identifiers and public verification material only. Never a secret value: a Key Vault secret data source
 # exposes `value`, and OpenTofu persists data-source attributes in state even
-# when they are marked sensitive ([decision §7]).
+# when they are marked sensitive.
 
 output "name" {
   description = "Vault name, for the Phase 9 az commands"

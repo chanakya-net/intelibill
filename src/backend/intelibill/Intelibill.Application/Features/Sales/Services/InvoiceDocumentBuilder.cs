@@ -29,7 +29,7 @@ public sealed record InvoiceIssueContext(
 /// <summary>
 /// Decides which document a priced sale may be issued as and freezes it. The capability matrix is
 /// deliberately narrow: anything it does not recognise is refused rather than issued as a
-/// plausible-looking but wrong document. See docs/gst-invoice-capability-matrix.md.
+/// plausible-looking but wrong document.
 /// </summary>
 public static class InvoiceDocumentBuilder
 {

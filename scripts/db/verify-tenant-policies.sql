@@ -11,7 +11,6 @@
 -- The authority on how each table should be treated is
 -- src/backend/intelibill/Intelibill.Infrastructure/Data/TenantPolicyManifest.cs, which the
 -- test suite compares against the EF model for exact set equality.
--- docs/security/tenant-policy-matrix.md explains the classifications.
 
 \pset pager off
 \timing off
