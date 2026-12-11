@@ -62,8 +62,14 @@ internal sealed class MerchantEntitlementDelivery(
     {
         await activationSweep.ActivatePendingAsync(ct);
         var now = EntitlementSnapshotsV1.Instant(clock);
-        var due = await db.Database.SqlQuery<Binding>(
-            $"SELECT * FROM public.due_merchant_entitlement_reconciliation({now})").ToListAsync(ct);
+        var due = await db.DueMerchantEntitlementReconciliation(now)
+            .AsNoTracking()
+            .Select(
+                persistedRow => new Binding(
+                (Guid)persistedRow.AccountId!,
+                (Guid)persistedRow.ShopId!,
+                (Guid)persistedRow.AffiliationRequestId!))
+            .ToListAsync(ct);
         foreach (var binding in due)
             await QueueAsync(binding, now, ct);
     }
@@ -83,6 +89,7 @@ internal sealed class MerchantEntitlementDelivery(
         var bytes = JsonSerializer.SerializeToUtf8Bytes(request, EntitlementSnapshotsV1.Json);
         await outbox.AppendAsync(request.EventId, binding.AccountId, binding.ShopId, "Reconciliation",
             bytes, SignedServiceAssertion.Digest(bytes), now, ct);
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.entitlement_reconciliation_requests (shop_id, event_id, last_queued_at, next_check_at)
             VALUES ({binding.ShopId}, {request.EventId}, {now}, {transport.NextReconciliationAt(binding.ShopId, now)})
@@ -92,6 +99,7 @@ internal sealed class MerchantEntitlementDelivery(
         await transaction.CommitAsync(ct);
     }
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private Task<bool> StillDueAsync(Binding binding, DateTimeOffset now, CancellationToken ct) =>
         db.Database.SqlQuery<bool>($"""
             SELECT EXISTS (

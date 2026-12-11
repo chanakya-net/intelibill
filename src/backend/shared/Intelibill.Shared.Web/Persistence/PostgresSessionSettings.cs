@@ -11,6 +11,19 @@ public static class PostgresSessionSettings
         CancellationToken cancellationToken) =>
         db.SetLocalConfigsAsync([(settingName, value)], cancellationToken);
 
+    /// <summary>Uses PostgreSQL's timestamp text representation rather than changing the session value's format.</summary>
+    public static Task<int> SetLocalConfigAsync(
+        this DbContext db,
+        string settingName,
+        DateTimeOffset value,
+        CancellationToken cancellationToken)
+    {
+        PostgresTransactions.RequireTransaction(db);
+        ArgumentException.ThrowIfNullOrWhiteSpace(settingName);
+        // Raw SQL reason: Preserve PostgreSQL's timestamp-to-text conversion when setting transaction-local evaluation clocks.
+        return db.Database.ExecuteSqlAsync($"SELECT set_config({settingName}, {value}::text, true)", cancellationToken);
+    }
+
     /// <summary>Sets transaction-local values in one round trip; names and values are both parameters, never SQL identifiers.</summary>
     public static Task<int> SetLocalConfigsAsync(
         this DbContext db,

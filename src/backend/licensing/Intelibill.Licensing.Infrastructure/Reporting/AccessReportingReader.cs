@@ -11,44 +11,82 @@ namespace Intelibill.Licensing.Infrastructure.Reporting;
 /// </summary>
 internal sealed partial class AccessReportingReader(LicensingDbContext db) : IAccessReportingReader
 {
+
     public async Task<bool> AccountExistsAsync(Guid account, CancellationToken ct)
     {
-        await db.SetLocalConfigAsync("app.restriction_account_id", account.ToString("D"), ct);
-        return await db.Set<Intelibill.Licensing.Domain.Entities.BillingAccount>().AnyAsync(row => row.Id == account, ct);
+        await db.SetLocalConfigAsync(LicensingSessionSetting.RestrictionAccountId, account.ToString("D"), ct);
+        return await db.Set<Intelibill.Licensing.Domain.Entities.BillingAccount>()
+            .AnyAsync(row => row.Id == account, ct);
     }
 
     public async Task<ReportingRoster?> ReadRosterAsync(Guid account, Guid? shop, Guid? afterShop, int take, CancellationToken ct)
     {
-        var shops = await db.Database.SqlQuery<RosterShop>($"""
-            SELECT shop_id, shop_name, request_id AS affiliation_id FROM public.current_shop_affiliations
-            WHERE account_id = {account} AND ({shop}::uuid IS NULL OR shop_id = {shop}::uuid)
-                AND ({afterShop}::uuid IS NULL OR shop_id > {afterShop}::uuid)
-            ORDER BY shop_id LIMIT {take}
-            """).ToListAsync(ct);
-        if (shop is not null && afterShop is null && shops.Count == 0) return null;
-        var fingerprint = await db.Database.SqlQuery<string>($"""
-            SELECT md5(coalesce(string_agg(shop_id::text || ':' || request_id::text, ',' ORDER BY shop_id), '')) AS "Value"
-            FROM public.current_shop_affiliations
-            WHERE account_id = {account} AND ({shop}::uuid IS NULL OR shop_id = {shop}::uuid)
-            """).SingleAsync(ct);
+        var shops = await (
+            from persistedRow35 in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.CurrentShopAffiliationsView>()
+            .AsNoTracking()
+            where (((persistedRow35.AccountId != null
+                && persistedRow35.AccountId == account)
+                && (((shop == null)
+                || (persistedRow35.ShopId != null
+                && persistedRow35.ShopId == shop))))
+                && (((afterShop == null)
+                || (persistedRow35.ShopId > afterShop))))
+            orderby persistedRow35.ShopId
+            select new RosterShop(
+                (Guid)persistedRow35.ShopId!,
+                persistedRow35.ShopName!,
+                (Guid)persistedRow35.RequestId!))
+            .Take(take)
+            .ToListAsync(ct);
+        if (shop is not null
+                && afterShop is null
+                && shops.Count == 0)
+            return null;
+        // Raw SQL reason: Pending EF conversion: preserve the ordered PostgreSQL evidence digest within the existing statement snapshot.
+        var fingerprint = await db.Database.SqlQuery<string>(
+                $"""
+                            SELECT md5(coalesce(string_agg(shop_id::text || ':' || request_id::text, ',' ORDER BY shop_id), '')) AS "Value"
+                            FROM public.current_shop_affiliations
+                            WHERE account_id = {account} AND ({shop}::uuid IS NULL OR shop_id = {shop}::uuid)
+                            """)
+            .SingleAsync(ct);
         return new(shops, fingerprint);
     }
 
-    public async Task<IReadOnlyList<RestrictionRow>> ReadRestrictionsAsync(Guid account, Guid[] shops, CancellationToken ct) =>
-        await db.Database.SqlQuery<RestrictionRow>($"""
-            SELECT r.id, r.shop_id, r.mode, r.version, r.recorded_at, r.effective_at
-            FROM public.operational_restrictions r
-            WHERE r.account_id = {account} AND (r.shop_id IS NULL OR r.shop_id = ANY({shops}))
-                AND NOT EXISTS (SELECT FROM public.operational_restriction_releases l WHERE l.restriction_id = r.id)
-            ORDER BY r.effective_at, r.id
-            """).ToListAsync(ct);
+    public async Task<IReadOnlyList<RestrictionRow>> ReadRestrictionsAsync(
+        Guid account,
+        Guid[] shops,
+        CancellationToken ct) =>
+        await (
+        from r in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.OperationalRestrictionRecord>()
+        .AsNoTracking()
+        where (((r.AccountId == account)
+            && (((r.ShopId == null)
+            || (r.ShopId != null
+            && (shops).Contains((System.Guid)r.ShopId!)))))
+            && !((
+            from l in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.OperationalRestrictionReleaseRecord>()
+        .AsNoTracking()
+            where (l.RestrictionId == r.Id)
+            select 1)).Any())
+        orderby r.EffectiveAt, r.Id
+        select new RestrictionRow(r.Id, (Guid?)r.ShopId, r.Mode, (long)r.Version, r.RecordedAt, r.EffectiveAt))
+        .ToListAsync(ct);
 
     public Task<Guid?[]> ReadBlockedScopesAsync(Guid account, Guid[] shops, DateTimeOffset at, CancellationToken ct) =>
-        db.Database.SqlQuery<Guid?>($"""
-            SELECT DISTINCT r.shop_id AS "Value" FROM public.active_operational_restrictions r
-            WHERE r.account_id = {account} AND (r.shop_id IS NULL OR r.shop_id = ANY({shops})) AND r.effective_at <= {at}
-            """).ToArrayAsync(ct);
+        (
+        from r in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.ActiveOperationalRestrictionsView>()
+        .AsNoTracking()
+        where (((r.AccountId != null
+            && r.AccountId == account)
+            && (((r.ShopId == null)
+            || (r.ShopId != null
+            && (shops).Contains((System.Guid)r.ShopId!)))))
+            && (r.EffectiveAt <= at))
+        select (Guid?)r.ShopId).Distinct()
+        .ToArrayAsync(ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     public Task<TermDecisionRow[]> ReadAgreementDecisionsAsync(Guid account, Guid[] terms, CancellationToken ct) =>
         db.Database.SqlQuery<TermDecisionRow>($"""
             SELECT DISTINCT ON (term_id, source) term_id, source, id, revision FROM (
@@ -70,27 +108,70 @@ internal sealed partial class AccessReportingReader(LicensingDbContext db) : IAc
             """).ToArrayAsync(ct);
 
     public async Task<IReadOnlyList<ClosureRow>> ReadClosuresAsync(Guid account, Guid[] shops, CancellationToken ct) =>
-        await db.Database.SqlQuery<ClosureRow>($"""
-            SELECT t.shop_id, t.closure_id, c.recorded_at AS closed_at, c.shop_id IS NULL AS account_scope
-            FROM public.active_operational_closure_targets t
-            JOIN public.operational_closures c ON c.id = t.closure_id AND c.account_id = t.account_id
-            JOIN public.current_shop_affiliations a ON a.account_id = t.account_id AND a.shop_id = t.shop_id
-                AND a.request_id = t.affiliation_request_id
-            WHERE t.account_id = {account} AND t.shop_id = ANY({shops})
-            ORDER BY c.recorded_at DESC, t.closure_id
-            """).ToListAsync(ct);
+        await (
+        from t in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.ActiveOperationalClosureTargetsView>()
+        .AsNoTracking()
+        from c in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.OperationalClosureRecord>()
+        .AsNoTracking()
+        .Where(
+            c => ((t.ClosureId != null
+            && c.Id == t.ClosureId)
+            && (t.AccountId != null
+            && c.AccountId == t.AccountId)))
+        from a in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.CurrentShopAffiliationsView>()
+        .AsNoTracking()
+        .Where(
+            a => (((a.AccountId != null
+            && t.AccountId != null
+            && a.AccountId == t.AccountId)
+            && (a.ShopId != null
+            && t.ShopId != null
+            && a.ShopId == t.ShopId))
+            && (a.RequestId != null
+            && t.AffiliationRequestId != null
+            && a.RequestId == t.AffiliationRequestId)))
+        where ((t.AccountId != null
+            && t.AccountId == account)
+            && (t.ShopId != null
+            && (shops).Contains((System.Guid)t.ShopId!)))
+        orderby c.RecordedAt descending, t.ClosureId
+        select new ClosureRow((Guid)t.ShopId!, (Guid)t.ClosureId!, c.RecordedAt, (c.ShopId == null)))
+        .ToListAsync(ct);
 
-    public async Task<DateTimeOffset?> ReadAccountClosedAtAsync(Guid account, CancellationToken ct) =>
-        await db.Database.SqlQuery<DateTimeOffset?>($"""
-            SELECT max(c.recorded_at) AS "Value"
-            FROM public.active_operational_closure_targets t
-            JOIN public.operational_closures c ON c.id = t.closure_id AND c.account_id = t.account_id
-            JOIN public.current_shop_affiliations a ON a.account_id = t.account_id AND a.shop_id = t.shop_id
-                AND a.request_id = t.affiliation_request_id
-            WHERE t.account_id = {account} AND c.shop_id IS NULL
-            """).SingleAsync(ct);
+    public async Task<DateTimeOffset?> ReadAccountClosedAtAsync(
+        Guid account,
+        CancellationToken ct) =>
+        await db.SelectScalar(
+            () => (
+        from t in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.ActiveOperationalClosureTargetsView>()
+        .AsNoTracking()
+        from c in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.OperationalClosureRecord>()
+        .AsNoTracking()
+        .Where(
+            c => ((t.ClosureId != null
+            && c.Id == t.ClosureId)
+            && (t.AccountId != null
+            && c.AccountId == t.AccountId)))
+        from a in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.CurrentShopAffiliationsView>()
+        .AsNoTracking()
+        .Where(
+            a => (((a.AccountId != null
+            && t.AccountId != null
+            && a.AccountId == t.AccountId)
+            && (a.ShopId != null
+            && t.ShopId != null
+            && a.ShopId == t.ShopId))
+            && (a.RequestId != null
+            && t.AffiliationRequestId != null
+            && a.RequestId == t.AffiliationRequestId)))
+        where ((t.AccountId != null
+            && t.AccountId == account)
+            && (c.ShopId == null))
+        select (DateTimeOffset?)c.RecordedAt).Max())
+        .SingleAsync(ct);
 
     /// <summary>Counts and maxima cover every bound observation for the selected shops, not one page of devices.</summary>
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     public async Task<IReadOnlyList<DeviceWindowRow>> ReadDevicesAsync(Guid account, Guid[] shops, DateTimeOffset at,
         CancellationToken ct) =>
         await db.Database.SqlQuery<DeviceWindowRow>($"""

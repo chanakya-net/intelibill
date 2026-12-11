@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -11,38 +12,66 @@ namespace Intelibill.Licensing.Infrastructure.Payments;
 /// </summary>
 internal static class PaymentFulfilmentEvidenceReader
 {
+
     /// <summary>Null when the fulfilment, its order or its paid term is missing.</summary>
-    internal static async Task<PaymentFulfilmentEvidence?> ReadAsync(LicensingDbContext db, Guid account, Guid order,
+    internal static async Task<PaymentFulfilmentEvidence?> ReadAsync(
+        LicensingDbContext db,
+        Guid account,
+        Guid order,
         CancellationToken ct)
     {
         var fulfilment = await ReadFulfilmentAsync(db, account, order, ct);
         if (fulfilment is null)
             return null;
         var payment = await ReadPaymentAsync(db, account, order, fulfilment, ct);
-        var fresh = await db.Database.SqlQuery<FreshStartFacts>($"""
-            SELECT kind, term_id, ready_at, effective_at, released_revision FROM public.paid_fresh_starts
-            WHERE account_id = {account} AND order_id = {order}
-            """).SingleOrDefaultAsync(ct);
-        var hold = await db.Database.SqlQuery<RestorationHoldFacts>($"""
-            SELECT attempt_id, manual_receipt_id, held_at, restriction, account_revision FROM public.payment_restoration_holds
-            WHERE account_id = {account} AND order_id = {order}
-            """).SingleOrDefaultAsync(ct);
-        var conversions = await db.Database.SqlQuery<int>($"""
-            SELECT count(*)::int AS "Value" FROM public.payment_trial_conversions
-            WHERE account_id = {account} AND order_id = {order} AND paid_starts_at = {fulfilment.TermStartsAt}
-            """).SingleAsync(ct);
+        var fresh = await db.Set<PaidFreshStartRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => (persistedRow.AccountId == account
+                && persistedRow.OrderId == order))
+            .Select(
+                persistedRow => new FreshStartFacts(
+                persistedRow.Kind,
+                persistedRow.TermId,
+                persistedRow.ReadyAt,
+                persistedRow.EffectiveAt,
+                (long?)persistedRow.ReleasedRevision))
+            .SingleOrDefaultAsync(ct);
+        var hold = await db.Set<PaymentRestorationHoldRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => (persistedRow.AccountId == account
+                && persistedRow.OrderId == order))
+            .Select(
+                persistedRow => new RestorationHoldFacts(
+                (Guid?)persistedRow.AttemptId,
+                (Guid?)persistedRow.ManualReceiptId,
+                persistedRow.HeldAt,
+                persistedRow.Restriction,
+                (long?)persistedRow.AccountRevision))
+            .SingleOrDefaultAsync(ct);
+        var conversions = await db.Set<PaymentTrialConversionRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => ((persistedRow.AccountId == account
+                && persistedRow.OrderId == order)
+                && persistedRow.PaidStartsAt == fulfilment.TermStartsAt))
+            .CountAsync(ct);
         var reduction = await ReadAppliedReductionAsync(db, account, order, fulfilment, ct);
         var prior = fulfilment.PredecessorTermId is { } term ? await ReadPredecessorAsync(db, account, term, ct) : null;
         long? funded = null;
-        if (fulfilment.PredecessorTermId is { } predecessor && fulfilment.OrderCreditPaise is { } credit)
+        if (fulfilment.PredecessorTermId is { } predecessor
+                && fulfilment.OrderCreditPaise is { } credit)
         {
             var funding = await PlanSwitchFunding.ReadAsync(db, account, predecessor, order, ct);
             if (funding?.HasRecordedAllocations(credit) == true)
                 funded = funding.AmountPaise;
         }
+
         return new(fulfilment, payment, fresh, hold, conversions, prior, reduction, funded);
     }
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
     private static Task<FulfilledPaymentFacts?> ReadFulfilmentAsync(LicensingDbContext db, Guid account, Guid order,
         CancellationToken ct) => db.Database.SqlQuery<FulfilledPaymentFacts>($"""
             SELECT f.attempt_id, f.manual_receipt_id, f.term_id, f.fulfilled_at, f.predecessor_term_id, f.payment_effective_at,
@@ -78,6 +107,7 @@ internal static class PaymentFulfilmentEvidenceReader
             WHERE f.account_id = {account} AND f.order_id = {order}
             """).SingleOrDefaultAsync(ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private static Task<FulfilmentPaymentFacts> ReadPaymentAsync(LicensingDbContext db, Guid account, Guid order,
         FulfilledPaymentFacts f, CancellationToken ct) => db.Database.SqlQuery<FulfilmentPaymentFacts>($"""
             SELECT EXISTS (SELECT FROM public.payment_events e WHERE e.attempt_id = {f.AttemptId}::uuid
@@ -111,6 +141,7 @@ internal static class PaymentFulfilmentEvidenceReader
                 AND r.order_id = {order}
             """).SingleAsync(ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private static Task<AppliedReductionFacts?> ReadAppliedReductionAsync(LicensingDbContext db, Guid account, Guid order,
         FulfilledPaymentFacts f, CancellationToken ct) => db.Database.SqlQuery<AppliedReductionFacts>($"""
             SELECT r.target_capacity, r.target_mode, r.target_member_allowance, r.retained_shop_count,
@@ -128,6 +159,7 @@ internal static class PaymentFulfilmentEvidenceReader
                     WHERE e.account_id = r.account_id AND e.event_id = r.consume_event AND e.kind = 'ReductionReceipt')
             """).SingleOrDefaultAsync(ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private static Task<PredecessorTermFacts?> ReadPredecessorAsync(LicensingDbContext db, Guid account, Guid term,
         CancellationToken ct) => db.Database.SqlQuery<PredecessorTermFacts>($"""
             SELECT pf.basis, pf.time_zone, pf.billing_period AS period, pf.calendar_version, pf.anchor_local,

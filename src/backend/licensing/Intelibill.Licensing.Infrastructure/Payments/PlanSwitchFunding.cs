@@ -20,6 +20,7 @@ internal sealed class PlanSwitchFunding
     internal static async Task<PlanSwitchFunding?> ReadAsync(
         LicensingDbContext db, Guid account, Guid term, Guid? allocationOrder, CancellationToken ct)
     {
+        // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
         var receipts = await db.Database.SqlQuery<Receipt>($"""
             WITH sources AS (
                 SELECT f.order_id, f.attempt_id, f.manual_receipt_id, 0::bigint AS revision,

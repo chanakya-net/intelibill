@@ -1,3 +1,4 @@
+using Intelibill.Infrastructure.Data.Records;
 using Intelibill.Shared.Web.Persistence;
 using System.Net;
 using System.Text.Json;
@@ -33,16 +34,34 @@ public sealed partial class ShopRegistrationDelivery(ApplicationDbContext db, Me
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await SetWorkerAsync(ct);
         var now = clock.GetUtcNow();
-        var due = await db.Database.SqlQuery<Message>($"""
-            SELECT event_id, shop_id, revision, payload, digest, attempts, created_at FROM public.shop_registration_outbox
-            WHERE state = 'Pending' AND due_at <= {now}
-            ORDER BY due_at, event_id LIMIT 1 FOR UPDATE SKIP LOCKED
-            """).ToListAsync(ct);
-        if (due.SingleOrDefault() is not { } row) return null;
-        await db.Database.ExecuteSqlAsync($"""
-            UPDATE public.shop_registration_outbox SET lease = {lease}, due_at = {now.AddSeconds(30)},
-                attempts = {Math.Min(12, row.Attempts + 1)} WHERE event_id = {row.EventId}
-            """, ct);
+        var due = await db.Set<ShopRegistrationOutboxRecord>()
+            .AsNoTracking()
+            .Where(persistedRow => (persistedRow.State == "Pending"
+                && persistedRow.DueAt <= now))
+            .OrderBy(persistedRow => persistedRow.DueAt)
+            .ThenBy(persistedRow => persistedRow.EventId)
+            .Take(1)
+            .ForUpdateSkipLocked()
+            .Select(
+                persistedRow => new Message(
+                persistedRow.EventId,
+                persistedRow.ShopId,
+                (long)persistedRow.Revision,
+                persistedRow.Payload,
+                persistedRow.Digest,
+                (int)persistedRow.Attempts,
+                persistedRow.CreatedAt))
+            .ToListAsync(ct);
+        if (due.SingleOrDefault() is not { } row)
+            return null;
+        await db.Set<ShopRegistrationOutboxRecord>()
+            .Where(persistedRow => persistedRow.EventId == row.EventId)
+            .ExecuteUpdateAsync(
+                setters => setters
+            .SetProperty(persistedRow => persistedRow.Lease, lease)
+            .SetProperty(persistedRow => persistedRow.DueAt, now.AddSeconds(30))
+            .SetProperty(persistedRow => persistedRow.Attempts, Math.Min(12, row.Attempts + 1)),
+                ct);
         await transaction.CommitAsync(ct);
         return row;
     }
@@ -82,17 +101,33 @@ public sealed partial class ShopRegistrationDelivery(ApplicationDbContext db, Me
         await SetWorkerAsync(ct);
         var now = clock.GetUtcNow();
         var retry = now.AddSeconds(Math.Min(300, 2 << Math.Min(message.Attempts, 8)));
-        var changed = await db.Database.ExecuteSqlAsync($"""
-            UPDATE public.shop_registration_outbox SET state = {state}, lease = NULL, due_at = {retry}
-            WHERE event_id = {message.EventId} AND lease = {lease} AND due_at > {now}
-            """, ct);
-        if (changed == 1 && state == "Delivered")
-            await db.Database.ExecuteSqlAsync($"""
-                UPDATE public.shop_registrations SET ack_revision = greatest(ack_revision, {message.Revision})
-                WHERE shop_id = {message.ShopId}
-                """, ct);
+        var changed = await db.Set<ShopRegistrationOutboxRecord>()
+            .Where(
+                persistedRow => ((persistedRow.EventId == message.EventId
+                && (persistedRow.Lease != null
+                && persistedRow.Lease == lease))
+                && persistedRow.DueAt > now))
+            .ExecuteUpdateAsync(
+                setters => setters
+            .SetProperty(persistedRow => persistedRow.State, state)
+            .SetProperty(persistedRow => persistedRow.Lease, (Guid?)null)
+            .SetProperty(persistedRow => persistedRow.DueAt, retry),
+                ct);
+        if (changed == 1
+                && state == "Delivered")
+            await db.Set<Intelibill.Infrastructure.Data.Records.ShopRegistrationRecord>()
+                .Where(row => row.ShopId == message.ShopId)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                .SetProperty(
+                    row => row.AckRevision,
+                    row => (row.AckRevision > message.Revision ? row.AckRevision : message.Revision)),
+                    ct);
         await transaction.CommitAsync(ct);
-        if (changed == 1 && (state == "NeedsReview" || state == "Pending" && now - message.CreatedAt >= TimeSpan.FromMinutes(1)))
+        if (changed == 1
+                && (state == "NeedsReview"
+                || state == "Pending"
+                && now - message.CreatedAt >= TimeSpan.FromMinutes(1)))
             LogLag(logger, state, message.Attempts + 1);
     }
 

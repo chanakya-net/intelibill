@@ -5,6 +5,7 @@ namespace Intelibill.Licensing.Infrastructure.Restrictions;
 
 internal sealed partial class ClosureStore
 {
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     public Task<ShopClosureStatus> ReadShopClosureStatusAsync(Guid account, Guid shop, CancellationToken ct) =>
         db.Database.SqlQuery<ShopClosureStatus>($"""
             SELECT closed.closed_at, reopening.reopened_at, reopening.shop_revision AS reopening_revision

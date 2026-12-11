@@ -258,8 +258,13 @@ If verification arrives after the quote expires or the predecessor ends, verifie
 
 ## Persistence
 
-- **Mappings**: the EF model covers identity, audit, billing account and catalogue tables. Most other stores
-  use interpolated SQL against tables and functions defined in migration SQL.
+- **Mappings**: all 147 application tables have EF mappings. The 118 formerly SQL-only tables use
+  catalogue-matched persistence records under `Data/Records/` and `ExcludeFromMigrations()`, preserving
+  existing deferred constraints, grants and forced RLS. The keyless closure-consent notice table remains
+  a read-only projection. Plain table reads and lock projections use LINQ; privileged function calls
+  retain their `SECURITY DEFINER` boundary. Both model snapshots describe the added mappings without
+  adding a migration or DDL. `MappedEntitiesMatchPostgreSqlCatalogTests` checks every column, including
+  nullability and store types, and refuses pending model changes.
 - **PostgreSQL primitives**: mapped identity and catalogue lock queries use the shared row-lock tags and the
   context's registered `RowLockCommandInterceptor`. Locks retain their original modes, acquisition order and
   tracked-row reloads. Transaction-local settings and supported advisory acquisitions use the shared helpers.
@@ -359,3 +364,36 @@ Testcontainers PostgreSQL. Playwright specs are in `tests/backend/licensing/brow
 The MVC body/header binding paths are intentionally retained as tested parity infrastructure even though current
 controllers read bounded bodies and headers themselves. Probe hosts exercise 415, JSON depth and typed header
 binding; a future action must still pass the explicit-source and JSON-consumption conventions before using them.
+
+
+### Mapped function entry points
+
+Context partials map existing PostgreSQL entry points by `DbFunction`, keeping their exact function names,
+schemas, signatures and privilege boundaries. `Data/Functions/` describes table-valued function results;
+these keyless results do not create table mappings. Native scalar calls use `SingleValueQuery` as an inline
+one-row root rather than misrepresenting a scalar result as a named table column. Both ordinary reads and
+existing claim/transition functions retain their original database execution boundary; no function, grant
+or RLS predicate is created or changed by the mapping.
+
+### Statement-local record persistence and views
+
+SQL-only operational records are mapped with `ExcludeFromMigrations`; existing read-only views use keyless
+`ToView` mappings. Neither adds schema objects. Plain inserts explicitly save their one row through the shared
+`StatementWriteContext`, reusing the current connection and transaction without flushing caller tracking or
+save interceptors. Existing operation savepoints, lock/read/write order and provider-error classifications
+remain in their original stores. Constant defaults use identical CLR values with `ValueGeneratedNever` when
+readback would cross INSERT-only runtime grants; database default metadata remains unchanged. Generated
+business references are not fetched before the account's owner establishes read authority.
+
+The source-level SQL ratchet covers EF families, ADO command creation/execution, command text, and PostgreSQL
+batch commands. Its exact per-member counts reject additions and stale entries. Every retained site carries a
+reason; `Pending EF conversion:` is an explicit legacy exception, not a claim that EF cannot express the query.
+
+
+### Typed transaction policy keys
+
+Infrastructure calls use `LicensingSessionSetting` and `LicensingRlsScope` for existing transaction-local policy
+keys. The scope maps only names; it does not infer actors, change values, reorder settings, own a transaction or
+add round trips. Timestamp settings retain PostgreSQL's original timestamp text. Existing void function entry
+points are mapped natively and projected to a server-side null test, preserving execution without materializing
+PostgreSQL void. JSON extraction from legacy string-backed records remains native JSONB extraction and casts.

@@ -1,0 +1,14 @@
+# Exact syntax-site counts; additions and removals both require review.
+Intelibill.Shared.Web/Delivery/LeasedHttpOutbox.cs::AppendAsync=2
+Intelibill.Shared.Web/Delivery/LeasedHttpOutbox.cs::ClaimAsync=1
+Intelibill.Shared.Web/Delivery/LeasedHttpOutbox.cs::FinishAsync=1
+Intelibill.Shared.Web/Persistence/DatabaseLockTimeouts.cs::DisposeAsync=1
+Intelibill.Shared.Web/Persistence/DatabaseLockTimeouts.cs::ReadLockTimeoutAsync=1
+Intelibill.Shared.Web/Persistence/DatabaseLockTimeouts.cs::SetLockTimeoutAsync=1
+Intelibill.Shared.Web/Persistence/DatabaseTransactionModes.cs::CheckDeferredConstraintsAsync=1
+Intelibill.Shared.Web/Persistence/DatabaseTransactionModes.cs::SetReadOnlyAsync=1
+Intelibill.Shared.Web/Persistence/PostgresAdvisoryLocks.cs::AcquireAdvisoryXactLockAsync=1
+Intelibill.Shared.Web/Persistence/PostgresAdvisoryLocks.cs::AcquireHashedAdvisoryXactLockAsync=1
+Intelibill.Shared.Web/Persistence/PostgresSessionSettings.cs::SetLocalConfigAsync=1
+Intelibill.Shared.Web/Persistence/PostgresSessionSettings.cs::SetLocalConfigsAsync=1
+Intelibill.Shared.Web/Persistence/RowLockCommandInterceptor.cs::ApplyLock=1

@@ -38,6 +38,7 @@ internal sealed class InvoiceNumberAllocator(ApplicationDbContext context) : IIn
         // A commercial purchase series is per shop. Its internal code stays outside the editable invoice series space.
         var code = series.Nature == DocumentNature.DebitNote ? "PDN" : series.SeriesCode;
         var prefix = InvoiceNumberFormat.Prefix(code, series.FiscalYear);
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         await context.Database.ExecuteSqlRawAsync(
             """
             INSERT INTO invoice_sequences

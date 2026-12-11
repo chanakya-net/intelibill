@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,16 +10,32 @@ namespace Intelibill.Infrastructure.Licensing;
 /// </summary>
 internal static class SlotActivationGate
 {
-    internal static Task<Guid?> FindPendingAsync(ApplicationDbContext db, Guid shop, Guid account, Guid affiliationRequest,
-        Guid assignment, CancellationToken ct) =>
-        db.Database.SqlQuery<Guid?>($"""
-            SELECT e.assignment_id AS "Value" FROM public.coverage_slot_consent_events e
-            WHERE e.shop_id = {shop} AND e.account_id = {account} AND e.affiliation_request_id = {affiliationRequest}
-              AND e.assignment_id = {assignment} AND e.kind = 'Accepted'
-              AND NOT EXISTS (SELECT FROM public.coverage_slot_activations a WHERE a.assignment_id = e.assignment_id)
-            LIMIT 1
-            """).SingleOrDefaultAsync(ct);
 
+    internal static Task<Guid?> FindPendingAsync(
+        ApplicationDbContext db,
+        Guid shop,
+        Guid account,
+        Guid affiliationRequest,
+        Guid assignment,
+        CancellationToken ct) =>
+        (
+        from e in db.Set<Intelibill.Infrastructure.Data.Records.CoverageSlotConsentEventRecord>()
+        .AsNoTracking()
+        where ((((((e.ShopId == shop)
+            && (e.AccountId == account))
+            && (e.AffiliationRequestId == affiliationRequest))
+            && (e.AssignmentId == assignment))
+            && (e.Kind == "Accepted"))
+            && !((
+            from a in db.Set<Intelibill.Infrastructure.Data.Records.CoverageSlotActivationRecord>()
+        .AsNoTracking()
+            where (a.AssignmentId == e.AssignmentId)
+            select 1)).Any())
+        select (Guid?)e.AssignmentId)
+        .Take(1)
+        .SingleOrDefaultAsync(ct);
+
+    // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
     internal static Task<int> RecordAsync(ApplicationDbContext db, Guid assignment, Guid shop, Guid account, Guid eventId,
         DateTimeOffset at, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"""

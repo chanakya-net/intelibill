@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Data;
 using Intelibill.Application.Features.Exports.Sales.Services;
 using Intelibill.Infrastructure.Data;
@@ -17,7 +18,8 @@ public sealed class ExportReadStore(ApplicationDbContext context) : IExportReadS
 
     private async Task<IExportReadSnapshot> OpenReadOnlySnapshotAsync(bool retainSalesCache, CancellationToken cancellationToken)
     {
-        if (context.Database.CurrentTransaction is not null || System.Transactions.Transaction.Current is not null)
+        if (context.Database.CurrentTransaction is not null
+                || System.Transactions.Transaction.Current is not null)
         {
             throw new InvalidOperationException("Sales exports require their own read-only repeatable-read transaction.");
         }
@@ -25,8 +27,13 @@ public sealed class ExportReadStore(ApplicationDbContext context) : IExportReadS
         var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         try
         {
-            await context.Database.ExecuteSqlRawAsync("SET TRANSACTION READ ONLY", cancellationToken);
-            return new ExportReadSnapshot(context, transaction) { RetainSalesCache = retainSalesCache };
+            await context.SetReadOnlyAsync(cancellationToken);
+            return new ExportReadSnapshot(context, transaction)
+            {
+
+                RetainSalesCache = retainSalesCache
+
+            };
         }
         catch
         {

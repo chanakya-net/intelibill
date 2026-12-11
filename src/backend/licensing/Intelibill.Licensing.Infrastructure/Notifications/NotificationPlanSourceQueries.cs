@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -14,17 +15,22 @@ namespace Intelibill.Licensing.Infrastructure.Notifications;
 /// </summary>
 internal static class NotificationPlanSourceQueries
 {
+
     internal static Task<bool> IsAccountSuspendedAsync(
         LicensingDbContext db,
         Guid accountId,
         DateTimeOffset now,
         CancellationToken ct) =>
-        db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (
-                SELECT FROM public.active_operational_restrictions
-                WHERE account_id = {accountId} AND shop_id IS NULL AND effective_at <= {now}
-            ) AS "Value"
-            """).SingleAsync(ct);
+        db.SelectScalar(
+            () => ((
+        from persistedRow189 in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.ActiveOperationalRestrictionsView>()
+        .AsNoTracking()
+        where (((persistedRow189.AccountId != null
+            && persistedRow189.AccountId == accountId)
+            && (persistedRow189.ShopId == null))
+            && (persistedRow189.EffectiveAt <= now))
+        select 1)).Any())
+        .SingleAsync(ct);
 
     internal static async Task<IReadOnlyList<TermPlanSource>> ReadEffectiveTermSourcesAsync(
         LicensingDbContext db,
@@ -68,6 +74,7 @@ internal static class NotificationPlanSourceQueries
             shops[term.TermId].ToArray())).ToArray();
     }
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private static Task<Guid[]> ReadCandidateTermsAsync(
         LicensingDbContext db, Guid account, DateTimeOffset now, Guid? after, int take,
         Guid[]? selected, Guid? displayActor, CancellationToken ct) =>
@@ -223,6 +230,7 @@ internal static class NotificationPlanSourceQueries
         DateTimeOffset now,
         CancellationToken ct)
     {
+        // Raw SQL reason: Dynamic SQL: ReadTermShopsSql is a fixed internal constant; account, term and time values are Npgsql parameters.
         var rows = await db.Database.SqlQueryRaw<TermShopRow>(
             ReadTermShopsSql,
             new NpgsqlParameter("account_id", NpgsqlDbType.Uuid) { Value = accountId },
@@ -250,6 +258,7 @@ internal static class NotificationPlanSourceQueries
         Guid[] termIds,
         CancellationToken ct)
     {
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var rows = await db.Database.SqlQuery<TrialExtensionRevisionRow>($"""
             SELECT h.term_id, COALESCE(MAX(e.revision), 0) AS revision
             FROM public.trial_history h

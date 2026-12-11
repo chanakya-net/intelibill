@@ -158,10 +158,12 @@ public sealed class PostgresRateLimitStore(NpgsqlDataSource dataSource, IOptions
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(batchSize, 1);
 
+        // Raw SQL reason: The rate-limit protocol keeps atomic bucket updates and its existing connection-local lock budget.
         await using var command = dataSource.CreateCommand(CleanupSql);
         command.CommandTimeout = CleanupTimeoutSeconds;
         command.Parameters.Add(new NpgsqlParameter<DateTimeOffset>("now", NpgsqlDbType.TimestampTz) { TypedValue = now.ToUniversalTime() });
         command.Parameters.Add(new NpgsqlParameter<int>("batch", NpgsqlDbType.Integer) { TypedValue = batchSize });
+        // Raw SQL reason: The rate-limit protocol keeps atomic bucket updates and its existing connection-local lock budget.
         return await command.ExecuteNonQueryAsync(ct);
     }
 
@@ -172,6 +174,7 @@ public sealed class PostgresRateLimitStore(NpgsqlDataSource dataSource, IOptions
     private async Task<RateDecision?> RefuseWithoutLockingAsync(
         NpgsqlConnection connection, RateBudget[] ordered, int primary, DateTimeOffset now, CancellationToken ct)
     {
+        // Raw SQL reason: The rate-limit protocol keeps atomic bucket updates and its existing connection-local lock budget.
         await using var command = new NpgsqlCommand(ReadSql, connection) { CommandTimeout = _options.CommandTimeoutSeconds };
         command.Parameters.Add(new NpgsqlParameter<string[]>("policies", NpgsqlDbType.Array | NpgsqlDbType.Varchar)
         {
@@ -183,6 +186,7 @@ public sealed class PostgresRateLimitStore(NpgsqlDataSource dataSource, IOptions
         });
 
         var rows = new Dictionary<(string, string), Bucket>();
+        // Raw SQL reason: The rate-limit protocol keeps atomic bucket updates and its existing connection-local lock budget.
         await using (var reader = await command.ExecuteReaderAsync(ct))
         {
             while (await reader.ReadAsync(ct))
@@ -231,12 +235,14 @@ public sealed class PostgresRateLimitStore(NpgsqlDataSource dataSource, IOptions
     {
         await using var batch = new NpgsqlBatch(connection, transaction) { Timeout = _options.CommandTimeoutSeconds };
 
+        // Raw SQL reason: The rate-limit protocol keeps atomic bucket updates and its existing connection-local lock budget.
         var session = new NpgsqlBatchCommand(SessionSql);
         session.Parameters.Add(new NpgsqlParameter<string>("timeout", NpgsqlDbType.Text) { TypedValue = $"{_options.CommandTimeoutSeconds}s" });
         batch.BatchCommands.Add(session);
 
         foreach (var budget in ordered)
         {
+            // Raw SQL reason: The rate-limit protocol keeps atomic bucket updates and its existing connection-local lock budget.
             var upsert = new NpgsqlBatchCommand(UpsertSql);
             AddKey(upsert.Parameters, budget);
             upsert.Parameters.Add(new NpgsqlParameter<DateTimeOffset>("now", NpgsqlDbType.TimestampTz) { TypedValue = now });
@@ -245,6 +251,7 @@ public sealed class PostgresRateLimitStore(NpgsqlDataSource dataSource, IOptions
         }
 
         var buckets = new Bucket[ordered.Length];
+        // Raw SQL reason: The rate-limit protocol keeps atomic bucket updates and its existing connection-local lock budget.
         await using var reader = await batch.ExecuteReaderAsync(ct);
         for (var i = 0; i < ordered.Length; i++)
         {
@@ -312,11 +319,13 @@ public sealed class PostgresRateLimitStore(NpgsqlDataSource dataSource, IOptions
         await using var batch = new NpgsqlBatch(connection, transaction) { Timeout = _options.CommandTimeoutSeconds };
         foreach (var command in commands)
             batch.BatchCommands.Add(command);
+        // Raw SQL reason: The rate-limit protocol keeps atomic bucket updates and its existing connection-local lock budget.
         await batch.ExecuteNonQueryAsync(ct);
     }
 
     private static NpgsqlBatchCommand Consume(RateBudget budget)
     {
+        // Raw SQL reason: The rate-limit protocol keeps atomic bucket updates and its existing connection-local lock budget.
         var command = new NpgsqlBatchCommand(ConsumeSql);
         AddKey(command.Parameters, budget);
         return command;
@@ -324,6 +333,7 @@ public sealed class PostgresRateLimitStore(NpgsqlDataSource dataSource, IOptions
 
     private static NpgsqlBatchCommand Block(RateBudget budget, DateTimeOffset until)
     {
+        // Raw SQL reason: The rate-limit protocol keeps atomic bucket updates and its existing connection-local lock budget.
         var command = new NpgsqlBatchCommand(BlockSql);
         AddKey(command.Parameters, budget);
         command.Parameters.Add(new NpgsqlParameter<DateTimeOffset>("until", NpgsqlDbType.TimestampTz) { TypedValue = until });

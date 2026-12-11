@@ -14,13 +14,33 @@ internal sealed class RefundAttemptDispatcher(LicensingDbContext db, IPaymentGat
     IEntitlementPublisher publisher, IHostEnvironment environment,
     [FromKeyedServices(PendingPaymentAttemptWorker.ClockKey)] TimeProvider clock) : IRefundReconciliation
 {
+
     public async Task<bool> RunOneAsync(CancellationToken ct)
     {
         var token = Guid.NewGuid();
-        var lease = await db.Database.SqlQuery<Lease>($"""
-            SELECT * FROM public.claim_refund({Now()},{token})
-            """).SingleOrDefaultAsync(ct);
-        if (lease is null) return false;
+        var lease = await db.ClaimRefund(Now(), token)
+            .AsNoTracking()
+            .Select(
+                persistedRow => new Lease(
+                (Guid)persistedRow.ReservationId!,
+                (Guid)persistedRow.AccountId!,
+                (Guid)persistedRow.OrderId!,
+                (Guid)persistedRow.AttemptId!,
+                persistedRow.ProviderId!,
+                persistedRow.ProviderAccountId!,
+                persistedRow.Environment!,
+                persistedRow.ConfigurationVersion!,
+                persistedRow.PaymentReference!,
+                persistedRow.OrderReference!,
+                (long)persistedRow.AmountPaise!,
+                (long)persistedRow.PaymentAmountPaise!,
+                persistedRow.Currency!,
+                (bool)persistedRow.Sent!,
+                persistedRow.RefundReference,
+                persistedRow.CandidateReference))
+            .SingleOrDefaultAsync(ct);
+        if (lease is null)
+            return false;
         var observation = await EvaluateAsync(lease, token, ct);
         await FinishAsync(token, lease, observation, ct);
         return true;
@@ -48,8 +68,12 @@ internal sealed class RefundAttemptDispatcher(LicensingDbContext db, IPaymentGat
         gateway.Capabilities.Refunds && gateway.MinimumAmountPaise(request.Currency) is { } min && request.AmountPaise < min
             ? "BelowProviderMinimum" : "ProviderRefundUnsupported";
 
-    private async Task<Result> ObserveAsync(IPaymentGateway gateway, RefundRequest request, Lease lease,
-        Guid token, CancellationToken ct)
+    private async Task<Result> ObserveAsync(
+        IPaymentGateway gateway,
+        RefundRequest request,
+        Lease lease,
+        Guid token,
+        CancellationToken ct)
     {
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
         budget.CancelAfter(TimeSpan.FromSeconds(25));
@@ -62,19 +86,26 @@ internal sealed class RefundAttemptDispatcher(LicensingDbContext db, IPaymentGat
             {
                 var preflight = await gateway.PreflightRefundAsync(request, budget.Token);
                 if (preflight != GatewayOutcome.Succeeded)
-                    return new("Reserved", preflight == GatewayOutcome.Unavailable ? "PreflightUnavailable" : "OriginalCaptureUnverified");
+                    return new(
+                            "Reserved",
+                            preflight == GatewayOutcome.Unavailable ? "PreflightUnavailable" : "OriginalCaptureUnverified");
                 // No enclosing transaction. Revalidate the lease and commit the only send right immediately before the POST.
-                if (!await db.Database.SqlQuery<bool>($"""
-                    SELECT public.start_refund_send({token},{Now()}) AS "Value"
-                    """).SingleAsync(ct)) return new("Unknown", "SendAlreadyClaimed");
+                if (!await db.StartRefundSend(token, Now())
+                    .AsNoTracking()
+                    .Select(persistedRow => (bool)persistedRow.Value!)
+                    .SingleAsync(ct))
+                    return new("Unknown", "SendAlreadyClaimed");
                 sendStarted = true;
                 var post = await gateway.SendRefundAsync(request, budget.Token);
-                if (!Matches(post, request, null)) return new("Unknown", "DispatchUncertain");
+                if (!Matches(post, request, null))
+                    return new("Unknown", "DispatchUncertain");
                 candidate = post.Value!.ProviderRefundReference;
             }
+
             return await ReconcileReadAsync(gateway, request, bound, candidate, budget.Token);
         }
-        catch (Exception error) when (!ct.IsCancellationRequested && error is HttpRequestException or IOException or OperationCanceledException)
+        catch (Exception error) when (!ct.IsCancellationRequested
+                && error is HttpRequestException or IOException or OperationCanceledException)
         {
             return sendStarted ? new("Unknown", "TransportUnavailable", bound ?? candidate) : new("Reserved", "PreflightUnavailable");
         }
@@ -120,14 +151,20 @@ internal sealed class RefundAttemptDispatcher(LicensingDbContext db, IPaymentGat
     {
         var now = Now();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var shops = await db.Database.SqlQuery<Guid>($"""
-            SELECT public.finish_refund({token},{now},{result.State},{result.Reason},{result.Reference}) AS "Value"
-            """).ToArrayAsync(ct);
-        foreach (var shop in shops) await publisher.PublishAsync(lease.AccountId, shop, ct, now);
-        var applied = await db.Database.SqlQuery<bool>($"""
-            SELECT nullif(current_setting('app.billing_account_id', true),'')::uuid IS NOT DISTINCT FROM {lease.AccountId} AS "Value"
-            """).SingleAsync(ct);
-        if (applied) await BillingChangeVersions.OrderAsync(db, lease.AccountId, lease.OrderId, ct);
+        var shops = await db.FinishRefund(token, now, result.State, result.Reason, result.Reference)
+            .AsNoTracking()
+            .Select(persistedRow => (Guid)persistedRow.Value!)
+            .ToArrayAsync(ct);
+        foreach (var shop in shops)
+            await publisher.PublishAsync(lease.AccountId, shop, ct, now);
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
+        var applied = await db.Database.SqlQuery<bool>(
+                $"""
+                            SELECT nullif(current_setting('app.billing_account_id', true),'')::uuid IS NOT DISTINCT FROM {lease.AccountId} AS "Value"
+                            """)
+            .SingleAsync(ct);
+        if (applied)
+            await BillingChangeVersions.OrderAsync(db, lease.AccountId, lease.OrderId, ct);
         await tx.CommitAsync(ct);
     }
 

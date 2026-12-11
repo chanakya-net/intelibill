@@ -1,3 +1,5 @@
+using Intelibill.Licensing.Infrastructure.Data;
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.Common.Errors;
@@ -12,21 +14,28 @@ internal sealed partial class CoverageTransferStore
     private static readonly string[] Purposes = [SourceBillingOwner, DestinationBillingOwner, ShopOwner];
 
     public Task<Guid?> CounterpartyAsync(Guid account, Guid transfer, CancellationToken ct) =>
-        db.Database.SqlQuery<Guid?>($"""
-            SELECT CASE WHEN source_account_id = {account} THEN destination_account_id ELSE source_account_id END AS "Value"
-            FROM public.coverage_transfer_proposals WHERE transfer_id = {transfer}
-            """).SingleOrDefaultAsync(ct);
+        (
+        from persistedRow206 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageTransferProposalRecord>()
+        .AsNoTracking()
+        where (persistedRow206.TransferId == transfer)
+        select (Guid?)((persistedRow206.SourceAccountId == account) ? persistedRow206.DestinationAccountId : persistedRow206.SourceAccountId))
+        .SingleOrDefaultAsync(ct);
 
     public async Task<ErrorOr<CoverageTransferListV1>> ListAsync(Guid account, Guid actor, CancellationToken ct)
     {
         var now = EntitlementSnapshotsV1.Instant(clock);
-        var ids = await db.Database.SqlQuery<Guid>($"""
-            SELECT transfer_id AS "Value" FROM public.coverage_transfer_proposals
-            WHERE {account} IN (source_account_id, destination_account_id)
-            ORDER BY created_at DESC, transfer_id LIMIT {PageSize + 1}
-            """).ToArrayAsync(ct);
+        var ids = await db.Set<CoverageTransferProposalRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => new[] { persistedRow.SourceAccountId, persistedRow.DestinationAccountId }.Contains(account))
+            .OrderByDescending(persistedRow => persistedRow.CreatedAt)
+            .ThenBy(persistedRow => persistedRow.TransferId)
+            .Take(PageSize + 1)
+            .Select(persistedRow => persistedRow.TransferId)
+            .ToArrayAsync(ct);
         var items = new List<CoverageTransferV1>(PageSize);
-        foreach (var id in ids.Take(PageSize))
+        foreach (var id in ids
+            .Take(PageSize))
             if (await ViewAsync(id, account, actor, now, ct) is { IsError: false, Value: { } view })
                 items.Add(view);
         return new CoverageTransferListV1(account, now, [.. items], ids.Length > PageSize);
@@ -35,27 +44,41 @@ internal sealed partial class CoverageTransferStore
     public Task<ErrorOr<CoverageTransferV1>> ReadAsync(Guid account, Guid actor, Guid transfer, CancellationToken ct) =>
         ViewAsync(transfer, account, actor, EntitlementSnapshotsV1.Instant(clock), ct);
 
-    public async Task<ErrorOr<CoverageTransferOwnerTermsV1>> OwnerReadAsync(Guid source, Guid shop, Guid transfer, CancellationToken ct)
+    public async Task<ErrorOr<CoverageTransferOwnerTermsV1>> OwnerReadAsync(
+        Guid source,
+        Guid shop,
+        Guid transfer,
+        CancellationToken ct)
     {
-        await db.SetLocalConfigAsync("app.coverage_transfer_id", transfer.ToString("D"), ct);
+        await db.SetLocalConfigAsync(LicensingSessionSetting.CoverageTransferId, transfer.ToString("D"), ct);
         var now = EntitlementSnapshotsV1.Instant(clock);
-        if (await ProposalAsync(transfer, now, ct) is not { } p || p.SourceAccountId != source || p.ShopId != shop)
+        if (await ProposalAsync(transfer, now, ct) is not { } p
+                || p.SourceAccountId != source
+                || p.ShopId != shop)
             return Errors.Coverage.TransferNotFound;
         return new CoverageTransferOwnerTermsV1(
-            Project(p, await ConsentsAsync(transfer, ct), viewerAccount: null, viewer: null, null), p.SourceAffiliationId);
+                Project(p, await ConsentsAsync(transfer, ct), viewerAccount: null, viewer: null, null),
+                p.SourceAffiliationId);
     }
 
     /// <summary>The narrow participant projection. The viewer must be a live Billing Owner of one of the two parties.</summary>
-    private async Task<ErrorOr<CoverageTransferV1>> ViewAsync(Guid transfer, Guid account, Guid actor, DateTimeOffset now,
+    private async Task<ErrorOr<CoverageTransferV1>> ViewAsync(
+        Guid transfer,
+        Guid account,
+        Guid actor,
+        DateTimeOffset now,
         CancellationToken ct)
     {
-        if (await ProposalAsync(transfer, now, ct) is not { } p || (p.SourceAccountId != account && p.DestinationAccountId != account))
+        if (await ProposalAsync(transfer, now, ct) is not { } p
+                || (p.SourceAccountId != account
+                && p.DestinationAccountId != account))
             return Errors.Coverage.TransferNotFound;
         var owner = await OwnerAsync(account, actor, ct);
-        var ownName = account == p.DestinationAccountId
-            ? await db.Database.SqlQuery<string>(
-                $"""SELECT name::text AS "Value" FROM public.billing_accounts WHERE id = {account}""").SingleOrDefaultAsync(ct)
-            : null;
+        var ownName = account == p.DestinationAccountId ? await db.Set<Intelibill.Licensing.Domain.Entities.BillingAccount>()
+            .AsNoTracking()
+            .Where(persistedRow => persistedRow.Id == account)
+            .Select(persistedRow => persistedRow.Name)
+            .SingleOrDefaultAsync(ct) : null;
         return Project(p, await ConsentsAsync(transfer, ct), account, owner, ownName);
     }
 
@@ -93,6 +116,7 @@ internal sealed partial class CoverageTransferStore
         { } r => new(purpose, r.Current ? Accepted : Stale, r.Generation, r.RecordedAt),
     };
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private Task<Proposal?> ProposalAsync(Guid transfer, DateTimeOffset now, CancellationToken ct,
         CoverageTransferShopAuthorityV1? merchant = null) =>
         db.Database.SqlQuery<Proposal>($"""
@@ -106,13 +130,25 @@ internal sealed partial class CoverageTransferStore
             """).SingleOrDefaultAsync(ct);
 
     private Task<ConsentRow[]> ConsentsAsync(Guid transfer, CancellationToken ct) =>
-        db.Database.SqlQuery<ConsentRow>($"""
-            SELECT c.event_id, c.purpose, c.generation, c.kind, c.account_id, c.account_name::text AS account_name,
-                c.actor_id, c.member_id, c.authority_revision, c.operation_key, c.request_hash, c.recorded_at,
-                CASE WHEN c.purpose = 'ShopOwner' THEN true ELSE public.coverage_transfer_owner_current(
-                    c.account_id, c.actor_id, c.member_id, c.authority_revision) END AS current
-            FROM public.coverage_transfer_consents c WHERE c.transfer_id = {transfer}
-            """).ToArrayAsync(ct);
+        (
+        from c in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageTransferConsentRecord>()
+        .AsNoTracking()
+        where (c.TransferId == transfer)
+        select new ConsentRow(
+            c.EventId,
+            c.Purpose,
+            (int)c.Generation,
+            c.Kind,
+            c.AccountId,
+            c.AccountName,
+            c.ActorId,
+            c.MemberId,
+            (long)c.AuthorityRevision,
+            (Guid?)c.OperationKey,
+            c.RequestHash,
+            c.RecordedAt,
+            ((c.Purpose == "ShopOwner") ? true : (LicensingDbContext.CoverageTransferOwnerCurrentValue(c.AccountId, c.ActorId, c.MemberId, c.AuthorityRevision) == true))))
+        .ToArrayAsync(ct);
 
     private sealed record Proposal(Guid TransferId, long ProposalRevision, string TermsDigest, Guid SourceAccountId,
         string SourceAccountName, Guid DestinationAccountId, Guid SourceTermId, Guid ShopId, string ShopName,

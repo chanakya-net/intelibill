@@ -11,7 +11,7 @@ using Wolverine;
 
 namespace Intelibill.Infrastructure.Data;
 
-public class ApplicationDbContext(
+public partial class ApplicationDbContext(
     DbContextOptions<ApplicationDbContext> options,
     ICurrentSessionContext? currentSessionContext = null,
     IMessageBus? messageBus = null,
@@ -129,69 +129,58 @@ public class ApplicationDbContext(
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.ConfigurePostgresJsonFunctions();
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
-
         if (Database.IsNpgsql())
         {
             // PostgreSQL's xmin changes on every write of the row, so every update of either row is
             // checked against the version it was read at, and a stale write is refused.
             modelBuilder.Entity<Inventory>()
-                .Property(i => i.Version)
-                .IsRowVersion()
+                .Property(i => i.Version).IsRowVersion()
                 .HasColumnName("xmin")
                 .HasColumnType("xid");
-
             modelBuilder.Entity<InventoryBatch>()
-                .Property(b => b.Version)
-                .IsRowVersion()
+                .Property(b => b.Version).IsRowVersion()
                 .HasColumnName("xmin")
                 .HasColumnType("xid");
-
             modelBuilder.Entity<SupplierBill>()
-                .Property(b => b.Version)
-                .IsRowVersion()
+                .Property(b => b.Version).IsRowVersion()
                 .HasColumnName("xmin")
                 .HasColumnType("xid");
-
             modelBuilder.Entity<PurchaseReceiptValue>()
-                .Property(r => r.Version)
-                .IsRowVersion()
+                .Property(r => r.Version).IsRowVersion()
                 .HasColumnName("xmin")
                 .HasColumnType("xid");
-
-            modelBuilder.Entity<TillSession>().Property(s => s.Version).IsRowVersion().HasColumnName("xmin").HasColumnType("xid");
-
-            modelBuilder.Entity<Sale>().Property(s => s.Version).IsRowVersion().HasColumnName("xmin").HasColumnType("xid");
-
-            modelBuilder.Entity<SupplierReturn>().Property(r => r.Version).IsRowVersion().HasColumnName("xmin").HasColumnType("xid");
-
+            modelBuilder.Entity<TillSession>()
+                .Property(s => s.Version).IsRowVersion()
+                .HasColumnName("xmin")
+                .HasColumnType("xid");
+            modelBuilder.Entity<Sale>()
+                .Property(s => s.Version).IsRowVersion()
+                .HasColumnName("xmin")
+                .HasColumnType("xid");
+            modelBuilder.Entity<SupplierReturn>()
+                .Property(r => r.Version).IsRowVersion()
+                .HasColumnName("xmin")
+                .HasColumnType("xid");
             modelBuilder.Entity<PostingPeriod>()
-                .Property(p => p.Version)
-                .IsRowVersion()
+                .Property(p => p.Version).IsRowVersion()
                 .HasColumnName("xmin")
                 .HasColumnType("xid");
-
             modelBuilder.Entity<GstReturnPeriod>()
-                .Property(p => p.Version)
-                .IsRowVersion()
+                .Property(p => p.Version).IsRowVersion()
                 .HasColumnName("xmin")
                 .HasColumnType("xid");
-
             modelBuilder.Entity<Gstr2bMatchCase>()
-                .Property(item => item.Version)
-                .IsRowVersion()
+                .Property(item => item.Version).IsRowVersion()
                 .HasColumnName("xmin")
                 .HasColumnType("xid");
-
             modelBuilder.Entity<ReconciliationIssue>()
-                .Property(i => i.Version)
-                .IsRowVersion()
+                .Property(i => i.Version).IsRowVersion()
                 .HasColumnName("xmin")
                 .HasColumnType("xid");
-
             modelBuilder.Entity<ExportJob>()
-                .Property(j => j.Version)
-                .IsRowVersion()
+                .Property(j => j.Version).IsRowVersion()
                 .HasColumnName("xmin")
                 .HasColumnType("xid");
         }

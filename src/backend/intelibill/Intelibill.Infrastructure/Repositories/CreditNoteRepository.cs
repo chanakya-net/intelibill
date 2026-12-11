@@ -26,6 +26,7 @@ internal sealed class CreditNoteRepository(ApplicationDbContext context)
 
         var normalizedCode = NormalizeLookupCode(code);
 
+        // Raw SQL reason: Only the credit-note header subquery is locked; locking the nullable redemption join changes lock behavior.
         return await DbSet
             .FromSqlRaw(
                 """

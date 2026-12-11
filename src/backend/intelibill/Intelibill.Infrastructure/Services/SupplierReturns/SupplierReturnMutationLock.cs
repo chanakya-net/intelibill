@@ -41,6 +41,7 @@ internal sealed class SupplierReturnMutationLock(ApplicationDbContext context) :
 
         var selected = ids.ToArray();
         // Resolve the receipt's current original after taking the supplier lock. Bill posting and void use the same order.
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         _ = await context.Database.SqlQuery<Guid>($"""
             SELECT bill.id AS "Value" FROM supplier_bills bill
             WHERE bill.shop_id = {shopId} AND bill.supplier_id = {supplierId} AND bill.id IN (
@@ -68,8 +69,7 @@ internal sealed class SupplierReturnMutationLock(ApplicationDbContext context) :
             return RowLockOutcome.Acquired;
         if (context.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Supplier return locks require a transaction.");
-
-        var prior = await context.Database.SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"").SingleAsync(ct);
+        var prior = await context.ReadLockTimeoutAsync(ct);
         await context.SetLockTimeoutAsync(LockWait.Standard, ct);
         try
         {
@@ -77,8 +77,7 @@ internal sealed class SupplierReturnMutationLock(ApplicationDbContext context) :
             await context.SetLocalConfigAsync("lock_timeout", prior, ct);
             return result;
         }
-        catch (Exception ex) when (
-            (ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
         {
             return RowLockOutcome.TimedOut;
         }

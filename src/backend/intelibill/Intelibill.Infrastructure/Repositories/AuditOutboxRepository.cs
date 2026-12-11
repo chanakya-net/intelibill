@@ -17,13 +17,11 @@ internal sealed class AuditOutboxRepository(ApplicationDbContext db)
     public Task<List<PendingAuditShop>> ReadPendingShopPageAsync(
         Guid afterShopId,
         CancellationToken cancellationToken) =>
-        db.Database
-            .SqlQuery<PendingAuditShop>(
-                $"""
-                SELECT shop_id, oldest_occurred_at
-                FROM public.audit_outbox_pending_shops({afterShopId})
-                """)
-            .ToListAsync(cancellationToken);
+        db.AuditOutboxPendingShops(afterShopId)
+        .AsNoTracking()
+        .Select(
+            persistedRow => new PendingAuditShop((Guid)persistedRow.ShopId!, (DateTimeOffset)persistedRow.OldestOccurredAt!))
+        .ToListAsync(cancellationToken);
 
     public Task<List<AuditOutboxItem>> ReadBatchAsync(
         Guid shopId,

@@ -48,9 +48,10 @@ internal sealed class CataloguePublicationStore(LicensingDbContext context) : IC
     {
         if (context.Database.CurrentTransaction is not null)
             BillingChangeVersions.CatalogueChanged(context);
-        return context.Database.ExecuteSqlAsync($"""
-            UPDATE public.billing_catalogue_change_versions SET stamp=gen_random_uuid() WHERE development_fixture={developmentFixture}
-            """, ct);
+        return context.Set<Intelibill.Licensing.Infrastructure.Data.Records.BillingCatalogueChangeVersionRecord>()
+            .Where(row => row.DevelopmentFixture == developmentFixture)
+            .ExecuteUpdateAsync(setters => setters
+            .SetProperty(row => row.Stamp, row => Guid.NewGuid()), ct);
     }
 
     public Task FlushAsync(CancellationToken token) => context.SaveChangesAsync(token);

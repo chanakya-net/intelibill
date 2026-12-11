@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using System.Data;
@@ -20,20 +21,27 @@ namespace Intelibill.Licensing.Infrastructure.Status;
 internal sealed partial class SubscriptionStatusStore(LicensingDbContext db, ILogger<SubscriptionStatusStore> logger)
     : ISubscriptionStatusStore
 {
-    public Task UseShopAsync(Guid shop, CancellationToken ct) => db.SetLocalConfigAsync("app.status_shop_id", shop.ToString("D"), ct);
 
-    public Task UseAccountAsync(Guid account, CancellationToken ct) => db
-        .SetLocalConfigAsync("app.billing_account_id", account
-        .ToString("D"), ct);
+    public Task UseShopAsync(
+        Guid shop,
+        CancellationToken ct) => db.SetLocalConfigAsync(LicensingSessionSetting.StatusShopId, shop.ToString("D"), ct);
+
+    public Task UseAccountAsync(
+        Guid account,
+        CancellationToken ct) =>
+        db.SetLocalConfigAsync(LicensingSessionSetting.BillingAccountId, account.ToString("D"), ct);
 
     public async Task<bool> HoldsCommercialRoleAsync(Guid account, Guid actor, CancellationToken ct)
     {
-        var roles = await db.Database.SqlQuery<int>($"""
-            SELECT role AS "Value" FROM public.billing_account_members
-            WHERE account_id = {account} AND merchant_user_id = {actor}
-              AND status = {(int)BillingAccountMemberStatus.Active}
-            FOR SHARE
-            """).ToListAsync(ct);
+        var roles = await db.Set<Intelibill.Licensing.Domain.Entities.BillingAccountMember>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => ((persistedRow.AccountId == account
+                && persistedRow.MerchantUserId == actor)
+                && persistedRow.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus.Active)))
+            .ForShare()
+            .Select(persistedRow => (int)persistedRow.Role)
+            .ToListAsync(ct);
         return roles is [(int)BillingAccountRole.Owner or (int)BillingAccountRole.Manager];
     }
 
@@ -49,7 +57,7 @@ internal sealed partial class SubscriptionStatusStore(LicensingDbContext db, ILo
             return result;
         }
         catch (Exception exception) when (exception is NpgsqlException or TimeoutException or InvalidOperationException
-            { InnerException: NpgsqlException })
+        { InnerException: NpgsqlException })
         {
             ct.ThrowIfCancellationRequested();
             LogUnavailable(logger, exception.GetType().Name);

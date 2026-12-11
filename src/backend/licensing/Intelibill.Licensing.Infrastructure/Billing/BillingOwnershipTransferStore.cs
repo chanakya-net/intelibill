@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using System.Security.Cryptography;
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
@@ -15,38 +16,56 @@ internal sealed partial class BillingOwnershipTransferStore(LicensingDbContext d
     private static readonly TimeSpan Lifetime = TimeSpan.FromDays(7);
     private DateTimeOffset Now => BillingAccountRules.StorageInstant(clock.GetUtcNow());
 
-    public async Task<ErrorOr<BillingOwnershipAcknowledgementV1>> IssueAsync(VerifiedBillingDelegation proof,
-        Guid account, IssueBillingOwnershipTransferV1 request, CancellationToken ct)
+    public async Task<ErrorOr<BillingOwnershipAcknowledgementV1>> IssueAsync(
+        VerifiedBillingDelegation proof,
+        Guid account,
+        IssueBillingOwnershipTransferV1 request,
+        CancellationToken ct)
     {
         var now = Now;
         var transfer = Guid.CreateVersion7(now);
         var hash = Convert.FromHexString(request.RequestSha256);
-        var saved = await db.Database.SqlQuery<bool>($"""
-            SELECT public.issue_billing_ownership_transfer({transfer}, {request.RecipientActorId},
-                {request.ExpectedVersion}, {request.OperationKey}, {proof.RequestId}, {hash}, {request.Reason},
-                {BillingOwnershipTransfersV1.Policy}, {now}, {now + Lifetime}) AS "Value"
-            """).SingleAsync(ct);
+        var saved = await db.IssueBillingOwnershipTransfer(
+                transfer,
+                request.RecipientActorId,
+                request.ExpectedVersion,
+                request.OperationKey,
+                proof.RequestId,
+                hash,
+                request.Reason,
+                BillingOwnershipTransfersV1.Policy,
+                now,
+                now + Lifetime)
+            .AsNoTracking()
+            .Select(persistedRow => (bool)persistedRow.Value!)
+            .SingleAsync(ct);
         if (Now >= proof.ExpiresAt)
             return Errors.Billing.DelegationInvalid;
         if (!saved)
             return Errors.Billing.OwnershipTransferConflict;
-
-        var previous = await db.Database.SqlQuery<byte[]>($"""
-            SELECT request_hash AS "Value" FROM public.billing_ownership_proposals
-            WHERE account_id = {account} AND owner_actor_id = {proof.ActorId} AND operation_key = {request.OperationKey}
-            """).SingleOrDefaultAsync(ct);
-        if (previous is null || !CryptographicOperations.FixedTimeEquals(previous, hash))
+        var previous = await db.Set<BillingOwnershipProposalRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => ((persistedRow.AccountId == account
+                && persistedRow.OwnerActorId == proof.ActorId)
+                && persistedRow.OperationKey == request.OperationKey))
+            .Select(persistedRow => persistedRow.RequestHash)
+            .SingleOrDefaultAsync(ct);
+        if (previous is null
+                || !CryptographicOperations.FixedTimeEquals(previous, hash))
             return Errors.Billing.OperationPayloadMismatch;
-
         await SaveSenderLabelAsync(transfer, ct);
-        var recipient = await db.Database.SqlQuery<Guid?>($"""
-            SELECT recipient_actor_id AS "Value" FROM public.billing_ownership_proposals WHERE id = {transfer}
-            """).SingleOrDefaultAsync(ct);
+        var recipient = await db.Set<BillingOwnershipProposalRecord>()
+            .AsNoTracking()
+            .Where(persistedRow => persistedRow.Id == transfer)
+            .Select(persistedRow => (Guid?)persistedRow.RecipientActorId)
+            .SingleOrDefaultAsync(ct);
         if (recipient is { } actor)
             await BillingChangeVersions.ActorAsync(db, actor, ct);
         return new BillingOwnershipAcknowledgementV1(request.OperationKey);
     }
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
     private Task<int> SaveSenderLabelAsync(Guid transfer, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_ownership_proposal_labels (transfer_id, owner_reference, owner_display_name)
@@ -70,6 +89,7 @@ internal sealed partial class BillingOwnershipTransferStore(LicensingDbContext d
         await Proposals(Now).SingleOrDefaultAsync(row => row.TransferId == transfer, ct) is { } row
             ? row : Errors.Billing.OwnershipTransferMissing;
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private IQueryable<BillingOwnershipProposalV1> Proposals(DateTimeOffset now) =>
         db.Database.SqlQuery<BillingOwnershipProposalV1>($"""
             SELECT p.id AS transfer_id, p.account_id, p.account_name, p.owner_actor_id, p.recipient_actor_id,
@@ -81,6 +101,7 @@ internal sealed partial class BillingOwnershipTransferStore(LicensingDbContext d
                 AND NOT EXISTS (SELECT FROM public.billing_ownership_acceptances a WHERE a.transfer_id = p.id)
             """);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     public async Task<ErrorOr<BillingOwnershipAcknowledgementV1>> RecoverIssueAsync(Guid key, CancellationToken ct) =>
         await db.Database.SqlQuery<bool>($"""
             SELECT EXISTS (SELECT FROM public.billing_ownership_proposals

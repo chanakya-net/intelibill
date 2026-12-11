@@ -8,11 +8,17 @@ namespace Intelibill.Licensing.Infrastructure.AdminIdentities;
 
 internal static class AdminAuthorityLocks
 {
+
     // Shared by grant removal, disable and credential resets. The next statement observes the preceding
     // writer's committed state at READ COMMITTED, even when separate identities were changed.
-    internal static Task LockOwnerFenceAsync(LicensingDbContext context, CancellationToken token) =>
-        context.Database.ExecuteSqlRawAsync(
-            "SELECT id FROM public.initial_admin_bootstrap WHERE id = 1 FOR UPDATE", token);
+    internal static Task LockOwnerFenceAsync(
+        LicensingDbContext context,
+        CancellationToken token) =>
+        context.Set<InitialAdminBootstrap>()
+        .Where(row => row.Id == 1)
+        .Select(row => row.Id)
+        .ForUpdate()
+        .ToListAsync(token);
 
     internal static IQueryable<AdminIdentity> RecoverableOwners(LicensingDbContext context) =>
         context.Set<AdminIdentity>().Where(owner => owner.MfaEnrolledAt != null && owner.DeactivatedAt == null

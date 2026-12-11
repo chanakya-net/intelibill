@@ -44,18 +44,24 @@ internal sealed class SupplierGstDocumentGuard(ApplicationDbContext db) : ISuppl
             || await HasExpenseAsync(shopId, supplierGstin, fiscalYearStart, documentNumberKey, replacedExpenseId, ct);
     }
 
-    private async Task LockAsync(Guid shopId, string gstin, DateOnly fiscalYearStart, string numberKey, CancellationToken ct)
+    private async Task LockAsync(
+        Guid shopId,
+        string gstin,
+        DateOnly fiscalYearStart,
+        string numberKey,
+        CancellationToken ct)
     {
         if (!db.Database.IsNpgsql())
             return;
-
         if (db.Database.CurrentTransaction is null)
             throw new InvalidOperationException("A GST supplier document lock requires a transaction.");
-
         var key = FormattableString.Invariant($"{shopId:D}/{gstin}/{fiscalYearStart:yyyy-MM-dd}/{numberKey}");
-        var previous = await db.Database.SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"").SingleAsync(ct);
+        var previous = await db.ReadLockTimeoutAsync(ct);
         await db.SetLockTimeoutAsync(LockWait.Standard, ct);
-        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, {SupplierGstDocumentLockSeed}))", ct);
+        // Raw SQL reason: PostgreSQL advisory locking preserves the existing key, lock mode and transaction or session lifetime.
+        await db.Database.ExecuteSqlAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({key}, {SupplierGstDocumentLockSeed}))",
+                ct);
         await db.SetLocalConfigAsync("lock_timeout", previous, ct);
     }
 

@@ -42,26 +42,24 @@ internal sealed class FinancialOperationExecutor(ApplicationDbContext context, I
     {
         if (context.Database.CurrentTransaction is not null)
             throw new InvalidOperationException("A financial operation must own its transaction; it cannot join an open one.");
-
         var receiptId = Guid.NewGuid();
         var reservedAt = DateTimeOffset.UtcNow;
         Error? replayDenied;
-
         await using (var transaction = await context.Database.BeginTransactionAsync(cancellationToken))
         {
+            // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
             var reserved = await context.Database.ExecuteSqlAsync(
-                $"""
-                INSERT INTO operation_receipts
-                    (id, shop_id, operation_type, operation_key, request_hash, hash_version,
-                     actor_user_id, target_id, status, response_version, created_at)
-                VALUES
-                    ({receiptId}, {scope.ShopId}, {(int)scope.OperationType}, {scope.Key}, {requestHash},
-                     {FinancialOperationHasher.Version}, {actorUserId}, {targetId},
-                     {(int)OperationReceiptStatus.Pending}, {ResponseVersion}, {reservedAt})
-                ON CONFLICT (shop_id, operation_type, operation_key) DO NOTHING
-                """,
-                cancellationToken);
-
+                    $"""
+                            INSERT INTO operation_receipts
+                                (id, shop_id, operation_type, operation_key, request_hash, hash_version,
+                                 actor_user_id, target_id, status, response_version, created_at)
+                            VALUES
+                                ({receiptId}, {scope.ShopId}, {(int)scope.OperationType}, {scope.Key}, {requestHash},
+                                 {FinancialOperationHasher.Version}, {actorUserId}, {targetId},
+                                 {(int)OperationReceiptStatus.Pending}, {ResponseVersion}, {reservedAt})
+                            ON CONFLICT (shop_id, operation_type, operation_key) DO NOTHING
+                            """,
+                    cancellationToken);
             if (reserved == 1)
             {
                 ErrorOr<T> result;
@@ -85,17 +83,19 @@ internal sealed class FinancialOperationExecutor(ApplicationDbContext context, I
                 }
 
                 var responseBody = JsonSerializer.Serialize(result.Value, ResponseSerializerOptions);
-                await context.Database.ExecuteSqlAsync(
-                    $"""
-                    UPDATE operation_receipts
-                    SET status = {(int)OperationReceiptStatus.Completed},
-                        response_body = {responseBody}::jsonb,
-                        completed_at = {DateTimeOffset.UtcNow}
-                    WHERE id = {receiptId}
-                    """,
-                    cancellationToken);
-
-                if (scope.RecheckBeforeCommit is { } recheck && await recheck(cancellationToken) is { } commitDenied)
+                var statementAt = DateTimeOffset.UtcNow;
+                await context.Set<Intelibill.Domain.Entities.OperationReceipt>()
+                    .Where(row => row.Id == receiptId)
+                    .ExecuteUpdateAsync(
+                        setters => setters
+                    .SetProperty(
+                        row => row.Status,
+                        (Intelibill.Domain.Enums.OperationReceiptStatus)((int)OperationReceiptStatus.Completed))
+                    .SetProperty(row => row.ResponseBody, responseBody)
+                    .SetProperty(row => row.CompletedAt, statementAt),
+                        cancellationToken);
+                if (scope.RecheckBeforeCommit is { } recheck
+                        && await recheck(cancellationToken) is { } commitDenied)
                 {
                     await transaction.RollbackAsync(CancellationToken.None);
                     context.ChangeTracker.Clear();
@@ -106,17 +106,7 @@ internal sealed class FinancialOperationExecutor(ApplicationDbContext context, I
                 return result;
             }
 
-            if (scope.OperationType is FinancialOperationType.SupplierReturn or FinancialOperationType.SupplierReturnCredit
-                or FinancialOperationType.PurchaseReceiptReversal or FinancialOperationType.StockCount
-                or FinancialOperationType.ReceiptCostCorrection or FinancialOperationType.BatchDisposition
-                or FinancialOperationType.BulkIntakeManifest or FinancialOperationType.BulkIntakeRow
-                or FinancialOperationType.PurchaseOrderReceipt or FinancialOperationType.PostingPeriodClose
-                or FinancialOperationType.SupplierBillRecord or FinancialOperationType.SupplierBillVoid
-                or FinancialOperationType.InventoryCostBasisSwitch or FinancialOperationType.SupplierPayableBasisSwitch
-                or FinancialOperationType.Gstr2bImport or FinancialOperationType.Gstr2bRematch or FinancialOperationType.Gstr2bCaseAction
-                or FinancialOperationType.Gstr3bAdjustment or FinancialOperationType.Gstr3bAdjustmentReversal
-                or FinancialOperationType.PostingPeriodReopen
-                or FinancialOperationType.ReconciliationResolution or FinancialOperationType.OfflineRecoverySubmission)
+            if (scope.OperationType is FinancialOperationType.SupplierReturn or FinancialOperationType.SupplierReturnCredit or FinancialOperationType.PurchaseReceiptReversal or FinancialOperationType.StockCount or FinancialOperationType.ReceiptCostCorrection or FinancialOperationType.BatchDisposition or FinancialOperationType.BulkIntakeManifest or FinancialOperationType.BulkIntakeRow or FinancialOperationType.PurchaseOrderReceipt or FinancialOperationType.PostingPeriodClose or FinancialOperationType.SupplierBillRecord or FinancialOperationType.SupplierBillVoid or FinancialOperationType.InventoryCostBasisSwitch or FinancialOperationType.SupplierPayableBasisSwitch or FinancialOperationType.Gstr2bImport or FinancialOperationType.Gstr2bRematch or FinancialOperationType.Gstr2bCaseAction or FinancialOperationType.Gstr3bAdjustment or FinancialOperationType.Gstr3bAdjustmentReversal or FinancialOperationType.PostingPeriodReopen or FinancialOperationType.ReconciliationResolution or FinancialOperationType.OfflineRecoverySubmission)
             {
                 var outcome = await ReplayUnderFenceAsync<T>(scope, requestHash, cancellationToken);
                 await transaction.RollbackAsync(cancellationToken);

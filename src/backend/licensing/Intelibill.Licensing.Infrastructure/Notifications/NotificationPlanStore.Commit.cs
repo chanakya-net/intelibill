@@ -123,6 +123,7 @@ internal sealed partial class NotificationPlanStore
             write.AccountId, write.ScopeKind, write.ScopeId, job.RecipientKey, write.EmailDestination!) : null;
         var hash = email ? write.EmailDestinationHash : null;
         var hint = email ? write.DestinationHint : null;
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var rows = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.notification_channel_additions
                 (account_id, job_id, channel, recipient_user_id, authority_revision, destination_hash,
@@ -157,6 +158,7 @@ internal sealed partial class NotificationPlanStore
                 write.EmailDestination)
             : null;
         var jobId = Guid.CreateVersion7(plannedAt);
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var rows = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.notification_jobs (
                 id, account_id, scope_kind, scope_id, recipient_key, recipient_user_id, contact_id,
@@ -181,6 +183,7 @@ internal sealed partial class NotificationPlanStore
         return jobId;
     }
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
     private Task<int> EnqueueEmailAsync(Guid jobId, PlannedNotificationWrite write, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.notification_email_deliveries

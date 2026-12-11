@@ -26,11 +26,14 @@ internal sealed partial class Gstr3bAdjustmentRepository
         }
 
         var source = FormattableString.Invariant($"{key.ShopId:D}/{key.Gstin}/{rcmDocumentId:D}");
-        var previous = await context.Database.SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"").SingleAsync(ct);
+        var previous = await context.ReadLockTimeoutAsync(ct);
         await context.SetLockTimeoutAsync(LockWait.Standard, ct);
         try
         {
-            await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({source}, {RcmOffsetLockSeed}))", ct);
+            // Raw SQL reason: PostgreSQL advisory locking preserves the existing key, lock mode and transaction or session lifetime.
+            await context.Database.ExecuteSqlAsync(
+                    $"SELECT pg_advisory_xact_lock(hashtextextended({source}, {RcmOffsetLockSeed}))",
+                    ct);
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.LockNotAvailable)
         {

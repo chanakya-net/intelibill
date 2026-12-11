@@ -89,6 +89,7 @@ internal sealed partial class MerchantClosureConsentStore
                 row.OwnerVersion != access.Owner.Version || row.MembershipId != access.Owner.MembershipId, row.Id);
         }, ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
     private Task<int> InsertConsentAsync(Guid consentId, ShopClosureReviewV1 review, ShopAffiliationConsentStore.LiveOwner owner,
         Guid proposal, bool isAccountClosure, Guid operation, string digest, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
         INSERT INTO public.shop_closure_consents
@@ -99,6 +100,7 @@ internal sealed partial class MerchantClosureConsentStore
             {digest}, {review.WorkDigest}, {JsonSerializer.Serialize(review, Json)}::jsonb, clock_timestamp())
         """, ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
     private IQueryable<ConsentRow> ConsentRows(Guid shop) => db.Database.SqlQuery<ConsentRow>($"""
         SELECT id, account_id, proposal_id, affiliation_id, operation_key, actor_id, membership_id, owner_version, closure_version, is_account_closure,
             scope_digest, work_digest, evidence->>'shopName' AS shop_name, recorded_at FROM public.shop_closure_consents

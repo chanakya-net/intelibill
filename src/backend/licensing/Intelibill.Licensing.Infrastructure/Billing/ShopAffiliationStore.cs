@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Entitlements;
@@ -13,37 +14,49 @@ namespace Intelibill.Licensing.Infrastructure.Billing;
 
 internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimeProvider clock, IEntitlementPublisher publisher) : IShopAffiliationStore
 {
-    public async Task<ErrorOr<ShopAffiliationRequestV1>> RequestAsync(Guid account, Guid actor,
-        RequestShopAffiliationV1 request, CancellationToken ct)
+
+    public async Task<ErrorOr<ShopAffiliationRequestV1>> RequestAsync(
+        Guid account,
+        Guid actor,
+        RequestShopAffiliationV1 request,
+        CancellationToken ct)
     {
-        var prior = await db.Database.SqlQuery<Guid>($"""
-            SELECT request_id AS "Value" FROM public.shop_affiliation_requests
-            WHERE account_id = {account} AND requester_id = {actor} AND operation_key = {request.OperationKey}
-            """).SingleOrDefaultAsync(ct);
+        var prior = await db.Set<ShopAffiliationRequestRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => ((persistedRow.AccountId == account
+                && persistedRow.RequesterId == actor)
+                && persistedRow.OperationKey == request.OperationKey))
+            .Select(persistedRow => persistedRow.RequestId)
+            .SingleOrDefaultAsync(ct);
         if (prior != Guid.Empty)
         {
             var existing = await ReadAsync(account, prior, ct);
-            return existing?.ShopId == request.ShopId && existing.Term?.TermId == request.TermId
-                ? existing : Errors.Billing.OperationPayloadMismatch;
+            return existing?.ShopId == request.ShopId
+                    && existing.Term?.TermId == request.TermId ? existing : Errors.Billing.OperationPayloadMismatch;
         }
 
         var now = Now;
-        if (await ClosureStore.AccountClosedAsync(db, account, ct) ||
-            request.TermId is { } term && !await CanAssignAsync(account, term, now, ct))
+        if (await ClosureStore.AccountClosedAsync(db, account, ct)
+                || request.TermId is { } term
+                && !await CanAssignAsync(account, term, now, ct))
             return Errors.Billing.AffiliationConflict;
-
         var id = Guid.NewGuid();
-        var inserted = await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.shop_affiliation_requests
-                (request_id, account_id, account_name, shop_id, requester_id, requester_revision,
-                 operation_key, term_id, created_at, expires_at, reviewed_refund_paid_through)
-            SELECT {id}, a.id, a.name, {request.ShopId}, m.merchant_user_id, m.revision,
-                {request.OperationKey}, {request.TermId}, {now}, {now.AddDays(7)},
-                (SELECT new_paid_through FROM public.refund_boundary({account}, {request.TermId}))
-            FROM public.billing_accounts a JOIN public.billing_account_members m ON a.id = m.account_id
-            WHERE a.id = {account} AND m.merchant_user_id = {actor} AND m.status = 1
-            """, ct);
-        if (inserted != 1 || await ReadAsync(account, id, ct) is not { } created)
+        // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
+        var inserted = await db.Database.ExecuteSqlAsync(
+                $"""
+                                    INSERT INTO public.shop_affiliation_requests
+                                        (request_id, account_id, account_name, shop_id, requester_id, requester_revision,
+                                         operation_key, term_id, created_at, expires_at, reviewed_refund_paid_through)
+                                    SELECT {id}, a.id, a.name, {request.ShopId}, m.merchant_user_id, m.revision,
+                                        {request.OperationKey}, {request.TermId}, {now}, {now.AddDays(7)},
+                                        (SELECT new_paid_through FROM public.refund_boundary({account}, {request.TermId}))
+                                    FROM public.billing_accounts a JOIN public.billing_account_members m ON a.id = m.account_id
+                                    WHERE a.id = {account} AND m.merchant_user_id = {actor} AND m.status = 1
+                                    """,
+                ct);
+        if (inserted != 1
+                || await ReadAsync(account, id, ct) is not { } created)
             return Errors.Billing.AccountAccessDenied;
         await BillingChangeVersions.AccountAsync(db, account, ct);
         return created;
@@ -51,53 +64,68 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
 
     public async Task<ErrorOr<AccountAffiliationsV1>> ListAsync(Guid account, CancellationToken ct)
     {
-        var name = await db.Database.SqlQuery<string>($"""
-            SELECT name AS "Value" FROM public.billing_accounts WHERE id = {account}
-            """).SingleOrDefaultAsync(ct);
+        var name = await db.Set<Intelibill.Licensing.Domain.Entities.BillingAccount>()
+            .AsNoTracking()
+            .Where(persistedRow => persistedRow.Id == account)
+            .Select(persistedRow => persistedRow.Name)
+            .SingleOrDefaultAsync(ct);
         if (name is null)
             return Errors.Billing.AccountAccessDenied;
         var now = Now;
-        var terms = await db.Database.SqlQuery<SubscriptionCoverageV1>($"""
-            SELECT t.term_id, CASE WHEN i.capacity>1 THEN 'Grouped' ELSE t.mode END AS mode,
-                coalesce(i.capacity,t.capacity) AS capacity,
-                t.starts_at AS starts_at, coalesce(rd.new_paid_through,t.ends_at) AS ends_at,
-                t.business_reference AS reference, pv.name::text AS plan_name,
-                (t.starts_at <= {now} AND public.capacity_slot_available(t.account_id,t.term_id,t.capacity)
-                    AND NOT EXISTS (SELECT FROM public.payment_fulfilments p WHERE p.account_id=t.account_id AND p.term_id=t.term_id)
-                    AND NOT EXISTS (SELECT FROM public.complimentary_grants g WHERE g.account_id=t.account_id AND g.term_id=t.term_id)
-                ) AS is_eligible
-            FROM public.subscription_coverage_terms t
-            LEFT JOIN public.subscription_term_facts f USING(account_id,term_id)
-            LEFT JOIN public.plan_versions pv ON pv.id = f.plan_version_id
-            LEFT JOIN LATERAL (SELECT capacity FROM public.capacity_increases WHERE account_id=t.account_id AND term_id=t.term_id
-                AND state='Applied' ORDER BY target_revision DESC LIMIT 1) i ON true
-            LEFT JOIN LATERAL public.refund_boundary(t.account_id,t.term_id) rd ON true
-            WHERE t.account_id = {account} AND {now} < coalesce(rd.new_paid_through,t.ends_at)
-                AND NOT EXISTS (SELECT FROM public.trial_history h WHERE h.term_id = t.term_id)
-                AND NOT EXISTS (SELECT FROM public.scheduled_subscription_changes c
-                    WHERE c.account_id = t.account_id AND c.term_id = t.term_id AND c.kind = 'ScheduleCancellation'
-                        AND NOT EXISTS (SELECT FROM public.scheduled_subscription_changes w WHERE w.withdraws_change_id = c.change_id))
-            ORDER BY starts_at, term_id LIMIT {ShopAffiliationsV1.PageSize}
-            """).ToArrayAsync(ct);
-        var requests = await Requests(account).OrderByDescending(row => row.CreatedAt)
-            .ThenBy(row => row.RequestId).Take(ShopAffiliationsV1.PageSize).ToArrayAsync(ct);
-        return new AccountAffiliationsV1(account, name, [.. requests.Select(row => row.View())], terms);
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
+        var terms = await db.Database.SqlQuery<SubscriptionCoverageV1>(
+                $"""
+                                    SELECT t.term_id, CASE WHEN i.capacity>1 THEN 'Grouped' ELSE t.mode END AS mode,
+                                        coalesce(i.capacity,t.capacity) AS capacity,
+                                        t.starts_at AS starts_at, coalesce(rd.new_paid_through,t.ends_at) AS ends_at,
+                                        t.business_reference AS reference, pv.name::text AS plan_name,
+                                        (t.starts_at <= {now} AND public.capacity_slot_available(t.account_id,t.term_id,t.capacity)
+                                            AND NOT EXISTS (SELECT FROM public.payment_fulfilments p WHERE p.account_id=t.account_id AND p.term_id=t.term_id)
+                                            AND NOT EXISTS (SELECT FROM public.complimentary_grants g WHERE g.account_id=t.account_id AND g.term_id=t.term_id)
+                                        ) AS is_eligible
+                                    FROM public.subscription_coverage_terms t
+                                    LEFT JOIN public.subscription_term_facts f USING(account_id,term_id)
+                                    LEFT JOIN public.plan_versions pv ON pv.id = f.plan_version_id
+                                    LEFT JOIN LATERAL (SELECT capacity FROM public.capacity_increases WHERE account_id=t.account_id AND term_id=t.term_id
+                                        AND state='Applied' ORDER BY target_revision DESC LIMIT 1) i ON true
+                                    LEFT JOIN LATERAL public.refund_boundary(t.account_id,t.term_id) rd ON true
+                                    WHERE t.account_id = {account} AND {now} < coalesce(rd.new_paid_through,t.ends_at)
+                                        AND NOT EXISTS (SELECT FROM public.trial_history h WHERE h.term_id = t.term_id)
+                                        AND NOT EXISTS (SELECT FROM public.scheduled_subscription_changes c
+                                            WHERE c.account_id = t.account_id AND c.term_id = t.term_id AND c.kind = 'ScheduleCancellation'
+                                                AND NOT EXISTS (SELECT FROM public.scheduled_subscription_changes w WHERE w.withdraws_change_id = c.change_id))
+                                    ORDER BY starts_at, term_id LIMIT {ShopAffiliationsV1.PageSize}
+                                    """)
+            .ToArrayAsync(ct);
+        var requests = await Requests(account)
+            .OrderByDescending(row => row.CreatedAt)
+            .ThenBy(row => row.RequestId)
+            .Take(ShopAffiliationsV1.PageSize)
+            .ToArrayAsync(ct);
+        return new AccountAffiliationsV1(account, name, [..requests
+            .Select(row => row.View())], terms);
     }
 
-    public async Task<ErrorOr<ShopAffiliationRequestV1>> ReadForOwnerAsync(Guid account, Guid shop, Guid request, CancellationToken ct)
+    public async Task<ErrorOr<ShopAffiliationRequestV1>> ReadForOwnerAsync(
+        Guid account,
+        Guid shop,
+        Guid request,
+        CancellationToken ct)
     {
         await db.SetLocalConfigsAsync(
-            [("app.affiliation_shop_id", shop.ToString("D")),
-                ("app.affiliation_request_id", request.ToString("D"))],
-            ct);
-        return await ReadAsync(account, request, ct) is { } detail && detail.ShopId == shop
-            ? detail : Errors.Billing.AffiliationMissing;
+                [
+                (LicensingSessionSetting.AffiliationShopId, shop.ToString("D")),
+                (LicensingSessionSetting.AffiliationRequestId, request.ToString("D"))],
+                ct);
+        return await ReadAsync(account, request, ct) is { } detail
+                && detail.ShopId == shop ? detail : Errors.Billing.AffiliationMissing;
     }
 
     private DateTimeOffset Now => BillingAccountRules.StorageInstant(clock.GetUtcNow());
 
     // A term that a payment, a trial or a complimentary grant created belongs to the shops it names; only a
     // current term with a free slot is selectable. Delivery calls this under the billing-account lock.
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private Task<bool> CanAssignAsync(Guid account, Guid term, DateTimeOffset now, CancellationToken ct, Guid? request = null) =>
         db.Database.SqlQuery<bool>($"""
             SELECT EXISTS (
@@ -120,6 +148,7 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
     private async Task<ShopAffiliationRequestV1?> ReadAsync(Guid account, Guid request, CancellationToken ct) =>
         (await Requests(account).SingleOrDefaultAsync(row => row.RequestId == request, ct))?.View();
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private IQueryable<RequestRow> Requests(Guid account) => db.Database.SqlQuery<RequestRow>($"""
         SELECT r.request_id AS request_id, r.account_id AS account_id, r.account_name AS account_name,
             r.shop_id AS shop_id, r.term_id AS term_id, CASE WHEN adj.capacity>1 THEN 'Grouped' ELSE t.mode END AS mode,

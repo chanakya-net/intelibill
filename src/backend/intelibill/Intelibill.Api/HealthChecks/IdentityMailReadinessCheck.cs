@@ -27,6 +27,7 @@ internal sealed class IdentityMailReadinessCheck(IIdentityMailOutbox outbox, Npg
 
         try
         {
+            // Raw SQL reason: A constant readiness query checks runtime connectivity and privileges without loading application entities.
             await using var command = dataSource.CreateCommand("""
                 SELECT count(*) FILTER (WHERE attempts >= $1),
                        coalesce(extract(epoch FROM now() - min(created_at) FILTER (WHERE attempts < $1)), 0)
@@ -34,6 +35,7 @@ internal sealed class IdentityMailReadinessCheck(IIdentityMailOutbox outbox, Npg
                 WHERE completed_at IS NULL AND expires_at > now()
                 """);
             command.Parameters.AddWithValue(MaxAttempts);
+            // Raw SQL reason: A constant readiness query checks runtime connectivity and privileges without loading application entities.
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             await reader.ReadAsync(cancellationToken);
             var exhausted = reader.GetInt64(0);

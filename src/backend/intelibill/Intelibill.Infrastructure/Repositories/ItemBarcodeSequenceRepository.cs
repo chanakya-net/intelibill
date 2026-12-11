@@ -13,6 +13,7 @@ internal sealed class ItemBarcodeSequenceRepository(ApplicationDbContext context
         if (context.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Barcode allocation requires the source transaction.");
 
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         await context.Database.ExecuteSqlAsync($"""
             INSERT INTO item_barcode_sequences (id, shop_id, next_number, prefix, created_at)
             VALUES ({Guid.NewGuid()}, {shopId}, 1, {ItemBarcodeSequence.CodePrefix}, {DateTimeOffset.UtcNow})

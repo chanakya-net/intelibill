@@ -18,6 +18,7 @@ internal sealed partial class NotificationPlanStore(
     NotificationDestinationProtector protector,
     [FromKeyedServices(SubscriptionStatusRegistration.ClockKey)] TimeProvider decisionClock) : INotificationPlanStore
 {
+
     public async Task<IReadOnlyList<Guid>> DiscoverAccountsAsync(
         DateTimeOffset now,
         Guid? afterAccount,
@@ -25,11 +26,11 @@ internal sealed partial class NotificationPlanStore(
         CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.SetLocalConfigAsync("app.notification_planner", "on", ct);
-        var accounts = await db.Database.SqlQuery<Guid>($"""
-            SELECT account_id AS "Value"
-            FROM public.due_notification_planning({now}, {afterAccount}, {take})
-            """).ToListAsync(ct);
+        await db.SetLocalConfigAsync(LicensingSessionSetting.NotificationPlanner, "on", ct);
+        var accounts = await db.DueNotificationPlanning(now, afterAccount, take)
+            .AsNoTracking()
+            .Select(persistedRow => (Guid)persistedRow.AccountId!)
+            .ToListAsync(ct);
         await tx.CommitAsync(ct);
         return accounts;
     }
@@ -73,35 +74,37 @@ internal sealed partial class NotificationPlanStore(
             terms);
     }
 
-    private Task<int> EnterAccountAsync(Guid accountId, CancellationToken ct) =>
+    private Task<int> EnterAccountAsync(
+        Guid accountId,
+        CancellationToken ct) =>
         db.SetLocalConfigsAsync(
-            [("app.billing_account_id", accountId.ToString("D")),
-                ("app.notification_planner", "on")],
+            [
+            (LicensingSessionSetting.BillingAccountId, accountId.ToString("D")),
+            (LicensingSessionSetting.NotificationPlanner, "on")],
             ct);
 
-    private async Task<IReadOnlyList<BillingMemberSnapshot>> ReadActiveMembersAsync(
-        Guid accountId,
-        CancellationToken ct)
+    private async Task<IReadOnlyList<BillingMemberSnapshot>> ReadActiveMembersAsync(Guid accountId, CancellationToken ct)
     {
         const int pageSize = 100;
         var results = new List<BillingMemberSnapshot>();
         Guid? afterUser = null;
         while (true)
         {
-            var rows = await db.Database.SqlQuery<MemberRow>($"""
-                SELECT id, merchant_user_id, role, revision
-                FROM public.account_notification_billing_members({accountId}, {afterUser}, {pageSize})
-                """).ToListAsync(ct);
+            var rows = await db.AccountNotificationBillingMembers(accountId, afterUser, pageSize)
+                .AsNoTracking()
+                .Select(
+                    persistedRow => new MemberRow(
+                    (Guid)persistedRow.Id!,
+                    (Guid)persistedRow.MerchantUserId!,
+                    (int)persistedRow.Role!,
+                    (int)persistedRow.Revision!))
+                .ToListAsync(ct);
             if (rows.Count == 0)
                 break;
-
             foreach (var row in rows)
             {
-                results.Add(new BillingMemberSnapshot(
-                    row.Id,
-                    row.MerchantUserId,
-                    (BillingAccountRole)row.Role,
-                    row.Revision));
+                results.Add(
+                        new BillingMemberSnapshot(row.Id, row.MerchantUserId, (BillingAccountRole)row.Role, row.Revision));
             }
 
             afterUser = rows[^1].MerchantUserId;
@@ -112,35 +115,40 @@ internal sealed partial class NotificationPlanStore(
         return results;
     }
 
-    private async Task<IReadOnlyList<BillingContactSnapshot>> ReadEligibleContactsAsync(
-        Guid accountId,
-        CancellationToken ct)
+    private async Task<IReadOnlyList<BillingContactSnapshot>> ReadEligibleContactsAsync(Guid accountId, CancellationToken ct)
     {
-        var rows = await db.Database.SqlQuery<ContactRow>($"""
-            SELECT id, merchant_user_id, destination_hash, protected_destination, destination_hint, locale, revision
-            FROM public.billing_notice_contacts
-            WHERE account_id = {accountId}
-              AND verified_at IS NOT NULL
-              AND opted_in_at IS NOT NULL
-              AND revoked_at IS NULL
-            ORDER BY id
-            """).ToListAsync(ct);
-
+        var rows = await (
+            from persistedRow187 in db.Set<Intelibill.Licensing.Domain.Entities.BillingNoticeContact>()
+            .AsNoTracking()
+            where ((((persistedRow187.AccountId == accountId)
+                && (persistedRow187.VerifiedAt != null))
+                && (persistedRow187.OptedInAt != null))
+                && (persistedRow187.RevokedAt == null))
+            orderby persistedRow187.Id
+            select new ContactRow(
+                persistedRow187.Id,
+                (Guid?)persistedRow187.MerchantUserId,
+                persistedRow187.DestinationHash,
+                persistedRow187.ProtectedDestination,
+                persistedRow187.DestinationHint,
+                persistedRow187.Locale,
+                (int)persistedRow187.Revision))
+            .ToListAsync(ct);
         var list = new List<BillingContactSnapshot>(rows.Count);
         foreach (var row in rows)
         {
             var email = protector.UnprotectContactDestination(accountId, row.Id, row.ProtectedDestination);
             if (string.IsNullOrWhiteSpace(email))
                 continue;
-
-            list.Add(new BillingContactSnapshot(
-                row.Id,
-                row.MerchantUserId,
-                row.DestinationHash,
-                email,
-                row.DestinationHint,
-                row.Locale,
-                row.Revision));
+            list.Add(
+                    new BillingContactSnapshot(
+                    row.Id,
+                    row.MerchantUserId,
+                    row.DestinationHash,
+                    email,
+                    row.DestinationHint,
+                    row.Locale,
+                    row.Revision));
         }
 
         return list;

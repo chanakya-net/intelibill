@@ -175,9 +175,10 @@ internal sealed partial class ExportJobClaimer(
         DateTimeOffset now,
         Guid after,
         CancellationToken cancellationToken) =>
-        db.Database
-            .SqlQuery<Guid>($"SELECT shop_id AS \"Value\" FROM public.claimable_export_job_shops({now}, {after})")
-            .ToListAsync(cancellationToken);
+        db.ClaimableExportJobShops(now, after)
+        .AsNoTracking()
+        .Select(persistedRow => (Guid)persistedRow.ShopId!)
+        .ToListAsync(cancellationToken);
 
     private async Task NotifyCompletedBestEffortAsync(
         Guid shopId,

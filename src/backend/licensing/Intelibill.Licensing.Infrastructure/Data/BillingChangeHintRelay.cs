@@ -45,7 +45,9 @@ internal sealed partial class BillingChangeHintRelay(IServiceProvider services, 
             await db.Database.OpenConnectionAsync(ct);
             var connection = (NpgsqlConnection)db.Database.GetDbConnection();
             connection.Notification += (_, change) => publisher.Publish(Read(change.Payload));
+            // Raw SQL reason: PostgreSQL LISTEN and its connection probe keep notifications on the dedicated listener session.
             await using (var listen = new NpgsqlCommand($"LISTEN {BillingChangeHintV1.Channel}", connection))
+                // Raw SQL reason: PostgreSQL LISTEN and its connection probe keep notifications on the dedicated listener session.
                 await listen.ExecuteNonQueryAsync(ct);
 
             // Changes committed before this LISTEN, or while a previous connection was down, were not heard.
@@ -68,7 +70,9 @@ internal sealed partial class BillingChangeHintRelay(IServiceProvider services, 
                 continue;
 
             // An idle wait does not notice a connection the server or network dropped; a query does.
+            // Raw SQL reason: PostgreSQL LISTEN and its connection probe keep notifications on the dedicated listener session.
             await using var probe = new NpgsqlCommand("SELECT 1", connection);
+            // Raw SQL reason: PostgreSQL LISTEN and its connection probe keep notifications on the dedicated listener session.
             await probe.ExecuteNonQueryAsync(ct);
         }
     }

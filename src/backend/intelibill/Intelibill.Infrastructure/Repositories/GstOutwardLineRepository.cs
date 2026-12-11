@@ -20,6 +20,8 @@ internal sealed class GstOutwardLineRepository(ApplicationDbContext context) : I
 
         if (afterSaleId is { } cursor)
         {
+            // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and
+            // digest semantics.
             return await context.Database.SqlQuery<Guid>($"""
                 SELECT s.id AS "Value"
                 FROM public.sales s
@@ -40,6 +42,7 @@ internal sealed class GstOutwardLineRepository(ApplicationDbContext context) : I
                 """).ToListAsync(cancellationToken);
         }
 
+        // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
         return await context.Database.SqlQuery<Guid>($"""
             SELECT s.id AS "Value"
             FROM public.sales s

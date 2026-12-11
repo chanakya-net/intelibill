@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.BillingAccounts;
@@ -16,40 +17,59 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
 {
     private DateTimeOffset Now => BillingAccountRules.StorageInstant(clock.GetUtcNow());
 
-    public async Task<ErrorOr<CoverageSlotAssignmentV1>> RequestAsync(Guid account, Guid term, Guid actor,
-        AssignUnusedCoverageSlotV1 command, CancellationToken ct)
+    public async Task<ErrorOr<CoverageSlotAssignmentV1>> RequestAsync(
+        Guid account,
+        Guid term,
+        Guid actor,
+        AssignUnusedCoverageSlotV1 command,
+        CancellationToken ct)
     {
         var prior = await ByKeyAsync(account, actor, command.OperationKey, ct);
         if (prior is not null)
-            return prior.TermId == term && prior.ShopId == command.ShopId && prior.Capacity == command.ObservedCapacity
-                && prior.CoverageEndsAt == command.ObservedPaidThrough ? prior : Errors.Billing.OperationPayloadMismatch;
+            return prior.TermId == term
+                    && prior.ShopId == command.ShopId
+                    && prior.Capacity == command.ObservedCapacity
+                    && prior.CoverageEndsAt == command.ObservedPaidThrough ? prior : Errors.Billing.OperationPayloadMismatch;
         var now = Now;
         var source = await SourceAsync(account, term, now, ct);
-        if (source is null) return Errors.Coverage.SlotTermUnsupported;
-        if (source.Capacity != command.ObservedCapacity || source.EndsAt != command.ObservedPaidThrough)
+        if (source is null)
+            return Errors.Coverage.SlotTermUnsupported;
+        if (source.Capacity != command.ObservedCapacity
+                || source.EndsAt != command.ObservedPaidThrough)
             return Errors.Coverage.SlotSourceChanged;
-        if (!source.Available || await ClosureStore.AccountClosedAsync(db, account, ct)) return Errors.Coverage.SlotUnavailable;
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT pg_advisory_xact_lock(hashtextextended('g'||{command.ShopId}::text,0))
-            """, ct);
-        var eligible = await db.Database.SqlQuery<bool>($"""
-            SELECT public.slot_shop_eligible({account},{command.ShopId},{now},{source.AccessEndsAt}) AS "Value"
-            """).SingleAsync(ct);
-        if (!eligible) return Errors.Coverage.SlotShopIneligible;
+        if (!source.Available
+                || await ClosureStore.AccountClosedAsync(db, account, ct))
+            return Errors.Coverage.SlotUnavailable;
+        // Raw SQL reason: PostgreSQL advisory locking preserves the existing key, lock mode and transaction or session lifetime.
+        await db.Database.ExecuteSqlAsync(
+                $"""
+                            SELECT pg_advisory_xact_lock(hashtextextended('g'||{command.ShopId}::text,0))
+                            """,
+                ct);
+        var eligible = await db.SlotShopEligible(account, command.ShopId, now, source.AccessEndsAt)
+            .AsNoTracking()
+            .Select(persistedRow => (bool)persistedRow.Value!)
+            .SingleAsync(ct);
+        if (!eligible)
+            return Errors.Coverage.SlotShopIneligible;
         var id = Guid.NewGuid();
         await ExpireStalePendingAsync(account, command.ShopId, now, ct);
-        var inserted = await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.coverage_slot_assignments(assignment_id,account_id,term_id,order_id,shop_id,shop_name,
-                affiliation_request_id,requester_id,requester_revision,operation_key,capacity,member_allowance,
-                cancellation_revision,coverage_ends_at,created_at,expires_at,state)
-            SELECT {id},a.account_id,{term},{source.OrderId},a.shop_id,a.shop_name,a.request_id,{actor},m.revision,
-                {command.OperationKey},{source.Capacity},{source.Members},{source.CancellationRevision},
-                {source.EndsAt},{now},least({source.EndsAt},{now.AddDays(7)}),'AwaitingConsent'
-            FROM public.current_shop_affiliations a JOIN public.billing_account_members m USING(account_id)
-            WHERE a.account_id={account} AND a.shop_id={command.ShopId} AND m.merchant_user_id={actor} AND m.status=1
-            ON CONFLICT DO NOTHING
-            """, ct);
-        return inserted == 1 ? await Rows(account, now).SingleAsync(r => r.AssignmentId == id, ct) : Errors.Coverage.SlotShopBusy;
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
+        var inserted = await db.Database.ExecuteSqlAsync(
+                $"""
+                            INSERT INTO public.coverage_slot_assignments(assignment_id,account_id,term_id,order_id,shop_id,shop_name,
+                                affiliation_request_id,requester_id,requester_revision,operation_key,capacity,member_allowance,
+                                cancellation_revision,coverage_ends_at,created_at,expires_at,state)
+                            SELECT {id},a.account_id,{term},{source.OrderId},a.shop_id,a.shop_name,a.request_id,{actor},m.revision,
+                                {command.OperationKey},{source.Capacity},{source.Members},{source.CancellationRevision},
+                                {source.EndsAt},{now},least({source.EndsAt},{now.AddDays(7)}),'AwaitingConsent'
+                            FROM public.current_shop_affiliations a JOIN public.billing_account_members m USING(account_id)
+                            WHERE a.account_id={account} AND a.shop_id={command.ShopId} AND m.merchant_user_id={actor} AND m.status=1
+                            ON CONFLICT DO NOTHING
+                            """,
+                ct);
+        return inserted == 1 ? await Rows(account, now)
+            .SingleAsync(r => r.AssignmentId == id, ct) : Errors.Coverage.SlotShopBusy;
     }
 
     public async Task<ErrorOr<CoverageSlotTermV1>> ReadAsync(Guid account, Guid term, int page, CancellationToken ct)
@@ -60,6 +80,7 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
         var now = Now;
         var source = await SourceAsync(account, term, now, ct);
         if (source is null) return Errors.Coverage.SlotNotFound;
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var shops = await db.Database.SqlQuery<SlotShopV1>($"""
             SELECT shop_id,shop_name FROM public.current_shop_affiliations a WHERE account_id={account}
                 AND public.slot_shop_eligible({account},shop_id,{now},{source.AccessEndsAt})
@@ -82,16 +103,23 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
         CancellationToken ct) =>
         await ByKeyAsync(account, actor, key, ct) is { } row && row.TermId == term ? row : Errors.Coverage.SlotNotFound;
 
-    public async Task<ErrorOr<CoverageSlotAssignmentV1>> OwnerAsync(Guid account, Guid shop, Guid assignment, CancellationToken ct)
+    public async Task<ErrorOr<CoverageSlotAssignmentV1>> OwnerAsync(
+        Guid account,
+        Guid shop,
+        Guid assignment,
+        CancellationToken ct)
     {
         await db.SetLocalConfigsAsync(
-            [("app.affiliation_shop_id", shop.ToString("D")),
-                ("app.slot_assignment_id", assignment.ToString("D"))],
-            ct);
-        return await Rows(account, Now).SingleOrDefaultAsync(r => r.ShopId == shop && r.AssignmentId == assignment, ct)
-            is { } row ? row : Errors.Coverage.SlotNotFound;
+                [
+                (LicensingSessionSetting.AffiliationShopId, shop.ToString("D")),
+                (LicensingSessionSetting.SlotAssignmentId, assignment.ToString("D"))],
+                ct);
+        return await Rows(account, Now)
+            .SingleOrDefaultAsync(r => r.ShopId == shop
+                && r.AssignmentId == assignment, ct) is { } row ? row : Errors.Coverage.SlotNotFound;
     }
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private Task<int> ExpireStalePendingAsync(Guid account, Guid shop, DateTimeOffset now, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"""
             UPDATE public.coverage_slot_assignments a SET state='Expired'
@@ -102,13 +130,19 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
 
     private async Task<CoverageSlotAssignmentV1?> ByKeyAsync(Guid account, Guid actor, Guid key, CancellationToken ct)
     {
-        var id = await db.Database.SqlQuery<Guid>($"""
-            SELECT assignment_id AS "Value" FROM public.coverage_slot_assignments
-            WHERE account_id={account} AND requester_id={actor} AND operation_key={key}
-            """).SingleOrDefaultAsync(ct);
-        return id == Guid.Empty ? null : await Rows(account, Now).SingleAsync(r => r.AssignmentId == id, ct);
+        var id = await db.Set<CoverageSlotAssignmentRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => ((persistedRow.AccountId == account
+                && persistedRow.RequesterId == actor)
+                && persistedRow.OperationKey == key))
+            .Select(persistedRow => persistedRow.AssignmentId)
+            .SingleOrDefaultAsync(ct);
+        return id == Guid.Empty ? null : await Rows(account, Now)
+            .SingleAsync(r => r.AssignmentId == id, ct);
     }
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private IQueryable<CoverageSlotAssignmentV1> Rows(Guid account, DateTimeOffset now) =>
         db.Database.SqlQuery<CoverageSlotAssignmentV1>($"""
             SELECT a.assignment_id,a.account_id,a.term_id,a.shop_id,a.affiliation_request_id,a.shop_name,a.capacity,
@@ -119,6 +153,7 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
             WHERE a.account_id={account}
             """);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     internal Task<Source?> SourceAsync(Guid account, Guid term, DateTimeOffset now, CancellationToken ct) =>
         db.Database.SqlQuery<Source>($"""
             SELECT f.order_id,ep.paid_through AS ends_at,

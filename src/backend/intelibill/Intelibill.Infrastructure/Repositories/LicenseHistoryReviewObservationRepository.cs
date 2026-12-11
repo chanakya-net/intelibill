@@ -22,6 +22,7 @@ internal sealed class LicenseHistoryReviewObservationRepository(ApplicationDbCon
             return true;
         }
 
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var inserted = await context.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO public.license_history_review_observations

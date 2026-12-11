@@ -43,7 +43,8 @@ internal sealed class PublishedCatalogueReader(LicensingDbContext db) : IPublish
     private IQueryable<PublishedCatalogueOffer> Offers(bool developmentFixture) =>
         db.Set<PublishedCatalogueOffer>().AsNoTracking().Where(offer => offer.DevelopmentFixture == developmentFixture);
 
-    private Task<int> EnterReadAsync(Guid replayId, CancellationToken token) => db
-        .SetLocalConfigAsync("app.catalogue_public_read", replayId
-        .ToString("D"), token);
+    private Task<int> EnterReadAsync(
+        Guid replayId,
+        CancellationToken token) =>
+        db.SetLocalConfigAsync(LicensingSessionSetting.CataloguePublicRead, replayId.ToString("D"), token);
 }

@@ -21,18 +21,16 @@ internal sealed class OfflineSubmissionRepository(ApplicationDbContext context, 
     {
         if (!Context.Database.IsNpgsql())
             return RowLockOutcome.Acquired;
-
-        var transaction = Context.Database.CurrentTransaction
-            ?? throw new InvalidOperationException("The device intake lock must be taken inside a transaction.");
-
+        var transaction = Context.Database.CurrentTransaction ?? throw new InvalidOperationException("The device intake lock must be taken inside a transaction.");
         var lockKey = ComputeDeviceLockKey(shopId, deviceId);
         await transaction.CreateSavepointAsync(IntakeLockSavepoint, cancellationToken);
         try
         {
-            var previousTimeout = await Context.Database
-                .SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"")
-                .SingleAsync(cancellationToken);
-            await Context.SetLocalConfigAsync("lock_timeout", DatabaseLockTimeouts.Value(Context, LockWait.Standard), cancellationToken);
+            var previousTimeout = await Context.ReadLockTimeoutAsync(cancellationToken);
+            await Context.SetLocalConfigAsync(
+                    "lock_timeout",
+                    DatabaseLockTimeouts.Value(Context, LockWait.Standard),
+                    cancellationToken);
             await Context.AcquireAdvisoryXactLockAsync(lockKey, cancellationToken);
             await Context.SetLocalConfigAsync("lock_timeout", previousTimeout, cancellationToken);
             await transaction.ReleaseSavepointAsync(IntakeLockSavepoint, CancellationToken.None);
@@ -63,6 +61,7 @@ internal sealed class OfflineSubmissionRepository(ApplicationDbContext context, 
     public async Task<OfflineSubmission> RecordAsync(OfflineSubmission candidate, CancellationToken cancellationToken)
     {
         // Runs in whatever transaction is open (or autocommits): an identical resend keeps the first row.
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         await Context.Database.ExecuteSqlAsync(
             $"""
             WITH receipt AS (SELECT CAST({candidate.PayloadJson} AS jsonb) AS payload),

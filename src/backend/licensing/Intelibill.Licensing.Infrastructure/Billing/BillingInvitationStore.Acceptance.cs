@@ -1,3 +1,5 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
+using Intelibill.Shared.Web.Persistence;
 using System.Security.Cryptography;
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
@@ -43,68 +45,107 @@ internal sealed partial class BillingInvitationStore
         return await GrantManagerAsync(invitationId, row, scope.ActorId, requestId, now, request.DisplayName, ct);
     }
 
-    private async Task<PendingRow?> AuthorizeInviteeAsync(IBillingDelegationScope scope, Guid invitationId,
-        CancellationToken ct)
+    private async Task<PendingRow?> AuthorizeInviteeAsync(IBillingDelegationScope scope, Guid invitationId, CancellationToken ct)
     {
         var row = await FindPendingAsync(invitationId, scope.ActorId, ct);
-        if (row is null || !row.IsPendingAt(Now()))
+        if (row is null
+                || !row.IsPendingAt(Now()))
             return null;
-
         await scope.UseAccountAsync(row.AccountId, ct);
         await BillingAccountLock.TakeAsync(db, row.AccountId, ct);
-        var current = await db.Database.SqlQuery<bool>($"""
-            SELECT public.billing_inviter_is_current({invitationId}) AS "Value"
-            """).SingleAsync(ct);
+        var current = await db.BillingInviterIsCurrent(invitationId)
+            .AsNoTracking()
+            .Select(persistedRow => (bool)persistedRow.Value!)
+            .SingleAsync(ct);
         return current ? row : null;
     }
 
-    private async Task<PendingRow?> FindPendingAsync(Guid invitationId, Guid actorId, CancellationToken ct) =>
-        await db.Database.SqlQuery<PendingRow>($"""
-            SELECT account_id, revision, proof_hash, sealed_proof, created_at, expires_at
-            FROM public.billing_account_invitations
-            WHERE id = {invitationId} AND invited_actor_id = {actorId} AND revision = 1
-            """).SingleOrDefaultAsync(ct);
+    private async Task<PendingRow?> FindPendingAsync(
+        Guid invitationId,
+        Guid actorId,
+        CancellationToken ct) =>
+        await db.Set<BillingAccountInvitationRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => ((persistedRow.Id == invitationId
+            && persistedRow.InvitedActorId == actorId)
+            && persistedRow.Revision == 1))
+        .Select(
+            persistedRow => new PendingRow(
+            persistedRow.AccountId,
+            (int)persistedRow.Revision,
+            persistedRow.ProofHash,
+            persistedRow.SealedProof,
+            persistedRow.CreatedAt,
+            persistedRow.ExpiresAt))
+        .SingleOrDefaultAsync(ct);
 
     private async Task<PendingRow?> LockPendingAsync(Guid invitationId, Guid actorId, CancellationToken ct)
     {
-        var rows = await db.Database.SqlQuery<PendingRow>($"""
-            SELECT account_id, revision, proof_hash, sealed_proof, created_at, expires_at
-            FROM public.billing_account_invitations
-            WHERE id = {invitationId} AND invited_actor_id = {actorId} AND revision = 1
-            FOR UPDATE
-            """).ToListAsync(ct);
+        var rows = await db.Set<BillingAccountInvitationRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => ((persistedRow.Id == invitationId
+                && persistedRow.InvitedActorId == actorId)
+                && persistedRow.Revision == 1))
+            .ForUpdate()
+            .Select(
+                persistedRow => new PendingRow(
+                persistedRow.AccountId,
+                (int)persistedRow.Revision,
+                persistedRow.ProofHash,
+                persistedRow.SealedProof,
+                persistedRow.CreatedAt,
+                persistedRow.ExpiresAt))
+            .ToListAsync(ct);
         return rows.SingleOrDefault();
     }
 
-    private async Task<ErrorOr<BillingAccountV1>> GrantManagerAsync(Guid invitationId, PendingRow row,
-        Guid actor, Guid requestId, DateTimeOffset now, string? displayName, CancellationToken ct)
+    private async Task<ErrorOr<BillingAccountV1>> GrantManagerAsync(
+        Guid invitationId,
+        PendingRow row,
+        Guid actor,
+        Guid requestId,
+        DateTimeOffset now,
+        string? displayName,
+        CancellationToken ct)
     {
         var member = Guid.CreateVersion7(now);
-        var changed = await db.Database.ExecuteSqlAsync($"""
-            UPDATE public.billing_account_invitations SET revision = 2, accepted_at = {now},
-                accepted_member_id = {member}, sealed_proof = NULL WHERE id = {invitationId} AND revision = {row.Revision}
-            """, ct);
+        var changed = await db.Set<BillingAccountInvitationRecord>()
+            .Where(
+                persistedRow => (persistedRow.Id == invitationId
+                && persistedRow.Revision == row.Revision))
+            .ExecuteUpdateAsync(
+                setters => setters
+            .SetProperty(persistedRow => persistedRow.Revision, 2)
+            .SetProperty(persistedRow => persistedRow.AcceptedAt, now)
+            .SetProperty(persistedRow => persistedRow.AcceptedMemberId, member)
+            .SetProperty(persistedRow => persistedRow.SealedProof, (string?)null),
+                ct);
         if (changed != 1)
             return Errors.Billing.InvitationUnavailable;
-
-        var created = await ReferenceInsert.RunAsync(db, "billing_account_members", () => db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.billing_account_members
-                (id, account_id, merchant_user_id, role, status, revision, created_at)
-            VALUES ({member}, {row.AccountId}, {actor}, 2, 1, 1, {now})
-            ON CONFLICT (account_id, merchant_user_id) WHERE status = 1 DO NOTHING
-            """, ct), ct);
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
+        var created = await ReferenceInsert.RunAsync(
+                db,
+                "billing_account_members",
+                () => db.Database.ExecuteSqlAsync(
+                $"""
+                            INSERT INTO public.billing_account_members
+                                (id, account_id, merchant_user_id, role, status, revision, created_at)
+                            VALUES ({member}, {row.AccountId}, {actor}, 2, 1, 1, {now})
+                            ON CONFLICT (account_id, merchant_user_id) WHERE status = 1 DO NOTHING
+                            """,
+                ct),
+                ct);
         if (created != 1)
             return Errors.Billing.InvitationUnavailable;
-
         if (displayName is not null)
             await SaveDisplayNameAsync(row.AccountId, member, displayName, ct);
-
         await AuditAsync(invitationId, row.AccountId, actor, requestId, now, "Accepted", 2, member, ct);
         await BillingChangeVersions.AccountAsync(db, row.AccountId, ct);
         await BillingChangeVersions.ActorAsync(db, actor, ct);
         var account = await accounts.FindAsync(row.AccountId, actor, ct);
-        return account is null ? Errors.Billing.DelegationUnavailable
-            : new BillingAccountV1(
+        return account is null ? Errors.Billing.DelegationUnavailable : new BillingAccountV1(
                 row.AccountId,
                 account.Name,
                 MerchantBillingDelegationV1.ManagerRole,

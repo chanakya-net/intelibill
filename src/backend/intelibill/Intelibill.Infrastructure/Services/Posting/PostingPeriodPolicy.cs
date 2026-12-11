@@ -41,22 +41,6 @@ internal sealed partial class PostingPeriodPolicy(
 {
     private const int MaxCarryForwardLockPasses = 4;
 
-    private sealed class PeriodRow
-    {
-        public Guid Id { get; set; }
-
-        public int State { get; set; }
-    }
-
-    private sealed class FiledPeriodRow
-    {
-        public int ReturnType { get; set; }
-
-        public DateOnly PeriodStart { get; set; }
-
-        public DateOnly PeriodEnd { get; set; }
-    }
-
     public async Task<ErrorOr<IReadOnlyList<PostingPeriodLease>>> AuthorizeForWriteAsync(
         Guid shopId,
         IReadOnlyCollection<DateOnly> businessDates,
@@ -276,14 +260,22 @@ internal sealed partial class PostingPeriodPolicy(
             try
             {
                 await periods.EnsureExistsAsync(shopId, start, end, cancellationToken);
-                row = (await context.Database
-                    .SqlQuery<PeriodRow>($"""
-                        SELECT id AS "Id", state AS "State" FROM posting_periods
-                        WHERE shop_id = {shopId} AND start_date = {start}
-                        FOR SHARE
-                        """)
-                    .ToListAsync(cancellationToken))
-                    .SingleOrDefault();
+                row = (await (
+                    from persistedRow235 in context.Set<Intelibill.Domain.Entities.PostingPeriod>()
+                    .AsNoTracking()
+                    where ((persistedRow235.ShopId == shopId)
+                        && (persistedRow235.StartDate == start))
+                    select new PeriodRow
+                    {
+
+                        Id = persistedRow235.Id,
+                        State = (int)persistedRow235.State
+
+                    }
+
+                )
+                    .ForShare()
+                    .ToListAsync(cancellationToken)).SingleOrDefault();
             }
             catch (Exception ex) when (IsLockTimeout(ex))
             {
@@ -295,14 +287,26 @@ internal sealed partial class PostingPeriodPolicy(
         else
         {
             await periods.EnsureExistsAsync(shopId, start, end, cancellationToken);
-            var tracked = context.PostingPeriods.Local.FirstOrDefault(p => p.ShopId == shopId && p.StartDate == start);
-            row = tracked is not null
-                ? new PeriodRow { Id = tracked.Id, State = (int)tracked.State }
-                : await context.PostingPeriods
-                    .AsNoTracking()
-                    .Where(p => p.ShopId == shopId && p.StartDate == start)
-                    .Select(p => new PeriodRow { Id = p.Id, State = (int)p.State })
-                    .SingleOrDefaultAsync(cancellationToken);
+            var tracked = context.PostingPeriods.Local.FirstOrDefault(p => p.ShopId == shopId
+                    && p.StartDate == start);
+            row = tracked is not null ? new PeriodRow
+            {
+
+                Id = tracked.Id,
+                State = (int)tracked.State
+
+            }
+
+            : await context.PostingPeriods
+                .AsNoTracking()
+                .Where(p => p.ShopId == shopId
+                    && p.StartDate == start)
+                .Select(p => new PeriodRow
+                {
+                    Id = p.Id,
+                    State = (int)p.State
+                })
+                .SingleOrDefaultAsync(cancellationToken);
         }
 
         if (row is null)
@@ -310,9 +314,7 @@ internal sealed partial class PostingPeriodPolicy(
             throw new InvalidOperationException("The posting period row was not visible after it was ensured.");
         }
 
-        return (PostingPeriodState)row.State == PostingPeriodState.Closed
-            ? Errors.PostingPeriod.Closed(start)
-            : row.Id;
+        return (PostingPeriodState)row.State == PostingPeriodState.Closed ? Errors.PostingPeriod.Closed(start) : row.Id;
     }
 
     private async Task<ErrorOr<IReadOnlyList<GstReportingResolver.FiledReturnPeriodSummary>>> LockFiledGstPeriodsForShareAsync(
@@ -323,8 +325,7 @@ internal sealed partial class PostingPeriodPolicy(
     {
         if (!context.Database.IsNpgsql())
         {
-            return (await gstResolver.ReadFiledPeriodsUntrackedAsync(shopId, gstin, fromMonthStart, cancellationToken))
-                .ToList();
+            return (await gstResolver.ReadFiledPeriodsUntrackedAsync(shopId, gstin, fromMonthStart, cancellationToken)).ToList();
         }
 
         var previousTimeout = await ReadLockTimeoutAsync(cancellationToken);
@@ -332,17 +333,25 @@ internal sealed partial class PostingPeriodPolicy(
         List<FiledPeriodRow> rows;
         try
         {
-            rows = await context.Database
-                .SqlQuery<FiledPeriodRow>($"""
-                    SELECT return_type, period_start, period_end
-                    FROM gst_return_periods
-                    WHERE shop_id = {shopId}
-                        AND gstin = {gstin}
-                        AND status = {(int)GstReturnStatus.Filed}
-                        AND period_end >= {fromMonthStart}
-                    ORDER BY period_start, return_type
-                    FOR SHARE
-                    """)
+            rows = await (
+                from persistedRow236 in context.Set<Intelibill.Domain.Entities.GstReturnPeriod>()
+                .AsNoTracking()
+                where ((((persistedRow236.ShopId == shopId)
+                    && (persistedRow236.Gstin == gstin))
+                    && (persistedRow236.Status == (Intelibill.Domain.Enums.GstReturnStatus)((int)GstReturnStatus.Filed)))
+                    && (persistedRow236.PeriodEnd >= fromMonthStart))
+                orderby persistedRow236.PeriodStart, persistedRow236.ReturnType
+                select new FiledPeriodRow
+                {
+
+                    ReturnType = (int)persistedRow236.ReturnType,
+                    PeriodStart = persistedRow236.PeriodStart,
+                    PeriodEnd = persistedRow236.PeriodEnd
+
+                }
+
+            )
+                .ForShare()
                 .ToListAsync(cancellationToken);
         }
         catch (Exception ex) when (IsLockTimeout(ex))
@@ -352,11 +361,8 @@ internal sealed partial class PostingPeriodPolicy(
 
         await RestoreLockTimeoutAsync(previousTimeout, cancellationToken);
         return rows
-            .Select(r => new GstReportingResolver.FiledReturnPeriodSummary(
-                (GstReturnType)r.ReturnType,
-                r.PeriodStart,
-                r.PeriodEnd))
-            .ToList();
+            .Select(
+                r => new GstReportingResolver.FiledReturnPeriodSummary((GstReturnType)r.ReturnType, r.PeriodStart, r.PeriodEnd)).ToList();
     }
 
     private void RequireTransactionIfNpgsql()
@@ -370,10 +376,8 @@ internal sealed partial class PostingPeriodPolicy(
         }
     }
 
-    private async Task<string> ReadLockTimeoutAsync(CancellationToken cancellationToken) =>
-        (await context.Database
-            .SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"")
-            .ToListAsync(cancellationToken)).Single();
+    private async Task<string> ReadLockTimeoutAsync(
+        CancellationToken cancellationToken) => await context.ReadLockTimeoutAsync(cancellationToken);
 
     private Task<int> RestoreLockTimeoutAsync(string previousTimeout, CancellationToken cancellationToken) =>
         context.SetLocalConfigAsync("lock_timeout", previousTimeout, cancellationToken);

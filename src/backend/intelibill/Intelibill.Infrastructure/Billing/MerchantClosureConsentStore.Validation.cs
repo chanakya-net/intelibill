@@ -152,6 +152,7 @@ internal sealed partial class MerchantClosureConsentStore
     private async Task<bool> ConsumeValidationAsync(VerifiedServiceAssertion proof, CancellationToken ct)
     {
         await db.SetLocalConfigAsync("app.entitlement_replay_id", proof.ReplayId.ToString("D"), ct);
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         return await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.entitlement_request_uses (replay_id, expires_at) VALUES ({proof.ReplayId}, {proof.ExpiresAt})
             ON CONFLICT DO NOTHING

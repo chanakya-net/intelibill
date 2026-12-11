@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using System.Security.Cryptography;
 using System.Text.Json;
 using ErrorOr;
@@ -20,7 +21,9 @@ internal sealed class BillingMemberRemovalStore(LicensingDbContext db, TimeProvi
 
         var hash = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
-            command.MemberId, command.ExpectedVersion, command.Reason,
+            command.MemberId,
+            command.ExpectedVersion,
+            command.Reason,
         }));
         var previous = await FindReceiptAsync(command, ct);
         var now = BillingAccountRules.StorageInstant(clock.GetUtcNow());
@@ -39,30 +42,57 @@ internal sealed class BillingMemberRemovalStore(LicensingDbContext db, TimeProvi
         return await ApplyAsync(command, hash, now, ct);
     }
 
-    private Task<TargetRow?> LockTargetAsync(BillingMemberRemoval command, CancellationToken ct) =>
-        db.Database.SqlQuery<TargetRow>($"""
-            SELECT role, status, revision FROM public.lock_billing_removal_target({command.MemberId})
-            """).SingleOrDefaultAsync(ct);
+    private Task<TargetRow?> LockTargetAsync(
+        BillingMemberRemoval command,
+        CancellationToken ct) =>
+        db.LockBillingRemovalTarget(command.MemberId)
+        .AsNoTracking()
+        .Select(
+            persistedRow => new TargetRow(
+            (int)persistedRow.Role!,
+            (int)persistedRow.Status!,
+            (int)persistedRow.Revision!))
+        .SingleOrDefaultAsync(ct);
 
-    private Task<ReceiptRow?> FindReceiptAsync(BillingMemberRemoval command, CancellationToken ct) =>
-        db.Database.SqlQuery<ReceiptRow>($"""
-            SELECT request_hash, after_revision, removed_at FROM public.billing_member_removals
-            WHERE account_id = {command.AccountId} AND actor_id = {command.ActorId}
-                AND operation_key = {command.OperationKey}
-            """).SingleOrDefaultAsync(ct);
+    private Task<ReceiptRow?> FindReceiptAsync(
+        BillingMemberRemoval command,
+        CancellationToken ct) =>
+        db.Set<BillingMemberRemovalRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => ((persistedRow.AccountId == command.AccountId
+            && persistedRow.ActorId == command.ActorId)
+            && persistedRow.OperationKey == command.OperationKey))
+        .Select(
+            persistedRow => new ReceiptRow(
+            persistedRow.RequestHash,
+            (int)persistedRow.AfterRevision,
+            persistedRow.RemovedAt))
+        .SingleOrDefaultAsync(ct);
 
-    private async Task<ErrorOr<BillingManagerRemovalV1>> ApplyAsync(BillingMemberRemoval command, byte[] hash,
-        DateTimeOffset now, CancellationToken ct)
+    private async Task<ErrorOr<BillingManagerRemovalV1>> ApplyAsync(
+        BillingMemberRemoval command,
+        byte[] hash,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
-        var applied = await db.Database.SqlQuery<bool>($"""
-            SELECT public.remove_billing_manager({command.MemberId}, {command.ExpectedVersion},
-                {command.OperationKey}, {command.RequestId}, {hash}, {command.Reason}, {now}) AS "Value"
-            """).SingleAsync(ct);
+        var applied = await db.RemoveBillingManager(
+                command.MemberId,
+                command.ExpectedVersion,
+                command.OperationKey,
+                command.RequestId,
+                hash,
+                command.Reason,
+                now)
+            .AsNoTracking()
+            .Select(persistedRow => (bool)persistedRow.Value!)
+            .SingleAsync(ct);
         if (!applied)
             return Errors.Billing.MemberVersionConflict;
-        var removedActor = await db.Database.SqlQuery<Guid?>($"""
-            SELECT public.billing_removed_member_actor({command.OperationKey}) AS "Value"
-            """).SingleAsync(ct);
+        var removedActor = await db.BillingRemovedMemberActor(command.OperationKey)
+            .AsNoTracking()
+            .Select(persistedRow => (Guid?)persistedRow.Value)
+            .SingleAsync(ct);
         if (removedActor is not { } actor)
             return Errors.Billing.DelegationUnavailable;
         await BillingChangeVersions.AccountAsync(db, command.AccountId, ct);

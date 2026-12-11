@@ -104,11 +104,11 @@ public sealed partial class AuditSourceGuardTests
             "NotAudited: Licensing shop_registrations seed row.",
         ["Intelibill.Infrastructure/Licensing/CoverageExceptionActivationGate.cs::RecordAsync"] =
             "NotAudited: Licensing coverage exception activation receipt.",
-        ["Intelibill.Infrastructure/Licensing/EntitlementProjectionStore.cs::ConsumeAsync"] =
+        ["Intelibill.Infrastructure/Licensing/EntitlementProjectionStore.Inbox.cs::ConsumeAsync"] =
             "NotAudited: Signed request replay-protection cache.",
         ["Intelibill.Infrastructure/Licensing/EntitlementProjectionStore.cs::ReplayPriorAsync"] =
             "NotAudited: Licensing entitlement_outbox retry scheduling.",
-        ["Intelibill.Infrastructure/Licensing/EntitlementProjectionStore.cs::ReserveInboxAsync"] =
+        ["Intelibill.Infrastructure/Licensing/EntitlementProjectionStore.Inbox.cs::ReserveInboxAsync"] =
             "NotAudited: Licensing entitlement_snapshot_inbox idempotency receipt.",
         ["Intelibill.Infrastructure/Licensing/MerchantCapacityReservationStore.cs::DecideAsync"] =
             "NotAudited: Licensing capacity reservation receipts and applied_shop_capacity projection.",
@@ -144,11 +144,7 @@ public sealed partial class AuditSourceGuardTests
             "NotAudited: Licensing shop_registration_outbox delivery outcome.",
         ["Intelibill.Infrastructure/Licensing/SlotActivationGate.cs::RecordAsync"] =
             "NotAudited: Licensing coverage slot activation receipt.",
-        ["Intelibill.Infrastructure/Billing/CoverageExceptionConsentStore.cs::SaveAsync"] =
-            "NotAudited: Billing consent idempotency receipt.",
         ["Intelibill.Infrastructure/Billing/CoverageSlotConsentStore.cs::SaveAsync"] =
-            "NotAudited: Billing consent idempotency receipt.",
-        ["Intelibill.Infrastructure/Billing/CoverageTransferShopConsentStore.cs::SaveAsync"] =
             "NotAudited: Billing consent idempotency receipt.",
         ["Intelibill.Infrastructure/Billing/MerchantClosureConsentStore.Confirm.cs::InsertConsentAsync"] =
             "NotAudited: Billing closure consent idempotency receipt.",
@@ -156,12 +152,8 @@ public sealed partial class AuditSourceGuardTests
             "NotAudited: Signed request replay-protection cache.",
         ["Intelibill.Infrastructure/Billing/ReplacementConsentStore.cs::SaveAsync"] =
             "NotAudited: Billing replacement consent idempotency receipt.",
-        ["Intelibill.Infrastructure/Billing/ShopAffiliationConsentStore.cs::RecordAsync"] =
-            "NotAudited: Billing affiliation consent idempotency receipt.",
         ["Intelibill.Infrastructure/Billing/ShopAffiliationDelivery.cs::DeliverAsync"] =
             "NotAudited: Billing affiliation delivery receipt.",
-        ["Intelibill.Infrastructure/Billing/TrialActivationConsentStore.cs::RecordAsync"] =
-            "NotAudited: Billing trial activation consent receipt.",
         ["Intelibill.Infrastructure/Billing/TrialActivationDelivery.cs::TryDeliverAsync"] =
             "NotAudited: Billing trial activation delivery receipt.",
     };

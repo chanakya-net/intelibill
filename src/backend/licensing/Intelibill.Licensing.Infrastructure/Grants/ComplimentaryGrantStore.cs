@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Entitlements;
@@ -62,9 +63,14 @@ internal sealed partial class ComplimentaryGrantStore(
         return (actors.SingleOrDefault(), session);
     }
 
-    public Task EnterAsync(Guid adminId, Guid account, CancellationToken ct) => db.SetLocalConfigsAsync(
-            [("app.grant_admin_id", adminId.ToString("D")),
-                ("app.billing_account_id", account.ToString("D"))],
+    public Task EnterAsync(
+        Guid adminId,
+        Guid account,
+        CancellationToken ct) =>
+        db.SetLocalConfigsAsync(
+            [
+            (LicensingSessionSetting.GrantAdminId, adminId.ToString("D")),
+            (LicensingSessionSetting.BillingAccountId, account.ToString("D"))],
             ct);
 
     public Task LockAccountAsync(Guid account, CancellationToken ct) => BillingAccountLock.TakeAsync(db, account, ct);
@@ -72,6 +78,7 @@ internal sealed partial class ComplimentaryGrantStore(
     public async Task LockShopsAsync(IEnumerable<Guid> shops, CancellationToken ct)
     {
         foreach (var shop in shops.Distinct().Order())
+            // Raw SQL reason: PostgreSQL advisory locking preserves the existing key, lock mode and transaction or session lifetime.
             await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended('g' || {shop}::text, 0))", ct);
     }
 
@@ -80,6 +87,7 @@ internal sealed partial class ComplimentaryGrantStore(
     {
         Guid[] ids = [.. shops.Select(shop => shop.ShopId)];
         Guid[] requests = [.. shops.Select(shop => shop.AffiliationRequestId)];
+        // Raw SQL reason: Multi-array UNNEST binds corresponding rows in one atomic statement without widening the existing snapshot.
         return await db.Database.SqlQuery<GrantShopCoverage>($"""
             SELECT s.shop_id,
                 EXISTS (SELECT FROM public.current_shop_affiliations a WHERE a.account_id = {account}
@@ -96,17 +104,31 @@ internal sealed partial class ComplimentaryGrantStore(
             """).ToListAsync(ct);
     }
 
-    public async Task<long> ReadRevisionAsync(Guid account, CancellationToken ct) =>
-        await db.Database.SqlQuery<long?>($"""
-            SELECT revision AS "Value" FROM public.complimentary_grant_scopes WHERE account_id = {account}
-            """).SingleOrDefaultAsync(ct) ?? 0;
+    public async Task<long> ReadRevisionAsync(
+        Guid account,
+        CancellationToken ct) =>
+        await db.Set<ComplimentaryGrantScopeRecord>()
+        .AsNoTracking()
+        .Where(persistedRow => persistedRow.AccountId == account)
+        .Select(persistedRow => (long?)persistedRow.Revision)
+        .SingleOrDefaultAsync(ct) ?? 0;
 
     public async Task<IReadOnlyList<GrantShopSource>> ReadShopsAsync(Guid account, Guid[] shops, CancellationToken ct) =>
-        await db.Database.SqlQuery<GrantShopSource>($"""
-            SELECT shop_id, shop_name, request_id AS affiliation_request_id FROM public.current_shop_affiliations
-            WHERE account_id = {account} AND shop_id = ANY({shops}) ORDER BY shop_id
-            """).ToListAsync(ct);
+        await (
+        from persistedRow93 in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.CurrentShopAffiliationsView>()
+        .AsNoTracking()
+        where ((persistedRow93.AccountId != null
+            && persistedRow93.AccountId == account)
+            && (persistedRow93.ShopId != null
+            && (shops).Contains((System.Guid)persistedRow93.ShopId!)))
+        orderby persistedRow93.ShopId
+        select new GrantShopSource(
+            (Guid)persistedRow93.ShopId!,
+            persistedRow93.ShopName!,
+            (Guid)persistedRow93.RequestId!))
+        .ToListAsync(ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     public Task<Guid?> ReadPaidTermAsync(Guid account, Guid order, Guid[] shops, CancellationToken ct) =>
         db.Database.SqlQuery<Guid?>($"""
             SELECT f.term_id AS "Value" FROM public.payment_fulfilments f
@@ -116,31 +138,87 @@ internal sealed partial class ComplimentaryGrantStore(
                 WHERE p.account_id = f.account_id AND p.order_id = f.order_id AND p.shop_id = ANY({shops}))
             """).SingleOrDefaultAsync(ct);
 
-    public async Task<IReadOnlyList<GrantWindow>> ReadWindowsAsync(Guid account, Guid[] shops, CancellationToken ct) =>
-        await db.Database.SqlQuery<GrantWindow>($"""
-            SELECT shop_id, grant_id, starts_at, ends_at FROM public.complimentary_grant_shops
-            WHERE account_id = {account} AND shop_id = ANY({shops}) ORDER BY shop_id, grant_id
-            """).ToListAsync(ct);
+    public async Task<IReadOnlyList<GrantWindow>> ReadWindowsAsync(
+        Guid account,
+        Guid[] shops,
+        CancellationToken ct) =>
+        await db.Set<ComplimentaryGrantShopRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => (persistedRow.AccountId == account
+            && shops.Contains(persistedRow.ShopId)))
+        .OrderBy(persistedRow => persistedRow.ShopId)
+        .ThenBy(persistedRow => persistedRow.GrantId)
+        .Select(
+            persistedRow => new GrantWindow(
+            persistedRow.ShopId,
+            persistedRow.GrantId,
+            persistedRow.StartsAt,
+            persistedRow.EndsAt))
+        .ToListAsync(ct);
 
     public async Task<StoredComplimentaryGrant?> ReadAsync(Guid account, Guid operationKey, CancellationToken ct)
     {
-        var rows = await db.Database.SqlQuery<ReceiptRow>($"""
-            SELECT g.grant_id, g.term_id, g.account_id, r.operation_key, r.admin_id, r.session_id, g.starts_at, g.ends_at,
-                g.member_allowance, r.reason, r.expected_version, r.source_hash, r.payload_digest, g.recorded_at, r.payment_order_id
-            FROM public.complimentary_grant_receipts r
-            JOIN public.complimentary_grants g ON g.grant_id = r.grant_id AND g.account_id = r.account_id
-            WHERE r.account_id = {account} AND r.operation_key = {operationKey}
-            """).ToListAsync(ct);
-        if (rows is not [var row]) return null;
-        var shops = await db.Database.SqlQuery<GrantShopSource>($"""
-            SELECT l.shop_id, a.shop_name, l.affiliation_request_id
-            FROM public.complimentary_grant_shops l JOIN public.current_shop_affiliations a ON a.request_id = l.affiliation_request_id
-            WHERE l.grant_id = {row.GrantId} ORDER BY l.shop_id
-            """).ToListAsync(ct);
-        var facts = new ComplimentaryGrantFacts([.. shops.Select(shop => shop.ShopId)], row.StartsAt.ToUniversalTime(),
-            row.EndsAt.ToUniversalTime(), row.MemberAllowance, row.Reason, row.PaymentOrderId);
-        return new StoredComplimentaryGrant(row.GrantId, row.TermId, row.AccountId, row.OperationKey, row.AdminId, row.SessionId,
-            facts, row.ExpectedVersion, row.SourceHash, row.PayloadDigest, row.RecordedAt.ToUniversalTime(), shops);
+        var rows = await (
+            from r in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.ComplimentaryGrantReceiptRecord>()
+            .AsNoTracking()
+            from g in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.ComplimentaryGrantRecord>()
+            .AsNoTracking()
+            .Where(g => ((g.GrantId == r.GrantId)
+                && (g.AccountId == r.AccountId)))
+            where ((r.AccountId == account)
+                && (r.OperationKey == operationKey))
+            select new ReceiptRow(
+                g.GrantId,
+                g.TermId,
+                g.AccountId,
+                r.OperationKey,
+                r.AdminId,
+                r.SessionId,
+                g.StartsAt,
+                g.EndsAt,
+                (int)g.MemberAllowance,
+                r.Reason,
+                (long)r.ExpectedVersion,
+                r.SourceHash,
+                r.PayloadDigest,
+                g.RecordedAt,
+                (Guid?)r.PaymentOrderId))
+            .ToListAsync(ct);
+        if (rows is not [var row])
+            return null;
+        var shops = await (
+            from l in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.ComplimentaryGrantShopRecord>()
+            .AsNoTracking()
+            from a in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.CurrentShopAffiliationsView>()
+            .AsNoTracking()
+            .Where(a => (a.RequestId != null
+                && a.RequestId == l.AffiliationRequestId))
+            where (l.GrantId == row.GrantId)
+            orderby l.ShopId
+            select new GrantShopSource(l.ShopId, a.ShopName!, l.AffiliationRequestId))
+            .ToListAsync(ct);
+        var facts = new ComplimentaryGrantFacts(
+                [..shops
+            .Select(shop => shop.ShopId)],
+                row.StartsAt.ToUniversalTime(),
+                row.EndsAt.ToUniversalTime(),
+                row.MemberAllowance,
+                row.Reason,
+                row.PaymentOrderId);
+        return new StoredComplimentaryGrant(
+                row.GrantId,
+                row.TermId,
+                row.AccountId,
+                row.OperationKey,
+                row.AdminId,
+                row.SessionId,
+                facts,
+                row.ExpectedVersion,
+                row.SourceHash,
+                row.PayloadDigest,
+                row.RecordedAt.ToUniversalTime(),
+                shops);
     }
 
     public async Task SaveAsync(StoredComplimentaryGrant grant, CancellationToken ct)
@@ -155,47 +233,76 @@ internal sealed partial class ComplimentaryGrantStore(
         var facts = grant.Facts;
         var version = grant.ExpectedVersion + 1;
         if (grant.ExpectedVersion == 0)
-            await db.Database.ExecuteSqlAsync(
-                $"INSERT INTO public.complimentary_grant_scopes (account_id, revision) VALUES ({grant.AccountId}, 1)", ct);
+        {
+            var statementRow = CreateComplimentaryGrantScopeRecordForSaveCore(grant);
+            await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
+            {
+                statementWrite.Add(statementRow);
+                await statementWrite.SaveChangesAsync(ct);
+            }
+        }
         else
-            await db.Database.ExecuteSqlAsync($"""
-                UPDATE public.complimentary_grant_scopes SET revision = {version}
-                WHERE account_id = {grant.AccountId} AND revision = {grant.ExpectedVersion}
-                """, ct);
-        await ReferenceInsert.RunAsync(db, "complimentary_grants", () => db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.complimentary_grants (grant_id, account_id, term_id, basis, starts_at, ends_at, coverage_mode,
-                shop_capacity, member_allowance, policy_version, granted_version, recorded_at)
-            VALUES ({grant.GrantId}, {grant.AccountId}, {grant.TermId}, 'Complimentary', {facts.StartsAt}, {facts.EndsAt},
-                {facts.CoverageMode}, {facts.ShopIds.Length}, {facts.MemberAllowance},
-                {Domain.Policies.ComplimentaryAccessPolicy.Version}, {version}, {grant.RecordedAt})
-            """, ct), ct);
-        await ReferenceInsert.RunAsync(db, "subscription_coverage_terms", () => db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.subscription_coverage_terms (term_id, account_id, mode, capacity, starts_at, ends_at)
-            VALUES ({grant.TermId}, {grant.AccountId}, {facts.CoverageMode}, {facts.ShopIds.Length}, {facts.StartsAt}, {facts.EndsAt})
-            """, ct), ct);
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.complimentary_grant_receipts (grant_id, account_id, operation_key, admin_id, session_id, reason,
-                payload_digest, source_hash, expected_version, recorded_at, payment_order_id)
-            VALUES ({grant.GrantId}, {grant.AccountId}, {grant.OperationKey}, {grant.AdminId}, {grant.SessionId}, {facts.Reason},
-                {grant.PayloadDigest}, {grant.SourceHash}, {grant.ExpectedVersion}, {grant.RecordedAt}, {facts.PaymentOrderId})
-            """, ct);
+            await db.Set<ComplimentaryGrantScopeRecord>()
+                .Where(
+                    persistedRow => (persistedRow.AccountId == grant.AccountId
+                    && persistedRow.Revision == grant.ExpectedVersion))
+                .ExecuteUpdateAsync(
+                    setters => setters
+                .SetProperty(persistedRow => persistedRow.Revision, version),
+                    ct);
+        await ReferenceInsert.RunAsync(
+                db,
+                "complimentary_grants",
+                async () =>
+        {
+            var statementRow = CreateComplimentaryGrantRecordForSaveCore(grant, facts, version);
+            await using var statementWrite = await db.CreateStatementWriteAsync(ct);
+            statementWrite.Add(statementRow);
+            return await statementWrite.SaveChangesAsync(ct);
+        },
+                ct);
+        await ReferenceInsert.RunAsync(
+                db,
+                "subscription_coverage_terms",
+                async () =>
+        {
+            var statementRow = CreateSubscriptionCoverageTermRecordForSaveCore(grant, facts);
+            await using var statementWrite = await db.CreateStatementWriteAsync(ct);
+            statementWrite.Add(statementRow);
+            return await statementWrite.SaveChangesAsync(ct);
+        },
+                ct);
+        {
+            var statementRow = CreateComplimentaryGrantReceiptRecordForSaveCore(grant, facts);
+            await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
+            {
+                statementWrite.Add(statementRow);
+                await statementWrite.SaveChangesAsync(ct);
+            }
+        }
+
         foreach (var shop in grant.Shops)
-            await db.Database.ExecuteSqlAsync($"""
-                INSERT INTO public.complimentary_grant_shops (grant_id, account_id, term_id, shop_id, affiliation_request_id,
-                    starts_at, ends_at)
-                VALUES ({grant.GrantId}, {grant.AccountId}, {grant.TermId}, {shop.ShopId}, {shop.AffiliationRequestId},
-                    {facts.StartsAt}, {facts.EndsAt})
-                """, ct);
+        {
+            var statementRow = CreateComplimentaryGrantShopRecordForSaveCore(grant, shop, facts);
+            await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
+            {
+                statementWrite.Add(statementRow);
+                await statementWrite.SaveChangesAsync(ct);
+            }
+        }
+
         if (facts.PaymentOrderId is { } order)
             await LinkAdjustmentAsync(grant, order, ct);
-        await db.Database.ExecuteSqlRawAsync("SET CONSTRAINTS ALL IMMEDIATE", ct);
+        await db.CheckDeferredConstraintsAsync(ct);
     }
 
-    private Task<int> LinkAdjustmentAsync(StoredComplimentaryGrant grant, Guid order, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.service_restoration_adjustments (account_id, order_id, grant_id, paid_term_id)
-            VALUES ({grant.AccountId}, {order}, {grant.GrantId}, {grant.PaidTermId})
-            """, ct);
+    private async Task<int> LinkAdjustmentAsync(StoredComplimentaryGrant grant, Guid order, CancellationToken ct)
+    {
+        var statementRow = CreateServiceRestorationAdjustmentRecordForLinkAdjustment(grant, order);
+        await using var statementWrite = await db.CreateStatementWriteAsync(ct);
+        statementWrite.Add(statementRow);
+        return await statementWrite.SaveChangesAsync(ct);
+    }
 
     private sealed record ReceiptRow(Guid GrantId, Guid TermId, Guid AccountId, Guid OperationKey, Guid AdminId, Guid SessionId,
         DateTimeOffset StartsAt, DateTimeOffset EndsAt, int MemberAllowance, string Reason, long ExpectedVersion,

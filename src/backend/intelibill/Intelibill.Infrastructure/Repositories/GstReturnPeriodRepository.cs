@@ -1,3 +1,4 @@
+using Intelibill.Infrastructure.Data.Records;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -209,7 +210,8 @@ internal sealed class GstReturnPeriodRepository(ApplicationDbContext context) : 
         {
             var statuses = await context.GstReturnPeriods
                 .AsNoTracking()
-                .Where(p => p.ShopId == shopId
+                .Where(
+                    p => p.ShopId == shopId
                     && p.ReturnType == returnType
                     && p.PeriodStart == periodStart)
                 .OrderByDescending(p => p.Status)
@@ -226,18 +228,17 @@ internal sealed class GstReturnPeriodRepository(ApplicationDbContext context) : 
             await context.SetLockTimeoutAsync(LockWait.Standard, cancellationToken);
         }
 
-        var rows = await context.Database
-            .SqlQuery<int>($"""
-                SELECT status AS "Value" FROM gst_return_periods
-                WHERE shop_id = {shopId}
-                    AND return_type = {(int)returnType}
-                    AND period_start = {periodStart}
-                ORDER BY status DESC
-                LIMIT 1
-                FOR SHARE
-                """)
+        var rows = await context.Set<Intelibill.Domain.Entities.GstReturnPeriod>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => ((persistedRow.ShopId == shopId
+                && persistedRow.ReturnType == (Intelibill.Domain.Enums.GstReturnType)((int)returnType))
+                && persistedRow.PeriodStart == periodStart))
+            .OrderByDescending(persistedRow => persistedRow.Status)
+            .Take(1)
+            .ForShare()
+            .Select(persistedRow => (int)persistedRow.Status)
             .ToListAsync(cancellationToken);
-
         if (previousTimeout is not null)
         {
             await RestoreLockTimeoutAsync(previousTimeout, cancellationToken);
@@ -270,6 +271,7 @@ internal sealed class GstReturnPeriodRepository(ApplicationDbContext context) : 
 
     private async Task InsertIfMissingAsync(GstReturnPeriodKey key, CancellationToken cancellationToken)
     {
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         await context.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO gst_return_periods (
@@ -282,10 +284,8 @@ internal sealed class GstReturnPeriodRepository(ApplicationDbContext context) : 
             cancellationToken);
     }
 
-    private async Task<string> ReadLockTimeoutAsync(CancellationToken cancellationToken) =>
-        (await context.Database
-            .SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"")
-            .ToListAsync(cancellationToken)).Single();
+    private async Task<string> ReadLockTimeoutAsync(
+        CancellationToken cancellationToken) => await context.ReadLockTimeoutAsync(cancellationToken);
 
     private Task<int> RestoreLockTimeoutAsync(string previousTimeout, CancellationToken cancellationToken) =>
         context.SetLocalConfigAsync("lock_timeout", previousTimeout, cancellationToken);

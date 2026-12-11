@@ -79,6 +79,8 @@ internal sealed class TenantContextCommandInterceptor(ICurrentSessionContext ses
         if (!Prepend(command, eventData))
             return result;
 
+        // Raw SQL reason: PostgreSQL tenant settings must accompany this statement or transaction without leaking through pooled
+        // connections.
         using var reader = command.ExecuteReader();
         reader.NextResult();
         return InterceptionResult<object>.SuppressWithResult(reader.Read() ? reader.GetValue(0) : null!);
@@ -93,6 +95,8 @@ internal sealed class TenantContextCommandInterceptor(ICurrentSessionContext ses
         if (!Prepend(command, eventData))
             return result;
 
+        // Raw SQL reason: PostgreSQL tenant settings must accompany this statement or transaction without leaking through pooled
+        // connections.
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         await reader.NextResultAsync(cancellationToken);
         var value = await reader.ReadAsync(cancellationToken) ? reader.GetValue(0) : null!;
@@ -108,6 +112,8 @@ internal sealed class TenantContextCommandInterceptor(ICurrentSessionContext ses
         if (CarriesContext(command))
             return true;
 
+        // Raw SQL reason: PostgreSQL tenant settings must accompany this statement or transaction without leaking through pooled
+        // connections.
         command.CommandText = TenantContextSql.Apply + ";\n" + command.CommandText;
         TenantContextSql.AddParameters(command, session);
         return true;

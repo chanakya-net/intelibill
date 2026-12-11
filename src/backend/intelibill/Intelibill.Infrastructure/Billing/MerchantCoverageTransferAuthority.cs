@@ -65,13 +65,30 @@ internal sealed class MerchantCoverageTransferAuthority(
         }
     }
 
-    private Task<Inspection?> InspectAsync(CoverageTransferShopAuthorityCheckV1 c, DateTimeOffset now, CancellationToken ct) =>
-        db.Database.SqlQuery<Inspection>($"""
-            SELECT reason, permit_count, max_permit_valid_until, permit_digest FROM public.coverage_transfer_shop_inspect(
-                {c.AccountId}, {c.ShopId}, {c.AffiliationRequestId}, {c.TransferId}, {c.ExpectedConsentEventId},
-                {c.ExpectedActorId}, {c.ExpectedMembershipId}, {c.ExpectedAuthorityVersion}, {c.ProposalRevision},
-                {c.TermsDigest}, {now})
-            """).SingleOrDefaultAsync(ct);
+    private Task<Inspection?> InspectAsync(
+        CoverageTransferShopAuthorityCheckV1 c,
+        DateTimeOffset now,
+        CancellationToken ct) =>
+        db.CoverageTransferShopInspect(
+            c.AccountId,
+            c.ShopId,
+            c.AffiliationRequestId,
+            c.TransferId,
+            c.ExpectedConsentEventId,
+            c.ExpectedActorId,
+            c.ExpectedMembershipId,
+            c.ExpectedAuthorityVersion,
+            c.ProposalRevision,
+            c.TermsDigest,
+            now)
+        .AsNoTracking()
+        .Select(
+            persistedRow => new Inspection(
+            persistedRow.Reason,
+            (int)persistedRow.PermitCount!,
+            (DateTimeOffset?)persistedRow.MaxPermitValidUntil,
+            persistedRow.PermitDigest!))
+        .SingleOrDefaultAsync(ct);
 
     private sealed record Inspection(string? Reason, int PermitCount, DateTimeOffset? MaxPermitValidUntil, string PermitDigest);
 }

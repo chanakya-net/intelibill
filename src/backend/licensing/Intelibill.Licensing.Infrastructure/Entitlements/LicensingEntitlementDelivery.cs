@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Net;
 using System.Text.Json;
 using Azure;
@@ -92,14 +93,19 @@ internal sealed class LicensingEntitlementDelivery(LicensingDbContext db, Entitl
     public async Task QueueDueAsync(CancellationToken ct)
     {
         var now = publisher.Now;
-        await transfers.QueueDueAsync(now,ct);
-        var dueReductions = await db.Database.SqlQuery<DueReduction>(
-            $"SELECT * FROM public.due_scheduled_capacity_reductions({now})").ToListAsync(ct);
+        await transfers.QueueDueAsync(now, ct);
+        var dueReductions = await db.DueScheduledCapacityReductions(now)
+            .AsNoTracking()
+            .Select(
+                persistedRow => new DueReduction((Guid)persistedRow.AccountId!, (Guid)persistedRow.ScheduleId!))
+            .ToListAsync(ct);
         foreach (var item in dueReductions)
             await QueueDueReductionAsync(item, now, ct);
-
-        var due = await db.Database.SqlQuery<SourceBinding>(
-            $"SELECT * FROM public.due_entitlement_verification({now})").ToListAsync(ct);
+        var due = await db.DueEntitlementVerification(now)
+            .AsNoTracking()
+            .Select(
+                persistedRow => new SourceBinding((Guid)persistedRow.AccountId!, (Guid)persistedRow.ShopId!))
+            .ToListAsync(ct);
         foreach (var binding in due)
             await PublishDueAsync(binding, now, ct);
     }
@@ -116,11 +122,17 @@ internal sealed class LicensingEntitlementDelivery(LicensingDbContext db, Entitl
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await EntitlementMerchantEvents.EnterAccountAsync(db, binding.AccountId, ct);
-        var due = await db.Database.SqlQuery<bool>($"""
-            SELECT NOT EXISTS (SELECT FROM public.entitlement_shop_heads WHERE account_id = {binding.AccountId}
-                AND shop_id = {binding.ShopId} AND next_verification_at > {now}) AS "Value"
-            """).SingleAsync(ct);
-        if (due && await publisher.PublishAsync(binding.AccountId, binding.ShopId, reconcile: true, ct))
+        var due = await db.SelectScalar(
+                () => !((
+            from persistedRow158 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.EntitlementShopHeadRecord>()
+            .AsNoTracking()
+            where (((persistedRow158.AccountId == binding.AccountId)
+                && (persistedRow158.ShopId == binding.ShopId))
+                && (persistedRow158.NextVerificationAt > now))
+            select 1)).Any())
+            .SingleAsync(ct);
+        if (due
+                && await publisher.PublishAsync(binding.AccountId, binding.ShopId, reconcile: true, ct))
             await tx.CommitAsync(ct);
     }
 

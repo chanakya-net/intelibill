@@ -4,6 +4,7 @@ namespace Intelibill.Licensing.Infrastructure.Entitlements;
 
 internal sealed partial class EntitlementPublisher
 {
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private Task<ReplacementHead> ReadReplacementAsync(Guid account, Guid shop, Guid request, Guid? term,
         DateTimeOffset now, CancellationToken ct) => db.Database.SqlQuery<ReplacementHead>($"""
             SELECT (SELECT l.replacement_id FROM public.payment_fulfilment_shops l WHERE l.account_id={account}

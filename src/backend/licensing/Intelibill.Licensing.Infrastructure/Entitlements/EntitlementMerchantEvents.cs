@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
@@ -51,8 +52,8 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
         CancellationToken ct) =>
         !r.IsValid()
             ? Task.FromResult<ErrorOr<Success>>(Errors.Coverage.TransferReceiptInvalid)
-            : InEventAsync(r.SourceAccountId,r.EventId,CoverageTransferApprovalsV1.Receipt,body,proof,
-                token => applications.ReceiveAsync(r,token),ct,r.DestinationAccountId);
+            : InEventAsync(r.SourceAccountId, r.EventId, CoverageTransferApprovalsV1.Receipt, body, proof,
+                token => applications.ReceiveAsync(r, token), ct, r.DestinationAccountId);
 
     /// <summary>The named shop owner's transfer decision: evidence only, under the source account lock.</summary>
     public Task<ErrorOr<Success>> CoverageTransferConsentAsync(CoverageTransferShopConsentV1 c, byte[] body,
@@ -176,6 +177,7 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
     private async Task<bool> SaveObservationAsync(OfflineDeviceObservationV1 seen, CancellationToken ct)
     {
         var permit = seen.Permit;
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         return await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.offline_device_observations (event_id, account_id, shop_id, affiliation_request_id, device_ref,
                 observation, observed_at, permit_id, not_before, valid_until, permit_limit, account_revision, shop_revision,
@@ -194,81 +196,118 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
             """, ct) == 1;
     }
 
-    private async Task<ErrorOr<Success>> InEventAsync(Guid account, Guid id, string kind, byte[] body, VerifiedServiceAssertion proof,
-        Func<CancellationToken, Task<bool>> apply, CancellationToken ct, Guid? counterparty = null)
+    private async Task<ErrorOr<Success>> InEventAsync(
+        Guid account,
+        Guid id,
+        string kind,
+        byte[] body,
+        VerifiedServiceAssertion proof,
+        Func<CancellationToken, Task<bool>> apply,
+        CancellationToken ct,
+        Guid? counterparty = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        if (counterparty is { } other) await CoverageTransferAcknowledgements.EnterPairAsync(db,account,other,ct);
-        else await EnterAccountAsync(db, account, ct);
+        if (counterparty is { } other)
+            await CoverageTransferAcknowledgements.EnterPairAsync(db, account, other, ct);
+        else
+            await EnterAccountAsync(db, account, ct);
         if (!await ConsumeAsync(proof, ct))
             return Errors.Entitlement.Replayed;
-
-        var prior = await db.Database.SqlQuery<string>($"""
-            SELECT digest AS "Value" FROM public.entitlement_merchant_inbox WHERE event_id = {id} AND kind = {kind}
-            """).SingleOrDefaultAsync(ct);
-        var matched = prior is not null
-            ? prior == proof.Digest
-            : await SaveInboxAsync(id, kind, account, body, proof, ct) && await apply(ct);
+        var prior = await db.Set<EntitlementMerchantInboxRecord>()
+            .AsNoTracking()
+            .Where(persistedRow => (persistedRow.EventId == id
+                && persistedRow.Kind == kind))
+            .Select(persistedRow => persistedRow.Digest)
+            .SingleOrDefaultAsync(ct);
+        var matched = prior is not null ? prior == proof.Digest : await SaveInboxAsync(id, kind, account, body, proof, ct)
+                && await apply(ct);
         if (clock.GetUtcNow() >= proof.ExpiresAt)
             return Errors.Entitlement.Replayed;
-        if (matched || prior is not null)
+        if (matched
+                || prior is not null)
             await tx.CommitAsync(ct);
         return matched ? Result.Success : Errors.Entitlement.EventMismatch;
     }
 
     private async Task<bool> SaveAcknowledgementAsync(EntitlementAcknowledgementV1 ack, CancellationToken ct)
     {
-        var matches = await db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT FROM public.entitlement_snapshots s JOIN public.entitlement_messages m
-                USING (event_id, account_id, shop_id) WHERE s.event_id = {ack.EventId} AND s.account_id = {ack.AccountId}
-                AND s.shop_id = {ack.ShopId} AND s.affiliation_request_id = {ack.AffiliationRequestId}
-                AND s.account_revision = {ack.AccountRevision} AND s.shop_revision = {ack.ShopRevision}
-                AND m.digest = {ack.Digest} AND ({ack.ActivatedReplacementId}::uuid IS NULL OR (
-                    {ack.Outcome}='Applied' AND {ack.Disposition}='Applied' AND {ack.AppliedShopRevision}=s.shop_revision
-                    AND convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementId'={ack.ActivatedReplacementId}::text))
-                AND ({ack.ActivatedExceptionId}::uuid IS NULL OR (
-                    {ack.Outcome}='Applied' AND {ack.Disposition}='Applied' AND {ack.AppliedShopRevision}=s.shop_revision
-                    AND convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementExceptionId'={ack.ActivatedExceptionId}::text
-                    AND convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementExceptionLeg'={ack.ActivatedExceptionLeg}::text
-                    AND (convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementExceptionGeneration')::bigint={ack.ActivatedExceptionGeneration}::bigint))) AS "Value"
-            """).SingleAsync(ct);
-        if (!matches) return false;
-        var updated = await db.Database.ExecuteSqlAsync($"""
-            UPDATE public.entitlement_outbox SET status = {ack.Outcome},
-                lease_token = NULL, lease_expires_at = NULL, last_failure = NULL
-            WHERE event_id = {ack.EventId} AND account_id = {ack.AccountId}
-            """, ct) == 1;
-        if (updated) await BillingChangeVersions.AccountWithoutPlanningAsync(db, ack.AccountId, ct);
+        // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
+        var matches = await db.Database.SqlQuery<bool>(
+                $"""
+                            SELECT EXISTS (SELECT FROM public.entitlement_snapshots s JOIN public.entitlement_messages m
+                                USING (event_id, account_id, shop_id) WHERE s.event_id = {ack.EventId} AND s.account_id = {ack.AccountId}
+                                AND s.shop_id = {ack.ShopId} AND s.affiliation_request_id = {ack.AffiliationRequestId}
+                                AND s.account_revision = {ack.AccountRevision} AND s.shop_revision = {ack.ShopRevision}
+                                AND m.digest = {ack.Digest} AND ({ack.ActivatedReplacementId}::uuid IS NULL OR (
+                                    {ack.Outcome}='Applied' AND {ack.Disposition}='Applied' AND {ack.AppliedShopRevision}=s.shop_revision
+                                    AND convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementId'={ack.ActivatedReplacementId}::text))
+                                AND ({ack.ActivatedExceptionId}::uuid IS NULL OR (
+                                    {ack.Outcome}='Applied' AND {ack.Disposition}='Applied' AND {ack.AppliedShopRevision}=s.shop_revision
+                                    AND convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementExceptionId'={ack.ActivatedExceptionId}::text
+                                    AND convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementExceptionLeg'={ack.ActivatedExceptionLeg}::text
+                                    AND (convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementExceptionGeneration')::bigint={ack.ActivatedExceptionGeneration}::bigint))) AS "Value"
+                            """)
+            .SingleAsync(ct);
+        if (!matches)
+            return false;
+        var updated = await db.Set<EntitlementOutboxRecord>()
+            .Where(
+                persistedRow => (persistedRow.EventId == ack.EventId
+                && persistedRow.AccountId == ack.AccountId))
+            .ExecuteUpdateAsync(
+                setters => setters
+            .SetProperty(persistedRow => persistedRow.Status, ack.Outcome)
+            .SetProperty(persistedRow => persistedRow.LeaseToken, (Guid?)null)
+            .SetProperty(persistedRow => persistedRow.LeaseExpiresAt, (DateTimeOffset?)null)
+            .SetProperty(persistedRow => persistedRow.LastFailure, (string?)null),
+                ct) == 1;
+        if (updated)
+            await BillingChangeVersions.AccountWithoutPlanningAsync(db, ack.AccountId, ct);
         return updated;
     }
 
     private async Task<bool> SaveReconciliationAsync(EntitlementReconciliationV1 request, CancellationToken ct)
     {
-        var matches = await db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT FROM public.current_shop_affiliations WHERE account_id = {request.AccountId}
-                AND shop_id = {request.ShopId} AND request_id = {request.AffiliationRequestId}) AS "Value"
-            """).SingleAsync(ct);
-        return matches && await publisher.PublishAsync(request.AccountId, request.ShopId, reconcile: true, ct);
+        var matches = await db.SelectScalar(
+                () => ((
+            from persistedRow159 in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.CurrentShopAffiliationsView>()
+            .AsNoTracking()
+            where (((persistedRow159.AccountId != null
+                && persistedRow159.AccountId == request.AccountId)
+                && (persistedRow159.ShopId != null
+                && persistedRow159.ShopId == request.ShopId))
+                && (persistedRow159.RequestId != null
+                && persistedRow159.RequestId == request.AffiliationRequestId))
+            select 1)).Any())
+            .SingleAsync(ct);
+        return matches
+                && await publisher.PublishAsync(request.AccountId, request.ShopId, reconcile: true, ct);
     }
 
     internal static async Task EnterAccountAsync(LicensingDbContext db, Guid account, CancellationToken ct)
     {
         await db.SetLockTimeoutAsync(LockWait.Brief, ct);
-        await db.SetLocalConfigAsync("app.billing_account_id", account.ToString("D"), ct);
+        await db.SetLocalConfigAsync(LicensingSessionSetting.BillingAccountId, account.ToString("D"), ct);
         await BillingAccountLock.TakeAsync(db, account, ct);
     }
 
     private async Task<bool> ConsumeAsync(VerifiedServiceAssertion proof, CancellationToken ct)
     {
-        if (clock.GetUtcNow() >= proof.ExpiresAt) return false;
-        await db.SetLocalConfigAsync("app.entitlement_replay_id", proof.ReplayId.ToString("D"), ct);
-        var inserted = await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.entitlement_request_uses (replay_id, expires_at) VALUES ({proof.ReplayId}, {proof.ExpiresAt})
-            ON CONFLICT (replay_id) DO NOTHING
-            """, ct);
-        return inserted == 1 && clock.GetUtcNow() < proof.ExpiresAt;
+        if (clock.GetUtcNow() >= proof.ExpiresAt)
+            return false;
+        await db.SetLocalConfigAsync(LicensingSessionSetting.EntitlementReplayId, proof.ReplayId.ToString("D"), ct);
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
+        var inserted = await db.Database.ExecuteSqlAsync(
+                $"""
+                        INSERT INTO public.entitlement_request_uses (replay_id, expires_at) VALUES ({proof.ReplayId}, {proof.ExpiresAt})
+                        ON CONFLICT (replay_id) DO NOTHING
+                        """,
+                ct);
+        return inserted == 1
+                && clock.GetUtcNow() < proof.ExpiresAt;
     }
 
+    // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
     private async Task<bool> SaveInboxAsync(Guid id, string kind, Guid account, byte[] body, VerifiedServiceAssertion proof,
         CancellationToken ct) =>
         await db.Database.ExecuteSqlAsync($"""

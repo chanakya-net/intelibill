@@ -90,13 +90,16 @@ public sealed partial class RuntimeRoleGuard(
     /// </exception>
     public static async Task VerifyAsync(NpgsqlConnection connection, CancellationToken cancellationToken)
     {
+        // Raw SQL reason: A constant readiness query checks runtime connectivity and privileges without loading application entities.
         await using var command = connection.CreateCommand();
+        // Raw SQL reason: A constant readiness query checks runtime connectivity and privileges without loading application entities.
         command.CommandText = """
             select current_user, rolsuper, rolbypassrls
             from pg_roles
             where rolname = current_user
             """;
 
+        // Raw SQL reason: A constant readiness query checks runtime connectivity and privileges without loading application entities.
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         if (!await reader.ReadAsync(cancellationToken))
         {

@@ -85,7 +85,8 @@ Only `IdentityAuditOutboxRepository` deletes shipped rows; a source test enforce
 
 ## Classify a new table
 
-1. Add one entry to `TenantPolicyManifest.Entries`: `Tenant`, `Child`, or `Exempt` with a written reason.
+1. Add one entry to `TenantPolicyManifest.Entries`: `Tenant`, `Child`, signed-service classification,
+   or `Exempt` with a written reason.
    `TenantPolicyManifestTests.EveryMappedTable_HasExplicitSecurityClassification` compares the manifest with
    the EF model for exact set equality and fails until the entry exists.
 2. For a tenant table, the migration that creates it enables and forces RLS and creates the policy and the
@@ -94,7 +95,12 @@ Only `IdentityAuditOutboxRepository` deletes shipped rows; a source test enforce
    `scripts/db/verify-tenant-policies.sql` (query 1) and `scripts/db/bootstrap-environment-databases.sql`, or
    those scripts report it as a tenant table with no boundary.
 
-The comparison covers EF-mapped tables only. A table that exists only in SQL is outside it.
+All 139 application tables now have EF mappings. The 28 signed licensing/billing channel tables are
+classified `SignedServiceData`: their operation-specific forced-RLS policies are not tenant exemptions.
+`SignedServicePolicyManifestTests` pins their exact predicates, command kinds, permissiveness and grants;
+migration-owner grants are compared by ownership rather than an environment-specific login name.
+`rate_limit_buckets` is an explicitly exempt pre-authentication abuse-protection counter. The distributed
+cache and EF migration history remain the only unmapped infrastructure tables.
 
 ## Cross-shop access
 

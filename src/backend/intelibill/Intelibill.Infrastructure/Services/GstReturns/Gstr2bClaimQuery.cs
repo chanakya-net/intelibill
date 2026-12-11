@@ -109,6 +109,7 @@ internal static class Gstr2bClaimQuery
         var type = (int)GstReturnType.Gstr3b;
         var prepared = (int)GstReturnStatus.Prepared;
         var filed = (int)GstReturnStatus.Filed;
+        // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
         return await context.Database.SqlQuery<Guid>($"""
             SELECT DISTINCT credit."billId" AS "Value"
             FROM public.gst_return_periods AS period

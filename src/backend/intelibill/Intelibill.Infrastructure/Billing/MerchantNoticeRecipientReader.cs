@@ -1,3 +1,4 @@
+using Intelibill.Infrastructure.Data.Records;
 using System.Data;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
@@ -117,36 +118,40 @@ internal sealed class MerchantNoticeRecipientReader(
         Guid expectedAffiliationRequestId,
         CancellationToken ct)
     {
-        var projected = await db.Database.SqlQuery<ProjectedBindingRow>($"""
-            SELECT account_id, affiliation_request_id
-            FROM public.shop_license_states
-            WHERE shop_id = {shopId}
-            """).ToListAsync(ct);
+        var projected = await db.Set<Intelibill.Domain.Entities.ShopLicenseState>()
+            .AsNoTracking()
+            .Where(persistedRow => persistedRow.ShopId == shopId)
+            .Select(
+                persistedRow => new ProjectedBindingRow(persistedRow.AccountId, persistedRow.AffiliationRequestId))
+            .ToListAsync(ct);
         if (projected is [var current])
         {
             return current.AccountId == expectedAccountId
-                && current.AffiliationRequestId == expectedAffiliationRequestId;
+                    && current.AffiliationRequestId == expectedAffiliationRequestId;
         }
 
         // Before the first entitlement projection arrives, require independently confirmed merchant
         // affiliation consent for the exact (shop, account, request_id) binding.
-        return await db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (
-                SELECT FROM public.shop_affiliation_consent_events e
-                LEFT JOIN public.shop_affiliation_delivery_receipts r ON r.event_id = e.id
-                WHERE e.shop_id = {shopId}
-                  AND e.account_id = {expectedAccountId}
-                  AND e.request_id = {expectedAffiliationRequestId}
-                  AND e.kind = 'Accepted'
-                  AND r.status IS DISTINCT FROM 'NeedsReview'
-                  AND NOT EXISTS (
-                      SELECT FROM public.shop_affiliation_consent_events rev
-                      WHERE rev.shop_id = e.shop_id
-                        AND rev.request_id = e.request_id
-                        AND rev.kind = 'Revoked'
-                  )
-            ) AS "Value"
-            """).SingleAsync(ct);
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
+        return await db.Database.SqlQuery<bool>(
+                $"""
+                                    SELECT EXISTS (
+                                        SELECT FROM public.shop_affiliation_consent_events e
+                                        LEFT JOIN public.shop_affiliation_delivery_receipts r ON r.event_id = e.id
+                                        WHERE e.shop_id = {shopId}
+                                          AND e.account_id = {expectedAccountId}
+                                          AND e.request_id = {expectedAffiliationRequestId}
+                                          AND e.kind = 'Accepted'
+                                          AND r.status IS DISTINCT FROM 'NeedsReview'
+                                          AND NOT EXISTS (
+                                              SELECT FROM public.shop_affiliation_consent_events rev
+                                              WHERE rev.shop_id = e.shop_id
+                                                AND rev.request_id = e.request_id
+                                                AND rev.kind = 'Revoked'
+                                          )
+                                    ) AS "Value"
+                                    """)
+            .SingleAsync(ct);
     }
 
     private async Task<(NoticeRecipientActorV1[] Members, Guid? NextCursor)> ReadShopMemberPageAsync(
@@ -156,21 +161,21 @@ internal sealed class MerchantNoticeRecipientReader(
         CancellationToken ct)
     {
         var query = from membership in db.ShopMemberships.AsNoTracking()
-            join user in db.Users.AsNoTracking() on membership.UserId equals user.Id
-            where membership.ShopId == shopId
-                && membership.Status == MembershipStatus.Active
-            select new
-            {
-                user.Id,
-                user.IsLoginEnabled,
-                user.IsEmailVerified,
-                user.Email,
-                user.IsPhoneVerified,
-                user.PhoneNumber,
-                user.Language,
-                membership.Role,
-                membership.AuthorityVersion,
-            };
+                    join user in db.Users.AsNoTracking() on membership.UserId equals user.Id
+                    where membership.ShopId == shopId
+                        && membership.Status == MembershipStatus.Active
+                    select new
+                    {
+                        user.Id,
+                        user.IsLoginEnabled,
+                        user.IsEmailVerified,
+                        user.Email,
+                        user.IsPhoneVerified,
+                        user.PhoneNumber,
+                        user.Language,
+                        membership.Role,
+                        membership.AuthorityVersion,
+                    };
 
         if (afterUserId is { } cursor)
             query = query.Where(row => row.Id.CompareTo(cursor) > 0);

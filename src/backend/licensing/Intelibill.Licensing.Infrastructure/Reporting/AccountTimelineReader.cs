@@ -10,8 +10,12 @@ internal sealed partial class AccessReportingReader
     /// <summary>The fenced page and the fence count come from the same transaction snapshot.</summary>
     public async Task<TimelineRead> ReadTimelineAsync(TimelineQuery query, CancellationToken ct)
     {
+        // Raw SQL reason: Dynamic SQL: fixed internal statement text preserves the existing PostgreSQL protocol; no request SQL
+        // is accepted.
         var rows = await db.Database.SqlQueryRaw<TimelineRow>(AccountTimelineSources.Page, Parameters(query, true))
             .ToListAsync(ct);
+        // Raw SQL reason: Dynamic SQL: fixed internal statement text preserves the existing PostgreSQL protocol; no request SQL
+        // is accepted.
         var count = await db.Database.SqlQueryRaw<long>(AccountTimelineSources.FenceCount, Parameters(query, false))
             .SingleAsync(ct);
         return new(rows, count, await ReadDecisionReceiptsAsync(query, rows.Take(query.Take - 1), ct));

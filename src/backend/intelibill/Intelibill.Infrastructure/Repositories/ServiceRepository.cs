@@ -56,6 +56,7 @@ internal sealed class ServiceRepository(ApplicationDbContext context)
 
     private async Task<string> AllocateCodeAsync(Guid shopId, CancellationToken cancellationToken)
     {
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         await _context.Database.ExecuteSqlAsync($"""
             INSERT INTO service_code_sequences (id, shop_id, next_number, prefix, created_at)
             VALUES ({Guid.NewGuid()}, {shopId}, 1, {ServiceCodeSequence.CodePrefix}, {DateTimeOffset.UtcNow})

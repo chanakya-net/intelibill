@@ -44,4 +44,9 @@
           Link="fixtures/gst/gstr1/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../../../shared/RawSqlGovernanceTests.cs" Link="Architecture/RawSqlGovernanceTests.cs" />
+    <Compile Include="../../../shared/RawSqlGovernance.cs" Link="Architecture/RawSqlGovernance.cs" />
+  </ItemGroup>
+
 </Project>

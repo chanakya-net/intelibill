@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using Intelibill.Shared.Web.Persistence;
 using System.Security.Cryptography;
 using Intelibill.Licensing.Application.Payments;
@@ -26,29 +27,49 @@ internal sealed partial class DevelopmentPaymentGateway(LicensingDbContext db, T
     public async Task<GatewayResult<CheckoutSession>> CreateCheckoutAsync(CheckoutRequest request, CancellationToken ct)
     {
         var reference = "dev_order_" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(12));
-        await InGatewayAsync(token => db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.development_gateway_sessions (provider_order_reference, account_id, attempt_id, order_id, amount_paise,
-                currency, created_at, provider_account_id, environment, configuration_version)
-            VALUES ({reference}, {request.AccountId}, {request.AttemptId}, {request.OrderId}, {request.AmountPaise}, {request.Currency}, {Now()}, {Pin.ProviderAccountId}, {Pin.Environment}, {Pin.ConfigurationVersion})
-            """, token), ct);
-        return GatewayResult.Success<CheckoutSession>(new(reference, CheckoutPaymentsV1.SimulatorFlow, new Dictionary<string, string>()));
+        await InGatewayAsync(
+                async token =>
+        {
+            var statementRow = CreateDevelopmentGatewaySessionRecordForCreateCheckout(reference, request);
+            await using var statementWrite = await db.CreateStatementWriteAsync(token);
+            statementWrite.Add(statementRow);
+            return await statementWrite.SaveChangesAsync(token);
+        },
+                ct);
+        return GatewayResult.Success<CheckoutSession>(
+                new(reference, CheckoutPaymentsV1.SimulatorFlow, new Dictionary<string, string>()));
     }
 
     public async Task<GatewayResult<CheckoutLookup>> LookupCheckoutAsync(CheckoutRequest request, CancellationToken ct)
     {
-        var rows = await InGatewayAsync(token => db.Database.SqlQuery<SessionRow>($"""
-            SELECT provider_order_reference, order_id, amount_paise, currency
-            FROM public.development_gateway_sessions
-            WHERE account_id = {request.AccountId} AND attempt_id = {request.AttemptId}
-                AND provider_account_id = {Pin.ProviderAccountId} AND environment = {Pin.Environment}
-                AND configuration_version = {Pin.ConfigurationVersion}
-            """).ToListAsync(token), ct);
+        var rows = await InGatewayAsync(
+                token => db.Set<DevelopmentGatewaySessionRecord>()
+            .AsNoTracking()
+            .Where(
+                persistedRow => ((((persistedRow.AccountId == request.AccountId
+                && persistedRow.AttemptId == request.AttemptId)
+                && persistedRow.ProviderAccountId == Pin.ProviderAccountId)
+                && persistedRow.Environment == Pin.Environment)
+                && persistedRow.ConfigurationVersion == Pin.ConfigurationVersion))
+            .Select(
+                persistedRow => new SessionRow(
+                persistedRow.ProviderOrderReference,
+                (Guid?)persistedRow.OrderId,
+                (long)persistedRow.AmountPaise,
+                persistedRow.Currency))
+            .ToListAsync(token),
+                ct);
         if (rows is not [{ OrderId: { } order } row])
             return new(GatewayOutcome.NotFound, null);
-        var session = new CheckoutSession(row.ProviderOrderReference, CheckoutPaymentsV1.SimulatorFlow,
-            new Dictionary<string, string>());
-        return GatewayResult.Success(new CheckoutLookup(Pin,
-            request with { OrderId = order, AmountPaise = row.AmountPaise, Currency = row.Currency }, session));
+        var session = new CheckoutSession(
+                row.ProviderOrderReference,
+                CheckoutPaymentsV1.SimulatorFlow,
+                new Dictionary<string, string>());
+        return GatewayResult.Success(
+                new CheckoutLookup(
+                Pin,
+                request with { OrderId = order, AmountPaise = row.AmountPaise, Currency = row.Currency },
+                session));
     }
 
     public Task<GatewayResult<PaymentObservation>> VerifyCheckoutAsync(CheckoutVerification request, CancellationToken ct) =>
@@ -105,23 +126,39 @@ internal sealed partial class DevelopmentPaymentGateway(LicensingDbContext db, T
             return true;
         }, ct);
 
-    private async Task<SessionRow?> LockSessionAsync(string reference, CancellationToken ct) =>
-        (await db.Database.SqlQuery<SessionRow>($"""
-            SELECT provider_order_reference, order_id, amount_paise, currency
-            FROM public.development_gateway_sessions WHERE provider_order_reference = {reference}
-                AND provider_account_id = {Pin.ProviderAccountId} AND environment = {Pin.Environment}
-                AND configuration_version = {Pin.ConfigurationVersion}
-            FOR UPDATE
-            """).ToListAsync(ct)).SingleOrDefault();
+    private async Task<SessionRow?> LockSessionAsync(
+        string reference,
+        CancellationToken ct) =>
+        (await db.Set<DevelopmentGatewaySessionRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => (((persistedRow.ProviderOrderReference == reference
+            && persistedRow.ProviderAccountId == Pin.ProviderAccountId)
+            && persistedRow.Environment == Pin.Environment)
+            && persistedRow.ConfigurationVersion == Pin.ConfigurationVersion))
+        .ForUpdate()
+        .Select(
+            persistedRow => new SessionRow(
+            persistedRow.ProviderOrderReference,
+            (Guid?)persistedRow.OrderId,
+            (long)persistedRow.AmountPaise,
+            persistedRow.Currency))
+        .ToListAsync(ct)).SingleOrDefault();
 
-    private Task<ControlRow?> ReadControlAsync(string reference, CancellationToken ct) =>
-        db.Database.SqlQuery<ControlRow>($"""
-            SELECT outcome, capture_at FROM public.development_gateway_controls WHERE provider_order_reference = {reference}
-            """).SingleOrDefaultAsync(ct);
+    private Task<ControlRow?> ReadControlAsync(
+        string reference,
+        CancellationToken ct) =>
+        db.Set<DevelopmentGatewayControlRecord>()
+        .AsNoTracking()
+        .Where(persistedRow => persistedRow.ProviderOrderReference == reference)
+        .Select(
+            persistedRow => new ControlRow(persistedRow.Outcome, (DateTimeOffset?)persistedRow.CaptureAt))
+        .SingleOrDefaultAsync(ct);
 
     private Task<int> SetControlAsync(string reference, string outcome, CancellationToken ct)
     {
         DateTimeOffset? captureAt = outcome == "Delayed" ? Now().AddSeconds(30) : null;
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         return db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.development_gateway_controls (provider_order_reference, outcome, capture_at)
             VALUES ({reference}, {outcome}, {captureAt})
@@ -133,15 +170,22 @@ internal sealed partial class DevelopmentPaymentGateway(LicensingDbContext db, T
         control?.CaptureAt is { } due && Now() >= due ? CaptureAsync(session, due.ToUniversalTime(), ct) : Task.CompletedTask;
 
     /// <summary>Records one full capture at the session amount. A repeat keeps the first capture.</summary>
-    private Task<int> CaptureAsync(SessionRow session, DateTimeOffset capturedAt, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.development_gateway_payments (provider_payment_reference, provider_order_reference,
-                amount_paise, currency, state, captured_at)
-            VALUES ({"dev_pay_" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(12))}, {session.ProviderOrderReference},
-                {session.AmountPaise}, {session.Currency}, 'Captured', {capturedAt})
-            ON CONFLICT (provider_order_reference) DO NOTHING
-            """, ct);
+     // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
+    private Task<int> CaptureAsync(
+        SessionRow session,
+        DateTimeOffset capturedAt,
+        CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+                            INSERT INTO public.development_gateway_payments (provider_payment_reference, provider_order_reference,
+                                amount_paise, currency, state, captured_at)
+                            VALUES ({"dev_pay_" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(12))}, {session.ProviderOrderReference},
+                                {session.AmountPaise}, {session.Currency}, 'Captured', {capturedAt})
+                            ON CONFLICT (provider_order_reference) DO NOTHING
+                            """,
+            ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private IQueryable<PaymentRow> Payments() => db.Database.SqlQuery<PaymentRow>($"""
         SELECT provider_payment_reference, provider_order_reference, amount_paise, currency, state, captured_at
         FROM public.development_gateway_payments
@@ -154,11 +198,12 @@ internal sealed partial class DevelopmentPaymentGateway(LicensingDbContext db, T
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.SetLocalConfigsAsync(
-            [("app.development_gateway", "on"),
-                ("app.gateway_account", Pin.ProviderAccountId),
-                ("app.gateway_environment", Pin.Environment),
-                ("app.gateway_configuration", Pin.ConfigurationVersion)],
-            ct);
+                [
+                (LicensingSessionSetting.DevelopmentGateway, "on"),
+                (LicensingSessionSetting.GatewayAccount, Pin.ProviderAccountId),
+                (LicensingSessionSetting.GatewayEnvironment, Pin.Environment),
+                (LicensingSessionSetting.GatewayConfiguration, Pin.ConfigurationVersion)],
+                ct);
         var result = await work(ct);
         await transaction.CommitAsync(ct);
         return result;

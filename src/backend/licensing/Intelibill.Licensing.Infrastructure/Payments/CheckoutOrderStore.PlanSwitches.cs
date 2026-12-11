@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
@@ -15,36 +16,94 @@ internal sealed partial class CheckoutOrderStore
         return funding is null ? null : source with { Prior = prior with { SwitchFundingPaise = funding.AmountPaise } };
     }
 
-    private Task<bool> SwitchChangesClearAsync(Guid account, Guid term, DateTimeOffset at, CancellationToken ct) =>
-        db.Database.SqlQuery<bool>($"""
-            SELECT NOT EXISTS (SELECT FROM public.coverage_replacements WHERE account_id = {account} AND term_id = {term}
-                    AND state IN ('AwaitingConsent','Scheduled') AND expires_at > {at})
-                AND NOT EXISTS (SELECT FROM public.coverage_replacement_exceptions WHERE account_id = {account} AND term_id = {term}
-                    AND (state IN ('Preparing','Consuming','Aborting')
-                        OR (state IN ('AwaitingConsents','ReadyForReview') AND expires_at > {at})))
-                AND NOT EXISTS (SELECT FROM public.coverage_slot_assignments WHERE account_id = {account} AND term_id = {term}
-                    AND state = 'AwaitingConsent' AND expires_at > {at})
-                AND NOT EXISTS (SELECT FROM public.coverage_transfer_bindings b
-                    WHERE b.source_account_id = {account} AND b.source_term_id = {term} AND b.paid_through_at > {at})
-                AND NOT EXISTS (SELECT FROM public.coverage_transfer_proposals p
-                    WHERE p.source_account_id = {account} AND p.source_term_id = {term} AND p.state = 'Open'
-                        AND (p.expires_at > {at} OR EXISTS (SELECT FROM public.coverage_transfer_approvals a
-                            WHERE a.transfer_id = p.transfer_id)))
-                AND NOT EXISTS (SELECT FROM public.capacity_increases WHERE account_id = {account} AND term_id = {term}
-                    AND state IN ('Pending','NeedsReview')) AS "Value"
-            """).SingleAsync(ct);
+    private Task<bool> SwitchChangesClearAsync(
+        Guid account,
+        Guid term,
+        DateTimeOffset at,
+        CancellationToken ct) =>
+        db.SelectScalar(
+            () => (((((!((
+        from persistedRow60 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageReplacementRecord>()
+        .AsNoTracking()
+        where ((((persistedRow60.AccountId == account)
+            && (persistedRow60.TermId == term))
+            && (persistedRow60.State == "AwaitingConsent"
+            || persistedRow60.State == "Scheduled"))
+            && (persistedRow60.ExpiresAt > at))
+        select 1)).Any()
+            && !((
+        from persistedRow61 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageReplacementExceptionRecord>()
+        .AsNoTracking()
+        where (((persistedRow61.AccountId == account)
+            && (persistedRow61.TermId == term))
+            && (((persistedRow61.State == "Preparing"
+            || persistedRow61.State == "Consuming"
+            || persistedRow61.State == "Aborting")
+            || (((persistedRow61.State == "AwaitingConsents"
+            || persistedRow61.State == "ReadyForReview")
+            && (persistedRow61.ExpiresAt > at))))))
+        select 1)).Any())
+            && !((
+        from persistedRow62 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageSlotAssignmentRecord>()
+        .AsNoTracking()
+        where ((((persistedRow62.AccountId == account)
+            && (persistedRow62.TermId == term))
+            && (persistedRow62.State == "AwaitingConsent"))
+            && (persistedRow62.ExpiresAt > at))
+        select 1)).Any())
+            && !((
+        from b in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageTransferBindingRecord>()
+        .AsNoTracking()
+        where (((b.SourceAccountId == account)
+            && (b.SourceTermId == term))
+            && (b.PaidThroughAt > at))
+        select 1)).Any())
+            && !((
+        from p in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageTransferProposalRecord>()
+        .AsNoTracking()
+        where ((((p.SourceAccountId == account)
+            && (p.SourceTermId == term))
+            && (p.State == "Open"))
+            && (((p.ExpiresAt > at)
+            || ((
+            from a in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageTransferApprovalRecord>()
+        .AsNoTracking()
+            where (a.TransferId == p.TransferId)
+            select 1)).Any())))
+        select 1)).Any())
+            && !((
+        from persistedRow66 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CapacityIncreaseRecord>()
+        .AsNoTracking()
+        where (((persistedRow66.AccountId == account)
+            && (persistedRow66.TermId == term))
+            && (persistedRow66.State == "Pending"
+            || persistedRow66.State == "NeedsReview"))
+        select 1)).Any()))
+        .SingleAsync(ct);
 
     // All funding orders are visible to the billing member creating the quote. The frozen capacity revision binds these
     // immutable purchases at acceptance and fulfilment, when a payment worker can read only its own checkout order.
     private Task<bool> IncreaseFixturesMatchAsync(CheckoutQuoteV1 quote, CancellationToken ct) =>
-        db.Database.SqlQuery<bool>($"""
-            SELECT NOT EXISTS (SELECT FROM public.capacity_increases i
-                WHERE i.account_id = {quote.AccountId} AND i.term_id = {quote.TermId} AND i.state = 'Applied'
-                    AND NOT EXISTS (SELECT FROM public.checkout_orders q WHERE q.account_id = i.account_id AND q.order_id = i.order_id
-                        AND (q.snapshot->>'developmentFixture')::bool = {quote.DevelopmentFixture})) AS "Value"
-            """).SingleAsync(ct);
+        db.SelectScalar(
+            () => !((
+        from i in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CapacityIncreaseRecord>()
+        .AsNoTracking()
+        where ((((i.AccountId == quote.AccountId)
+            && (i.TermId == quote.TermId))
+            && (i.State == "Applied"))
+            && !((
+            from q in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CheckoutOrderRecord>()
+        .AsNoTracking()
+            where (((q.AccountId == i.AccountId)
+            && (q.OrderId == i.OrderId))
+            && (PostgresJsonFunctions.Boolean((PostgresJsonFunctions.Text(q.Snapshot, "developmentFixture"))) != null
+            && PostgresJsonFunctions.Boolean((PostgresJsonFunctions.Text(q.Snapshot, "developmentFixture"))) == quote.DevelopmentFixture))
+            select 1)).Any())
+        select 1)).Any())
+        .SingleAsync(ct);
 
     // Replays can refer to a superseded term. Its purchased package still determines whether checkout requires an owner.
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     public Task<bool> CanPurchasePlanSwitchAsync(CheckoutQuoteV1 quote, Guid actor, CancellationToken ct) =>
         quote.PlanSwitch is null ? Task.FromResult(true) : db.Database.SqlQuery<bool>($"""
             SELECT EXISTS (SELECT FROM public.billing_account_members WHERE account_id = {quote.AccountId}

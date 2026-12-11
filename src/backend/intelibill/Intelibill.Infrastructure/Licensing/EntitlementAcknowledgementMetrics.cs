@@ -35,6 +35,7 @@ internal sealed class EntitlementAcknowledgementMetrics(ApplicationDbContext db,
             _lag.Record((confirmedAt - verifiedAt).TotalSeconds);
     }
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private Task<List<DateTimeOffset>> ConfirmAsync(EntitlementAcknowledgementV1 ack, byte[] payload,
         DateTimeOffset confirmedAt, CancellationToken ct) =>
         db.Database.SqlQuery<DateTimeOffset>($"""

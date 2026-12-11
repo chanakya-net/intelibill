@@ -12,10 +12,12 @@ public sealed class TallyExportTracking(ApplicationDbContext db)
 {
     internal const int RetentionDays = 90;
 
+    // Raw SQL reason: The export fence uses PostgreSQL FOR KEY SHARE NOWAIT, preserving the weakest lock and immediate refusal.
     internal Task<Guid> LockShopForExportAsync(Guid shopId, CancellationToken ct) =>
         db.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM public.shops WHERE id = {shopId} FOR KEY SHARE NOWAIT")
             .SingleOrDefaultAsync(ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     internal Task<ShopTallySettings?> LockProfileAsync(Guid shopId, CancellationToken ct) =>
         db.ShopTallySettings.FromSql(
             $"SELECT * FROM public.shop_tally_settings WHERE shop_id = {shopId} FOR UPDATE NOWAIT").SingleOrDefaultAsync(ct);

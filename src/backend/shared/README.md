@@ -83,3 +83,24 @@ transactions: callers still roll back failed transactions or their own savepoint
 Batch settings send parallel text arrays in one round trip; never depend on assignment order between settings.
 Both consumer contexts register the row-lock interceptor; merchant registration places it before tenant-context
 injection. These helpers introduce no migrations.
+
+
+### Scalar and function query persistence
+
+`SingleValueQuery.Select` builds a typed EF expression over one inline, explicitly ordered value. It
+projects a mapped scalar function once without reading a tenant or system table, adding a schema object,
+or embedding SQL. Explicit ordering avoids relying on the pinned provider's synthetic collection ordinal.
+The shared PostgreSQL regression suite checks real execution, parameterization, nulls and cancellation.
+`DatabaseLockTimeouts.ReadLockTimeoutAsync` also supports callers whose savepoint and restoration order
+must remain explicit; `EnterLockBudgetAsync` owns neither their savepoint nor their transaction.
+
+`StatementWriteContextTests` covers statement-local inserts without flushing caller tracking, invoking caller
+SaveChanges interceptors, owning the connection/transaction, or introducing recovery savepoints. The context
+is for explicit SQL-only record writes with existing audit exclusions, not a replacement unit of work.
+
+`DatabaseTransactionModes` retains explicit transaction ownership for read-only mode and immediate deferred-constraint
+checks. Timestamp session settings use PostgreSQL's original `timestamptz::text` representation, not a client formatter.
+`PostgresJsonFunctions` maps native JSONB extraction and casts for existing string-backed columns; JSON parameters
+are explicitly cast to JSONB, and root serialization remains PostgreSQL's JSONB-to-text conversion. SQL NULL,
+JSON null and missing keys retain their different meanings. Typed `ToJson()` entities remain the preferred mapping
+for domain-owned JSON documents.

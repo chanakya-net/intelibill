@@ -23,39 +23,42 @@ internal sealed class BatchDispositionRepository(ApplicationDbContext db) : IBat
     /// let such a writer hold the item total and wait for the batch while this holds the batch and
     /// waits for the total, and PostgreSQL would end one of them as a deadlock.
     /// </remarks>
-    private async Task<IReadOnlyList<InventoryBatch>> LockStockRowsAsync(Guid shopId, IReadOnlyCollection<Guid> batchIds, CancellationToken ct)
+    private async Task<IReadOnlyList<InventoryBatch>> LockStockRowsAsync(
+        Guid shopId,
+        IReadOnlyCollection<Guid> batchIds,
+        CancellationToken ct)
     {
-        if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("Disposition requires the source transaction.");
-        var previousTimeout = (await db.Database
-            .SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"")
-            .ToListAsync(ct))
-            .Single();
+        if (db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Disposition requires the source transaction.");
+        var previousTimeout = await db.ReadLockTimeoutAsync(ct);
         await db.SetLockTimeoutAsync(LockWait.Standard, ct);
-
         // Read without locking: a batch never moves to another item, and an item has one total row.
         var wanted = batchIds.Distinct().Order().ToArray();
         var itemIds = await db.InventoryBatches
             .AsNoTracking()
             .Where(x => x.ShopId == shopId
-            && wanted
-            .Contains(x.Id))
-            .Select(x => x.ItemId)
-            .Distinct()
+                && wanted.Contains(x.Id))
+            .Select(x => x.ItemId).Distinct()
             .ToListAsync(ct);
         var stockIds = await db.Inventory
             .AsNoTracking()
             .Where(x => x.ShopId == shopId
-            && itemIds
-            .Contains(x.ItemId))
+                && itemIds.Contains(x.ItemId))
             .Select(x => x.Id)
             .ToListAsync(ct);
-
         db.ChangeTracker.DetectChanges();
         foreach (var stockId in stockIds.Order())
         {
             var stockEntry = db.ChangeTracker.Entries<Inventory>().SingleOrDefault(x => x.Entity.Id == stockId);
-            var stocks = await db.Inventory.Where(row => row.ShopId == shopId && row.Id == stockId).ForNoKeyUpdate().ToListAsync(ct);
-            if (stockEntry is not null && stockEntry.State != EntityState.Modified && stocks.Count > 0) await stockEntry.ReloadAsync(ct);
+            var stocks = await db.Inventory
+                .Where(row => row.ShopId == shopId
+                    && row.Id == stockId)
+                .ForNoKeyUpdate()
+                .ToListAsync(ct);
+            if (stockEntry is not null
+                    && stockEntry.State != EntityState.Modified
+                    && stocks.Count > 0)
+                await stockEntry.ReloadAsync(ct);
         }
 
         var locked = new List<InventoryBatch>(wanted.Length);
@@ -63,10 +66,18 @@ internal sealed class BatchDispositionRepository(ApplicationDbContext db) : IBat
         {
             var tracked = db.ChangeTracker.Entries<InventoryBatch>().SingleOrDefault(x => x.Entity.Id == batchId);
             var changed = tracked?.State == EntityState.Modified;
-            var rows = await db.InventoryBatches.Where(row => row.ShopId == shopId && row.Id == batchId).ForNoKeyUpdate().ToListAsync(ct);
+            var rows = await db.InventoryBatches
+                .Where(row => row.ShopId == shopId
+                    && row.Id == batchId)
+                .ForNoKeyUpdate()
+                .ToListAsync(ct);
             var batch = rows.SingleOrDefault();
-            if (batch is not null && tracked is not null && !changed) await db.Entry(batch).ReloadAsync(ct);
-            if (batch is not null) locked.Add(batch);
+            if (batch is not null
+                    && tracked is not null
+                    && !changed)
+                await db.Entry(batch).ReloadAsync(ct);
+            if (batch is not null)
+                locked.Add(batch);
         }
 
         await db.SetLocalConfigAsync("lock_timeout", previousTimeout, ct);

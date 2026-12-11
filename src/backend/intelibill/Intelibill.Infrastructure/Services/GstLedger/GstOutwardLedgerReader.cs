@@ -34,6 +34,7 @@ internal sealed class GstOutwardLedgerReader(ApplicationDbContext context) : IGs
         return new GstOutwardLedgerGaps(undocumented, unprojectedCount);
     }
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
     private Task<List<UndocumentedSaleRow>> ReadUndocumentedSalesAsync(
         Guid shopId,
         DateOnly fromDate,
@@ -85,6 +86,7 @@ internal sealed class GstOutwardLedgerReader(ApplicationDbContext context) : IGs
             ORDER BY s.business_date, s.invoice_number, s.id
             """).ToListAsync(cancellationToken);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
     private Task<int> CountUnprojectedSalesAsync(
         Guid shopId,
         DateOnly fromDate,

@@ -38,6 +38,7 @@ internal sealed class AdminInvitationStore(LicensingDbContext context, AuditEvid
         return result;
     }
 
+    // Raw SQL reason: PostgreSQL advisory locking preserves the existing key, lock mode and transaction or session lifetime.
     public Task LockEmailAsync(string email, CancellationToken cancellationToken) =>
         context.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended('admin-email:' || {email}, 0))", cancellationToken);

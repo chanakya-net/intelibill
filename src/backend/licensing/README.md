@@ -129,3 +129,30 @@ queries use explicit LINQ lock tags; transaction-local session values and suppor
 use `Intelibill.Shared.Web.Persistence`. Account SMTP pins retain their physical-session lock across the
 Sending commit: a transaction-scoped lock cannot replace that boundary. Privileged report functions remain
 `SECURITY DEFINER` entry points, not direct table reads.
+
+
+### Persistence mapping checks
+
+All 147 application tables have EF mappings; the 118 existing SQL-only records exclude their tables
+from migrations. The integration suite checks every mapped column and pending-model parity.
+
+`MappedEntitiesMatchPostgreSqlCatalogTests` runs against a migrated PostgreSQL database; no schema
+changes or additional packages are required for these mappings.
+
+### Statement-local mapped writes and SQL governance
+
+Plain SQL-only record inserts use an isolated `StatementWriteContext` on the caller's exact connection
+and transaction. Each store explicitly adds and saves its own row at the original write site; unrelated
+tracked work and audit staging remain on the owner context. PostgreSQL constant defaults are supplied
+explicitly where an INSERT-only runtime role cannot read them through `RETURNING`.
+
+`RawSqlJustificationGuardTests` checks every non-migration backend source file in this project for SQL
+justifications, dynamic `*Raw*` arguments, and exact per-member invocation counts. The adjacent
+`Architecture/raw-sql-sites.txt` is a reviewed ratchet: adding a site or removing a stale entry must be
+explicit. Comments prefixed `Pending EF conversion:` identify legacy projections or writes, not approved
+PostgreSQL primitives. Existing read-only views are keyless EF mappings, not new database objects.
+
+`LicensingRlsScope` names the existing policy keys through `LicensingSessionSetting`; values, batching and transaction
+ownership remain with the operation. Native scalar and void function projections keep the original database entry
+points, including their privileged execution boundaries. String-backed JSON projections use the shared JSONB
+translation without changing document serialization or adding schema functions.

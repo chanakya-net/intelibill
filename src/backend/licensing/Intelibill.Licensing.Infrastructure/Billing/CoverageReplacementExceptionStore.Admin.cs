@@ -1,3 +1,5 @@
+using Intelibill.Licensing.Infrastructure.Data;
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using System.Data;
@@ -54,209 +56,240 @@ internal sealed partial class CoverageReplacementExceptionStore
         return (actors.SingleOrDefault(), session);
     }
 
-    public Task EnterAdminAsync(Guid adminId, Guid sessionId, Guid account, CancellationToken ct) =>
+    public Task EnterAdminAsync(
+        Guid adminId,
+        Guid sessionId,
+        Guid account,
+        CancellationToken ct) =>
         db.SetLocalConfigsAsync(
-            [("app.exception_admin_id", adminId.ToString("D")),
-                ("app.exception_session_id", sessionId.ToString("D")),
-                ("app.grant_admin_id", adminId.ToString("D")),
-                ("app.billing_account_id", account.ToString("D"))],
+            [
+            (LicensingSessionSetting.ExceptionAdminId, adminId.ToString("D")),
+            (LicensingSessionSetting.ExceptionSessionId, sessionId.ToString("D")),
+            (LicensingSessionSetting.GrantAdminId, adminId.ToString("D")),
+            (LicensingSessionSetting.BillingAccountId, account.ToString("D"))],
             ct);
 
     public Task LockAccountAsync(Guid account, CancellationToken ct) => BillingAccountLock.TakeAsync(db, account, ct);
 
     public async Task<AdminCoverageExceptionListV1> ListAdminAsync(Guid account, DateTimeOffset now, CancellationToken ct)
     {
-        var items = await db.Database.SqlQuery<AdminCoverageExceptionSummaryV1>($"""
-            SELECT e.exception_id, e.account_id, e.term_id, e.proposal_revision,
-                e.outgoing_shop_id, e.outgoing_shop_name, e.incoming_shop_id, e.incoming_shop_name,
-                e.normal_renewal_at, e.requested_early_start_at, e.paid_cutover_at,
-                e.overlap_disposition, e.observed_permit_deadline,
-                CASE WHEN public.coverage_exception_stale(e.exception_id, {now}) THEN 'Blocked' ELSE e.state END AS state,
-                CASE WHEN e.outgoing_revoke_event IS NOT NULL THEN 'Revoked'
-                    WHEN e.outgoing_consent_event IS NOT NULL THEN 'Accepted' ELSE 'AwaitingConsent' END AS outgoing_consent_state,
-                CASE WHEN e.incoming_revoke_event IS NOT NULL THEN 'Revoked'
-                    WHEN e.incoming_consent_event IS NOT NULL THEN 'Accepted' ELSE 'AwaitingConsent' END AS incoming_consent_state,
-                public.coverage_exception_leg_activation(e.exception_id, 'Outgoing', {now}) AS outgoing_activation,
-                public.coverage_exception_leg_activation(e.exception_id, 'IncomingPaid', {now}) AS incoming_activation,
-                public.coverage_exception_leg_activation(e.exception_id, 'IncomingCourtesy', {now}) AS courtesy_activation,
-                h.courtesy_grant_id, e.created_at
-            FROM public.coverage_replacement_exceptions e
-            LEFT JOIN public.paid_slot_handoffs h ON h.exception_id = e.exception_id AND h.account_id = e.account_id
-            WHERE e.account_id = {account}
-            ORDER BY e.created_at DESC, e.exception_id
-            LIMIT {CoverageReplacementExceptionsV1.PageSize}
-            """).ToArrayAsync(ct);
+        var items = await (
+            from e in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageReplacementExceptionRecord>()
+            .AsNoTracking()
+            from h in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.PaidSlotHandoffRecord>()
+            .AsNoTracking()
+            .Where(h => ((h.ExceptionId == e.ExceptionId)
+                && (h.AccountId == e.AccountId))).DefaultIfEmpty()
+            where (e.AccountId == account)
+            orderby e.CreatedAt descending, e.ExceptionId
+            select new AdminCoverageExceptionSummaryV1(
+                e.ExceptionId,
+                e.AccountId,
+                e.TermId,
+                (long)e.ProposalRevision,
+                e.OutgoingShopId,
+                e.OutgoingShopName,
+                e.IncomingShopId,
+                e.IncomingShopName,
+                e.NormalRenewalAt,
+                e.RequestedEarlyStartAt,
+                e.PaidCutoverAt,
+                e.OverlapDisposition,
+                (DateTimeOffset?)e.ObservedPermitDeadline,
+                ((LicensingDbContext.CoverageExceptionStaleValue(e.ExceptionId, now) == true) ? "Blocked" : e.State),
+                ((e.OutgoingRevokeEvent != null) ? "Revoked" : (e.OutgoingConsentEvent != null) ? "Accepted" : "AwaitingConsent"),
+                ((e.IncomingRevokeEvent != null) ? "Revoked" : (e.IncomingConsentEvent != null) ? "Accepted" : "AwaitingConsent"),
+                LicensingDbContext.CoverageExceptionLegActivationValue(e.ExceptionId, "Outgoing", now)!,
+                LicensingDbContext.CoverageExceptionLegActivationValue(e.ExceptionId, "IncomingPaid", now)!,
+                LicensingDbContext.CoverageExceptionLegActivationValue(e.ExceptionId, "IncomingCourtesy", now)!,
+                (Guid?)h.CourtesyGrantId,
+                e.CreatedAt))
+            .Take(CoverageReplacementExceptionsV1.PageSize)
+            .ToArrayAsync(ct);
         return new(account, now, items);
     }
 
-    public async Task<ErrorOr<AdminCoverageExceptionPreviewV1>> PreviewAdminAsync(Guid account, Guid exceptionId,
-        DateTimeOffset now, CancellationToken ct)
+    public async Task<ErrorOr<AdminCoverageExceptionPreviewV1>> PreviewAdminAsync(
+        Guid account,
+        Guid exceptionId,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
-        var row = await db.Database.SqlQuery<ExceptionDetailRow>($"""
-            SELECT e.exception_id, e.account_id, e.term_id, e.proposal_revision, e.terms_digest,
-                e.outgoing_shop_id, e.outgoing_shop_name, e.outgoing_affiliation_id,
-                e.incoming_shop_id, e.incoming_shop_name, e.incoming_affiliation_id,
-                e.capacity, e.member_allowance, e.normal_renewal_at, e.requested_early_start_at, e.paid_cutover_at,
-                e.overlap_disposition, e.observed_permit_deadline, e.observed_at,
-                e.last_contact_at, e.last_synchronized_at, e.observed_permit_count,
-                e.request_reason, e.expires_at, e.requester_id, e.requester_revision, e.state, e.reason,
-                e.outgoing_consent_event, e.outgoing_revoke_event, e.outgoing_actor_id,
-                e.outgoing_authority_version, e.outgoing_active_members, e.outgoing_seat_hash, e.outgoing_consented_at,
-                e.incoming_consent_event, e.incoming_revoke_event, e.incoming_actor_id,
-                e.incoming_authority_version, e.incoming_active_members, e.incoming_seat_hash, e.incoming_consented_at,
-                public.coverage_exception_owner_current(e.account_id, e.exception_id) AS owner_current,
-                public.coverage_exception_stale(e.exception_id, {now}) AS is_stale
-            FROM public.coverage_replacement_exceptions e
-            WHERE e.account_id = {account} AND e.exception_id = {exceptionId}
-            """).SingleOrDefaultAsync(ct);
-        if (row is null) return Errors.Coverage.ExceptionNotFound;
-
+        var row = await AdminDetailRows(account, exceptionId, now)
+            .SingleOrDefaultAsync(ct);
+        if (row is null)
+            return Errors.Coverage.ExceptionNotFound;
         var live = await ReadAdminLiveContextAsync(account, row, now, ct);
         var approval = await ReadLatestApprovalAsync(account, exceptionId, now, ct);
         var blocking = CollectBlockingReasons(row, live, approval, now);
         var sourceHash = BuildAdminSourceHash(row, live);
         var courtesyStart = row.RequestedEarlyStartAt > now ? row.RequestedEarlyStartAt : now;
         var courtesy = row.OverlapDisposition == CoverageReplacementExceptionsV1.CourtesyBridgeDisposition
-            && courtesyStart < row.PaidCutoverAt;
+                && courtesyStart < row.PaidCutoverAt;
         var outStatus = ConsentLabel(row.OutgoingConsentEvent, row.OutgoingRevokeEvent);
         var inStatus = ConsentLabel(row.IncomingConsentEvent, row.IncomingRevokeEvent);
-
         return new AdminCoverageExceptionPreviewV1(
-            row.ExceptionId, row.AccountId, row.TermId, row.ProposalRevision,
-            sourceHash, row.TermsDigest, live.GrantScopeVersion,
-            row.OutgoingShopId, row.OutgoingShopName, row.OutgoingAffiliationId,
-            row.IncomingShopId, row.IncomingShopName, row.IncomingAffiliationId,
-            row.Capacity, row.MemberAllowance,
-            row.NormalRenewalAt, row.RequestedEarlyStartAt, row.PaidCutoverAt, row.OverlapDisposition,
-            live.LivePermitDeadline ?? row.ObservedPermitDeadline, now,
-            live.LastContactAt ?? row.LastContactAt, live.LastSynchronizedAt ?? row.LastSynchronizedAt,
-            live.OutstandingPermitCount, true, CoverageReplacementExceptionsV1.DisconnectedQueuesNotice,
-            row.RequesterId, row.RequesterRevision, row.OwnerCurrent, true,
-            new(CoverageReplacementExceptionsV1.OutgoingLeg, row.OutgoingShopId, row.OutgoingShopName, outStatus,
-                row.OutgoingConsentEvent, row.OutgoingActorId, row.OutgoingAuthorityVersion, row.OutgoingActiveMembers, row.OutgoingConsentedAt),
-            new(CoverageReplacementExceptionsV1.IncomingLeg, row.IncomingShopId, row.IncomingShopName, inStatus,
-                row.IncomingConsentEvent, row.IncomingActorId, row.IncomingAuthorityVersion, row.IncomingActiveMembers, row.IncomingConsentedAt),
-            row.RequestReason, row.IsStale ? "Blocked" : row.State, row.Reason,
-            blocking.Length == 0 && row.State == "ReadyForReview" && !row.IsStale, blocking,
-            courtesy, courtesy ? courtesyStart : null, courtesy ? row.PaidCutoverAt : null, approval);
-    }
-
-    public async Task<StoredExceptionApproval?> FindApprovalByKeyAsync(Guid account, Guid operationKey, DateTimeOffset now,
-        CancellationToken ct)
-    {
-        var row = await db.Database.SqlQuery<ApprovalRow>($"""
-            SELECT a.approval_id, a.exception_id, a.account_id, a.term_id, a.generation, a.operation_key,
-                a.admin_id, a.payload_digest, a.disposition, a.reason, a.decided_at, a.state, a.outcome_reason,
-                a.merchant_permit_count, a.merchant_max_permit_end, a.courtesy_grant_id, a.courtesy_term_id,
-                h.courtesy_starts_at,
-                CASE WHEN h.courtesy_grant_id IS NOT NULL THEN h.cutover_at END AS courtesy_ends_at,
-                e.paid_cutover_at, e.normal_renewal_at, a.applied_at,
-                public.coverage_exception_leg_activation(e.exception_id, 'Outgoing', {now}) AS outgoing_activation,
-                public.coverage_exception_leg_activation(e.exception_id, 'IncomingPaid', {now}) AS incoming_activation,
-                public.coverage_exception_leg_activation(e.exception_id, 'IncomingCourtesy', {now}) AS courtesy_activation
-            FROM public.coverage_replacement_exception_approvals a
-            JOIN public.coverage_replacement_exceptions e USING (exception_id, account_id)
-            LEFT JOIN public.paid_slot_handoffs h ON h.approval_id = a.approval_id AND h.account_id = a.account_id
-            WHERE a.account_id = {account} AND a.operation_key = {operationKey}
-            """).SingleOrDefaultAsync(ct);
-        return row is null ? null : new(row.ApprovalId, row.ExceptionId, row.AdminId, row.PayloadDigest, row.ToView());
+                row.ExceptionId,
+                row.AccountId,
+                row.TermId,
+                row.ProposalRevision,
+                sourceHash,
+                row.TermsDigest,
+                live.GrantScopeVersion,
+                row.OutgoingShopId,
+                row.OutgoingShopName,
+                row.OutgoingAffiliationId,
+                row.IncomingShopId,
+                row.IncomingShopName,
+                row.IncomingAffiliationId,
+                row.Capacity,
+                row.MemberAllowance,
+                row.NormalRenewalAt,
+                row.RequestedEarlyStartAt,
+                row.PaidCutoverAt,
+                row.OverlapDisposition,
+                live.LivePermitDeadline ?? row.ObservedPermitDeadline,
+                now,
+                live.LastContactAt ?? row.LastContactAt,
+                live.LastSynchronizedAt ?? row.LastSynchronizedAt,
+                live.OutstandingPermitCount,
+                true,
+                CoverageReplacementExceptionsV1.DisconnectedQueuesNotice,
+                row.RequesterId,
+                row.RequesterRevision,
+                row.OwnerCurrent,
+                true,
+                new(
+                CoverageReplacementExceptionsV1.OutgoingLeg,
+                row.OutgoingShopId,
+                row.OutgoingShopName,
+                outStatus,
+                row.OutgoingConsentEvent,
+                row.OutgoingActorId,
+                row.OutgoingAuthorityVersion,
+                row.OutgoingActiveMembers,
+                row.OutgoingConsentedAt),
+                new(
+                CoverageReplacementExceptionsV1.IncomingLeg,
+                row.IncomingShopId,
+                row.IncomingShopName,
+                inStatus,
+                row.IncomingConsentEvent,
+                row.IncomingActorId,
+                row.IncomingAuthorityVersion,
+                row.IncomingActiveMembers,
+                row.IncomingConsentedAt),
+                row.RequestReason,
+                row.IsStale ? "Blocked" : row.State,
+                row.Reason,
+                blocking.Length == 0
+                && row.State == "ReadyForReview"
+                && !row.IsStale,
+                blocking,
+                courtesy,
+                courtesy ? courtesyStart : null,
+                courtesy ? row.PaidCutoverAt : null,
+                approval);
     }
 
     public async Task<ErrorOr<AdminCoverageExceptionApprovalV1>> RecordApprovalAndQueuePrepareAsync(
-        Guid account, Guid exceptionId, AdminSessionCaller caller, DateTimeOffset mfaVerifiedAt,
-        DateTimeOffset authorizedAt, DateTimeOffset decidedAt, ApproveCoverageReplacementRequestV1 request,
-        string normalizedReason, string payloadDigest, AdminCoverageExceptionPreviewV1 preview, CancellationToken ct)
+        Guid account,
+        Guid exceptionId,
+        AdminSessionCaller caller,
+        DateTimeOffset mfaVerifiedAt,
+        DateTimeOffset authorizedAt,
+        DateTimeOffset decidedAt,
+        ApproveCoverageReplacementRequestV1 request,
+        string normalizedReason,
+        string payloadDigest,
+        AdminCoverageExceptionPreviewV1 preview,
+        CancellationToken ct)
     {
-        var generation = await db.Database.SqlQuery<long>($"""
-            SELECT coalesce(max(generation), 0) + 1 AS "Value"
-            FROM public.coverage_replacement_exception_approvals
-            WHERE account_id = {account} AND exception_id = {exceptionId}
-            """).SingleAsync(ct);
-
+        var generation = await db.SelectScalar(
+                () => (((
+            from persistedRow217 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageReplacementExceptionApprovalRecord>()
+            .AsNoTracking()
+            where ((persistedRow217.AccountId == account)
+                && (persistedRow217.ExceptionId == exceptionId))
+            select (long?)persistedRow217.Generation).Max() ?? 0) + 1))
+            .SingleAsync(ct);
         var approvalId = Guid.NewGuid();
         var prepareEventId = Guid.NewGuid();
         var expiresAt = decidedAt.AddMinutes(15);
-        if (preview.PaidCutoverAt < expiresAt) expiresAt = preview.PaidCutoverAt;
-        if (preview.NormalRenewalAt < expiresAt) expiresAt = preview.NormalRenewalAt;
+        if (preview.PaidCutoverAt < expiresAt)
+            expiresAt = preview.PaidCutoverAt;
+        if (preview.NormalRenewalAt < expiresAt)
+            expiresAt = preview.NormalRenewalAt;
         var prepare = new CoverageExceptionCommandV1(
-            CoverageReplacementExceptionsV1.SchemaVersion, prepareEventId, CoverageReplacementExceptionsV1.PrepareKind,
-            exceptionId, approvalId, generation, account, preview.TermId,
-            preview.OutgoingShopId, preview.OutgoingAffiliationId, preview.IncomingShopId, preview.IncomingAffiliationId,
-            preview.ProposalRevision, preview.TermsDigest, preview.RequestedEarlyStartAt, preview.PaidCutoverAt,
-            preview.NormalRenewalAt, preview.OverlapDisposition, preview.MemberAllowance,
-            preview.OutgoingConsent.EventId!.Value, preview.IncomingConsent.EventId!.Value,
-            preview.ObservedPermitDeadline, expiresAt);
+                CoverageReplacementExceptionsV1.SchemaVersion,
+                prepareEventId,
+                CoverageReplacementExceptionsV1.PrepareKind,
+                exceptionId,
+                approvalId,
+                generation,
+                account,
+                preview.TermId,
+                preview.OutgoingShopId,
+                preview.OutgoingAffiliationId,
+                preview.IncomingShopId,
+                preview.IncomingAffiliationId,
+                preview.ProposalRevision,
+                preview.TermsDigest,
+                preview.RequestedEarlyStartAt,
+                preview.PaidCutoverAt,
+                preview.NormalRenewalAt,
+                preview.OverlapDisposition,
+                preview.MemberAllowance,
+                preview.OutgoingConsent.EventId!.Value,
+                preview.IncomingConsent.EventId!.Value,
+                preview.ObservedPermitDeadline,
+                expiresAt);
         var payload = JsonSerializer.SerializeToUtf8Bytes(prepare, EntitlementSnapshotsV1.Json);
-        await new LeasedHttpOutbox(db).AppendAsync(prepareEventId, account, preview.OutgoingShopId,
-            CoverageReplacementExceptionsV1.PrepareKind, payload, SignedServiceAssertion.Digest(payload),
-            EntitlementSnapshotsV1.Instant(deliveryClock), ct);
+        await new LeasedHttpOutbox(db).AppendAsync(
+                prepareEventId,
+                account,
+                preview.OutgoingShopId,
+                CoverageReplacementExceptionsV1.PrepareKind,
+                payload,
+                SignedServiceAssertion.Digest(payload),
+                EntitlementSnapshotsV1.Instant(deliveryClock),
+                ct);
+        {
+            var statementRow = CreateCoverageReplacementExceptionApprovalRecordForRecordApprovalAndQueuePrepare(
+                    approvalId,
+                    exceptionId,
+                    account,
+                    preview,
+                    generation,
+                    caller,
+                    mfaVerifiedAt,
+                    authorizedAt,
+                    decidedAt,
+                    request,
+                    payloadDigest,
+                    normalizedReason,
+                    prepareEventId,
+                    expiresAt);
+            await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
+            {
+                statementWrite.Add(statementRow);
+                await statementWrite.SaveChangesAsync(ct);
+            }
+        }
 
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.coverage_replacement_exception_approvals (
-                approval_id, exception_id, account_id, term_id, generation, admin_id, session_id,
-                mfa_verified_at, authorized_at, decided_at, operation_key, payload_digest,
-                expected_proposal_revision, expected_source_hash, expected_terms_digest, expected_grant_version,
-                disposition, reason, prepare_event, prepare_expires_at, state)
-            VALUES ({approvalId}, {exceptionId}, {account}, {preview.TermId}, {generation}, {caller.AdminId}, {caller.SessionId},
-                {mfaVerifiedAt}, {authorizedAt}, {decidedAt}, {request.OperationKey}, {payloadDigest},
-                {request.ExpectedProposalRevision}, {request.ExpectedSourceHash}, {request.ExpectedTermsDigest},
-                {request.ExpectedGrantVersion}, {request.Disposition}, {normalizedReason},
-                {prepareEventId}, {expiresAt}, 'Preparing')
-            """, ct);
-
-        var updated = await db.Database.ExecuteSqlAsync($"""
-            UPDATE public.coverage_replacement_exceptions
-            SET state = 'Preparing', approved_at = {decidedAt}
-            WHERE account_id = {account} AND exception_id = {exceptionId} AND state = 'ReadyForReview'
-            """, ct);
-        if (updated != 1) return Errors.Coverage.ExceptionChanged;
-
+        var updated = await db.Set<CoverageReplacementExceptionRecord>()
+            .Where(
+                persistedRow => ((persistedRow.AccountId == account
+                && persistedRow.ExceptionId == exceptionId)
+                && persistedRow.State == "ReadyForReview"))
+            .ExecuteUpdateAsync(
+                setters => setters
+            .SetProperty(persistedRow => persistedRow.State, "Preparing")
+            .SetProperty(persistedRow => persistedRow.ApprovedAt, decidedAt),
+                ct);
+        if (updated != 1)
+            return Errors.Coverage.ExceptionChanged;
         return (await FindApprovalByKeyAsync(account, request.OperationKey, decidedAt, ct))!.View;
-    }
-
-    private async Task<AdminLiveContext> ReadAdminLiveContextAsync(Guid account, ExceptionDetailRow row,
-        DateTimeOffset now, CancellationToken ct)
-    {
-        var source = await terms.SourceAsync(account, row.TermId, now, ct);
-        var grantVersion = await db.Database.SqlQuery<long?>($"""
-            SELECT revision AS "Value" FROM public.complimentary_grant_scopes WHERE account_id = {account}
-            """).SingleOrDefaultAsync(ct) ?? 0;
-        var heads = await db.Database.SqlQuery<HeadRevisions>($"""
-            SELECT coalesce((SELECT revision FROM public.entitlement_account_heads WHERE account_id = {account}), 0) AS account_rev,
-                coalesce((SELECT revision FROM public.entitlement_shop_heads WHERE account_id = {account} AND shop_id = {row.OutgoingShopId}), 0) AS out_rev,
-                coalesce((SELECT revision FROM public.entitlement_shop_heads WHERE account_id = {account} AND shop_id = {row.IncomingShopId}), 0) AS in_rev
-            """).SingleAsync(ct);
-        var obs = (await ReadObservedPermitsAsync(account, [row.OutgoingShopId], now, ct))
-            .GetValueOrDefault((row.OutgoingShopId, row.OutgoingAffiliationId));
-        var incomingSuspended = await db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT FROM public.active_operational_restrictions r
-                WHERE r.account_id = {account} AND r.effective_at <= {now}
-                    AND (r.shop_id IS NULL OR r.shop_id IN ({row.OutgoingShopId}, {row.IncomingShopId}))) AS "Value"
-            """).SingleAsync(ct);
-        return new(source, grantVersion, heads.AccountRev, heads.OutRev, heads.InRev,
-            obs?.ValidUntil, obs?.LastContactAt, obs?.LastSynchronizedAt, obs?.OutstandingCount ?? 0, incomingSuspended);
-    }
-
-    private async Task<AdminCoverageExceptionApprovalV1?> ReadLatestApprovalAsync(Guid account, Guid exceptionId,
-        DateTimeOffset now, CancellationToken ct)
-    {
-        var row = await db.Database.SqlQuery<ApprovalRow>($"""
-            SELECT a.approval_id, a.exception_id, a.account_id, a.term_id, a.generation, a.operation_key,
-                a.admin_id, a.payload_digest, a.disposition, a.reason, a.decided_at, a.state, a.outcome_reason,
-                a.merchant_permit_count, a.merchant_max_permit_end, a.courtesy_grant_id, a.courtesy_term_id,
-                h.courtesy_starts_at,
-                CASE WHEN h.courtesy_grant_id IS NOT NULL THEN h.cutover_at END AS courtesy_ends_at,
-                e.paid_cutover_at, e.normal_renewal_at, a.applied_at,
-                public.coverage_exception_leg_activation(e.exception_id, 'Outgoing', {now}) AS outgoing_activation,
-                public.coverage_exception_leg_activation(e.exception_id, 'IncomingPaid', {now}) AS incoming_activation,
-                public.coverage_exception_leg_activation(e.exception_id, 'IncomingCourtesy', {now}) AS courtesy_activation
-            FROM public.coverage_replacement_exception_approvals a
-            JOIN public.coverage_replacement_exceptions e USING (exception_id, account_id)
-            LEFT JOIN public.paid_slot_handoffs h ON h.approval_id = a.approval_id AND h.account_id = a.account_id
-            WHERE a.account_id = {account} AND a.exception_id = {exceptionId}
-            ORDER BY a.generation DESC LIMIT 1
-            """).SingleOrDefaultAsync(ct);
-        return row?.ToView();
     }
 
     private static string[] CollectBlockingReasons(ExceptionDetailRow row, AdminLiveContext live,

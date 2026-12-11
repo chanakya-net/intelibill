@@ -39,6 +39,7 @@ internal sealed partial class Gstr3bSourceReader
         var type = (int)GstReturnType.Gstr3b;
         var prepared = (int)GstReturnStatus.Prepared;
         var filed = (int)GstReturnStatus.Filed;
+        // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
         var rows = await db.Database.SqlQuery<ReservedClaim>($"""
             SELECT credit."billId" AS bill_id, SUM((credit.amounts->>'igst')::numeric) AS igst,
                 SUM((credit.amounts->>'cgst')::numeric) AS cgst,

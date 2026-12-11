@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.Common.Errors;
@@ -25,21 +26,28 @@ internal sealed partial class ShopAffiliationStore
         }
     }
 
-    private async Task<ErrorOr<ShopAffiliationAcknowledgementV1>> ApplyInTransactionAsync(ShopAffiliationDecisionV1 decision,
-        string digest, Guid replayId, DateTimeOffset expiresAt, CancellationToken ct)
+    private async Task<ErrorOr<ShopAffiliationAcknowledgementV1>> ApplyInTransactionAsync(
+        ShopAffiliationDecisionV1 decision,
+        string digest,
+        Guid replayId,
+        DateTimeOffset expiresAt,
+        CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.SetLocalConfigAsync("app.billing_account_id", decision.AccountId.ToString("D"), ct);
+        await db.SetLocalConfigAsync(LicensingSessionSetting.BillingAccountId, decision.AccountId.ToString("D"), ct);
         var request = await ReadDecisionRequestAsync(decision, ct);
-        if (request is null || request.TermId != decision.TermId ||
-            decision.AcceptedAt < request.CreatedAt || decision.AcceptedAt >= request.ExpiresAt || decision.AcceptedAt > Now)
+        if (request is null
+                || request.TermId != decision.TermId
+                || decision.AcceptedAt < request.CreatedAt
+                || decision.AcceptedAt >= request.ExpiresAt
+                || decision.AcceptedAt > Now)
             return Errors.Billing.AffiliationConflict;
-
         await BillingAccountLock.TakeAsync(db, decision.AccountId, ct);
         var authorized = await LockRequesterAsync(decision.AccountId, request, ct);
-        if (Now >= expiresAt || !await ConsumeDeliveryAsync(decision.AccountId, replayId, expiresAt, ct) || Now >= expiresAt)
+        if (Now >= expiresAt
+                || !await ConsumeDeliveryAsync(decision.AccountId, replayId, expiresAt, ct)
+                || Now >= expiresAt)
             return Errors.Billing.DelegationReplayed;
-
         var result = await ApplyOnceAsync(decision, digest, authorized, ct);
         if (result.IsError)
             return result.Errors;
@@ -47,33 +55,35 @@ internal sealed partial class ShopAffiliationStore
         return result;
     }
 
-    private async Task<ErrorOr<ShopAffiliationAcknowledgementV1>> ApplyOnceAsync(ShopAffiliationDecisionV1 decision,
-        string digest, bool authorized, CancellationToken ct)
+    private async Task<ErrorOr<ShopAffiliationAcknowledgementV1>> ApplyOnceAsync(
+        ShopAffiliationDecisionV1 decision,
+        string digest,
+        bool authorized,
+        CancellationToken ct)
     {
-        var receipt = await db.Database.SqlQuery<DeliveryReceipt>($"""
-            SELECT digest, status FROM public.shop_affiliation_inbox WHERE event_id = {decision.EventId}
-            """).SingleOrDefaultAsync(ct);
+        var receipt = await db.Set<ShopAffiliationInboxRecord>()
+            .AsNoTracking()
+            .Where(persistedRow => persistedRow.EventId == decision.EventId)
+            .Select(persistedRow => new DeliveryReceipt(persistedRow.Digest, persistedRow.Status))
+            .SingleOrDefaultAsync(ct);
         if (receipt is not null)
-            return receipt.Digest == digest ? new ShopAffiliationAcknowledgementV1(decision.EventId, receipt.Status)
-                : Errors.Billing.AffiliationConflict;
-
+            return receipt.Digest == digest ? new ShopAffiliationAcknowledgementV1(decision.EventId, receipt.Status) : Errors.Billing.AffiliationConflict;
         var now = Now;
-        var eligible = authorized && !await ClosureStore.AccountClosedAsync(
-            db,
-            decision.AccountId,
-            ct) && (decision.TermId is not { } term || await CanAssignAsync(
-            decision.AccountId,
-            term,
-            now,
-            ct,
-            decision.RequestId));
-        var applied = eligible && await InsertAffiliationAsync(decision, now, ct);
+        var eligible = authorized
+                && !await ClosureStore.AccountClosedAsync(db, decision.AccountId, ct)
+                && (decision.TermId is not { } term
+                || await CanAssignAsync(decision.AccountId, term, now, ct, decision.RequestId));
+        var applied = eligible
+                && await InsertAffiliationAsync(decision, now, ct);
         var status = applied ? "Applied" : "NeedsReview";
-        var inserted = await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.shop_affiliation_inbox (event_id, account_id, shop_id, request_id, digest, status)
-            VALUES ({decision.EventId}, {decision.AccountId}, {decision.ShopId}, {decision.RequestId}, {digest}, {status})
-            ON CONFLICT DO NOTHING
-            """, ct);
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
+        var inserted = await db.Database.ExecuteSqlAsync(
+                $"""
+                                    INSERT INTO public.shop_affiliation_inbox (event_id, account_id, shop_id, request_id, digest, status)
+                                    VALUES ({decision.EventId}, {decision.AccountId}, {decision.ShopId}, {decision.RequestId}, {digest}, {status})
+                                    ON CONFLICT DO NOTHING
+                                    """,
+                ct);
         if (inserted != 1)
             return Errors.Billing.AffiliationConflict;
         if (applied)
@@ -82,6 +92,7 @@ internal sealed partial class ShopAffiliationStore
         return new ShopAffiliationAcknowledgementV1(decision.EventId, status);
     }
 
+    // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
     private async Task<bool> InsertAffiliationAsync(ShopAffiliationDecisionV1 decision, DateTimeOffset now, CancellationToken ct) =>
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.shop_affiliations (request_id, account_id, shop_id, term_id, event_id, actor_id, membership_id,
@@ -94,24 +105,42 @@ internal sealed partial class ShopAffiliationStore
             ON CONFLICT DO NOTHING
             """, ct) == 1;
 
-    private Task<DecisionRequest?> ReadDecisionRequestAsync(ShopAffiliationDecisionV1 item, CancellationToken ct) =>
-        db.Database.SqlQuery<DecisionRequest>($"""
-            SELECT requester_id, requester_revision, term_id, created_at, expires_at
-            FROM public.shop_affiliation_requests
-            WHERE account_id = {item.AccountId} AND request_id = {item.RequestId} AND shop_id = {item.ShopId}
-            """).SingleOrDefaultAsync(ct);
+    private Task<DecisionRequest?> ReadDecisionRequestAsync(
+        ShopAffiliationDecisionV1 item,
+        CancellationToken ct) =>
+        db.Set<ShopAffiliationRequestRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => ((persistedRow.AccountId == item.AccountId
+            && persistedRow.RequestId == item.RequestId)
+            && persistedRow.ShopId == item.ShopId))
+        .Select(
+            persistedRow => new DecisionRequest(
+            persistedRow.RequesterId,
+            (int)persistedRow.RequesterRevision,
+            (Guid?)persistedRow.TermId,
+            persistedRow.CreatedAt,
+            persistedRow.ExpiresAt))
+        .SingleOrDefaultAsync(ct);
 
     private async Task<bool> LockRequesterAsync(Guid account, DecisionRequest request, CancellationToken ct)
     {
-        await db.SetLocalConfigAsync("app.billing_actor_id", request.RequesterId.ToString("D"), ct);
-        return (await db.Database.SqlQuery<int>($"""
-            SELECT revision AS "Value" FROM public.billing_account_members
-            WHERE account_id = {account} AND merchant_user_id = {request.RequesterId}
-                AND status = 1 AND role IN (1, 2)
-            FOR SHARE
-            """).ToListAsync(ct)) is [var revision] && revision == request.RequesterRevision;
+        await db.SetLocalConfigAsync(LicensingSessionSetting.BillingActorId, request.RequesterId.ToString("D"), ct);
+        return (await (
+            from persistedRow229 in db.Set<Intelibill.Licensing.Domain.Entities.BillingAccountMember>()
+            .AsNoTracking()
+            where ((((persistedRow229.AccountId == account)
+                && (persistedRow229.MerchantUserId == request.RequesterId))
+                && (persistedRow229.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)(1)))
+                && (persistedRow229.Role == (Intelibill.Licensing.Domain.Entities.BillingAccountRole)(1)
+                || persistedRow229.Role == (Intelibill.Licensing.Domain.Entities.BillingAccountRole)(2)))
+            select (int)persistedRow229.Revision)
+            .ForShare()
+            .ToListAsync(ct)) is [var revision]
+                && revision == request.RequesterRevision;
     }
 
+    // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
     private async Task<bool> ConsumeDeliveryAsync(Guid account, Guid replayId, DateTimeOffset expiresAt, CancellationToken ct) =>
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.shop_affiliation_delivery_uses (replay_id, account_id, expires_at)

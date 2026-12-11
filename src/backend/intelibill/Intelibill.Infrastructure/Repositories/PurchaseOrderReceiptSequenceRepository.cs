@@ -20,6 +20,7 @@ internal sealed class PurchaseOrderReceiptSequenceRepository : RepositoryBase<Pu
         int year,
         CancellationToken cancellationToken = default)
     {
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         await _context.Database.ExecuteSqlRawAsync(
             """
             INSERT INTO purchase_order_receipt_sequences (id, shop_id, year, next_number, created_at, updated_at)

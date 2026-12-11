@@ -57,9 +57,10 @@ internal sealed class CatalogueDraftStore(LicensingDbContext context) : ICatalog
         return (actors.SingleOrDefault(), sessions.SingleOrDefault());
     }
 
-    public Task EnterCatalogueAsync(Guid adminId, CancellationToken token) => context
-        .SetLocalConfigAsync("app.catalogue_admin_id", adminId
-        .ToString("D"), token);
+    public Task EnterCatalogueAsync(
+        Guid adminId,
+        CancellationToken token) =>
+        context.SetLocalConfigAsync(LicensingSessionSetting.CatalogueAdminId, adminId.ToString("D"), token);
 
     public async Task<IReadOnlyList<(Plan Plan, PlanVersion Draft)>> ListPlanDraftsAsync(Guid? after, int take,
         CancellationToken token)

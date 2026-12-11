@@ -56,15 +56,21 @@ internal sealed partial class TrialExtensionStore(
         return (actors.SingleOrDefault(), session);
     }
 
-    public Task EnterAsync(Guid adminId, Guid account, CancellationToken ct) => db.SetLocalConfigsAsync(
-            [("app.trial_extension_admin_id", adminId.ToString("D")),
-                ("app.billing_account_id", account.ToString("D"))],
+    public Task EnterAsync(
+        Guid adminId,
+        Guid account,
+        CancellationToken ct) =>
+        db.SetLocalConfigsAsync(
+            [
+            (LicensingSessionSetting.TrialExtensionAdminId, adminId.ToString("D")),
+            (LicensingSessionSetting.BillingAccountId, account.ToString("D"))],
             ct);
 
     public Task LockAccountAsync(Guid account, CancellationToken ct) => BillingAccountLock.TakeAsync(db, account, ct);
 
     public Task LockTrialAsync(Guid shop, CancellationToken ct) => db.AcquireHashedAdvisoryXactLockAsync('t' + shop.ToString("D"), ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     public Task<TrialExtensionBase?> ReadBaseAsync(Guid account, Guid shop, CancellationToken ct) =>
         db.Database.SqlQuery<TrialExtensionBase>($"""
             SELECT h.term_id, coalesce(e.ends_at, h.ends_at) AS current_ends_at,
@@ -79,16 +85,27 @@ internal sealed partial class TrialExtensionStore(
             """).SingleOrDefaultAsync(ct);
 
     public async Task<long> ReadVersionAsync(Guid account, Guid shop, CancellationToken ct) =>
-        await db.Database.SqlQuery<long?>($"""
-            SELECT max(revision) AS "Value" FROM public.trial_extensions WHERE account_id = {account} AND shop_id = {shop}
-            """).SingleAsync(ct) ?? 0;
+        await db.SelectScalar(
+            () => (
+        from persistedRow45 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.TrialExtensionRecord>()
+        .AsNoTracking()
+        where ((persistedRow45.AccountId == account)
+            && (persistedRow45.ShopId == shop))
+        select (long?)persistedRow45.Revision).Max())
+        .SingleAsync(ct) ?? 0;
 
     public Task<TrialExtensionShop?> ReadShopAsync(Guid account, Guid shop, CancellationToken ct) =>
-        db.Database.SqlQuery<TrialExtensionShop>($"""
-            SELECT shop_name, request_id AS affiliation_request_id FROM public.current_shop_affiliations
-            WHERE account_id = {account} AND shop_id = {shop}
-            """).SingleOrDefaultAsync(ct);
+        (
+        from persistedRow46 in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.CurrentShopAffiliationsView>()
+        .AsNoTracking()
+        where ((persistedRow46.AccountId != null
+            && persistedRow46.AccountId == account)
+            && (persistedRow46.ShopId != null
+            && persistedRow46.ShopId == shop))
+        select new TrialExtensionShop(persistedRow46.ShopName!, (Guid)persistedRow46.RequestId!))
+        .SingleOrDefaultAsync(ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     public async Task<IReadOnlyList<TrialExtensionOverlap>> ReadOverlapsAsync(Guid account, Guid shop, TrialInterval interval,
         CancellationToken ct) => await db.Database.SqlQuery<TrialExtensionOverlap>($"""
             SELECT h.shop_id, h.starts_at, least(coalesce(e.ends_at, h.ends_at), x.paid_starts_at) AS ends_at
@@ -103,33 +120,73 @@ internal sealed partial class TrialExtensionStore(
 
     public async Task<TrialExtensionReceipt?> ReadAsync(Guid account, Guid key, CancellationToken ct)
     {
-        var row = await db.Database.SqlQuery<ReceiptRow>($"""
-            SELECT e.extension_id, e.account_id, e.shop_id, e.term_id, h.starts_at, h.ends_at AS original_ends_at,
-                e.previous_ends_at, e.ends_at, e.revision, e.recorded_at, h.account_trial_cap, r.account_trial_cap_reached,
-                r.shop_name, r.operation_key, r.admin_id, r.session_id, r.reason, r.review_reference, r.source_hash, r.payload_digest
-            FROM public.trial_extension_receipts r JOIN public.trial_extensions e USING (extension_id, account_id, shop_id)
-            JOIN public.trial_history h USING (shop_id, account_id, term_id)
-            WHERE r.account_id = {account} AND r.operation_key = {key}
-            """).SingleOrDefaultAsync(ct);
+        var row = await (
+            from r in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.TrialExtensionReceiptRecord>()
+            .AsNoTracking()
+            from e in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.TrialExtensionRecord>()
+            .AsNoTracking()
+            .Where(
+                e => (r.ExtensionId == e.ExtensionId)
+                && (r.AccountId == e.AccountId)
+                && (r.ShopId == e.ShopId))
+            from h in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.TrialHistoryRecord>()
+            .AsNoTracking()
+            .Where(
+                h => (e.ShopId == h.ShopId)
+                && (e.AccountId == h.AccountId)
+                && (e.TermId == h.TermId))
+            where ((r.AccountId == account)
+                && (r.OperationKey == key))
+            select new ReceiptRow(
+                e.ExtensionId,
+                e.AccountId,
+                e.ShopId,
+                e.TermId,
+                h.StartsAt,
+                h.EndsAt,
+                e.PreviousEndsAt,
+                e.EndsAt,
+                (long)e.Revision,
+                e.RecordedAt,
+                (int)h.AccountTrialCap,
+                r.AccountTrialCapReached,
+                r.ShopName,
+                r.OperationKey,
+                r.AdminId,
+                r.SessionId,
+                r.Reason,
+                r.ReviewReference,
+                r.SourceHash,
+                r.PayloadDigest))
+            .SingleOrDefaultAsync(ct);
         return row?.ToReceipt();
     }
 
-    public async Task SaveAsync(TrialExtensionReceipt receipt, DateTimeOffset previousEnd, DateTimeOffset newEnd, CancellationToken ct)
+    public async Task SaveAsync(
+        TrialExtensionReceipt receipt,
+        DateTimeOffset previousEnd,
+        DateTimeOffset newEnd,
+        CancellationToken ct)
     {
         var item = receipt.Result;
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.trial_extensions (extension_id, account_id, shop_id, term_id, revision,
-                previous_ends_at, ends_at, recorded_at, policy_version)
-            VALUES ({item.ExtensionId}, {item.AccountId}, {item.ShopId}, {item.TermId}, {item.ExtendedVersion},
-                {previousEnd}, {newEnd}, {item.RecordedAt}, {item.PolicyVersion})
-            """, ct);
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.trial_extension_receipts (extension_id, account_id, shop_id, operation_key, admin_id,
-                session_id, shop_name, reason, review_reference, payload_digest, source_hash, expected_version, account_trial_cap_reached)
-            VALUES ({item.ExtensionId}, {item.AccountId}, {item.ShopId}, {item.OperationKey}, {receipt.AdminId}, {receipt.SessionId},
-                {item.ShopName}, {item.Reason}, {item.ReviewReference}, {receipt.PayloadDigest}, {item.SourceHash},
-                {item.CurrentVersion}, {item.AccountTrialCapReached})
-            """, ct);
+        {
+            var statementRow = CreateTrialExtensionRecordForSave(item, previousEnd, newEnd);
+            await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
+            {
+                statementWrite.Add(statementRow);
+                await statementWrite.SaveChangesAsync(ct);
+            }
+        }
+
+        {
+            var statementRow = CreateTrialExtensionReceiptRecordForSave(item, receipt);
+            await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
+            {
+                statementWrite.Add(statementRow);
+                await statementWrite.SaveChangesAsync(ct);
+            }
+        }
+
         await publisher.PublishAsync(item.AccountId, item.ShopId, ct);
     }
 

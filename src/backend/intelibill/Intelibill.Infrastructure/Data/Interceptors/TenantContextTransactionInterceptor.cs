@@ -51,19 +51,27 @@ internal sealed class TenantContextTransactionInterceptor(ICurrentSessionContext
     private void Apply(DbConnection connection, DbTransaction transaction)
     {
         using var command = Build(connection, transaction);
+        // Raw SQL reason: PostgreSQL tenant settings must accompany this statement or transaction without leaking through pooled
+        // connections.
         command.ExecuteNonQuery();
     }
 
     private async Task ApplyAsync(DbConnection connection, DbTransaction transaction, CancellationToken cancellationToken)
     {
         await using var command = Build(connection, transaction);
+        // Raw SQL reason: PostgreSQL tenant settings must accompany this statement or transaction without leaking through pooled
+        // connections.
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     private DbCommand Build(DbConnection connection, DbTransaction transaction)
     {
+        // Raw SQL reason: PostgreSQL tenant settings must accompany this statement or transaction without leaking through pooled
+        // connections.
         var command = connection.CreateCommand();
         command.Transaction = transaction;
+        // Raw SQL reason: PostgreSQL tenant settings must accompany this statement or transaction without leaking through pooled
+        // connections.
         command.CommandText = TenantContextSql.Apply;
         TenantContextSql.AddParameters(command, session);
         return command;

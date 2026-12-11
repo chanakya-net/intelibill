@@ -39,12 +39,12 @@ internal sealed class OfflineLicenceEvidenceStore(ApplicationDbContext db, Offli
         CancellationToken ct)
     {
         var live = await (from session in db.AuthSessions.AsNoTracking()
-            join membership in db.ShopMemberships.AsNoTracking() on session.UserId equals membership.UserId
-            where session.Id == sessionId && session.UserId == userId && session.RevokedAt == null && session.ExpiresAt > now
-                && session.ActiveShopId == shopId && membership.ShopId == shopId
-                && membership.Status == MembershipStatus.Active
-                && (membership.Role == ShopRole.Owner || membership.Role == ShopRole.Manager)
-            select new { membership.AuthorityVersion, session.ScopeVersion, session.ExpiresAt, session.SecurityVersion })
+                          join membership in db.ShopMemberships.AsNoTracking() on session.UserId equals membership.UserId
+                          where session.Id == sessionId && session.UserId == userId && session.RevokedAt == null && session.ExpiresAt > now
+                              && session.ActiveShopId == shopId && membership.ShopId == shopId
+                              && membership.Status == MembershipStatus.Active
+                              && (membership.Role == ShopRole.Owner || membership.Role == ShopRole.Manager)
+                          select new { membership.AuthorityVersion, session.ScopeVersion, session.ExpiresAt, session.SecurityVersion })
             .SingleOrDefaultAsync(ct);
         if (live is null)
             return null;
@@ -99,8 +99,11 @@ internal sealed class OfflineLicenceEvidenceStore(ApplicationDbContext db, Offli
             .GroupBy(_ => 1)
             .Select(rows => new
             {
-                Count = rows.Count(), First = rows.Min(row => row.CapturedAt), Last = rows.Max(row => row.CapturedAt),
-                Expiry = rows.Min(row => row.ExpiresAt), Oldest = rows.Min(row => row.CatalogVersion),
+                Count = rows.Count(),
+                First = rows.Min(row => row.CapturedAt),
+                Last = rows.Max(row => row.CapturedAt),
+                Expiry = rows.Min(row => row.ExpiresAt),
+                Oldest = rows.Min(row => row.CatalogVersion),
                 Newest = rows.Max(row => row.CatalogVersion),
             }).SingleOrDefaultAsync(ct);
         return facts is null
@@ -117,6 +120,7 @@ internal sealed class OfflineLicenceEvidenceStore(ApplicationDbContext db, Offli
         db.Set<OfflineLicensePermit>().AsNoTracking()
             .SingleOrDefaultAsync(row => row.ShopId == shopId && row.Id == permitId, ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
     public async Task<IReadOnlyList<LicenseGrantEvidence>> ReadGrantEvidenceAsync(Guid shopId, Guid accountId,
         Guid affiliationRequestId, CancellationToken ct) =>
         await db.Set<LicenseGrantEvidence>().FromSql($"""
@@ -129,6 +133,7 @@ internal sealed class OfflineLicenceEvidenceStore(ApplicationDbContext db, Offli
             .ThenBy(row => row.EventId)
             .ToListAsync(ct);
 
+    // Raw SQL reason: Pending EF conversion: preserve this legacy JSON projection and its exact null, snapshot and digest semantics.
     public Task<DateTimeOffset?> ReadCoverageCutoffAsync(OfflineLicenseGrant grant, CancellationToken ct) =>
         db.Database.SqlQuery<DateTimeOffset?>($"""
             SELECT least(public.transfer_source_cutoff({grant.ShopId}, {grant.AffiliationRequestId}), (
@@ -148,6 +153,7 @@ internal sealed class OfflineLicenceEvidenceStore(ApplicationDbContext db, Offli
     {
         var fingerprint = OfflinePermitSignatures.Fingerprint(publicKey);
         // A concurrent first use waits on the unique index, then both read the row that won.
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.offline_license_verification_keys (id, shop_id, key_id, public_key, fingerprint, first_used_at)
             VALUES ({Guid.NewGuid()}, {shopId}, {keyId}, {publicKey}, {fingerprint}, {now})
@@ -164,6 +170,7 @@ internal sealed class OfflineLicenceEvidenceStore(ApplicationDbContext db, Offli
 
     public async Task<bool> TryInsertPermitAsync(OfflineLicensePermit permit, CancellationToken ct)
     {
+        // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var stored = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.offline_license_permits (id, shop_id, grant_id, lease_id, snapshot_id, user_id, session_id,
                 device_id, till_session_id, batch_count, catalog_version, current_account_revision, current_shop_revision,

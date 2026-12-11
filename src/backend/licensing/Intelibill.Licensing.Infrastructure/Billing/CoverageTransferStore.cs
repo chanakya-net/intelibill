@@ -1,3 +1,5 @@
+using Intelibill.Shared.Web.Persistence;
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using ErrorOr;
 using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Coverage;
@@ -34,37 +36,74 @@ internal sealed partial class CoverageTransferStore(
             CoverageTransfersV1.DisconnectedQueuesNotice, Expiry(now, query.CutoverAt, f.PaidThroughAt));
     }
 
-    public async Task<ErrorOr<CoverageTransferV1>> RequestAsync(Guid source, Guid term, Guid actor,
-        RequestCoverageTransferV1 command, CancellationToken ct)
+    public async Task<ErrorOr<CoverageTransferV1>> RequestAsync(
+        Guid source,
+        Guid term,
+        Guid actor,
+        RequestCoverageTransferV1 command,
+        CancellationToken ct)
     {
         var now = EntitlementSnapshotsV1.Instant(clock);
         var reason = CoverageTransfersV1.NormalizeReason(command.Reason)!;
         var hash = CheckoutOrdersV1.Digest("coverage-transfer-request/1", source, term, command with { Reason = reason });
         if (await LookupRequestAsync(source, actor, command.OperationKey, ct) is { } prior)
         {
-            if (!prior.Matches(await OwnerAsync(source, actor, ct))) return Errors.Coverage.TransferAuthorityChanged;
+            if (!prior.Matches(await OwnerAsync(source, actor, ct)))
+                return Errors.Coverage.TransferAuthorityChanged;
             return prior.Hash == hash ? await ViewAsync(prior.Id, source, actor, now, ct) : Errors.Billing.OperationPayloadMismatch;
         }
 
         var facts = await ReadSourceAsync(source, term, actor, command.DestinationAccountId, command.ShopId, now, ct);
-        if (facts.IsError) return facts.Errors;
+        if (facts.IsError)
+            return facts.Errors;
         var f = facts.Value;
-        if (f.Shop.RequestId != command.ExpectedSourceAffiliationId || f.PaidThroughAt != command.ExpectedSourcePaidThroughAt ||
-            f.Owner.Revision != command.ExpectedSourceOwnerRevision || f.PreviewDigest != command.ExpectedEvidenceDigest)
+        if (f.Shop.RequestId != command.ExpectedSourceAffiliationId
+                || f.PaidThroughAt != command.ExpectedSourcePaidThroughAt
+                || f.Owner.Revision != command.ExpectedSourceOwnerRevision
+                || f.PreviewDigest != command.ExpectedEvidenceDigest)
             return Errors.Coverage.TransferChanged;
-        if (command.CutoverAt is { } cutover && (cutover <= now || cutover >= f.PaidThroughAt))
+        if (command.CutoverAt is { } cutover
+                && (cutover <= now
+                || cutover >= f.PaidThroughAt))
             return Errors.Coverage.TransferInvalid;
         var expires = Expiry(now, command.CutoverAt, f.PaidThroughAt);
-        if (expires <= now) return Errors.Coverage.TransferChanged;
-
+        if (expires <= now)
+            return Errors.Coverage.TransferChanged;
         await RetireObsoleteAsync(source, command.ShopId, now, ct);
         var id = Guid.NewGuid();
         var revision = await NextRevisionAsync(source, command.ShopId, ct);
-        var digest = CoverageTransfersV1.TermsDigest(id, revision, source, command.DestinationAccountId, command.ShopId,
-            f.Shop.RequestId, term, command.Treatment, command.CutoverAt, f.PaidThroughAt, f.PreviewDigest, f.PermitDigest, expires);
-        var inserted = await InsertAsync(id, revision, source, term, actor, command, reason, hash, digest, f, now, expires, ct);
-        if (inserted != 1) return Errors.Coverage.TransferConflict;
-        await db.Database.ExecuteSqlAsync($"SELECT public.coverage_transfer_freeze_evidence({id})", ct);
+        var digest = CoverageTransfersV1.TermsDigest(
+                id,
+                revision,
+                source,
+                command.DestinationAccountId,
+                command.ShopId,
+                f.Shop.RequestId,
+                term,
+                command.Treatment,
+                command.CutoverAt,
+                f.PaidThroughAt,
+                f.PreviewDigest,
+                f.PermitDigest,
+                expires);
+        var inserted = await InsertAsync(
+                id,
+                revision,
+                source,
+                term,
+                actor,
+                command,
+                reason,
+                hash,
+                digest,
+                f,
+                now,
+                expires,
+                ct);
+        if (inserted != 1)
+            return Errors.Coverage.TransferConflict;
+        await db.CoverageTransferFreezeEvidence(id)
+            .SingleAsync(ct);
         return await ViewAsync(id, source, actor, now, ct);
     }
 
@@ -85,37 +124,65 @@ internal sealed partial class CoverageTransferStore(
         return paidThrough < expires ? paidThrough : expires;
     }
 
-    private async Task<ErrorOr<SourceFacts>> ReadSourceAsync(Guid source, Guid term, Guid actor, Guid destination,
-        Guid shopId, DateTimeOffset now, CancellationToken ct)
+    private async Task<ErrorOr<SourceFacts>> ReadSourceAsync(
+        Guid source,
+        Guid term,
+        Guid actor,
+        Guid destination,
+        Guid shopId,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
-        if (await OwnerAsync(source, actor, ct) is not { } owner) return Errors.Coverage.TransferPurposeDenied;
-        var exists = await db.Database.SqlQuery<bool>(
-            $"""SELECT public.coverage_transfer_account_exists({destination}) AS "Value" """).SingleAsync(ct);
-        if (!exists) return Errors.Coverage.TransferInvalid;
+        if (await OwnerAsync(source, actor, ct) is not { } owner)
+            return Errors.Coverage.TransferPurposeDenied;
+        var exists = await db.CoverageTransferAccountExists(destination)
+            .AsNoTracking()
+            .Select(persistedRow => (bool)persistedRow.Value!)
+            .SingleAsync(ct);
+        if (!exists)
+            return Errors.Coverage.TransferInvalid;
         var live = await terms.SourceAsync(source, term, now, ct);
-        if (live is not { Basis: "Paid", Suspended: false, Closed: false, Superseded: false } || now >= live.EndsAt)
+        if (live is not { Basis: "Paid", Suspended: false, Closed: false, Superseded: false }
+                || now >= live.EndsAt)
             return Errors.Coverage.TransferNotFound;
         if (live.Shops.SingleOrDefault(s => s.ShopId == shopId) is not { } shop)
             return Errors.Coverage.TransferChanged;
-
-        var row = await db.Database.SqlQuery<Frozen>($"""
-            SELECT public.term_effective_paid_through({source}, {term}) AS paid_through_at,
-                public.coverage_transfer_evidence_digest({source}, {destination}) AS evidence_digest,
-                public.transfer_funding_digest({source}, {term}, {shop.ShopId}, {shop.RequestId}) AS funding_digest,
-                public.coverage_transfer_permit_digest({source}, {shop.ShopId}, {shop.RequestId}, {now}) AS permit_digest,
-                (SELECT name FROM public.billing_accounts WHERE id = {source}) AS source_name
-            """).SingleAsync(ct);
-        if (row.PaidThroughAt is not { } paidThrough || paidThrough <= now || row.SourceName is null || row.FundingDigest is null)
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
+        var row = await db.Database.SqlQuery<Frozen>(
+                $"""
+                            SELECT public.term_effective_paid_through({source}, {term}) AS paid_through_at,
+                                public.coverage_transfer_evidence_digest({source}, {destination}) AS evidence_digest,
+                                public.transfer_funding_digest({source}, {term}, {shop.ShopId}, {shop.RequestId}) AS funding_digest,
+                                public.coverage_transfer_permit_digest({source}, {shop.ShopId}, {shop.RequestId}, {now}) AS permit_digest,
+                                (SELECT name FROM public.billing_accounts WHERE id = {source}) AS source_name
+                            """)
+            .SingleAsync(ct);
+        if (row.PaidThroughAt is not { } paidThrough
+                || paidThrough <= now
+                || row.SourceName is null
+                || row.FundingDigest is null)
             return Errors.Coverage.TransferNotFound;
-        var permits = await db.Database.SqlQuery<PermitObservation>($"""
-            SELECT max(valid_until) FILTER (WHERE valid_until > {now}) AS valid_until, max(observed_at) AS last_contact_at,
-                (count(*) FILTER (WHERE valid_until > {now}))::int AS outstanding_count
-            FROM public.offline_device_observations
-            WHERE account_id = {source} AND shop_id = {shop.ShopId} AND affiliation_request_id = {shop.RequestId}
-            """).SingleAsync(ct);
-        return new SourceFacts(owner, shop, paidThrough, row.EvidenceDigest, row.FundingDigest, row.PermitDigest, row.SourceName, permits);
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
+        var permits = await db.Database.SqlQuery<PermitObservation>(
+                $"""
+                            SELECT max(valid_until) FILTER (WHERE valid_until > {now}) AS valid_until, max(observed_at) AS last_contact_at,
+                                (count(*) FILTER (WHERE valid_until > {now}))::int AS outstanding_count
+                            FROM public.offline_device_observations
+                            WHERE account_id = {source} AND shop_id = {shop.ShopId} AND affiliation_request_id = {shop.RequestId}
+                            """)
+            .SingleAsync(ct);
+        return new SourceFacts(
+                owner,
+                shop,
+                paidThrough,
+                row.EvidenceDigest,
+                row.FundingDigest,
+                row.PermitDigest,
+                row.SourceName,
+                permits);
     }
 
+    // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
     private Task<int> InsertAsync(Guid id, long revision, Guid source, Guid term, Guid actor, RequestCoverageTransferV1 c,
         string reason, string hash, string digest, SourceFacts f, DateTimeOffset now, DateTimeOffset expires, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"""
@@ -134,6 +201,7 @@ internal sealed partial class CoverageTransferStore(
             """, ct);
 
     // An expired or stale open proposal must not hold the named shop's single open slot forever.
+    // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
     private Task<int> RetireObsoleteAsync(Guid source, Guid shop, DateTimeOffset now, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"""
             UPDATE public.coverage_transfer_proposals p
@@ -146,24 +214,48 @@ internal sealed partial class CoverageTransferStore(
             """, ct);
 
     private Task<long> NextRevisionAsync(Guid source, Guid shop, CancellationToken ct) =>
-        db.Database.SqlQuery<long>($"""
-            SELECT coalesce(max(proposal_revision), 0) + 1 AS "Value" FROM public.coverage_transfer_proposals
-            WHERE source_account_id = {source} AND shop_id = {shop}
-            """).SingleAsync(ct);
+        db.SelectScalar(
+            () => (((
+        from persistedRow202 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageTransferProposalRecord>()
+        .AsNoTracking()
+        where ((persistedRow202.SourceAccountId == source)
+            && (persistedRow202.ShopId == shop))
+        select (long?)persistedRow202.ProposalRevision).Max() ?? 0) + 1))
+        .SingleAsync(ct);
 
-    private Task<PriorRequest?> LookupRequestAsync(Guid source, Guid actor, Guid key, CancellationToken ct) =>
-        db.Database.SqlQuery<PriorRequest>($"""
-            SELECT transfer_id AS id, request_hash AS hash, source_term_id AS term_id, requester_member_id,
-                requester_revision::bigint AS requester_revision
-            FROM public.coverage_transfer_proposals
-            WHERE source_account_id = {source} AND requester_id = {actor} AND operation_key = {key}
-            """).SingleOrDefaultAsync(ct);
+    private Task<PriorRequest?> LookupRequestAsync(
+        Guid source,
+        Guid actor,
+        Guid key,
+        CancellationToken ct) =>
+        db.Set<CoverageTransferProposalRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => ((persistedRow.SourceAccountId == source
+            && persistedRow.RequesterId == actor)
+            && persistedRow.OperationKey == key))
+        .Select(
+            persistedRow => new PriorRequest(
+            persistedRow.TransferId,
+            persistedRow.RequestHash,
+            persistedRow.SourceTermId,
+            persistedRow.RequesterMemberId,
+            (long)persistedRow.RequesterRevision))
+        .SingleOrDefaultAsync(ct);
 
-    private Task<LiveOwner?> OwnerAsync(Guid account, Guid actor, CancellationToken ct) =>
-        db.Database.SqlQuery<LiveOwner>($"""
-            SELECT id, revision::bigint AS revision FROM public.billing_account_members
-            WHERE account_id = {account} AND merchant_user_id = {actor} AND role = 1 AND status = 1
-            """).SingleOrDefaultAsync(ct);
+    private Task<LiveOwner?> OwnerAsync(
+        Guid account,
+        Guid actor,
+        CancellationToken ct) =>
+        db.Set<Intelibill.Licensing.Domain.Entities.BillingAccountMember>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => (((persistedRow.AccountId == account
+            && persistedRow.MerchantUserId == actor)
+            && persistedRow.Role == (Intelibill.Licensing.Domain.Entities.BillingAccountRole)(1))
+            && persistedRow.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)(1)))
+        .Select(persistedRow => new LiveOwner(persistedRow.Id, (long)persistedRow.Revision))
+        .SingleOrDefaultAsync(ct);
 
     private sealed record LiveOwner(Guid Id, long Revision);
     private sealed record PriorRequest(Guid Id, string Hash, Guid TermId, Guid RequesterMemberId, long RequesterRevision)

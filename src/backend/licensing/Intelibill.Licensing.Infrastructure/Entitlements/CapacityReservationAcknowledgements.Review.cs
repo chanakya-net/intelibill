@@ -9,6 +9,7 @@ internal sealed partial class CapacityReservationAcknowledgements
     // Derive every money field from the winning receipt. A merchant acknowledgement contains no payment facts.
     private async Task RecordReviewAsync(CapacityReservationV1 c, string reason, CancellationToken ct)
     {
+        // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         var cases = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.unmatched_payments (case_id,account_id,order_id,classification,attempt_id,manual_receipt_id,
                 expected_amount_paise,expected_currency,observed_amount_paise,observed_currency,provider_id,receiving_account_id,
@@ -26,6 +27,7 @@ internal sealed partial class CapacityReservationAcknowledgements
             WHERE i.account_id={c.AccountId} AND i.order_id={c.OrderId} AND i.state='NeedsReview' AND i.reason={reason}
             """, ct);
         if (cases != 1) throw new InvalidOperationException("Missing capacity review source.");
+        // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_events(event_id,account_id,order_id,attempt_id,kind,recorded_at)
             SELECT {Guid.NewGuid()},account_id,order_id,attempt_id,'PaidNeedsReview',{clock.GetUtcNow()}

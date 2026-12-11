@@ -20,6 +20,9 @@ public enum TenantSecurityClassification
 
     /// <summary>Reference data shared by every shop. Exempt: it is owned by no tenant.</summary>
     GlobalReferenceData,
+
+    /// <summary>Signed licensing and billing channels with forced, operation-specific RLS policies.</summary>
+    SignedServiceData,
 }
 
 /// <summary>
@@ -80,6 +83,39 @@ public static class TenantPolicyManifest
 
     public static IReadOnlyList<TenantPolicyEntry> Entries { get; } =
     [
+        Service("applied_shop_capacity"),
+        Service("applied_shop_reductions"),
+        Service("capacity_reservation_receipts"),
+        Service("coverage_exception_consent_events"),
+        Service("coverage_replacement_activations"),
+        Service("coverage_replacement_consent_events"),
+        Service("coverage_slot_activations"),
+        Service("coverage_slot_consent_events"),
+        Service("coverage_transfer_consent_events"),
+        Service("entitlement_messages"),
+        Service("entitlement_outbox"),
+        Service("entitlement_reconciliation_requests"),
+        Service("entitlement_request_uses"),
+        Service("entitlement_snapshot_inbox"),
+        Service("merchant_coverage_exception_activations"),
+        Service("merchant_coverage_exception_cutoffs"),
+        Service("merchant_coverage_exception_decisions"),
+        Service("merchant_transfer_decisions"),
+        Service("reduction_manifest_pages"),
+        Service("reduction_manifest_shops"),
+        Service("reduction_reservation_receipts"),
+        Service("shop_affiliation_consent_events"),
+        Service("shop_affiliation_delivery_receipts"),
+        Service("shop_closure_consents"),
+        Service("shop_registration_outbox"),
+        Service("shop_registrations"),
+        Service("shop_trial_consents"),
+        Service("shop_trial_receipts"),
+        Exempt(
+            "rate_limit_buckets",
+            TenantSecurityClassification.GlobalReferenceData,
+            "Operational abuse-protection counters used before authentication; never contain merchant business data."),
+
         // ── Tenant business data: isolated on its own shop_id ────────────────
         Tenant("audit_outbox"),
         Tenant("bank_accounts"),
@@ -248,7 +284,23 @@ public static class TenantPolicyManifest
 
     /// <summary>Tables that must stay outside row-level security.</summary>
     public static IReadOnlyList<TenantPolicyEntry> ExemptTables { get; } =
-        Entries.Where(entry => !entry.IsTenantTable).ToList();
+        Entries.Where(entry => entry.Classification is TenantSecurityClassification.GlobalIdentityData
+            or TenantSecurityClassification.GlobalReferenceData).ToList();
+
+    /// <summary>Forced-RLS tables using signed-channel or account-specific policies.</summary>
+    public static IReadOnlyList<TenantPolicyEntry> SignedServiceTables { get; } =
+        Entries.Where(entry => entry.Classification == TenantSecurityClassification.SignedServiceData).ToList();
+
+    private static TenantPolicyEntry Service(
+        string table) =>
+        new(
+            table,
+            TenantSecurityClassification.SignedServiceData,
+            PolicyName: null,
+            PredicateColumn: null,
+            ParentTable: null,
+            RequiredIndexColumn: null,
+            ExemptionReason: null);
 
     private static TenantPolicyEntry Tenant(string table) => new(
         table,

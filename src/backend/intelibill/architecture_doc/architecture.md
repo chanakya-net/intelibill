@@ -469,3 +469,39 @@ command interceptor, so it refuses autocommit locks before tenant SQL can prefix
 transaction boundaries and ID ordering remain at repository call sites. Session-setting helpers use
 transaction-local `set_config` only. No-op payment allocation updates still advance `xmin`; a SELECT lock is
 not a substitute for that stale-writer fence. Queries that lock only a raw subquery retain that boundary.
+
+
+### Existing SQL-only persistence records
+
+All 139 application tables are represented in the EF model. The 29 additional catalogue-matched records
+under `Data/Records/` exclude their existing tables from migrations, preserving PostgreSQL's deferred
+constraints, grants and RLS. The model snapshot includes these mappings without introducing a migration.
+`MappedEntitiesMatchPostgreSqlCatalogTests` compares every mapped column against the migrated catalogue,
+including nullability, store types and system `xmin`, and checks for pending model changes.
+
+The 28 signed-channel tables use `SignedServiceData`, not a tenant exemption. Their 55 policies are pinned
+by `SignedServicePolicyManifest` and independently checked for FORCE RLS, predicate fingerprints, command
+kinds, permissiveness and role grants. Migration-owner grants are represented as `<table-owner>` because
+the owning login differs between production and isolated tests. Only `rate_limit_buckets` joins the
+exempt operational tables. These transport, consent, replay and projection records are explicitly
+`NotAudited` in the infrastructure manifest; merchant root actions retain responsibility for their audit.
+
+
+Read-only privileged lookups and due-work scans use context `DbFunction` mappings, not direct table reads.
+Keyless table-valued results under `Data/Functions/` have no table mapping and are explicitly `NotAudited`.
+Scalar entry points use a one-row inline EF projection, so they need no tenant-table query root. Mappings
+preserve the original function schema and signature; the database still owns permission checks and RLS.
+
+### Statement-local record persistence and views
+
+SQL-only operational records are mapped with `ExcludeFromMigrations`; existing read-only views use keyless
+`ToView` mappings. Neither adds schema objects. Plain inserts explicitly save their one row through the shared
+`StatementWriteContext`, reusing the current connection and transaction without flushing caller tracking or
+save interceptors. Existing operation savepoints, lock/read/write order and provider-error classifications
+remain in their original stores. Constant defaults use identical CLR values with `ValueGeneratedNever` when
+readback would cross INSERT-only runtime grants; database default metadata remains unchanged. Generated
+business references are not fetched before the account's owner establishes read authority.
+
+The source-level SQL ratchet covers EF families, ADO command creation/execution, command text, and PostgreSQL
+batch commands. Its exact per-member counts reject additions and stale entries. Every retained site carries a
+reason; `Pending EF conversion:` is an explicit legacy exception, not a claim that EF cannot express the query.

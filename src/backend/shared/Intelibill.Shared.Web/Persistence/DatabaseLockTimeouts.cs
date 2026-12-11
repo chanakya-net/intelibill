@@ -66,6 +66,15 @@ public static class DatabaseLockTimeouts
         return db.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {Value(db, wait)}, true)", cancellationToken);
     }
 
+    /// <summary>Reads the current timeout without moving a caller-owned savepoint or restoring settings.</summary>
+    public static Task<string> ReadLockTimeoutAsync(this DbContext db, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        // Raw SQL reason: PostgreSQL current_setting reads the caller's exact lock timeout, including nested custom budgets.
+        return db.Database.SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"")
+            .SingleAsync(cancellationToken);
+    }
+
     /// <summary>Temporarily overrides the caller's timeout without owning a transaction or savepoint.</summary>
     public static async Task<IAsyncDisposable> EnterLockBudgetAsync(
         this DbContext db,
@@ -73,9 +82,7 @@ public static class DatabaseLockTimeouts
         CancellationToken cancellationToken)
     {
         var transaction = PostgresTransactions.RequireTransaction(db);
-        // Raw SQL reason: Read PostgreSQL's exact current timeout so nested budgets restore the caller's value, not a default.
-        var previous = await db.Database.SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"")
-            .SingleAsync(cancellationToken);
+        var previous = await db.ReadLockTimeoutAsync(cancellationToken);
         await db.SetLockTimeoutAsync(wait, cancellationToken);
         return new LockBudget(db, transaction, previous);
     }

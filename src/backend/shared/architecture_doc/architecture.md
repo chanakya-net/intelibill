@@ -219,3 +219,38 @@ real merchant and licensing hosts:
   the `Security` and `Contracts` project files before `dotnet restore`.
 
 How to run them is in the [README](../README.md).
+
+
+### Native scalar projections
+
+`SingleValueQuery` creates a query expression, not a connection, transaction or SQL command. Its immutable
+expression supplies exactly one inline value, explicitly ordered by that value, and composes the caller's
+projection directly into EF's expression tree. This permits native `HasDbFunction` scalar calls without
+reading an application table merely to supply a query root. No delegate is compiled or invoked client-side.
+The calling context retains control of execution, cancellation and any existing transaction.
+
+### Statement-local inserts
+
+`StatementWriteContext` shares the owner's existing provider connection, model, transaction ID and command
+interceptors. It owns neither connection nor transaction. Stores explicitly add and save only their statement
+rows, so a replacement for a raw insert cannot flush pending domain entities or trigger the owner's staged
+SaveChanges audits. Implicit transactions and automatic savepoints are disabled on this secondary context:
+the operation's existing savepoints and provider-error handling remain authoritative. Provider `DbException`
+instances are rethrown without wrapping so existing SQLSTATE classifications and retry boundaries stay intact.
+The context refuses a missing transaction and cancellation before acquiring resources. INSERT-only grants
+must not be widened to permit EF-generated `RETURNING`; supply existing constant defaults explicitly or keep
+an individually documented raw insert when a generated value cannot be read at that point.
+
+
+### Native JSON and transaction modes
+
+`PostgresJsonFunctions` registers existing PostgreSQL built-ins, not schema objects. Its SQL-expression translation
+casts the JSON argument to JSONB explicitly, including captured parameters that EF initially maps as text. Path
+extraction and scalar casts execute on the server. Zero-path text extraction is a JSONB-to-text cast; a JSON null
+is preserved by JSON extraction while text extraction returns SQL NULL. No serializer or client predicate replaces
+PostgreSQL's null, formatting or cast-error semantics.
+
+`SetReadOnlyAsync` and `CheckDeferredConstraintsAsync` execute only in an existing transaction. They do not create
+or recover savepoints. A timestamp-valued local session setting preserves the server's timestamp-to-text conversion.
+Native void functions are projected as `function(...) IS NULL` over the single inline row: their result is never
+materialized as CLR text, and the function call must not be pruned by replacing its projection with a constant.

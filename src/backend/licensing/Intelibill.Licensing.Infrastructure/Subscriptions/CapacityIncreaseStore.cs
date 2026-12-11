@@ -1,3 +1,5 @@
+using Intelibill.Shared.Web.Persistence;
+using Intelibill.Licensing.Infrastructure.Data.Records;
 using System.Text.Json;
 using Intelibill.Licensing.Application.Changes;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -12,6 +14,7 @@ internal sealed class CapacityIncreaseStore(LicensingDbContext db, TimeProvider 
 {
     public async Task<(CapacityChangeQuoteV1 Quote, long Revision)?> ReadAsync(CheckoutQuoteV1 order, CancellationToken ct)
     {
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         var row = await db.Database.SqlQuery<SourceRow>($"""
             SELECT snapshot::text, coalesce((SELECT max(i.target_revision) FROM public.capacity_increases i
                 WHERE i.account_id = q.account_id AND i.term_id = q.term_id AND i.state = 'Applied'),0) AS revision
@@ -21,15 +24,22 @@ internal sealed class CapacityIncreaseStore(LicensingDbContext db, TimeProvider 
         return row is null ? null : (JsonSerializer.Deserialize<CapacityChangeQuoteV1>(row.Snapshot, EntitlementSnapshotsV1.Json)!, row.Revision);
     }
 
-    public Task<bool> InFlightAsync(Guid account, Guid term, CancellationToken ct) =>
-        db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT FROM public.capacity_increases WHERE account_id = {account} AND term_id = {term}
-                AND state = 'Pending') AS "Value"
-            """).SingleAsync(ct);
+    public Task<bool> InFlightAsync(
+        Guid account,
+        Guid term,
+        CancellationToken ct) =>
+        db.Set<CapacityIncreaseRecord>()
+        .AsNoTracking()
+        .Where(
+            persistedRow => ((persistedRow.AccountId == account
+            && persistedRow.TermId == term)
+            && persistedRow.State == "Pending"))
+        .AnyAsync(ct);
 
     public async Task FundAsync(CapacityReservationV1 c, Guid? attempt, Guid? receipt, CancellationToken ct)
     {
         await AppendAsync(c, ct);
+        // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
         var inserted = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.capacity_increases (account_id, term_id, order_id, target_revision, attempt_id, receipt_id,
                 reserve_event, state, capacity,members,gross,plan_version)
@@ -49,12 +59,17 @@ internal sealed class CapacityIncreaseStore(LicensingDbContext db, TimeProvider 
     }
 
     public Task<string?> StateAsync(Guid account, Guid order, CancellationToken ct) =>
-        db.Database.SqlQuery<string>($"""
-            SELECT CASE WHEN i.state = 'Pending' AND o.status = 'DeadLetter' THEN 'NeedsReview'
-                ELSE i.state END AS "Value"
-            FROM public.capacity_increases i JOIN public.entitlement_outbox o ON o.event_id = coalesce(i.consume_event,i.reserve_event)
-            WHERE i.account_id = {account} AND i.order_id = {order}
-            """).SingleOrDefaultAsync(ct);
+        (
+        from i in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CapacityIncreaseRecord>()
+        .AsNoTracking()
+        from o in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.EntitlementOutboxRecord>()
+        .AsNoTracking()
+        .Where(o => (o.EventId == (i.ConsumeEvent ?? i.ReserveEvent)))
+        where ((i.AccountId == account)
+            && (i.OrderId == order))
+        select (((i.State == "Pending")
+            && (o.Status == "DeadLetter")) ? "NeedsReview" : i.State))
+        .SingleOrDefaultAsync(ct);
 
     private sealed record SourceRow(string Snapshot, long Revision);
 }

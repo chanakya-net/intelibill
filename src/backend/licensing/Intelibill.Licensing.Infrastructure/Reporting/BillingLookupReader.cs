@@ -8,15 +8,20 @@ namespace Intelibill.Licensing.Infrastructure.Reporting;
 
 internal sealed class BillingLookupReader(LicensingDbContext db) : IBillingLookupReader
 {
-    public Task<long> FinanceRevisionAsync(AdminSessionCaller caller, CancellationToken ct) =>
-        db.Database.SqlQuery<long>($"""
-            SELECT public.billing_finance_change_revision({caller.AdminId}, {caller.SessionId}) AS "Value"
-            """).SingleAsync(ct);
+
+    public Task<long> FinanceRevisionAsync(
+        AdminSessionCaller caller,
+        CancellationToken ct) =>
+        db.BillingFinanceChangeRevision(caller.AdminId, caller.SessionId)
+        .AsNoTracking()
+        .Select(persistedRow => (long)persistedRow.Value!)
+        .SingleAsync(ct);
 
     public Task<List<BillingDescriptor>> DescriptorsAsync(AdminSessionCaller caller, BillingDescriptorRequest request,
         DateTimeOffset at, CancellationToken ct)
     {
         var targets = request.Targets.Distinct().ToArray();
+        // Raw SQL reason: Multi-array UNNEST binds corresponding rows in one atomic statement without widening the existing snapshot.
         return db.Database.SqlQuery<BillingDescriptor>($"""
             SELECT a.id AS account_id, a.name AS account_name, a.reference AS account_reference,
                 o.id AS order_id, o.name AS order_name, o.reference AS order_reference
@@ -41,6 +46,7 @@ internal sealed class BillingLookupReader(LicensingDbContext db) : IBillingLooku
                 {after?.LastAt}::timestamptz,{after?.LastShop}::uuid,{request.AmountPaise}::bigint,
                 {request.BillingDate}::date,{request.State}::text,{at})
             """;
+        // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
         return db.Database.SqlQuery<BillingLookupItemV1>(sql).ToListAsync(ct);
     }
 }

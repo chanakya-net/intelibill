@@ -1,3 +1,4 @@
+using Intelibill.Infrastructure.Data.Records;
 using Intelibill.Shared.Web.Persistence;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
@@ -31,41 +32,46 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
             .Include(s => s.Items)
             .FirstOrDefaultAsync(s => s.Id == saleId && s.ShopId == shopId, cancellationToken);
 
-    public async Task<RowLockOutcome> LockForReturnMutationAsync(Guid shopId, Guid saleId, CancellationToken cancellationToken = default)
+    public async Task<RowLockOutcome> LockForReturnMutationAsync(
+        Guid shopId,
+        Guid saleId,
+        CancellationToken cancellationToken = default)
     {
         if (!_context.Database.IsNpgsql())
         {
-            return await DbSet.AnyAsync(s => s.Id == saleId && s.ShopId == shopId, cancellationToken)
-                ? RowLockOutcome.Acquired
-                : RowLockOutcome.NotFound;
+            return await DbSet
+                .AnyAsync(s => s.Id == saleId
+                    && s.ShopId == shopId, cancellationToken) ? RowLockOutcome.Acquired : RowLockOutcome.NotFound;
         }
 
         if (_context.Database.CurrentTransaction is null)
             throw new InvalidOperationException("The sale return lock must be taken inside a transaction.");
-
         // The budget covers every lock the transaction takes from here on: the customer and sale
         // below, the credit notes and the batch rows written at save. A lock not granted in time
         // fails its statement with 55P03, which the caller answers as a retryable conflict.
-        await _context.SetLocalConfigAsync("lock_timeout", DatabaseLockTimeouts.Value(_context, LockWait.Standard), cancellationToken);
-
+        await _context.SetLocalConfigAsync(
+                "lock_timeout",
+                DatabaseLockTimeouts.Value(_context, LockWait.Standard),
+                cancellationToken);
         // The sale's customer never changes, so it is read before any lock. A due reduction is
         // capped by the customer's balance across all of their sales, so returns on two sales of
         // one customer must also queue: the customer row is locked first, then the sale.
-        var customerIds = await _context.Database
-            .SqlQuery<Guid?>($"SELECT customer_id AS \"Value\" FROM sales WHERE id = {saleId} AND shop_id = {shopId}")
+        var customerIds = await _context.Set<Intelibill.Domain.Entities.Sale>()
+            .AsNoTracking()
+            .Where(persistedRow => (persistedRow.Id == saleId
+                && persistedRow.ShopId == shopId))
+            .Select(persistedRow => (Guid?)persistedRow.CustomerId)
             .ToListAsync(cancellationToken);
         if (customerIds.Count == 0)
             return RowLockOutcome.NotFound;
-
         List<Guid> locked;
         try
         {
             if (customerIds[0] is { } customerId)
             {
-                _ = await _context
-                    .Set<Intelibill.Domain.Entities.Customer>()
+                _ = await _context.Set<Intelibill.Domain.Entities.Customer>()
                     .Where(row => row.Id == customerId
-                    && row.ShopId == shopId)
+                        && row.ShopId == shopId)
                     .ForNoKeyUpdate()
                     .Select(row => row.Id)
                     .ToListAsync(cancellationToken);
@@ -74,10 +80,9 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
             // NO KEY UPDATE, not UPDATE: every return, void and credit-note decision on the sale takes
             // this same lock, so they exclude one another, while inserts that merely reference the
             // sale or customer (their key-share check) are not made to queue behind it.
-            locked = await _context
-                .Set<Intelibill.Domain.Entities.Sale>()
+            locked = await _context.Set<Intelibill.Domain.Entities.Sale>()
                 .Where(row => row.Id == saleId
-                && row.ShopId == shopId)
+                    && row.ShopId == shopId)
                 .ForNoKeyUpdate()
                 .Select(row => row.Id)
                 .ToListAsync(cancellationToken);
@@ -91,14 +96,12 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
 
         if (locked.Count == 0)
             return RowLockOutcome.NotFound;
-
         // A prior existence/detail read in this scope must not hide a terminal transition that
         // committed while this request waited for the customer → sale locks.
-        var tracked = _context.ChangeTracker.Entries<Sale>()
-            .SingleOrDefault(e => e.Entity.Id == saleId && e.Entity.ShopId == shopId);
+        var tracked = _context.ChangeTracker.Entries<Sale>().SingleOrDefault(e => e.Entity.Id == saleId
+                && e.Entity.ShopId == shopId);
         if (tracked is not null)
             await tracked.ReloadAsync(cancellationToken);
-
         return RowLockOutcome.Acquired;
     }
 
@@ -114,6 +117,7 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
         // Let cancellation/command timeout surface as an unknown outcome while the prior attempt may commit.
         const int checkoutLockNamespace = 1536740931;
         var key = $"{shopId:D}:{actorUserId:D}:{idempotencyKey}";
+        // Raw SQL reason: PostgreSQL advisory locking preserves the existing key, lock mode and transaction or session lifetime.
         await _context.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock({checkoutLockNamespace}, hashtext({key}))", cancellationToken);
     }
@@ -515,11 +519,15 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
             .ToListAsync(cancellationToken);
 
         var cancellationMetrics = await (from c in _context.Set<SaleCancellation>().AsNoTracking()
-            join sale in DbSet.AsNoTracking() on new { c.ShopId, c.SaleId } equals new { sale.ShopId, SaleId = sale.Id }
-            where c.ShopId == shopId && sale.CustomerId != null && customerIds.Contains(sale.CustomerId.Value)
-            group c by sale.CustomerId!.Value into g
-            select new { CustomerId = g.Key, Lifetime = g.Sum(c => c.TotalAmount),
-                CurrentMonth = g.Sum(c => c.CancelledAt >= startOffset && c.CancelledAt < endOffset ? c.TotalAmount : 0m) })
+                                         join sale in DbSet.AsNoTracking() on new { c.ShopId, c.SaleId } equals new { sale.ShopId, SaleId = sale.Id }
+                                         where c.ShopId == shopId && sale.CustomerId != null && customerIds.Contains(sale.CustomerId.Value)
+                                         group c by sale.CustomerId!.Value into g
+                                         select new
+                                         {
+                                             CustomerId = g.Key,
+                                             Lifetime = g.Sum(c => c.TotalAmount),
+                                             CurrentMonth = g.Sum(c => c.CancelledAt >= startOffset && c.CancelledAt < endOffset ? c.TotalAmount : 0m)
+                                         })
             .ToDictionaryAsync(c => c.CustomerId, cancellationToken);
         return metricsList.Select(m => cancellationMetrics.TryGetValue(m.CustomerId, out var c)
             ? m with { LifetimeRevenue = m.LifetimeRevenue - c.Lifetime, CurrentMonthRevenue = m.CurrentMonthRevenue - c.CurrentMonth }
