@@ -178,7 +178,7 @@ and PIN. Supplier-to-customer creation requires a phone number and creates the c
 
 | Section | Purpose |
 |---|---|
-| `Database` | `Host`, `Port`, `Database`, `Username`, `Password`. On Azure set `UseEntraAuth=true` and `ManagedIdentityClientId`. `RequireRestrictedRuntimeRole` refuses a schema-owner login; it is off by default in Development, so connect as `intelibill_app` to exercise row-level security. |
+| `Database` | `Host`, `Port`, `Database`, `Username`, `Password`, `MaxPoolSize` (default `12`), `MaxAutoPrepare` (default `64`; set `0` behind a transaction-mode pooler without prepared-statement support). On Azure set `UseEntraAuth=true` and `ManagedIdentityClientId`. `RequireRestrictedRuntimeRole` refuses a schema-owner login; it is off by default in Development, so connect as `intelibill_app` to exercise row-level security. |
 | `Jwt` | `Secret`, `Issuer`, `Audience` for local HMAC signing. On Azure `SigningMode` is Key Vault with `KeyVaultKeyId`. |
 | `Identity:OutboxKey` | Base64 32-byte key that encrypts queued identity mail and SMS. Required when `Email:Enabled` is true. |
 | `Email` | SMTP for identity mail. `LocalCapture=true` (Mailpit) only in Development/Testing. |

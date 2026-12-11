@@ -61,7 +61,7 @@ Successful payment starts the selected calendar period. The checkout screen show
 
 | Section | Purpose |
 |---|---|
-| `LicensingDatabase` | Runtime database: `Host`, `Database`, `Username`, and `Password` locally. On Azure set `UseEntraAuth=true`, no password, and the managed identity's PostgreSQL role as `Username`; `ManagedIdentityClientId` overrides `AZURE_CLIENT_ID`. |
+| `LicensingDatabase` | Runtime database: `Host`, `Database`, `Username`, `Password` locally, `MaxPoolSize` (default `12`), and `MaxAutoPrepare` (default `64`; set `0` behind a transaction-mode pooler without prepared-statement support). On Azure set `UseEntraAuth=true`, no password, and the managed identity's PostgreSQL role as `Username`; `ManagedIdentityClientId` overrides `AZURE_CLIENT_ID`. |
 | `AdminConsole` | `PrivateOrigin` (the API ingress) and `PublicOrigin` (the browser-facing console origin). |
 | `AdminSessions:SigningKey` | Base64 32-byte key shared by all replicas. Without it, sign-in is unavailable. |
 | `AdminMfa` | `ActiveKeyId` and `Keys:<id>`: base64 32-byte roots. Keep every referenced key ID across rotation. Without it, enrollment and sign-in fail closed. |

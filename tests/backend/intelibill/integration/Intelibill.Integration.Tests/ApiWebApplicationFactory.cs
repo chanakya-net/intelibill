@@ -109,12 +109,14 @@ public sealed class ApiWebApplicationFactory(
             if (RuntimePooler is not { } pooler)
                 return direct;
 
-            // Behind a pooler a client connection is not one server session, so there is nothing to reset on close.
+            // Behind a transaction-mode pooler a client connection is not one server session,
+            // so there is nothing to reset on close and prepared statements cannot span sessions.
             return new Npgsql.NpgsqlConnectionStringBuilder(direct)
             {
                 Host = pooler.Host,
                 Port = pooler.Port,
                 NoResetOnClose = true,
+                MaxAutoPrepare = 0,
             }.ConnectionString;
         }
     }

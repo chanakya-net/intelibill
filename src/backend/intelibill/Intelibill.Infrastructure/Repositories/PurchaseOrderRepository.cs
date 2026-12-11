@@ -22,6 +22,7 @@ internal sealed class PurchaseOrderRepository(ApplicationDbContext context)
             .Include(po => po.Receipts)
                 .ThenInclude(r => r.Lines)
                     .ThenInclude(l => l.InventoryBatch)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(po => po.ShopId == shopId && po.Id == purchaseOrderId, cancellationToken);
 
     public async Task<IReadOnlyList<PendingPurchaseOrderAlertReadModel>> GetPendingPurchaseOrderAlertsAsync(
@@ -48,6 +49,7 @@ internal sealed class PurchaseOrderRepository(ApplicationDbContext context)
             .Include(po => po.Receipts)
                 .ThenInclude(r => r.Lines)
                     .ThenInclude(l => l.InventoryBatch)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(po => po.Id == purchaseOrderId, cancellationToken);
 
     public async Task<PurchaseOrder?> GetReceiptDetailAsync(
@@ -59,6 +61,7 @@ internal sealed class PurchaseOrderRepository(ApplicationDbContext context)
             .Include(po => po.Receipts)
                 .ThenInclude(r => r.Lines)
                     .ThenInclude(l => l.InventoryBatch)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(po => po.ShopId == shopId && po.Id == purchaseOrderId, cancellationToken);
 
     public async Task<PurchaseOrder?> GetReceiptDetailForUpdateAsync(

@@ -6,6 +6,7 @@ namespace Intelibill.Infrastructure.Options;
 public sealed class DatabaseOptions
 {
     public const string SectionName = "Database";
+    public const int DefaultMaxAutoPrepare = 64;
 
     [Required]
     public string Host { get; init; } = string.Empty;
@@ -33,6 +34,13 @@ public sealed class DatabaseOptions
     /// </summary>
     [Range(1, 200)]
     public int MaxPoolSize { get; init; } = 12;
+
+    /// <summary>
+    /// Server-side prepared statements cached per pooled connection. Set to <c>0</c>
+    /// when a transaction-mode connection pooler without prepared-statement support is used.
+    /// </summary>
+    [Range(0, 500)]
+    public int MaxAutoPrepare { get; init; } = DefaultMaxAutoPrepare;
 
     /// <summary>
     /// Authenticate with Microsoft Entra access tokens instead of a password.
@@ -70,6 +78,7 @@ public sealed class DatabaseOptions
             Database = Database,
             Username = Username,
             MaxPoolSize = MaxPoolSize,
+            MaxAutoPrepare = MaxAutoPrepare,
             // Entra tokens are bearer credentials: readable on the wire without
             // TLS, so Require rather than Prefer.
             SslMode = UseEntraAuth ? SslMode.Require : SslMode.Prefer,

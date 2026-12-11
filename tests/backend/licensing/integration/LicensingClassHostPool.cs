@@ -3,6 +3,7 @@ using System.Text;
 using Intelibill.Infrastructure.Billing;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Infrastructure.Data;
+using Intelibill.Licensing.Infrastructure.Options;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Web.Delivery;
 using Microsoft.AspNetCore.Hosting;
@@ -142,7 +143,11 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
         var maxPool = settings.TryGetValue("LicensingDatabase:MaxPoolSize", out var raw) && int.TryParse(raw, out var parsed)
             ? parsed
             : 8;
-        var pooledConn = BuildPooledLicensingConnectionString(runtime, maxPool);
+        var maxAutoPrepare = settings.TryGetValue("LicensingDatabase:MaxAutoPrepare", out var rawPrepare)
+            && int.TryParse(rawPrepare, out var parsedPrepare)
+            ? parsedPrepare
+            : LicensingDatabaseOptions.DefaultMaxAutoPrepare;
+        var pooledConn = BuildPooledLicensingConnectionString(runtime, maxPool, maxAutoPrepare);
         if (!_licensingHosts.TryGetValue(key, out var host))
         {
             var hostSettings = new Dictionary<string, string?>(settings, StringComparer.Ordinal);
@@ -282,13 +287,17 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
         host.Traffic.Set(null);
     }
 
-    internal static string BuildPooledLicensingConnectionString(NpgsqlConnectionStringBuilder runtime, int maxPoolSize)
+    internal static string BuildPooledLicensingConnectionString(
+        NpgsqlConnectionStringBuilder runtime,
+        int maxPoolSize,
+        int maxAutoPrepare = LicensingDatabaseOptions.DefaultMaxAutoPrepare)
     {
         TrackedPoolSizes.TryAdd(maxPoolSize, 0);
         return new NpgsqlConnectionStringBuilder(runtime.ConnectionString)
         {
             Pooling = true,
             MaxPoolSize = maxPoolSize,
+            MaxAutoPrepare = maxAutoPrepare,
             Timeout = 30,
             CommandTimeout = 30,
         }.ConnectionString;
@@ -325,7 +334,8 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
         foreach (var pair in settings.OrderBy(entry => entry.Key, StringComparer.Ordinal))
         {
             if (pair.Key.StartsWith("LicensingDatabase:", StringComparison.Ordinal)
-                && pair.Key != "LicensingDatabase:MaxPoolSize")
+                && pair.Key != "LicensingDatabase:MaxPoolSize"
+                && pair.Key != "LicensingDatabase:MaxAutoPrepare")
                 continue;
             if (pair.Key == "AdminFixtures:AdminId")
                 continue;

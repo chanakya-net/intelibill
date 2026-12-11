@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Intelibill.Infrastructure.Options;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -99,6 +100,55 @@ public class DatabaseOptionsTests
         var connectionString = new NpgsqlConnectionStringBuilder(PasswordOptions().ToConnectionString());
 
         Assert.Equal(12, connectionString.MaxPoolSize);
+    }
+
+    [Fact]
+    public void MaxAutoPrepare_DefaultsToSixtyFour()
+    {
+        var connectionString = new NpgsqlConnectionStringBuilder(PasswordOptions().ToConnectionString());
+
+        Assert.Equal(DatabaseOptions.DefaultMaxAutoPrepare, connectionString.MaxAutoPrepare);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(128)]
+    public void ToConnectionString_AppliesConfiguredMaxAutoPrepare(int maxAutoPrepare)
+    {
+        var options = new DatabaseOptions
+        {
+            Host = "localhost",
+            Database = "intelibill_dev",
+            Username = "intelibill",
+            Password = "s3cret",
+            MaxAutoPrepare = maxAutoPrepare,
+        };
+
+        var connectionString = new NpgsqlConnectionStringBuilder(options.ToConnectionString());
+
+        Assert.Equal(maxAutoPrepare, connectionString.MaxAutoPrepare);
+    }
+
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    [InlineData(500, true)]
+    [InlineData(501, false)]
+    public void MaxAutoPrepare_ValidatesConfiguredRange(int maxAutoPrepare, bool expectedValid)
+    {
+        var options = new DatabaseOptions
+        {
+            Host = "localhost",
+            Database = "intelibill_dev",
+            Username = "intelibill",
+            Password = "s3cret",
+            MaxAutoPrepare = maxAutoPrepare,
+        };
+
+        var results = new List<ValidationResult>();
+        var valid = Validator.TryValidateObject(options, new ValidationContext(options), results, validateAllProperties: true);
+
+        Assert.Equal(expectedValid, valid);
     }
 
     [Fact]
