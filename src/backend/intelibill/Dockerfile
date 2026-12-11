@@ -7,6 +7,8 @@ WORKDIR /app
 
 # Copy the root-level property files for NuGet package management
 COPY ["global.json", "./"]
+COPY [".editorconfig", "Directory.Build.targets", "./"]
+COPY ["scripts/quality/SourceSizeAnalyzer.cs", "scripts/quality/"]
 COPY ["Directory.Build.props", "./"]
 COPY ["Directory.Packages.props", "./"]
 

@@ -183,6 +183,12 @@ expect 'merchant and licensing backends' backend_suites "${merchant_and_licensin
 expect 'merchant and HSN finder backends' backend_suites "[${merchant_suite},${hsn_suite}]" \
   "${merchant_change}" "${hsn_change}"
 
+for path in .editorconfig Directory.Build.targets scripts/quality/SourceSizeAnalyzer.cs; do
+  expect "${path}" backend_suites "${all_suites}" "${path}"
+  expect "${path}" merchant_web false "${path}"
+  expect "${path}" admin_web false "${path}"
+done
+
 # --all ignores the changed paths.
 all_outputs="$("${script}" --all </dev/null)"
 for line in "backend_suites=${all_suites}" "images=${all_images}" merchant_web=true admin_web=true licensing_backend=true; do

@@ -23,6 +23,9 @@ run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number && for
       - Directory.Build.props
       - Directory.Packages.props
       - global.json
+      - .editorconfig
+      - Directory.Build.targets
+      - scripts/quality/SourceSizeAnalyzer.cs
       - src/backend/licensing/**
       - src/frontend/licensing/**
       - tests/backend/licensing/**
@@ -55,6 +58,9 @@ run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number && for
       - Directory.Build.props
       - Directory.Packages.props
       - global.json
+      - .editorconfig
+      - Directory.Build.targets
+      - scripts/quality/SourceSizeAnalyzer.cs
       - src/backend/licensing/**
       - src/frontend/licensing/**
       - tests/backend/licensing/**

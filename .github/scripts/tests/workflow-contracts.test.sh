@@ -400,6 +400,9 @@ merchant_paths = %w[
   tests/release/**
   tests/contracts/**
   Directory.Build.props
+  Directory.Build.targets
+  .editorconfig
+  scripts/quality/SourceSizeAnalyzer.cs
   Directory.Packages.props
   global.json
 ]
