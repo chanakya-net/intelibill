@@ -11,6 +11,8 @@ import { ServiceService } from '../services/service.service';
 import { EditServiceOverlayComponent } from './edit-service-overlay.component';
 
 describe('EditServiceOverlayComponent', () => {
+  const noGst = signal(false);
+  const lookupProfile = signal<object | null>({});
   const serviceService = {
     updateService: vi.fn(() => of(void 0)),
   };
@@ -24,6 +26,8 @@ describe('EditServiceOverlayComponent', () => {
   };
 
   beforeEach(() => {
+    noGst.set(false);
+    lookupProfile.set({});
     serviceService.updateService.mockClear();
     inventoryService.lookupHsn.mockClear();
     TestBed.configureTestingModule({
@@ -35,7 +39,9 @@ describe('EditServiceOverlayComponent', () => {
       providers: [
         {
           provide: ShopGstCatalogueContextService,
-          useValue: { isRegularShop: signal(false), minHsnDigits: signal(4) },
+          useValue: { noGst, salesHsnLookupContext: () => noGst() ? null : lookupProfile(),
+            isRegularShop: signal(false), minHsnDigits: signal(4),
+          },
         },
         { provide: ServiceService, useValue: serviceService },
         { provide: InventoryService, useValue: inventoryService },

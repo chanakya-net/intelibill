@@ -3,6 +3,8 @@ import { firstValueFrom } from 'rxjs';
 
 import type { HsnSuggestion } from './inventory.models';
 import { InventoryService } from './inventory.service';
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
+import type { ShopDetails } from '../../shops/services/shop.service';
 
 const MIN_PRODUCT_NAME_LENGTH = 3;
 
@@ -13,48 +15,48 @@ const MIN_PRODUCT_NAME_LENGTH = 3;
 @Injectable()
 export class HsnSuggestionLookupService {
   private readonly inventoryService = inject(InventoryService);
-  private readonly inFlight = signal(0);
-  private lastName: string | null = null;
+  private readonly catalogue = inject(ShopGstCatalogueContextService);
+  private readonly active = signal<{ name: string; profile: ShopDetails } | null>(null);
+  private readonly suggestions = signal<readonly HsnSuggestion[] | null>([]);
 
   /** The pairs to choose between; empty unless the last lookup found more than one. */
-  readonly choices = signal<readonly HsnSuggestion[]>([]);
-  readonly loading = computed(() => this.inFlight() > 0);
+  readonly choices = computed(() =>
+    this.active()?.profile === this.catalogue.salesHsnLookupContext() ? this.suggestions() ?? [] : [],
+  );
+  readonly loading = computed(() => {
+    const active = this.active();
+    return active !== null && active.profile === this.catalogue.salesHsnLookupContext() && this.suggestions() === null;
+  });
 
   /**
    * Resolves with the pair to fill in when the lookup found exactly one. With several it resolves with
    * null and publishes them as `choices`; with none, or when the lookup fails, it resolves with null.
    */
   async lookup(productName: string): Promise<HsnSuggestion | null> {
+    const profile = this.catalogue.salesHsnLookupContext();
     const name = productName.trim();
-    if (name.length < MIN_PRODUCT_NAME_LENGTH) {
-      this.lastName = null;
-      this.choices.set([]);
-      return null;
-    }
-    // The name field loses focus when the popup opens and again on every later tab through the form.
-    // Asking again for the same name would reopen the popup each time.
-    if (name === this.lastName) {
+    if (!profile || name.length < MIN_PRODUCT_NAME_LENGTH) {
+      this.active.set(null);
+      this.suggestions.set([]);
       return null;
     }
 
-    this.lastName = name;
-    this.choices.set([]);
-    this.inFlight.update((count) => count + 1);
+    const previous = this.active();
+    if (previous?.name === name && previous.profile === profile) return null;
+
+    const request = { name, profile };
+    this.active.set(request);
+    this.suggestions.set(null);
     try {
       const { suggestions } = await firstValueFrom(this.inventoryService.lookupHsn(name));
-      if (this.lastName !== name) {
+      if (this.active() !== request || this.catalogue.salesHsnLookupContext() !== profile) {
         return null;
       }
-      this.choices.set(suggestions.length > 1 ? suggestions : []);
+      this.suggestions.set(suggestions.length > 1 ? suggestions : []);
       return suggestions.length === 1 ? suggestions[0] : null;
     } catch {
-      if (this.lastName === name) {
-        this.lastName = null;
-        this.choices.set([]);
-      }
+      if (this.active() === request) this.active.set(null);
       return null;
-    } finally {
-      this.inFlight.update((count) => count - 1);
     }
   }
 }

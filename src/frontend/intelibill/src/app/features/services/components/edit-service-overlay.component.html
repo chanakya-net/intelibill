@@ -93,7 +93,9 @@
     </div>
 
     <div class="ib-dialog-split__rail">
-      <p class="ib-section-label">{{ 'services.hsnSac' | transloco }}</p>
+      @if (!gstContext.noGst()) {
+        <p class="ib-section-label">{{ 'services.hsnSac' | transloco }}</p>
+      }
 
       <div class="ib-field">
         <label for="edit-service-price">{{ 'services.price' | transloco }}</label>
@@ -124,39 +126,41 @@
         }
       </div>
 
-      <div class="ib-form-grid">
-        <app-gst-classification-fields
-          #gstFields
-          [formGroup]="form"
-          idPrefix="edit-service"
-          taxRateControlName="taxRatePercent"
-          hsnLabelKey="services.hsnSac"
-          taxRateLabelKey="services.taxRatePercent"
-          hsnPatternErrorKey="services.validation.hsnSacPattern"
-          [isRegularShop]="gstContext.isRegularShop()"
-          [minHsnDigits]="gstContext.minHsnDigits()"
-        >
-          <app-hsn-suggestion-popup
-            gstHsnPopup
-            [anchor]="gstFields.hsnInputEl()?.nativeElement ?? null"
-            [suggestions]="hsnLookup.choices()"
-            (selected)="onHsnSuggestionPicked($event)"
-          />
-        </app-gst-classification-fields>
-      </div>
-
-      <div class="ib-dialog-split__rail-footer">
-        <div class="ib-switch-field">
-          <label for="edit-service-tax-included">{{ 'services.taxIncluded' | transloco }}</label>
-          <input
-            id="edit-service-tax-included"
-            type="checkbox"
-            role="switch"
-            class="ib-switch"
-            formControlName="taxIncluded"
-          />
+      @if (!gstContext.noGst()) {
+        <div class="ib-form-grid">
+          <app-gst-classification-fields
+            #gstFields
+            [formGroup]="form"
+            idPrefix="edit-service"
+            taxRateControlName="taxRatePercent"
+            hsnLabelKey="services.hsnSac"
+            taxRateLabelKey="services.taxRatePercent"
+            hsnPatternErrorKey="services.validation.hsnSacPattern"
+            [isRegularShop]="gstContext.isRegularShop()"
+            [minHsnDigits]="gstContext.minHsnDigits()"
+          >
+            <app-hsn-suggestion-popup
+              gstHsnPopup
+              [anchor]="gstFields.hsnInputEl()?.nativeElement ?? null"
+              [suggestions]="hsnLookup.choices()"
+              (selected)="onHsnSuggestionPicked($event)"
+            />
+          </app-gst-classification-fields>
         </div>
-      </div>
+
+        <div class="ib-dialog-split__rail-footer">
+          <div class="ib-switch-field">
+            <label for="edit-service-tax-included">{{ 'services.taxIncluded' | transloco }}</label>
+            <input
+              id="edit-service-tax-included"
+              type="checkbox"
+              role="switch"
+              class="ib-switch"
+              formControlName="taxIncluded"
+            />
+          </div>
+        </div>
+      }
     </div>
   </form>
 

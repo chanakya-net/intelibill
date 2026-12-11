@@ -1,3 +1,4 @@
+import { ShopGstCatalogueContextService } from '../../../../shared/gst/shop-gst-catalogue-context.service';
 import { knownExpiryPolicyProviders } from '../../../../../tests/expiry/expiry-policy.providers';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
@@ -19,6 +20,8 @@ import { API_BASE_URL } from '../../../../core/auth/auth.constants';
 import { ShopPermissionsService } from '../../../../core/layout/shop-permissions.service';
 
 describe('InventoryBatchesListPageComponent', () => {
+  const noGst = signal(false);
+  const lookupProfile = signal<object | null>({});
   let component: InventoryBatchesListPageComponent;
   let fixture: ComponentFixture<InventoryBatchesListPageComponent>;
   let httpMock: HttpTestingController;
@@ -65,6 +68,8 @@ describe('InventoryBatchesListPageComponent', () => {
   ];
 
   beforeEach(async () => {
+    noGst.set(false);
+    lookupProfile.set({});
     vi.stubGlobal('indexedDB', new IDBFactory());
     const suppliersFacadeMock = {
       suppliers: () => [],
@@ -82,6 +87,10 @@ describe('InventoryBatchesListPageComponent', () => {
         }),
       ],
       providers: [
+        { provide: ShopGstCatalogueContextService, useValue: {
+          noGst, salesHsnLookupContext: () => noGst() ? null : lookupProfile(),
+          isRegularShop: signal(false), minHsnDigits: signal(4),
+        } },
         ...knownExpiryPolicyProviders(),
         provideRouter([]),
         { provide: SuppliersFacade, useValue: suppliersFacadeMock },

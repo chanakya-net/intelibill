@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.Sales.Services;
 using Intelibill.Application.Common.Posting;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
@@ -12,6 +13,7 @@ namespace Intelibill.Application.Features.Services.Commands.UpdateService;
 public sealed class UpdateServiceCommandHandler(
     IUserRepository userRepository,
     IServiceRepository serviceRepository,
+    IShopRepository shopRepository,
     IUnitOfWork unitOfWork,
     IShopLicenceFence licenceFence,
     ILiveSessionAuthority authority)
@@ -54,15 +56,21 @@ public sealed class UpdateServiceCommandHandler(
                 return Errors.Service.NameAlreadyExists;
         }
 
+        var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, cancellationToken);
+        if (shop is null)
+            return Errors.Shop.ShopNotFound;
+
+        var noGst = SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst;
+
         service.Update(
             normalizedName,
             command.Description,
             command.Price,
-            command.HsnCode,
-            command.TaxRatePercent,
-            command.TaxIncluded,
+            noGst ? service.HsnCode : command.HsnCode,
+            noGst ? service.TaxRatePercent : command.TaxRatePercent,
+            noGst ? service.TaxIncluded : command.TaxIncluded,
             command.ActorUserId,
-            command.SupplyClass);
+            noGst ? service.SupplyClass : command.SupplyClass);
 
         serviceRepository.Update(service);
         await unitOfWork.SaveChangesAsync(cancellationToken);

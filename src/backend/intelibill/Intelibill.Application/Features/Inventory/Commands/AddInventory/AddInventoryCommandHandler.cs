@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.Sales.Services;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Features.Expiry;
 using ErrorOr;
@@ -89,7 +90,8 @@ public sealed class AddInventoryCommandHandler(
 
         var item = resolved.Value.Item;
 
-        var prepared = await intake.PrepareItemAsync(command, resolved.Value, cancellationToken);
+        var salesGstMode = SalesGstPolicy.From(shop.TaxRegime);
+        var prepared = await intake.PrepareItemAsync(command, resolved.Value, salesGstMode, cancellationToken);
         if (prepared.IsError)
             return prepared.Errors;
 
@@ -106,7 +108,7 @@ public sealed class AddInventoryCommandHandler(
 
         var effectiveSupplier = effectiveSupplierOrError.Value;
 
-        var batchResult = await poster.StageBatchAsync(command, item, effectiveSupplier, cancellationToken);
+        var batchResult = await poster.StageBatchAsync(command, item, effectiveSupplier, salesGstMode, cancellationToken);
         if (batchResult.IsError)
             return batchResult.Errors;
 

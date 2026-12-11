@@ -209,7 +209,9 @@ describe('InventoryPageComponent', () => {
         { provide: BlobDownloadService, useValue: blobDownloadService },
         {
           provide: ShopGstCatalogueContextService,
-          useValue: { isRegularShop: isRegularShopSignal, minHsnDigits: signal(4) },
+          useValue: { noGst: signal(false), salesHsnLookupContext: () => null,
+            isRegularShop: isRegularShopSignal, minHsnDigits: signal(4),
+          },
         },
       ],
     });

@@ -6,6 +6,7 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ShopGstCatalogueContextService } from '../../../../shared/gst/shop-gst-catalogue-context.service';
 import { ProductCatalogSyncService } from '../../../../core/services/product-catalog-sync.service';
 import { InventoryService } from '../../services/inventory.service';
 import { SuppliersFacade } from '../../../suppliers/state/suppliers.facade';
@@ -51,6 +52,10 @@ describe('BatchRowFormComponent', () => {
       imports: [BatchRowFormComponent, TranslocoTestingModule.forRoot({ langs: {}, preloadLangs: true })],
       providers: [
         ...knownExpiryPolicyProviders(),
+        {
+          provide: ShopGstCatalogueContextService,
+          useValue: { noGst: signal(false), salesHsnLookupContext: signal({}) },
+        },
         { provide: InventoryService, useValue: inventoryService },
         { provide: ProductCatalogSyncService, useValue: catalogSync },
         { provide: SuppliersFacade, useValue: suppliersFacade },

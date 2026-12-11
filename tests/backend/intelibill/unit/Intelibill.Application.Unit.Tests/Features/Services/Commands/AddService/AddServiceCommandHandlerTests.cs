@@ -1,3 +1,4 @@
+using Intelibill.Application.Unit.Tests.Common.Time;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Common.Security;
@@ -39,7 +40,7 @@ public class AddServiceCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _serviceRepository.GetByNameAsync(shop.Id, "Consulting", Arg.Any<CancellationToken>()).Returns(existing);
 
-        var handler = new AddServiceCommandHandler(_userRepository, _serviceRepository, CreateTransaction());
+        var handler = CreateHandler();
 
         var result = await handler.HandleAsync(CreateCommand(actor.Id, shop.Id), CancellationToken.None);
 
@@ -56,7 +57,7 @@ public class AddServiceCommandHandlerTests
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
 
-        var handler = new AddServiceCommandHandler(_userRepository, _serviceRepository, CreateTransaction());
+        var handler = CreateHandler();
 
         var result = await handler.HandleAsync(CreateCommand(actor.Id, shop.Id), CancellationToken.None);
 
@@ -76,7 +77,7 @@ public class AddServiceCommandHandlerTests
         _serviceRepository.GetNextCodeAsync(shop.Id, Arg.Any<CancellationToken>()).Returns("SRV-000001");
         _serviceRepository.GetByCodeAsync(shop.Id, "SRV-000001", Arg.Any<CancellationToken>()).Returns((Service?)null);
 
-        var handler = new AddServiceCommandHandler(_userRepository, _serviceRepository, CreateTransaction());
+        var handler = CreateHandler();
         var result = await handler.HandleAsync(CreateCommand(actor.Id, shop.Id), CancellationToken.None);
 
         Assert.False(result.IsError);
@@ -111,4 +112,6 @@ public class AddServiceCommandHandlerTests
             TaxRatePercent: 18m,
             TaxIncluded: false,
             IsActive: true);
+    private AddServiceCommandHandler CreateHandler() =>
+        new(_userRepository, _serviceRepository, BusinessTestDoubles.AnyShop(), CreateTransaction());
 }

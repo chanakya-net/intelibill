@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.Sales.Services;
 using Intelibill.Application.Common.Licensing;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
@@ -11,6 +12,7 @@ namespace Intelibill.Application.Features.Services.Commands.AddService;
 public sealed class AddServiceCommandHandler(
     IUserRepository userRepository,
     IServiceRepository serviceRepository,
+    IShopRepository shopRepository,
     DefinitionCreationTransaction creation)
 {
     [LicenceAction(LicenceAction.OperationalCapacity)]
@@ -44,18 +46,24 @@ public sealed class AddServiceCommandHandler(
         if (await serviceRepository.GetByCodeAsync(command.ActiveShopId, code, cancellationToken) is not null)
             return Errors.Service.CodeAlreadyExists;
 
+        var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, cancellationToken);
+        if (shop is null)
+            return Errors.Shop.ShopNotFound;
+
+        var noGst = SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst;
+
         var service = Service.Create(
             command.ActiveShopId,
             code,
             normalizedName,
             command.Description,
             command.Price,
-            command.HsnCode,
-            command.TaxRatePercent,
-            command.TaxIncluded,
+            noGst ? null : command.HsnCode,
+            noGst ? 0m : command.TaxRatePercent,
+            !noGst && command.TaxIncluded,
             command.IsActive,
             command.ActorUserId,
-            command.SupplyClass);
+            noGst ? GstSupplyClass.Taxable : command.SupplyClass);
 
         await serviceRepository.AddAsync(service, cancellationToken);
 

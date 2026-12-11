@@ -527,3 +527,11 @@ effective sales rate to zero before discounts and rounding. Sale lines omit HSN/
 classification for those receipts. Catalogue data and purchase costs keep their own rules. Offline issuance resolves the same final-price treatment
 from its leased seller profile. Posting still captures the seller profile and checks issuance eligibility before
 allocating a document number. Setup uses the same pricing rule to evaluate the sample without writes.
+
+### Catalogue and receiving in NoGst mode
+
+The stock intake resolver and the bulk/PO line processor preserve item tax defaults when the saved profile
+resolves to `NoGst`. New lots store the submitted retail price with zero sales GST. Catalogue edits and
+batch price revisions leave existing GST metadata available for conversion. Receipt value and payable
+posting use the submitted purchase cost and supplier. The lot's purchase-tax flag and supplier-bill
+recoverable tax evidence retain their purchase meaning. Recovery replays the original operation payload.

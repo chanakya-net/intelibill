@@ -262,39 +262,41 @@
             />
           </label>
 
-          <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'taxRatePercent')">
-            <span class="ib-label">{{ 'purchaseOrders.receiveDialog.taxRate' | transloco }}</span>
-            <div class="receive-input-group">
-              <input
-                type="number"
-                class="ib-input ib-num"
-                formControlName="taxRatePercent"
-                [id]="fieldId(row.controls.clientLineId.value, 'taxRatePercent')"
-                [attr.aria-describedby]="
-                  fieldDescription(row.controls.clientLineId.value, 'taxRatePercent')
-                "
-                [attr.aria-invalid]="
-                  fieldDescription(row.controls.clientLineId.value, 'taxRatePercent') ? 'true' : null
-                "
-                min="0"
-                max="100"
-                step="0.01"
-              />
-              <button
-                ibButton
-                variant="outline"
-                size="icon"
-                type="button"
-                [loading]="isTaxLookupLoading(index)"
-                [disabled]="frozen()"
-                (click)="lookupTaxForLine(index)"
-                [attr.aria-label]="'purchaseOrders.receiveDialog.lookupTaxRate' | transloco"
-              >
-                <svg lucideSearch [size]="15" />
-              </button>
-            </div>
-          </label>
+          @if (!noGst()) {
+            <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'taxRatePercent')">
+              <span class="ib-label">{{ 'purchaseOrders.receiveDialog.taxRate' | transloco }}</span>
+              <div class="receive-input-group">
+                <input
+                  type="number"
+                  class="ib-input ib-num"
+                  formControlName="taxRatePercent"
+                  [id]="fieldId(row.controls.clientLineId.value, 'taxRatePercent')"
+                  [attr.aria-describedby]="
+                    fieldDescription(row.controls.clientLineId.value, 'taxRatePercent')
+                  "
+                  [attr.aria-invalid]="
+                    fieldDescription(row.controls.clientLineId.value, 'taxRatePercent') ? 'true' : null
+                  "
+                  min="0"
+                  max="100"
+                  step="0.01"
+                />
+                <button
+                  ibButton
+                  variant="outline"
+                  size="icon"
+                  type="button"
+                  [loading]="isTaxLookupLoading(index)"
+                  [disabled]="frozen()"
+                  (click)="lookupTaxForLine(index)"
+                  [attr.aria-label]="'purchaseOrders.receiveDialog.lookupTaxRate' | transloco"
+                >
+                  <svg lucideSearch [size]="15" />
+                </button>
+              </div>
+            </label>
 
+          }
           <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'expiryDate')">
             <span class="ib-label">{{ 'purchaseOrders.receiveDialog.expiryDate' | transloco }}</span>
             <input
@@ -325,17 +327,19 @@
             />
           </label>
 
-          <label class="ib-switch-field" [for]="fieldId(row.controls.clientLineId.value, 'taxIncluded')">
-            <span>{{ 'purchaseOrders.receiveDialog.taxIncluded' | transloco }}</span>
-            <input
-              type="checkbox"
-              role="switch"
-              class="ib-switch"
-              formControlName="taxIncluded"
-              [id]="fieldId(row.controls.clientLineId.value, 'taxIncluded')"
-            />
-          </label>
+          @if (!noGst()) {
+            <label class="ib-switch-field" [for]="fieldId(row.controls.clientLineId.value, 'taxIncluded')">
+              <span>{{ 'purchaseOrders.receiveDialog.taxIncluded' | transloco }}</span>
+              <input
+                type="checkbox"
+                role="switch"
+                class="ib-switch"
+                formControlName="taxIncluded"
+                [id]="fieldId(row.controls.clientLineId.value, 'taxIncluded')"
+              />
+            </label>
 
+          }
           <label
             class="ib-switch-field"
             [for]="fieldId(row.controls.clientLineId.value, 'purchaseTaxIncluded')"

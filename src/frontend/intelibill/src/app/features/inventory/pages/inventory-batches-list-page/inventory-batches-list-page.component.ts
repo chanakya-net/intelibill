@@ -1,3 +1,4 @@
+import { ShopGstCatalogueContextService } from '../../../../shared/gst/shop-gst-catalogue-context.service';
 import { DecimalPipe, formatNumber } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -311,6 +312,7 @@ export class InventoryBatchesListPageComponent {
 
   // Retail prices and lot details only. Quantity is changed by a stock count and purchase cost by
   // a receipt cost correction, so a price edit never replaces the lot or reposts its payable.
+  protected readonly noGst = inject(ShopGstCatalogueContextService).noGst;
   readonly editForm = this.formBuilder.nonNullable.group(
     {
       batchNumber: ['', InputValidators.requiredText(80)],
@@ -636,8 +638,8 @@ export class InventoryBatchesListPageComponent {
       expectedVersion: batch.version,
       mrp: value.mrp,
       salesPrice: value.salesPrice,
-      taxRatePercent: value.taxRatePercent,
-      taxIncluded: value.taxIncluded,
+      taxRatePercent: this.noGst() ? batch.taxRatePercent : value.taxRatePercent,
+      taxIncluded: this.noGst() ? batch.taxIncluded : value.taxIncluded,
       batchNumber: this.nullable(value.batchNumber),
       expiryDate: this.dateOnlyOrNull(value.expiryDate),
       manufacturingDate: this.dateOnlyOrNull(value.manufacturingDate),

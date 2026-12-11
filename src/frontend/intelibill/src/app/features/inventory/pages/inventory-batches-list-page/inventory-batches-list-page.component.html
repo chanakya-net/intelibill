@@ -105,7 +105,7 @@
   [open]="isEditDialogOpen()"
   [eyebrow]="'inventory.title' | transloco"
   [title]="'inventory.editPricesAndDetails' | transloco"
-  [subtitle]="'inventory.editPricesSubtitle' | transloco"
+  [subtitle]="noGst() ? '' : ('inventory.editPricesSubtitle' | transloco)"
   [closeLabel]="'common.close' | transloco"
   size="lg"
   [flushBody]="true"
@@ -156,29 +156,33 @@
           </div>
         </div>
 
-        <div class="ib-field">
-          <label for="editTaxRate">{{ 'inventory.taxRatePercent' | transloco }}</label>
-          <input
-            id="editTaxRate"
-            type="number"
-            class="ib-input"
-            formControlName="taxRatePercent"
-            min="0"
-            max="100"
-            step="0.01"
-          />
-        </div>
+        @if (!noGst()) {
+          <div class="ib-field">
+            <label for="editTaxRate">{{ 'inventory.taxRatePercent' | transloco }}</label>
+            <input
+              id="editTaxRate"
+              type="number"
+              class="ib-input"
+              formControlName="taxRatePercent"
+              min="0"
+              max="100"
+              step="0.01"
+            />
+          </div>
 
-        <div class="ib-field">
-          <label id="editSalesTaxModeLabel" for="editSalesTaxMode">
-            {{ 'inventory.salesTaxMode' | transloco }}
-          </label>
-          <select id="editSalesTaxMode" class="ib-select" formControlName="taxIncluded">
-            @for (option of taxModeOptions(); track option.value) {
-              <option [ngValue]="option.value">{{ option.labelKey | transloco }}</option>
-            }
-          </select>
-        </div>
+        }
+        @if (!noGst()) {
+          <div class="ib-field">
+            <label id="editSalesTaxModeLabel" for="editSalesTaxMode">
+              {{ 'inventory.salesTaxMode' | transloco }}
+            </label>
+            <select id="editSalesTaxMode" class="ib-select" formControlName="taxIncluded">
+              @for (option of taxModeOptions(); track option.value) {
+                <option [ngValue]="option.value">{{ option.labelKey | transloco }}</option>
+              }
+            </select>
+          </div>
+        }
       </div>
 
       <div class="ib-field">

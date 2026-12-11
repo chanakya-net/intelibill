@@ -90,6 +90,7 @@ export class EditServiceOverlayComponent implements OnInit {
       taxRate: this.form.controls.taxRatePercent,
       hsnCode: this.form.controls.hsnCode,
       isRegularShop: this.gstContext.isRegularShop,
+      noGst: this.gstContext.noGst,
       destroyRef: this.destroyRef,
     });
     this.form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
@@ -122,6 +123,7 @@ export class EditServiceOverlayComponent implements OnInit {
   }
 
   onHsnSuggestionPicked(suggestion: HsnSuggestion): void {
+    if (!this.gstContext.salesHsnLookupContext()) return;
     fillFromPickedHsnSuggestion(
       suggestion,
       this.form.controls.hsnCode,
@@ -148,10 +150,10 @@ export class EditServiceOverlayComponent implements OnInit {
         name: this.form.controls.name.value.trim(),
         description: this.nullableTrimmed(this.form.controls.description.value),
         price: Number(this.form.controls.price.value),
-        hsnCode: this.nullableTrimmed(this.form.controls.hsnCode.value),
-        supplyClass: this.form.controls.supplyClass.value,
-        taxRatePercent: Number(this.form.controls.taxRatePercent.value),
-        taxIncluded: this.form.controls.taxIncluded.value,
+        hsnCode: this.gstContext.noGst() ? null : this.nullableTrimmed(this.form.controls.hsnCode.value),
+        supplyClass: this.gstContext.noGst() ? 'Taxable' : this.form.controls.supplyClass.value,
+        taxRatePercent: this.gstContext.noGst() ? 0 : Number(this.form.controls.taxRatePercent.value),
+        taxIncluded: !this.gstContext.noGst() && this.form.controls.taxIncluded.value,
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -174,8 +176,10 @@ export class EditServiceOverlayComponent implements OnInit {
   }
 
   private async lookupHsn(): Promise<void> {
-    const only = await this.hsnLookup.lookup(this.form.controls.name.value);
-    if (only) {
+    const profile = this.gstContext.salesHsnLookupContext();
+    const name = this.form.controls.name.value;
+    const only = await this.hsnLookup.lookup(name);
+    if (only && profile === this.gstContext.salesHsnLookupContext() && name === this.form.controls.name.value) {
       fillUntouchedFromHsnSuggestion(
         only,
         this.form.controls.hsnCode,

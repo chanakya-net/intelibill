@@ -173,3 +173,10 @@ and stock movement against the API and database.
 The signed permit, lease and catalogue snapshot for the current shop supply the offline checkout's pricing context.
 An unregistered device receipt uses the same final-price rule and print layouts as online sales. Reconnect to
 refresh expired or incomplete issuance authority. The cart and queued receipts remain available.
+
+### Catalogue and receiving for unregistered shops
+
+An **Unregistered** shop enters final selling prices for services and lots. Product and service editors,
+stock intake and lot and PO receiving editors hide sales GST and HSN/SAC controls. Barcode details and
+supplier cost, document reference and purchase tax choices remain available. Saved sales GST metadata
+is preserved when editing existing records. Regular shops retain their catalogue GST fields.

@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.Sales.Services;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Features.Expiry;
@@ -26,6 +27,7 @@ namespace Intelibill.Application.Features.Inventory.Commands.UpdateBatchPrices;
 public sealed class UpdateBatchPricesCommandHandler(
     IUserRepository userRepository,
     IInventoryBatchRepository inventoryBatchRepository,
+    IShopRepository shopRepository,
     IBatchRetailTermsReviser retailTermsReviser,
     IUnitOfWork unitOfWork,
     IMessageBus messageBus,
@@ -81,14 +83,19 @@ public sealed class UpdateBatchPricesCommandHandler(
 
             if (licence.Value.CurrentDecision().EnforcedDenial() is { } denial) return denial;
 
+            var shop = await shopRepository.GetByIdAsync(command.ActiveShopId, ct);
+            if (shop is null)
+                return Errors.Shop.ShopNotFound;
+
+            var noGst = SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst;
             var revision = await retailTermsReviser.ReviseAsync(
                 batch,
                 new BatchRetailTerms(
                     command.BatchNumber ?? batch.BatchNumber,
                     command.Mrp,
                     command.SalesPrice,
-                    command.TaxRatePercent,
-                    command.TaxIncluded,
+                    noGst ? batch.TaxRatePercent : command.TaxRatePercent,
+                    noGst ? batch.TaxIncluded : command.TaxIncluded,
                     command.ExpiryDate,
                     command.ManufacturingDate),
                 command.Reason,

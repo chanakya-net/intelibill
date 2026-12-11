@@ -10,6 +10,7 @@ export interface GstClassificationBindingOptions {
   readonly taxRate: FormControl<number>;
   readonly hsnCode: FormControl<string>;
   readonly isRegularShop: Signal<boolean>;
+  readonly noGst?: Signal<boolean>;
   readonly destroyRef: DestroyRef;
 }
 
@@ -19,7 +20,7 @@ export function gstClassificationValidator(
   taxRateControlName: string,
 ): ValidatorFn {
   return (group: AbstractControl): ValidationErrors | null => {
-    if (!isRegularShop()) {
+    if (!isRegularShop() || group.get('hsnCode')?.disabled) {
       return null;
     }
 
@@ -49,10 +50,12 @@ export function gstClassificationValidator(
  * GST regime changes.
  */
 export function bindGstClassificationControls(options: GstClassificationBindingOptions): void {
-  const { form, supplyClass, taxRate, isRegularShop, destroyRef } = options;
+  const { form, supplyClass, taxRate, hsnCode, isRegularShop, noGst, destroyRef } = options;
 
   const syncTaxRateControl = (cls: GstSupplyClass): void => {
-    if (cls !== 'Taxable') {
+    if (noGst?.()) {
+      taxRate.disable({ emitEvent: false });
+    } else if (cls !== 'Taxable') {
       if (Number(taxRate.value) !== 0) {
         taxRate.setValue(0, { emitEvent: false });
       }
@@ -70,6 +73,11 @@ export function bindGstClassificationControls(options: GstClassificationBindingO
 
   effect(() => {
     isRegularShop();
-    form.updateValueAndValidity({ emitEvent: false });
+    if (noGst?.()) {
+      hsnCode.disable({ emitEvent: false });
+    } else {
+      hsnCode.enable({ emitEvent: false });
+    }
+    syncTaxRateControl(supplyClass.value);
   });
 }

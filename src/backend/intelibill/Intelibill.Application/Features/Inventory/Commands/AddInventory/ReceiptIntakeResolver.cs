@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.Sales.Services;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Features.Expiry;
@@ -66,6 +67,7 @@ public sealed class ReceiptIntakeResolver(
     internal async Task<ErrorOr<Success>> PrepareItemAsync(
         AddInventoryCommand command,
         ResolvedItem resolved,
+        SalesGstMode salesGstMode,
         CancellationToken cancellationToken)
     {
         var item = resolved.Item;
@@ -88,6 +90,9 @@ public sealed class ReceiptIntakeResolver(
             cancellationToken);
         if (dates.IsError)
             return dates.Errors;
+
+        if (salesGstMode == SalesGstMode.NoGst)
+            return Result.Success;
 
         var hsnCode = string.IsNullOrWhiteSpace(command.HsnCode) ? item.HsnCode : command.HsnCode;
         item.UpdateTaxDefaults(hsnCode, command.TaxRatePercent, command.TaxIncluded);

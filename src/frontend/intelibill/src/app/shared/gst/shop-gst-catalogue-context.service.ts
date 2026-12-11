@@ -29,6 +29,7 @@ export class ShopGstCatalogueContextService {
 
   readonly isRegularShop = signal(false);
   readonly minHsnDigits = signal(4);
+  private readonly refreshing = signal(false);
   private readonly details = signal<ShopDetails | null | undefined>(undefined);
   private readonly readScope = signal<{ userId: string; shopId: string; epoch: number } | null>(null);
   private readonly scopedDetails = computed(() => {
@@ -43,14 +44,23 @@ export class ShopGstCatalogueContextService {
   });
   readonly capability = computed<GstReturnsCapability>(() => {
     const details = this.scopedDetails();
-    if (details === undefined) {
+    if (details === undefined || this.refreshing()) {
       return { status: 'loading' };
     }
     return typeof details?.canUseGstReturns === 'boolean'
       ? { status: 'ready', allowed: details.canUseGstReturns }
       : { status: 'error' };
   });
-  readonly salesGstMode = computed(() => this.scopedDetails()?.salesGstMode);
+  readonly salesGstMode = computed(() => this.refreshing() ? undefined : this.scopedDetails()?.salesGstMode);
+  readonly noGst = computed(() => this.scopedDetails()?.salesGstMode === 'NoGst');
+
+  // The resolved details are also an identity for an asynchronous suggestion. A shop switch or
+  // a same-shop refresh invalidates it before another profile can be used.
+  readonly salesHsnLookupContext = computed(() => {
+    if (this.noGst()) return null;
+    return this.refreshing() ? undefined : this.scopedDetails();
+  });
+
   private loadedScopeKey = '';
   private generation = 0;
 
@@ -59,6 +69,7 @@ export class ShopGstCatalogueContextService {
       .subscribe(({ details }) => {
         const scope = this.shopContext?.scope();
         if (scope && details.shopId === scope.shopId && details.shopId === this.auth?.session()?.activeShopId) {
+          this.details.set(details);
           this.refresh();
         }
       });
@@ -72,6 +83,7 @@ export class ShopGstCatalogueContextService {
         this.readScope.set(null);
         this.generation++;
         this.details.set(undefined);
+        this.refreshing.set(false);
         this.isRegularShop.set(false);
         this.minHsnDigits.set(4);
         return;
@@ -79,6 +91,7 @@ export class ShopGstCatalogueContextService {
       const key = `${scope.userId}:${shopId}:${scope.epoch}`;
       if (key !== this.loadedScopeKey) {
         this.loadedScopeKey = key;
+        this.details.set(undefined);
         this.readScope.set(scope);
         this.isRegularShop.set(false);
         this.minHsnDigits.set(4);
@@ -101,7 +114,7 @@ export class ShopGstCatalogueContextService {
       return;
     }
     const generation = ++this.generation;
-    this.details.set(undefined);
+    this.refreshing.set(true);
     const options = { context: scopedRequestContext(owner) };
     const shop = firstValueFrom(this.http.get<ShopDetails>(SHOP_ENDPOINTS.details(shopId), options)
       .pipe(catchError(() => of(null))));
@@ -112,6 +125,7 @@ export class ShopGstCatalogueContextService {
         return;
       }
       this.details.set(details?.shopId === shopId ? details : null);
+      this.refreshing.set(false);
     });
     void Promise.all([shop, filing]).then(([details, profile]) => {
       if (!this.isCurrent(key, generation)) {

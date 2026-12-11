@@ -281,3 +281,11 @@ the decision again under the device issuance lock and uses the selected quantiti
 catalogue prices. The unregistered rule sets the line tax rate and tax-included flag to zero and false before
 money calculations, and omits HSN/SAC. Finalization validates the document before claiming the number. A retry
 with the same checkout ID reads the durable queued receipt. Printing and sync read its frozen document and prices.
+
+### Catalogue and receiving GST mode
+
+Catalogue and receiving forms use the active shop's resolved `salesGstMode`. Barcode details still
+populate product identity, prices and purchase defaults. Each HSN lookup is tied to the resolved
+profile so a late response cannot update a form after a shop switch or profile refresh. New bulk and
+PO submissions freeze zero sales GST in `NoGst` mode while retaining the purchase inputs. Already
+submitted drafts replay with the same operation key and payload.

@@ -1,3 +1,4 @@
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { SupplierService } from '../../suppliers/services/supplier.service';
 import { supplierOptionLabel } from '../../../shared/models/party-directory.models';
@@ -17,6 +18,8 @@ import { BatchRowFormStateService } from './batch-row-form-state.service';
 import { InventoryInboundDraftRow } from '../../../core/storage/inventory-draft-indexeddb.service';
 
 describe('BatchRowFormStateService', () => {
+  const noGst = signal(false);
+  const lookupProfile = signal<object | null>({});
   const inventoryService = {
     getProductDetailsByNameOrBarcode: vi.fn(),
     lookupHsn: vi.fn(),
@@ -53,6 +56,10 @@ describe('BatchRowFormStateService', () => {
     TestBed.configureTestingModule({
       imports: [TranslocoTestingModule.forRoot({ langs: {}, preloadLangs: true })],
       providers: [
+        { provide: ShopGstCatalogueContextService, useValue: {
+          noGst, salesHsnLookupContext: () => noGst() ? null : lookupProfile(),
+          isRegularShop: signal(false), minHsnDigits: signal(4),
+        } },
         {
           provide: ExpiryPolicyService,
           useValue: {
@@ -81,6 +88,8 @@ describe('BatchRowFormStateService', () => {
   }
 
   beforeEach(() => {
+    noGst.set(false);
+    lookupProfile.set({});
     inventoryService.getProductDetailsByNameOrBarcode.mockReset();
     inventoryService.lookupHsn.mockReset();
     inventoryService.generateItemBarcode.mockReset();
@@ -273,6 +282,27 @@ describe('BatchRowFormStateService', () => {
     expect(state.form.controls.itemDescription.value).toBe('Fresh milk pack');
     expect(state.form.controls.uom.value).toBe('ltr');
     expect(state.selectedHsnCode()).toBe('0401');
+  });
+
+  it('uses barcode details and purchase cost without requesting or applying sales GST', async () => {
+    noGst.set(true);
+    inventoryService.getProductDetailsByNameOrBarcode.mockReturnValueOnce(of({
+      description: '', supplierId: null, supplierName: null,
+      name: 'Milk', uom: 'PCS', costPrice: 118, mrp: 200, salesPrice: 150,
+      hsnCode: '0401', taxRatePercent: 18, taxIncluded: true, purchaseTaxIncluded: true,
+    }));
+    const state = setup();
+    state.form.patchValue({ barcode: 'B001', batchNumber: 'LOT1', quantity: 1 });
+
+    await state.fetchProductDetails({ lookupHsnIfMissing: true });
+    await state.onItemNameBlur();
+
+    expect(inventoryService.lookupHsn).not.toHaveBeenCalled();
+    expect(state.form.controls.itemName.value).toBe('Milk');
+    expect(state.buildDraftRow()).toMatchObject({
+      salesPrice: 150, taxIncluded: false, taxRatePercent: 0, hsnCode: null,
+      totalPurchaseCost: 118, purchaseTaxIncluded: true,
+    });
   });
 
   it('looks up HSN and auto-applies a single option', async () => {

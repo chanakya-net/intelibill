@@ -4,6 +4,7 @@ using Intelibill.Integration.Tests;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Xunit;
 
 using var offline = new OfflineReceiptBrowserHost();
@@ -28,6 +29,11 @@ try
             case "snapshot":
                 Reply(await OnboardingBrowserProbe.ReadSnapshotAsync(factory.MigratorConnectionString, request.GetProperty("shopId").GetGuid()));
                 break;
+            case "seed-legacy-batch-rate":
+                await SeedLegacyBatchRateAsync(factory.MigratorConnectionString,
+                    request.GetProperty("shopId").GetGuid(), request.GetProperty("batchId").GetGuid());
+                Reply(new { seeded = true });
+                break;
             case "enable-offline-authority":
                 await offline.EnableOfflineAuthorityAsync(request.GetProperty("shopId").GetGuid());
                 Reply(new { enabled = true });
@@ -47,3 +53,16 @@ finally
 
 static void Reply<T>(T value) =>
     Console.WriteLine($"ONBOARDING {JsonSerializer.Serialize(value)}");
+
+// Recreate a lot received before unregistered intake started storing zero sales GST.
+static async Task SeedLegacyBatchRateAsync(string connectionString, Guid shopId, Guid batchId)
+{
+    await using var connection = new NpgsqlConnection(connectionString);
+    await connection.OpenAsync();
+    await using var command = new NpgsqlCommand(
+        "UPDATE inventory_batches SET tax_rate_percent = 18 WHERE shop_id = @shop AND id = @batch", connection);
+    command.Parameters.AddWithValue("shop", shopId);
+    command.Parameters.AddWithValue("batch", batchId);
+    if (await command.ExecuteNonQueryAsync() != 1)
+        throw new InvalidOperationException("The browser lot was not found.");
+}

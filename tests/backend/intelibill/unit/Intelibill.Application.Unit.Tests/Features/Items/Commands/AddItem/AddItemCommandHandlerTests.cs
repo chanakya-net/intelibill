@@ -1,3 +1,4 @@
+using Intelibill.Application.Unit.Tests.Common.Time;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Application.Common.Errors;
@@ -29,7 +30,7 @@ public class AddItemCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _itemRepository.GetByBarcodeAsync(shop.Id, "111", Arg.Any<CancellationToken>()).Returns(existing);
 
-        var handler = new AddItemCommandHandler(_userRepository, _itemRepository, CreateTransaction());
+        var handler = CreateHandler();
         var result = await handler.HandleAsync(CreateCommand(actor.Id, shop.Id), CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -47,7 +48,7 @@ public class AddItemCommandHandlerTests
         _itemRepository.GetByBarcodeAsync(shop.Id, "111", Arg.Any<CancellationToken>()).Returns((Item?)null);
         _itemRepository.GetByNameAsync(shop.Id, "Rice", Arg.Any<CancellationToken>()).Returns((Item?)null);
 
-        var handler = new AddItemCommandHandler(_userRepository, _itemRepository, CreateTransaction());
+        var handler = CreateHandler();
         var result = await handler.HandleAsync(CreateCommand(actor.Id, shop.Id), CancellationToken.None);
 
         Assert.False(result.IsError);
@@ -86,7 +87,7 @@ public class AddItemCommandHandlerTests
         _itemRepository.GetByNameAsync(shop.Id, "Rice", Arg.Any<CancellationToken>()).Returns((Item?)null);
         await _itemRepository.AddAsync(Arg.Do<Item>(i => capturedItem = i), Arg.Any<CancellationToken>());
 
-        var handler = new AddItemCommandHandler(_userRepository, _itemRepository, CreateTransaction());
+        var handler = CreateHandler();
         await handler.HandleAsync(CreateCommand(actor.Id, shop.Id), CancellationToken.None);
 
         Assert.NotNull(capturedItem);
@@ -115,4 +116,6 @@ public class AddItemCommandHandlerTests
             IsActive: true,
             HsnCode: "10063090",
             DefaultTaxRatePercent: 5m);
+    private AddItemCommandHandler CreateHandler() =>
+        new(_userRepository, _itemRepository, BusinessTestDoubles.AnyShop(), CreateTransaction());
 }

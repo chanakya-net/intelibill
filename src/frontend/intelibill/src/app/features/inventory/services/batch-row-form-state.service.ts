@@ -1,3 +1,4 @@
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { operatingAccessErrorKey } from '../../billing/status/operating-access-hint.service';
 import { Injector } from '@angular/core';
 import { ShopContextService } from '../../../core/context/shop-context.service';
@@ -6,7 +7,7 @@ import { supplierOptionLabel } from '../../../shared/models/party-directory.mode
 import { SupplierService } from '../../suppliers/services/supplier.service';
 import { ExpiryPolicyService } from '../../expiry/services/expiry-policy.service';
 import type { ExpiryPolicy } from '../../expiry/services/expiry.models';
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { BarcodeFilterEvent } from '../components/barcode-field.component';
@@ -33,6 +34,8 @@ export type PrepareScannedRowResult =
 export class BatchRowFormStateService {
   private readonly formBuilder = inject(FormBuilder);
   private readonly inventoryService = inject(InventoryService);
+  private readonly gstContext = inject(ShopGstCatalogueContextService);
+  readonly noGst = this.gstContext.noGst;
   private readonly batchDefaults = inject(InventoryBatchDefaultsService);
   private readonly catalogSync = inject(ProductCatalogSyncService);
   private readonly partyInjector = inject(Injector);
@@ -77,6 +80,7 @@ export class BatchRowFormStateService {
       },
     });
   }
+  private hsnLookupRevision = 0;
   private productLookupRevision = 0;
   readonly productLookupError = signal<string | null>(null);
   readonly loadingProduct = signal(false);
@@ -131,6 +135,11 @@ export class BatchRowFormStateService {
   private clearHsnSelectionOnNextItemNameChange = false;
 
   constructor() {
+    effect(() => {
+      const rate = this.form.controls.taxRatePercent;
+      if (this.noGst()) rate.disable({ emitEvent: false });
+      else rate.enable({ emitEvent: false });
+    });
     this.destroyRef.onDestroy(() => {
       this.supplierSearch.destroy();
       this.restoreSubscription?.unsubscribe();
@@ -210,15 +219,16 @@ export class BatchRowFormStateService {
       return;
     }
 
+    const profile = this.gstContext.salesHsnLookupContext();
     const itemName = this.form.controls.itemName.value.trim();
-    if (itemName.length < 3) {
-      return;
-    }
+    if (!profile || itemName.length < 3) return;
 
+    const revision = ++this.hsnLookupRevision;
     this.isLoadingHsn.set(true);
     try {
       const result = await this.batchDefaults.lookupHsn(itemName);
-      if (this.selectedHsnCode()) {
+      if (revision !== this.hsnLookupRevision || profile !== this.gstContext.salesHsnLookupContext()
+        || itemName !== this.form.controls.itemName.value.trim() || this.selectedHsnCode()) {
         return;
       }
 
@@ -242,11 +252,12 @@ export class BatchRowFormStateService {
     } catch {
       // Leave the form usable when lookup fails.
     } finally {
-      this.isLoadingHsn.set(false);
+      if (revision === this.hsnLookupRevision) this.isLoadingHsn.set(false);
     }
   }
 
   applyHsnSelection(hsnCode: string, taxPercentage: string): void {
+    if (this.noGst()) return;
     const taxRatePercent = this.batchDefaults.parseTaxPercentage(taxPercentage);
     this.selectedHsnCode.set(hsnCode);
     this.pickerHsnCode = hsnCode;
@@ -261,6 +272,7 @@ export class BatchRowFormStateService {
   }
 
   clearHsnSelection(): void {
+    ++this.hsnLookupRevision;
     this.hsnResult.set(null);
     this.isLoadingHsn.set(false);
     this.selectedHsnCode.set(null);
@@ -271,18 +283,20 @@ export class BatchRowFormStateService {
   }
 
   async onChangeHsnClick(): Promise<void> {
+    const profile = this.gstContext.salesHsnLookupContext();
+    const itemName = this.form.controls.itemName.value.trim();
+    if (!profile || itemName.length < 3) return;
+
     this.selectedHsnCode.set(null);
     this.pickerOpen.set(false);
     this.clearHsnSelectionOnNextItemNameChange = false;
 
-    const itemName = this.form.controls.itemName.value.trim();
-    if (itemName.length < 3) {
-      return;
-    }
-
+    const revision = ++this.hsnLookupRevision;
     this.isLoadingHsn.set(true);
     try {
       const result = await this.batchDefaults.lookupHsn(itemName);
+      if (revision !== this.hsnLookupRevision || profile !== this.gstContext.salesHsnLookupContext()
+        || itemName !== this.form.controls.itemName.value.trim()) return;
       this.hsnResult.set(result);
       const suggestions = result.suggestions;
       if (suggestions.length > 0) {
@@ -293,7 +307,7 @@ export class BatchRowFormStateService {
         this.pickerOpen.set(true);
       }
     } finally {
-      this.isLoadingHsn.set(false);
+      if (revision === this.hsnLookupRevision) this.isLoadingHsn.set(false);
     }
   }
 
@@ -370,6 +384,7 @@ export class BatchRowFormStateService {
     if (!barcode) return { patched: false, hsnApplied: false, error: false };
 
     const revision = this.productLookupRevision;
+    const profile = this.gstContext.salesHsnLookupContext();
     this.loadingProduct.set(true);
     let outcome: { patched: boolean; hsnApplied: boolean };
     try {
@@ -377,7 +392,8 @@ export class BatchRowFormStateService {
         this.inventoryService.getProductDetailsByNameOrBarcode(itemName || undefined, barcode),
       );
       if (revision !== this.productLookupRevision) return { patched: false, hsnApplied: false, error: false };
-      outcome = this.applyProductDetails(details);
+      outcome = this.applyProductDetails(details,
+        profile && profile === this.gstContext.salesHsnLookupContext() ? profile : null);
     } catch (error) {
       if (revision === this.productLookupRevision) {
         this.productLookupError.set(operatingAccessErrorKey(error));
@@ -387,16 +403,20 @@ export class BatchRowFormStateService {
       if (revision === this.productLookupRevision) this.loadingProduct.set(false);
     }
 
-    if (options?.lookupHsnIfMissing && !outcome.hsnApplied && !this.selectedHsnCode()) {
+    if (profile && profile === this.gstContext.salesHsnLookupContext()
+      && options?.lookupHsnIfMissing && !outcome.hsnApplied && !this.selectedHsnCode()) {
       await this.onItemNameBlur();
     }
 
     return { ...outcome, error: false };
   }
 
-  private applyProductDetails(details: ProductDetailsDto): { patched: boolean; hsnApplied: boolean } {
+  private applyProductDetails(
+    details: ProductDetailsDto,
+    salesProfile: ReturnType<ShopGstCatalogueContextService['salesHsnLookupContext']>,
+  ): { patched: boolean; hsnApplied: boolean } {
     this.loadExpiryPolicy();
-    const patch = this.buildProductDetailsPatch(details);
+    const patch = this.buildProductDetailsPatch(details, salesProfile);
     const patched = Object.keys(patch).length > 0;
     if (patched) {
       this.form.patchValue(patch);
@@ -406,13 +426,13 @@ export class BatchRowFormStateService {
         this.selectedSupplier.set(null);
       }
     }
-    if (details.hsnCode) {
+    if (salesProfile && details.hsnCode) {
       this.hsnResult.set(null);
       this.selectedHsnCode.set(details.hsnCode);
       this.pickerOpen.set(false);
       this.clearHsnSelectionOnNextItemNameChange = true;
     }
-    return { patched, hsnApplied: !!details.hsnCode };
+    return { patched, hsnApplied: !!salesProfile && !!details.hsnCode };
   }
 
   private clearProductLookup(): void {
@@ -506,11 +526,11 @@ export class BatchRowFormStateService {
       totalPurchaseCost: Number(this.form.controls.totalPurchaseCost.value),
       mrp: Number(this.form.controls.mrp.value),
       salesPrice: Number(this.form.controls.salesPrice.value),
-      taxRatePercent: Number(this.form.controls.taxRatePercent.value),
-      taxIncluded: this.form.controls.taxIncluded.value,
+      taxRatePercent: this.noGst() ? 0 : Number(this.form.controls.taxRatePercent.value),
+      taxIncluded: !this.noGst() && this.form.controls.taxIncluded.value,
       purchaseTaxIncluded,
       purchaseTaxModeConfirmed: true,
-      hsnCode: this.selectedHsnCode(),
+      hsnCode: this.noGst() ? null : this.selectedHsnCode(),
       expiryDate: this.nullable(this.form.controls.expiryDate.value),
       manufacturingDate: this.nullable(this.form.controls.manufacturingDate.value),
       supplierId,
@@ -624,7 +644,10 @@ export class BatchRowFormStateService {
     );
   }
 
-  private buildProductDetailsPatch(details: ProductDetailsDto): Partial<{
+  private buildProductDetailsPatch(
+    details: ProductDetailsDto,
+    salesProfile: ReturnType<ShopGstCatalogueContextService['salesHsnLookupContext']>,
+  ): Partial<{
     itemName: string;
     itemDescription: string;
     uom: string;
@@ -682,7 +705,7 @@ export class BatchRowFormStateService {
       patch.supplierName = details.supplierName;
     }
 
-    if (!this.form.controls.taxIncluded.dirty && details.taxIncluded !== null) {
+    if (salesProfile && !this.form.controls.taxIncluded.dirty && details.taxIncluded !== null) {
       patch.taxIncluded = details.taxIncluded;
     }
 
@@ -691,7 +714,7 @@ export class BatchRowFormStateService {
       patch.purchaseTaxIncluded = details.purchaseTaxIncluded;
     }
 
-    if (!this.form.controls.taxRatePercent.dirty && details.taxRatePercent !== null) {
+    if (salesProfile && !this.form.controls.taxRatePercent.dirty && details.taxRatePercent !== null) {
       patch.taxRatePercent = details.taxRatePercent;
     }
 

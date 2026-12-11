@@ -1,3 +1,5 @@
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,6 +10,8 @@ import {
 import { BatchDraftStateService } from './batch-draft-state.service';
 
 describe('BatchDraftStateService', () => {
+  const noGst = signal(false);
+  const lookupProfile = signal<object | null>({});
   const owner = { userId: 'owner-1', shopId: 'shop-1' };
   const empty = { rows: [], submission: null };
   const stored = { shopId: owner.shopId, chunks: [{ operationKey: 'intake-x-0', rows: [] }], createdAt: '2026-11-01T00:00:00Z' };
@@ -19,13 +23,21 @@ describe('BatchDraftStateService', () => {
 
   function setup() {
     TestBed.configureTestingModule({
-      providers: [{ provide: InventoryDraftIndexedDbService, useValue: draftStorage }],
+      providers: [
+        { provide: ShopGstCatalogueContextService, useValue: {
+          noGst, salesHsnLookupContext: () => noGst() ? null : lookupProfile(),
+          isRegularShop: signal(false), minHsnDigits: signal(4),
+        } },
+        { provide: InventoryDraftIndexedDbService, useValue: draftStorage },
+      ],
     });
 
     return TestBed.inject(BatchDraftStateService);
   }
 
   beforeEach(() => {
+    noGst.set(false);
+    lookupProfile.set({});
     draftStorage.loadDraft.mockReset();
     draftStorage.loadDraft.mockResolvedValue(empty);
     draftStorage.saveRows.mockReset();

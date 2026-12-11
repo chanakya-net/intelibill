@@ -105,6 +105,7 @@ export class AddProductOverlayComponent implements OnInit {
       taxRate: this.form.controls.defaultTaxRatePercent,
       hsnCode: this.form.controls.hsnCode,
       isRegularShop: this.gstContext.isRegularShop,
+      noGst: this.gstContext.noGst,
       destroyRef: this.destroyRef,
     });
     this.form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
@@ -171,6 +172,7 @@ export class AddProductOverlayComponent implements OnInit {
   }
 
   onHsnSuggestionPicked(suggestion: HsnSuggestion): void {
+    if (!this.gstContext.salesHsnLookupContext()) return;
     fillFromPickedHsnSuggestion(
       suggestion,
       this.form.controls.hsnCode,
@@ -269,9 +271,9 @@ export class AddProductOverlayComponent implements OnInit {
             this.form.controls.uom.value,
             this.form.controls.quantityScale.value,
           ),
-          hsnCode: this.nullableTrimmed(this.form.controls.hsnCode.value),
-          supplyClass: this.form.controls.supplyClass.value,
-          defaultTaxRatePercent: Number(this.form.controls.defaultTaxRatePercent.value),
+          hsnCode: this.gstContext.noGst() ? null : this.nullableTrimmed(this.form.controls.hsnCode.value),
+          supplyClass: this.gstContext.noGst() ? 'Taxable' : this.form.controls.supplyClass.value,
+          defaultTaxRatePercent: this.gstContext.noGst() ? 0 : Number(this.form.controls.defaultTaxRatePercent.value),
           isActive: this.form.controls.isActive.value,
         },
       }),
@@ -284,8 +286,10 @@ export class AddProductOverlayComponent implements OnInit {
   }
 
   private async lookupHsnAndTax(): Promise<void> {
-    const only = await this.hsnLookup.lookup(this.form.controls.name.value);
-    if (only) {
+    const profile = this.gstContext.salesHsnLookupContext();
+    const name = this.form.controls.name.value;
+    const only = await this.hsnLookup.lookup(name);
+    if (only && profile === this.gstContext.salesHsnLookupContext() && name === this.form.controls.name.value) {
       fillUntouchedFromHsnSuggestion(
         only,
         this.form.controls.hsnCode,

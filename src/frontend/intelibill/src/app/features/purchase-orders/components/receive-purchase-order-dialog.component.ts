@@ -1,3 +1,4 @@
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
@@ -16,11 +17,12 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { FormArray, FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { FormArray, FormBuilder, ReactiveFormsModule, Validators, type AbstractControl } from '@angular/forms';
 import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucidePlus, LucideRefreshCw, LucideSearch, LucideTrash } from '@lucide/angular';
-import { firstValueFrom, Subscription } from 'rxjs';
+import { filter, firstValueFrom, Subscription } from 'rxjs';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
 import { ReceivingDraftService } from '../services/receiving-draft.service';
@@ -70,6 +72,12 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
   private readonly catalogSync = inject(ProductCatalogSyncService);
   private readonly drafts = inject(ReceivingDraftService);
   private readonly context = inject(ShopContextService);
+  private readonly gstContext = inject(ShopGstCatalogueContextService);
+  protected readonly noGst = this.gstContext.noGst;
+  private readonly salesHsnProfile$ = toObservable(this.gstContext.salesHsnLookupContext).pipe(
+    filter(profile => profile !== undefined),
+    takeUntilDestroyed(),
+  );
   private readonly facade = inject(PurchaseOrdersFacade);
   private readonly document = inject(DOCUMENT);
   protected readonly access = inject(OperatingAccessHintService);
@@ -111,6 +119,12 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
 
   constructor() {
     this.document.addEventListener('keydown', this.onDocumentEscape, true);
+    effect(() => {
+      this.noGst();
+      for (const row of this.lines.controls) {
+        row.controls.taxRatePercent.updateValueAndValidity({ emitEvent: false });
+      }
+    });
     effect(() => {
       const correlation = this.correlation;
       if (!correlation) return;
@@ -290,10 +304,7 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
       } else if (!this.recoveryOnly()) {
         if (this.canReceiveNew()) this.form.enable({ emitEvent: false });
         this.valueChanges = this.form.valueChanges.subscribe(() => this.queueSave());
-        if (!stored)
-          this.lines.controls.forEach((_, index) => {
-            void this.applyTaxDefault(index);
-          });
+        if (!stored) void this.lookupInitialTaxDefaults(generation);
       }
     } catch {
       if (generation === this.generation) {
@@ -640,6 +651,7 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
 
   private createLineGroup(line?: PurchaseOrderLine) {
     const remaining = line ? (line.remainingQuantity ?? line.expectedQuantity) : 1;
+    const percentage = Validators.compose(InputValidators.percentage());
     return this.fb.nonNullable.group(
       {
         clientLineId: [crypto.randomUUID() as string],
@@ -650,7 +662,7 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
         totalPurchaseCost: [(line?.unitCost ?? 0) * remaining, InputValidators.nonNegativeNumber()],
         mrp: [0, InputValidators.nonNegativeNumber()],
         salesPrice: [0, InputValidators.nonNegativeNumber()],
-        taxRatePercent: [0, InputValidators.percentage()],
+        taxRatePercent: [0, (control: AbstractControl) => this.noGst() ? null : percentage?.(control) ?? null],
         taxIncluded: [false],
         purchaseTaxIncluded: [false],
         expiryDate: [null as Date | string | null],
@@ -666,10 +678,22 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
     );
   }
 
+  private async lookupInitialTaxDefaults(generation: number): Promise<void> {
+    const profile = this.gstContext.salesHsnLookupContext();
+    const resolved = profile === undefined
+      ? await firstValueFrom(this.salesHsnProfile$, { defaultValue: null })
+      : profile;
+    if (!resolved || generation !== this.generation || !this.current()) return;
+
+    this.lines.controls.forEach((_, index) => void this.applyTaxDefault(index));
+  }
+
   private async applyTaxDefault(
     index: number,
     options: { readonly respectDirty?: boolean } = {},
   ): Promise<void> {
+    const profile = this.gstContext.salesHsnLookupContext();
+    if (!profile) return;
     const respectDirty = options.respectDirty ?? true;
     const row = this.lines.at(index);
     if (
@@ -692,6 +716,7 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
     try {
       const result = await this.batchDefaults.lookupHsn(productName);
       if (
+        profile !== this.gstContext.salesHsnLookupContext() ||
         this.status() !== 'editing' ||
         this.loading() ||
         generation !== this.generation ||
@@ -844,10 +869,13 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
 
   private async prepareReceipt(owner: ShopScope, poId: string, generation: number): Promise<void> {
     try {
+      const draft = this.editable();
       const record = await this.drafts.prepare(
         owner,
         poId,
-        this.editable(),
+        this.noGst()
+          ? { ...draft, lines: draft.lines.map(line => ({ ...line, taxRatePercent: 0, taxIncluded: false })) }
+          : draft,
         this.record?.revision ?? 0,
       );
       if (!this.isCurrentDialog(generation) || this.access.blockingMessage() || !this.canReceiveNew()) {

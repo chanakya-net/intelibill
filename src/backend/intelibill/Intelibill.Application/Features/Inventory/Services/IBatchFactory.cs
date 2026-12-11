@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.Sales.Services;
 using ErrorOr;
 using Intelibill.Application.Features.Inventory.Commands.AddInventoryBatch;
 using Intelibill.Domain.Entities;
@@ -11,7 +12,8 @@ public sealed record BatchCreationResult(
     InventoryBatch Batch,
     StockTransaction StockTransaction,
     SupplierLedgerEntry? LedgerEntry,
-    PurchaseReceiptValue? ReceiptValue = null);
+    PurchaseReceiptValue? ReceiptValue = null,
+    SalesGstMode SalesGstMode = SalesGstMode.Undeclared);
 
 public interface IBatchFactory
 {

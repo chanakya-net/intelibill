@@ -1,3 +1,4 @@
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { knownExpiryPolicyProviders } from '../../../../tests/expiry/expiry-policy.providers';
 import { signal, Signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -18,6 +19,8 @@ import { InventoryService } from '../services/inventory.service';
 import type { Item } from '../services/inventory.models';
 
 describe('EditItemOverlayComponent', () => {
+  const noGst = signal(false);
+  const lookupProfile = signal<object | null>({});
   const dispatch = vi.fn();
   const isSubmittingSignal = signal(false);
   const errorSignal = signal('');
@@ -77,6 +80,10 @@ describe('EditItemOverlayComponent', () => {
         TranslocoTestingModule.forRoot({ langs: {}, preloadLangs: true }),
       ],
       providers: [
+        { provide: ShopGstCatalogueContextService, useValue: {
+          noGst, salesHsnLookupContext: () => noGst() ? null : lookupProfile(),
+          isRegularShop: signal(false), minHsnDigits: signal(4),
+        } },
         ...knownExpiryPolicyProviders(),
         { provide: Store, useValue: store },
         { provide: InventoryService, useValue: inventoryService },
@@ -90,6 +97,8 @@ describe('EditItemOverlayComponent', () => {
   }
 
   beforeEach(() => {
+    noGst.set(false);
+    lookupProfile.set({});
     dispatch.mockReset();
     store.selectSignal.mockClear();
     inventoryService.generateItemBarcode.mockReset();
@@ -386,6 +395,10 @@ describe('EditItemOverlayComponent', () => {
         }),
       ],
       providers: [
+        { provide: ShopGstCatalogueContextService, useValue: {
+          noGst, salesHsnLookupContext: () => noGst() ? null : lookupProfile(),
+          isRegularShop: signal(false), minHsnDigits: signal(4),
+        } },
         ...knownExpiryPolicyProviders(),
         { provide: Store, useValue: store },
         { provide: InventoryService, useValue: inventoryService },

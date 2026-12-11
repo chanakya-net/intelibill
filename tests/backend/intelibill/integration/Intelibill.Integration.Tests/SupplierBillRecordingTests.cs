@@ -251,7 +251,7 @@ public sealed partial class SupplierBillRecordingTests : IAsyncLifetime
 
     private sealed record InwardPosting(DateOnly Date, int Period, decimal Taxable, decimal Cgst);
 
-    private async Task<(HttpClient Client, Guid Supplier)> CreateSut()
+    private async Task<(HttpClient Client, Guid Supplier)> CreateSut(object? taxProfile = null)
     {
         var client = _factory.CreateClient();
         var registration = await JsonAsync(await client.EnrollAsync(new
@@ -271,8 +271,8 @@ public sealed partial class SupplierBillRecordingTests : IAsyncLifetime
             city = "Bengaluru",
             state = "Karnataka",
             pincode = "560001",
-            gstNumber = TestTaxProfile.NewGstin(),
-            taxProfile = TestTaxProfile.Regular,
+            gstNumber = taxProfile is null ? TestTaxProfile.NewGstin() : null,
+            taxProfile = taxProfile ?? TestTaxProfile.Regular,
         }));
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", shop.GetProperty("accessToken").GetString());
         var supplier = await JsonAsync(await client.PostAsJsonAsync("/api/suppliers", new

@@ -1,3 +1,4 @@
+using Intelibill.Application.Features.Sales.Services;
 using Intelibill.Application.Features.Expiry;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
@@ -62,22 +63,21 @@ internal sealed class InboundInventoryLineProcessor(
         if (inventoryOrError.IsError)
             return inventoryOrError.Errors;
 
+        var (batch, stockTransaction, ledgerEntry, receiptValue, mode) = batchOrError.Value;
+        if (mode != SalesGstMode.NoGst)
+            await UpdateTaxDefaultsAsync(item, input, cancellationToken);
+
+        return new InboundInventoryLineResult(item, batch, stockTransaction, ledgerEntry, inventoryOrError.Value, receiptValue);
+    }
+
+    private async Task UpdateTaxDefaultsAsync(Item item, InboundInventoryLineInput input, CancellationToken cancellationToken)
+    {
         var hsnCode = string.IsNullOrWhiteSpace(input.HsnCode) ? item.HsnCode : input.HsnCode;
         item.UpdateTaxDefaults(hsnCode, input.TaxRatePercent, input.TaxIncluded);
 
-        if (input.ItemId is null)
-        {
-            var existingItem = await itemRepository.GetByBarcodeAsync(shopId, input.Barcode.Trim(), cancellationToken);
-            if (existingItem is not null)
-                itemRepository.Update(item);
-        }
-        else
-        {
+        if (input.ItemId is not null
+            || await itemRepository.GetByBarcodeAsync(item.ShopId, input.Barcode.Trim(), cancellationToken) is not null)
             itemRepository.Update(item);
-        }
-
-        var (batch, stockTransaction, ledgerEntry, receiptValue) = batchOrError.Value;
-        return new InboundInventoryLineResult(item, batch, stockTransaction, ledgerEntry, inventoryOrError.Value, receiptValue);
     }
 
     private async Task<ErrorOr<Item>> ResolveItemAsync(
