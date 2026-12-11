@@ -27,24 +27,27 @@ and layering invariants in `AGENTS.md`.
   required boundaries, not redundant conversions.
 - **No multi-pass build-then-clean loops.** Maintain invariants inline during construction, or filter
   once before emitting, instead of building a dirty result and repairing it in a second pass.
-- **No single-caller procedural wrappers.** Do not hide linear plumbing behind a chain of single-use
-  helpers or pass-through wrappers. Extract named private steps only when they hold a cohesive
+- **No single-caller procedural wrappers.** Pass-through wrappers are already banned
+  (`.agents/rules/maintainability.md` §2); do not hide linear plumbing behind a chain of single-use
+  helpers either. Extract named private steps only when they hold a cohesive
   sub-decision or are needed to stay within the 60-line and 3-nesting limits. In C#/.NET, prefer clear
   sequential `async` / `ErrorOr` early-return steps over clever LINQ chains that obscure error checks,
   lock order or decimal rounding.
-- **No speculative abstractions.** Reject config flags for one case, boolean mode flags, mini rule
-  engines for two or three branches, speculative interfaces, and "just-in-case" retries or fallbacks.
+- **No speculative abstractions.** Beyond the boolean flags and speculative interfaces that
+  `.agents/rules/maintainability.md` §2 bans, reject config flags for one case, mini rule engines for
+  two or three branches, and "just-in-case" retries or fallbacks.
 - **Separate production callers from test-only shims.** In new feature code, do not widen a production
   signature, add a conversion shim or keep a fallback branch solely for synthetic unit-test fixtures;
   fix the test fixture instead. On behaviour-preserving refactors of existing code, follow
   `.agents/rules/maintainability.md`: never alter existing test assertions, arranged data or untouched
-  callers.
+  callers. Removing a test-only shim that already exists (an optional dependency defaulted to `null`
+  so tests can leave it out, say) changes behaviour: do it in its own commit, never inside a refactor.
 
-## 2. Pre-finish review (non-trivial diffs)
+## 2. Pre-finish review (risky or larger diffs)
 
-- **When to run:** Before claiming done on a non-trivial change (roughly >100 changed lines, new
-  helpers/mappings, or changes touching concurrency, locks, transactions, RLS, licensing, GST or
-  billing). Skip for small, obvious edits.
+- **When to run:** Before claiming done on any change touching concurrency, locks, transactions, RLS,
+  licensing, GST or billing, whatever its size. Otherwise only for larger changes (roughly >200 changed
+  lines, or new helpers/mappings). Skip for small, obvious edits.
 - **Use fresh eyes:** Run the review in a **fresh read-only subagent** (read/search tools and read-only
   `git diff` / `git show` only) so the reviewer does not inherit author confirmation bias. When the
   tool does not support subagents, run the same read-only pass explicitly against `git diff`.
