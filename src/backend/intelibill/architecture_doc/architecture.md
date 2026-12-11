@@ -505,3 +505,6 @@ business references are not fetched before the account's owner establishes read 
 The source-level SQL ratchet covers EF families, ADO command creation/execution, command text, and PostgreSQL
 batch commands. Its exact per-member counts reject additions and stale entries. Every retained site carries a
 reason; `Pending EF conversion:` is an explicit legacy exception, not a claim that EF cannot express the query.
+
+GSTR-2B case locking is a bounded, ID-ordered query: the requested limit is part of the database SELECT before
+`FOR UPDATE`, not an in-memory cap. This avoids loading or locking cases beyond the reconciliation budget.

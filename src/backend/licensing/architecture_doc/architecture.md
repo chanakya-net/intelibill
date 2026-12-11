@@ -397,3 +397,7 @@ keys. The scope maps only names; it does not infer actors, change values, reorde
 add round trips. Timestamp settings retain PostgreSQL's original timestamp text. Existing void function entry
 points are mapped natively and projected to a server-side null test, preserving execution without materializing
 PostgreSQL void. JSON extraction from legacy string-backed records remains native JSONB extraction and casts.
+
+Registered-shop name-prefix lookup escapes LIKE metacharacters before native normalization and case folding.
+Its explicit backslash ESCAPE preserves literal `%`, `_` and `\` even for parameterized patterns; exact-reference
+lookup and tuple cursor ordering remain separate branches of the same query.

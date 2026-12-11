@@ -156,3 +156,6 @@ PostgreSQL primitives. Existing read-only views are keyless EF mappings, not new
 ownership remain with the operation. Native scalar and void function projections keep the original database entry
 points, including their privileged execution boundaries. String-backed JSON projections use the shared JSONB
 translation without changing document serialization or adding schema functions.
+
+Registered-shop directory searches normalize names on PostgreSQL and treat `%`, `_` and `\` in a filter as
+literal characters. The LIKE expression specifies its backslash escape explicitly.

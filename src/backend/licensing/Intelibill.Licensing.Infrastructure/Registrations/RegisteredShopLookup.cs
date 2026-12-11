@@ -74,13 +74,17 @@ public sealed class RegisteredShopLookup(LicensingDbContext db, ISubscriptionSta
         Cursor? after,
         CancellationToken ct)
     {
-        var prefix = filter.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
+        var prefix = filter
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal) + "%";
         var query = db.Set<RegisteredShopRecord>()
             .AsNoTracking()
             .Where(
                 shop => EF.Functions.Like(
                 shop.NormalizedName!,
-                LicensingDbContext.Lower(LicensingDbContext.Normalize(prefix)))
+                LicensingDbContext.Lower(LicensingDbContext.Normalize(prefix)),
+                "\\")
                 || shop.ShopReference == LicensingDbContext.Upper(filter));
         if (after is not null)
             query = query

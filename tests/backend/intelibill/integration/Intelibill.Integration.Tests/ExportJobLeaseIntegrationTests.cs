@@ -1,3 +1,5 @@
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -104,17 +106,90 @@ public sealed class ExportJobLeaseIntegrationTests(PostgreSqlTestFixture fixture
         Assert.Empty(await ReadClaimableShopsAsync(db, now));
     }
 
+    [Fact]
+    public async Task OverlappingSweepClaimersLockAndClaimDifferentJobsInTheSameShop()
+    {
+        var gate = new ClaimLockGate();
+        var producer = new DelegatingGstr1Producer((_, _) => Task.CompletedTask);
+        await using var factory = await CreateFactoryAsync(producer, gate);
+        using var client = CreateClient(factory);
+        var (shop, token) = await TenantRowLevelSecurityTests.CreateShopWithTokenAsync(client, "overlapping-claims");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var ids = new List<Guid>();
+        for (var index = 0; index < 2; index++)
+        {
+            using var response = await client.PostAsJsonAsync("/api/exports/jobs", new
+            {
+                operationKey = $"overlapping-claim-{index}", kind = "Gstr1",
+                parameters = new { returnType = "gstr1", period = "2026-04", format = "json" }
+            });
+            Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+            ids.Add((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid());
+        }
+
+        await using var firstScope = factory.Services.CreateAsyncScope();
+        await using var secondScope = factory.Services.CreateAsyncScope();
+        gate.BlockContext = firstScope.ServiceProvider.GetRequiredService<ApplicationDbContext>().ContextId.InstanceId;
+        var first = firstScope.ServiceProvider.GetRequiredService<ExportJobClaimer>()
+            .ClaimNextAcrossShopsAsync(CancellationToken.None);
+        (Guid ShopId, Guid JobId)? second;
+        try
+        {
+            await gate.Locked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            second = await secondScope.ServiceProvider.GetRequiredService<ExportJobClaimer>()
+                .ClaimNextAcrossShopsAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            gate.Continue.TrySetResult();
+            await first;
+        }
+
+        var firstClaim = Assert.IsType<(Guid ShopId, Guid JobId)>(await first);
+        var secondClaim = Assert.IsType<(Guid ShopId, Guid JobId)>(second);
+        Assert.Equal(shop, firstClaim.ShopId);
+        Assert.Equal(shop, secondClaim.ShopId);
+        Assert.Equal(ids.Order(), new[] { firstClaim.JobId, secondClaim.JobId }.Order());
+        Assert.NotEqual(firstClaim.JobId, secondClaim.JobId);
+        Assert.Equal(1, (await ReadJobAsync(factory, shop, firstClaim.JobId)).AttemptCount);
+        Assert.Equal(1, (await ReadJobAsync(factory, shop, secondClaim.JobId)).AttemptCount);
+    }
+
+    private sealed class ClaimLockGate : DbCommandInterceptor
+    {
+        internal Guid BlockContext { get; set; }
+        internal TaskCompletionSource Locked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource Continue { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<DbDataReader> ReaderExecutedAsync(
+            DbCommand command,
+            CommandExecutedEventData eventData,
+            DbDataReader result,
+            CancellationToken cancellationToken = default)
+        {
+            if (eventData.Context?.ContextId.InstanceId == BlockContext
+                && command.CommandText.Contains("intelibill:lock:for-update-skip-locked", StringComparison.Ordinal))
+            {
+                Locked.TrySetResult();
+                await Continue.Task.WaitAsync(cancellationToken);
+            }
+            return result;
+        }
+    }
+
     private static Task<List<Guid>> ReadClaimableShopsAsync(ApplicationDbContext db, DateTimeOffset now) =>
         db.Database
             .SqlQuery<Guid>($"SELECT shop_id AS \"Value\" FROM public.claimable_export_job_shops({now}, {Guid.Empty})")
             .ToListAsync();
 
-    private async Task<ApiWebApplicationFactory> CreateFactoryAsync(IExportStreamingProducer producer)
+    private async Task<ApiWebApplicationFactory> CreateFactoryAsync(IExportStreamingProducer producer, IInterceptor? interceptor = null)
     {
         var factory = new ApiWebApplicationFactory(
             fixture,
             configureTestServices: services =>
             {
+                if (interceptor is not null)
+                    services.AddSingleton(interceptor);
                 services.RemoveAll<IExportStreamingProducer>();
                 services.AddSingleton(producer);
                 services.RemoveAll<IShopUpdatesNotifier>();

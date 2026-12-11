@@ -243,3 +243,6 @@ justifications, dynamic `*Raw*` arguments, and exact per-member invocation count
 `Architecture/raw-sql-sites.txt` is a reviewed ratchet: adding a site or removing a stale entry must be
 explicit. Comments prefixed `Pending EF conversion:` identify legacy projections or writes, not approved
 PostgreSQL primitives. Existing read-only views are keyless EF mappings, not new database objects.
+
+GSTR-2B reconciliation case locks apply their caller-supplied cap after deterministic ID ordering and before
+`FOR UPDATE`; rows outside that page remain available to other transactions.

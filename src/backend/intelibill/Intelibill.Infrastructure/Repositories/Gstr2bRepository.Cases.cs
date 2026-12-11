@@ -21,6 +21,7 @@ internal sealed partial class Gstr2bRepository
             && row.RecipientGstin == key.RecipientGstin
             && row.ReturnPeriodValue == key.ReturnPeriod.Value)
             .OrderBy(row => row.Id)
+            .Take(limit)
             .ForUpdate()
             .ToListAsync(ct);
     }
