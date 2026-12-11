@@ -32,7 +32,6 @@ public sealed class ReadableBillingReferences : Migration
                     FOR EACH ROW WHEN (OLD.business_reference IS DISTINCT FROM NEW.business_reference)
                     EXECUTE FUNCTION public.retain_entitlement_evidence();
                 """);
-#pragma warning restore IB1001
         }
         migrationBuilder.Sql("""
             CREATE INDEX billing_account_name_seek ON public.billing_accounts ((lower(normalize(name)) COLLATE "C"), id);
@@ -51,7 +50,6 @@ public sealed class ReadableBillingReferences : Migration
             SELECT a.account_id,a.shop_id,a.shop_name::text AS name,NULL::text AS reference,a.request_id
             FROM public.current_shop_affiliations a;
             """);
-#pragma warning disable IB1001 // Preserve the exact SQL emitted by existing migrations.
         migrationBuilder.Sql("""
             CREATE TABLE public.reopening_owner_consents (
               closure_id uuid NOT NULL, shop_id uuid NOT NULL, account_id uuid NOT NULL, affiliation_id uuid NOT NULL,
