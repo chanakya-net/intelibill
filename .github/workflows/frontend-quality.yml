@@ -5,7 +5,7 @@ run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number && for
 "on":
   pull_request:
     branches: [main]
-    paths: &quality-paths
+    paths:
       - '.github/workflows/frontend-quality.yml'
       - 'src/frontend/**'
       - 'tests/backend/licensing/browser/**'
@@ -16,7 +16,15 @@ run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number && for
       - 'bun.lock'
   push:
     branches: [main]
-    paths: *quality-paths
+    paths:
+      - '.github/workflows/frontend-quality.yml'
+      - 'src/frontend/**'
+      - 'tests/backend/licensing/browser/**'
+      - 'scripts/quality/**'
+      - 'eslint.config.mjs'
+      - 'stylelint.config.mjs'
+      - 'package.json'
+      - 'bun.lock'
 
 permissions:
   contents: read
